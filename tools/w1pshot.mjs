@@ -25,6 +25,13 @@ const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, s
     const stat = async tag => console.log(JSON.stringify({ tag, ...(await p.evaluate(() => { const r = JAX.renderer.info.render; return { cost: JAX.w1p.cost(), calls: r.calls, tris: r.triangles, last: JAX.lch.last(), err: JAX.w1p.err(), lerr: JAX.lch.LCH.err, pos: JAX.player.pos.toArray().map(v => +v.toFixed(1)), own: window.GF && GF.orb ? GF.orb.own : null, grounded: JAX.player.grounded }; })) }));
     const want = k => !ONLY.length || ONLY.includes(k);
     await W(3000); await stat('boot');
+    if (want('break')) { const rd = () => p.evaluate(() => ({ units: JAX.w1pk.units(), last: JAX.w1pk.lastBreak(), calls: JAX.renderer.info.render.calls, cost: JAX.w1p.cost() }));
+      console.log(JSON.stringify({ tag: 'break before', ...(await rd()) })); await p.evaluate(() => { JAX.player.pos.set(-30, 240.1, 345); });
+      await cam([-6, 252, 296], [-50, 239, 322]); await shot('br_start_0', 1200);
+      await p.evaluate(() => { JAX.boom(-50 + 14.5 * Math.sin(5 * Math.PI / 4), 240.6, 325 + 14.5 * Math.cos(5 * Math.PI / 4)); JAX.boom(-50 + 14.5, 240.6, 325); }); await shot('br_start_1', 1500); await shot('br_start_2', 2500);
+      console.log(JSON.stringify({ tag: 'break start', ...(await rd()) })); await p.evaluate(() => { JAX.player.pos.set(70, 240.1, 470); });
+      await cam([158, 256, 432], [123, 244, 460]); await shot('br_exit_0', 1500); await p.evaluate(() => { JAX.boom(123 + 13.5, 240.5, 460); JAX.boom(123 + 9.5, 240.5, 460 - 9.5); }); await shot('br_exit_1', 1500); await shot('br_exit_2', 2500);
+      console.log(JSON.stringify({ tag: 'break exit', ...(await rd()) })); }
     if (want('kitexit')) { const cost = () => p.evaluate(() => { const E = JAX.w1p.sb().I.exit; return { kit: !!E.kit, ...(E.cost ? E.cost() : {}) }; }); console.log(JSON.stringify({ tag: 'saucer cost dead', cost: await cost() }));
       await p.evaluate(() => { JAX.w1p.sb().I.exit.reset(); JAX.player.pos.set(70, 240.1, 470); JAX.player.vel.set(0, 0, 0); });
       const hero = () => cam([158, 256, 432], [123, 244, 460]); await hero(); await shot('kx_dead', 1500); await cam([168, 221, 432], [123, 230, 460]); await shot('kx_under', 1200); await cam([123, 300, 460.1], [123, 240, 460]); await shot('kx_top', 1200);

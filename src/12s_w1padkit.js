@@ -273,7 +273,10 @@ W1PK.kitOn = (() => { try { return localStorage.getItem('jax.w1pkStart') !== 'BL
 const W1PKSP = { ap: 15.3, deckR: 12.2, rimAp: 14.55, cornerR: 15.6, holo: [1, 2, 3, 5, 6, 7], thr: [Math.PI / 4, 3 * Math.PI / 4, 5 * Math.PI / 4, 7 * Math.PI / 4] };
 function w1pkStartAsm(row) { const A = w1pkAsm(), T = W1PKSP, oct = k => k * Math.PI / 4;   /* side k faces angle k * 45 deg (0 = +Z, the bridge) */
   A.add('deck', { R: T.deckR }); A.add('innerRing', { R: T.deckR });
-  for (let k = 1; k < 8; k++) { const a = oct(k), L = 2 * T.rimAp * Math.tan(Math.PI / 8) - 2.3; A.stat.merge(W1PKA.rimSide({ L }).stat, w1pkTRS(Math.sin(a) * T.rimAp, 0, Math.cos(a) * T.rimAp, a)); }   /* (its light slots face OUT) */
+  A.units = []; for (let k = 1; k < 8; k++) { const a = oct(k), L = 2 * T.rimAp * Math.tan(Math.PI / 8) - 2.3, W = [3.4, 2.3, 3.1, 2.6, 3.0], cx = Math.sin(a) * T.rimAp, cz = Math.cos(a) * T.rimAp; let x = -L / 2, j = 0;   /* (its light slots face OUT) */
+    while (x < L / 2 - .4) { const w = Math.min(W[j % W.length], L / 2 - x), h = [1.6, 1.95, 1.5, 1.8][j % 4], d = 1.5 + (j % 2) * .25, ox = x + w / 2, dy = (h - 1.6) * .5, px = cx + Math.cos(a) * ox, pz = cz - Math.sin(a) * ox;
+      const r0 = { body: A.mark('_', 'body'), glow: A.mark('_', 'glow') }; A.add('rimBlock', { w: w - .08, h, d }, w1pkTRS(px, dy, pz, a));
+      A.units.push({ ranges: { body: [r0.body, A.mark('_', 'body')], glow: [r0.glow, A.mark('_', 'glow')] }, c: [px, dy + (-h + .55 + .87) / 2, pz], h: [(w - .08) / 2, (h + .32) / 2, d * 1.08 / 2], yaw: a, top: dy + .87 }); x += w; j++; } }
   const holoR = {}; for (let k = 0; k < 8; k++) { const a = oct(k) + Math.PI / 8, x = Math.sin(a) * T.cornerR, z = Math.cos(a) * T.cornerR;
     if (T.holo.includes(k)) { const n0 = A.mark('_', 'add'); A.stat.merge(W1PKA.cornerHolo({ h: 2.6 + (k % 3) * .7, w: 3.8 + (k % 2) * 1.0, ph: 2.3 + (k % 2) * .6, cell: [W1PKCELL.holoA, W1PKCELL.holoB, W1PKCELL.holoC][k % 3] }).stat, w1pkTRS(x, 0, z, a + Math.PI)); holoR[k] = [n0, A.mark('_', 'add')]; }
     else A.add('rimCorner', {}, w1pkTRS(x, 0, z, a)); }
@@ -289,12 +292,11 @@ function w1pkStartLod() { const P = w1pkPart(), T = W1PKSP; P.put('body', w1pkLa
 function w1pkStartCols(c, q, row) { const T = W1PKSP, out = [], box = (x0, y0, z0, x1, y1, z1) => { const a = new THREE.Vector3(x0, 0, z0).applyQuaternion(q), b = new THREE.Vector3(x1, 0, z1).applyQuaternion(q);
     const st = { min: new THREE.Vector3(Math.min(a.x, b.x) + c.x, c.y + y0, Math.min(a.z, b.z) + c.z), max: new THREE.Vector3(Math.max(a.x, b.x) + c.x, c.y + y1, Math.max(a.z, b.z) + c.z), m: null, surf: 'metal' }; STATIC.push(st); out.push(st); };
   const ap = T.rimAp + .8, n = 12; for (let i = 0; i < n; i++) { const x0 = -ap + 2 * ap * i / n, x1 = x0 + 2 * ap / n, xm = Math.min(Math.abs(x0), Math.abs(x1)), hz = Math.min(ap, ap * Math.SQRT2 - xm); box(x0, -2.2, -hz, x1, 0, hz); }
-  for (let k = 1; k < 8; k++) { const a = k * Math.PI / 4, L = 2 * T.rimAp * Math.tan(Math.PI / 8); for (let j = 0; j < 5; j++) { const u = -L / 2 + L * (j + .5) / 5, px = Math.sin(a) * T.rimAp + Math.cos(a) * u, pz = Math.cos(a) * T.rimAp - Math.sin(a) * u; box(px - 1.1, 0, pz - 1.1, px + 1.1, .87, pz + 1.1); } }
   const zc = row.at[2], br = row.bridge || [zc + T.ap, zc + T.ap + 20], gp = row.gap, z0 = T.ap - .8, z1 = br[1] - zc, w = (row.bridgeW || 8) / 2, sp = gp ? [[z0, gp[0] - zc], [gp[1] - zc, z1]] : [[z0, z1]];
   for (const [a, b] of sp) if (b - a > .05) box(-w, -.45, a, w, 0, b); return out; }
 function w1pkStart(row, X, I) { const c = X.p(row.at), q = X.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), row.rotY || 0)), g = new THREE.Group(); g.position.copy(c); g.quaternion.copy(q); I.root.add(g); g.name = 'w1 start pad (kit)';
   const A = w1pkStartAsm(row), near = new THREE.Group(), far = new THREE.Group(); g.add(near, far); const meshes = w1pkMeshes(A.stat, near), lod = w1pkMeshes(w1pkStartLod(), far); far.visible = false;
-  const cols = w1pkStartCols(c, q, row), M = W1PK.M, add = meshes.find(m => m.material === M.add), glow = meshes.find(m => m.material === M.glow);
+  const cols = w1pkStartCols(c, q, row), M = W1PK.M, add = meshes.find(m => m.material === M.add), glow = meshes.find(m => m.material === M.glow); w1pkUnitsReg(g, meshes, A.units, cols);
   const S = { id: I.sec + ':start', c, g, cols, meshes: meshes.concat(lod), near, far, A, kit: true, on: 0, landT: -9, t: 0, holoK: A.ranges.holo, wasAir: false, tickN: 0,
     dropIn: (alt = 60) => typeof conSkyDive === 'function' ? conSkyDive({ x: c.x, z: c.z, alt }) : (player.pos.set(c.x, c.y + .2, c.z), player.vel.set(0, 0, 0), false),
     cost: () => ({ near: w1pkCost(meshes), far: w1pkCost(lod) }) };
@@ -323,8 +325,10 @@ function w1pkExitAsm(row) { const A = w1pkAsm(), T = W1PKEX, S = A.stat, put = (
   range('hull', ['body', 'glow'], () => {
     // the tiers (top deck at y 0) + their block rings: the top one a low wall (open toward the gangway), the lower one a band of lit windows
     A.add('tier', { R: T.R, h: 1.6 }, w1pkTRS(0, -1.6, 0)); A.add('tier', { R: T.R - 2.8, h: 1.6 }, w1pkTRS(0, -3.2, 0)); A.add('tier', { R: T.R - 6, h: 1.6 }, w1pkTRS(0, -4.8, 0));
-    for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < .3) continue; A.add('tierBlock', { w: 2 * Math.PI * (T.R - .5) / 20 - .25, h: 1.25 + (k % 3) * .25, d: 1.3, win: k % 3 === 0 }, w1pkTRS(Math.sin(a) * (T.R - .5), -.25, Math.cos(a) * (T.R - .5), a)); }
-    for (let k = 0; k < 16; k++) { const a = (k + .5) / 16 * Math.PI * 2; A.add('tierBlock', { w: 2 * Math.PI * (T.R - 3.2) / 16 - .3, h: 1.3, d: 1.2, win: k % 2 === 0 }, w1pkTRS(Math.sin(a) * (T.R - 3.2), -3.0, Math.cos(a) * (T.R - 3.2), a)); }
+    A.units = []; const tb = (o, r, a, y, col) => { const r0 = { body: A.mark('_', 'body'), glow: A.mark('_', 'glow') }, x = Math.sin(a) * r, z = Math.cos(a) * r; A.add('tierBlock', o, w1pkTRS(x, y, z, a));
+      A.units.push({ ranges: { body: [r0.body, A.mark('_', 'body')], glow: [r0.glow, A.mark('_', 'glow')] }, c: [x, y + o.h / 2, z], h: [o.w / 2, o.h / 2, o.d / 2], yaw: a, top: y + o.h, col }); };   /* (each block a BREAKABLE unit) */
+    for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < .3) continue; tb({ w: 2 * Math.PI * (T.R - .5) / 20 - .25, h: 1.25 + (k % 3) * .25, d: 1.3, win: k % 3 === 0 }, T.R - .5, a, -.25, true); }
+    for (let k = 0; k < 16; k++) { const a = (k + .5) / 16 * Math.PI * 2; tb({ w: 2 * Math.PI * (T.R - 3.2) / 16 - .3, h: 1.3, d: 1.2, win: k % 2 === 0 }, T.R - 3.2, a, -3.0, false); }
     // the launch core: the collar (an entry gap toward the gangway), the well + its grate
     for (let k = 0; k < 16; k++) { if (k === 7 || k === 8) continue; const a = (k + .5) / 16 * Math.PI * 2; put('body', w1pkBlock(1.75, 1.0 + (k % 2) * .3, 1.1, .12).applyMatrix4(w1pkTRS(Math.sin(a) * 5.3, 0, Math.cos(a) * 5.3, a)), W1PKCELL.stoneDark); }
     put('glow', w1pkLathe([[4.7, 1.0], [4.7, 1.1]], 32), W1PKCELL.light, W1PKC.pink); A.add('well', { R: 4.6 }); put('body', w1pkFlat(0, 3.5, 16, 0, Math.PI * 2, -.04), W1PKCELL.deck, [.7, .7, .8]);
@@ -360,9 +364,8 @@ function w1pkExit(row, X, I) { const T = W1PKEX, c = X.p(row.at), q = X.q.clone(
   // colliders: the deck (octagon strips), the rim blocks + the collar (the gaps open), the gangway, the steps
   const cols = [], box = (x0, y0, z0, x1, y1, z1) => { const a = new THREE.Vector3(x0, 0, z0).applyQuaternion(q), b = new THREE.Vector3(x1, 0, z1).applyQuaternion(q); const st = { min: new THREE.Vector3(Math.min(a.x, b.x) + c.x, c.y + y0, Math.min(a.z, b.z) + c.z), max: new THREE.Vector3(Math.max(a.x, b.x) + c.x, c.y + y1, Math.max(a.z, b.z) + c.z), m: null, surf: 'metal' }; STATIC.push(st); cols.push(st); };
   { const ap = T.R * Math.cos(Math.PI / 8), nS = 12; for (let i = 0; i < nS; i++) { const x0 = -ap + 2 * ap * i / nS, x1 = x0 + 2 * ap / nS, xm = Math.min(Math.abs(x0), Math.abs(x1)), hz = Math.min(ap, ap * Math.SQRT2 - xm); box(x0, -1.6, -hz, x1, 0, hz); } }
-  for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a - Math.PI), Math.cos(a - Math.PI))) < .3) continue; const x = Math.sin(a) * (T.R - .5), z = Math.cos(a) * (T.R - .5); box(x - 1.1, 0, z - 1.1, x + 1.1, 1.05, z + 1.1); }
   for (let k = 0; k < 16; k++) { if (k === 7 || k === 8) continue; const a = (k + .5) / 16 * Math.PI * 2, x = Math.sin(a) * 5.3, z = Math.cos(a) * 5.3; box(x - .75, 0, z - .75, x + .75, 1.0, z + .75); }
-  box(-2.3, -.5, -(T.R + 3), 2.3, 0, -(T.R - .5)); const steps = []; if (row.steps !== false) for (let k = 0; k < 3; k++) { const z = -19.49 - 9 * k; box(-1.6, -.6, z - 1.6, 1.6, 0, z + 1.6); steps.push(new THREE.Vector3(0, 0, z).applyQuaternion(q).add(c)); }
+  w1pkUnitsReg(g, meshes, A.units, cols); box(-2.3, -.5, -(T.R + 3), 2.3, 0, -(T.R - .5)); const steps = []; if (row.steps !== false) for (let k = 0; k < 3; k++) { const z = -19.49 - 9 * k; box(-1.6, -.6, z - 1.6, 1.6, 0, z + 1.6); steps.push(new THREE.Vector3(0, 0, z).applyQuaternion(q).add(c)); }
   // the cables (kit materials: a dark cable body until lit, then a pink beam in the additive mesh)
   const segPt = i => { const a = i / n * Math.PI * 2; return new THREE.Vector3(Math.sin(a) * (T.segRo + .3), .35, Math.cos(a) * (T.segRo + .3)).applyQuaternion(q).add(c); };
   const spots = ids.map(id => row.beats && row.beats[id] ? X.p(row.beats[id]) : null), noCable = row.noCable || ['core'];
@@ -398,3 +401,31 @@ function w1pkExit(row, X, I) { const T = W1PKEX, c = X.p(row.at), q = X.q.clone(
   E.paint(); try { warmObj(g); } catch (e) {} return E; }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'W1 EXIT SAUCER: ' + (W1PK.exitOn ? 'KIT (the finished saucer)' : 'BLOCKOUT (2285)') + ' -- next build of the sector'; l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1PK.exitOn = !W1PK.exitOn; try { localStorage.setItem('jax.w1pkExit', W1PK.exitOn ? 'KIT' : 'BLOCKOUT'); } catch (er) {} l(); }); perfRow('LOOK', b); }, 0);
+
+// ================================================================ BREAKABLE (Colin, Dec 20: "this whole game needs to be more or less made of breakable stuff"; the pads stay solid machines -- their
+// OUTER blocks break: the start pad's rim blocks, the saucer's tier blocks). The piece 2 cube's pattern on the game's OWN block system: a unit is drawn by the merged kit
+// meshes (0 cells, 0 extra draws) until a shot / blast / melee reaches it; then it is CELLIFIED -- its vertex ranges blanked, its collider gone, its rotated volume laid as
+// .5 m cells of the 'stone' family (the game's debris / carve / their program: nothing new), tinted the kit's lavender, ANCHORED (a floating machine: a hit takes blocks,
+// the rest stay). The shot then carves the cell it hit.
+W1PK.insts = []; W1PK.cellCol = new THREE.Color(.82, .74, 1.12); W1PK.breakOn = (() => { try { return localStorage.getItem('jax.w1pkBreak') !== '0'; } catch (e) { return true; } })();
+function w1pkUnitsReg(g, meshes, units, cols) { if (!units || !units.length) return; g.updateMatrixWorld(true); const M = W1PK.M, I = { g, mesh: { body: meshes.find(m => m.material === M.body), glow: meshes.find(m => m.material === M.glow) }, units: [] };
+  for (const U0 of units) { const U = Object.assign({}, U0), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), U.yaw), box = new THREE.Box3();
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) box.expandByPoint(new THREE.Vector3(sx * U.h[0], sy * U.h[1], sz * U.h[2]).applyQuaternion(q).add(new THREE.Vector3(...U.c)).applyMatrix4(g.matrixWorld));
+    U.box = box; U.q = q; if (U.col !== false) { const lo = box.min.clone(), hi = box.max.clone(); hi.y = new THREE.Vector3(0, U.top, 0).applyMatrix4(g.matrixWorld).y; U.st = { min: lo, max: hi, m: null, surf: 'stone', w1pk: 1 }; STATIC.push(U.st); cols.push(U.st); }
+    I.units.push(U); }
+  W1PK.insts.push(I); return I; }
+function w1pkBreak(I, U) { if (U.broken || !W1PK.breakOn) return 0; U.broken = true; const t0 = performance.now();
+  for (const k of ['body', 'glow']) { const m = I.mesh[k], r = U.ranges[k]; if (!m || !r) continue; const P = m.geometry.attributes.position; P.array.fill(0, r[0] * 3, r[1] * 3); P.needsUpdate = true; }
+  if (U.st) { const k = STATIC.indexOf(U.st); if (k >= 0) STATIC.splice(k, 1); }
+  const sid = U.sid = nextSid++; ANCHSID.add(sid); let n = 0; const inv = new THREE.Matrix4().copy(I.g.matrixWorld).invert(), qi = U.q.clone().invert(), v = new THREE.Vector3(), C = new THREE.Vector3(...U.c), b = U.box;
+  for (let i = Math.floor(b.min.x / CELL); i <= Math.floor(b.max.x / CELL); i++) for (let j = Math.floor(b.min.y / CELL); j <= Math.floor(b.max.y / CELL); j++) for (let k = Math.floor(b.min.z / CELL); k <= Math.floor(b.max.z / CELL); k++) {
+    v.set((i + .5) * CELL, (j + .5) * CELL, (k + .5) * CELL).applyMatrix4(inv).sub(C).applyQuaternion(qi); if (Math.abs(v.x) > U.h[0] || Math.abs(v.y) > U.h[1] || Math.abs(v.z) > U.h[2]) continue;   /* (the cell's centre inside the ROTATED block) */
+    const K = key(i, j, k); if (cells.has(K)) continue; addCell(i, j, k, 0x9488c2, sid, 'stone'); const cl = cells.get(K); if (cl) { cellTint(cl, W1PK.cellCol); n++; } }
+  try { cellsDirty(); } catch (e) {} W1PK.lastBreak = { cells: n, ms: +(performance.now() - t0).toFixed(1) }; W1PK.broken = (W1PK.broken || 0) + 1; return n; }
+function w1pkBreakAt(p, R) { let n = 0; if (!p) return 0; for (const I of W1PK.insts) for (const U of I.units) if (!U.broken && U.box.distanceToPoint(p) <= R) n += w1pkBreak(I, U); return n; }
+melSweep = (f => function (m) { try { if (W1PK.insts.length) w1pkBreakAt(player.pos, 2.4); } catch (e) {} return f.apply(this, arguments); })(melSweep);
+bulletHit = (f => function (p, dir) { try { if (W1PK.insts.length && p && w1pkBreakAt(p, .25) && dir) arguments[0] = p.clone().addScaledVector(dir, .06); } catch (e) {} return f.apply(this, arguments); })(bulletHit);   /* a shot into a whole block: it turns to cells, then the shot carves one */
+explode = (f => function (p, R = 2.3) { try { if (W1PK.insts.length && p) w1pkBreakAt(p, R + .5); } catch (e) {} return f.apply(this, arguments); })(explode);
+setTimeout(() => { if (window.JAX) Object.assign(window.JAX.w1pk || (window.JAX.w1pk = {}), { breakAt: (x, y, z, R = 2) => w1pkBreakAt(new THREE.Vector3(x, y, z), R), units: () => W1PK.insts.map(I => ({ n: I.units.length, broken: I.units.filter(U => U.broken).length })), lastBreak: () => W1PK.lastBreak });
+  if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'W1 PADS BREAKABLE RIM: ' + (W1PK.breakOn ? 'ON (rim / tier blocks turn to cells when hit)' : 'OFF (solid)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1PK.breakOn = !W1PK.breakOn; try { localStorage.setItem('jax.w1pkBreak', W1PK.breakOn ? '1' : '0'); } catch (er) {} l(); }); perfRow('LOOK', b); }, 0);
