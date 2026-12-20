@@ -7,7 +7,7 @@
 // The ground: ugFloor asks cgFloor (the hill, and the overpass deck from above). Reuses: the street kit (01 streetGeo / streetMeshes: road shader lines,
 // sidewalks, kerbs, lips, lamps, the raised parapets + pillars), hwStatic colliders, the block buildings. Perf MISC: CITY GRID rows. Debug: JAX.CGR, JAX.cgSeed(n), JAX.cgMap().
 var CGR_READY = false;   /* (a hoisted var: the hooks in earlier parts test it, never CGR's TDZ) */
-const CGR = { on: /[?&]sb=citygrid\b/.test(location.search), seed: (() => { const s = +(new URLSearchParams(location.search).get('seed')); return s > 0 ? s | 0 : 1 + ((Date.now() / 1000) | 0) % 99991; })(),
+const CGR = { on: /[?&]sb=(citygrid|planet)\b/.test(location.search), /* (12u ?sb=planet: the same plan, drawn bent onto a ball) */ seed: (() => { const s = +(new URLSearchParams(location.search).get('seed')); return s > 0 ? s | 0 : 1 + ((Date.now() / 1000) | 0) % 99991; })(),
   hollow: true, C: [600, 0], half: 200, plan: null, placed: false, btn: null, err: null, cam: null, n: 0, stat: { chunks: 0, cells: 0, ms: 0 },
   cls: { AVE: { w: 7, side: 3, lamp: 16, sb: 1.5 }, ST: { w: 7, side: 2.5, lamp: 20, sb: 1.5 }, SIDE: { w: 5, side: 1.6, lamp: 26, sb: 1.2 } } };
 function cgRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
