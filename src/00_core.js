@@ -118,7 +118,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 2384; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 2385; // (build 179) the game is CYANIDE (his working title + her name)
 /* (2010, Colin for footage: "every page needs a new tap before audio plays ... if he does tap, the tap makes his hero JUMP") FIRST TAP UNLOCK ONLY: while
    this page's audio has never run, the FIRST gesture (touch / pointer / mouse / key) ONLY unlocks audio: it resumes the AudioContext inside the gesture and
    is swallowed whole (down, moves, up and the synthesised mouse / click, until 400 ms after the last finger lifts) before any game handler sees it -- no jump,
@@ -326,7 +326,7 @@ const TIME = { mode: 'DREAM', dream: .55, e: 0, f: 0, sunOff: new THREE.Vector3(
        EVENING: { sun: 0xff8a4a, sunI: 1.7, sky: 0xd08a9a, gnd: 0x7a6478, hemiI: .78, fog: 0xc08a8a, fillI: .45, env: .5, exp: .95 },
        NIGHT:   { sun: 0x9cb6ff, sunI: .75, sky: 0x4a62b0, gnd: 0x1a2440, hemiI: .42, fog: 0x101a30, fillI: .12, env: .2, exp: .82 } } };
 try { const v = localStorage.getItem('jax.time2'); if (TIME.order.includes(v)) TIME.mode = v; } catch (e) {} // (build 198: a new key, so DREAM is everyone's default once)
-const nightG = new THREE.Group(); nightSkyBuild(nightG); nightG.scale.setScalar(.6); /* (build 706) .34 -> .6: the dome (r 700 x s) must sit BEHIND the HORIZON ranges (to ~400 m) or its stars paint over the peaks; centred on the camera, so every star, the moon + the aurora keep their angles */ nightG.visible = false; scene.add(nightG);
+const nightG = new THREE.Group(); nightSkyBuild(nightG); nightG.scale.setScalar(.6); /* (2367) re-centred on the RENDER camera as it draws (like the day dome): a camera moved after its tick left a round starless hole dead ahead */ nightG.traverse(o => { if (o.isMesh || o.isPoints) o.onBeforeRender = function (r, sc, cam) { if (cam && cam.isPerspectiveCamera && (nightG.position.x !== cam.position.x || nightG.position.y !== cam.position.y || nightG.position.z !== cam.position.z)) { nightG.position.copy(cam.position); nightG.updateMatrixWorld(true); this.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse, this.matrixWorld); this.normalMatrix.getNormalMatrix(this.modelViewMatrix); } }; }); /* (build 706) .34 -> .6: the dome (r 700 x s) must sit BEHIND the HORIZON ranges (to ~400 m) or its stars paint over the peaks; centred on the camera, so every star, the moon + the aurora keep their angles */ nightG.visible = false; scene.add(nightG);
 // THE OTHER REALITY in the sky (his: "big weird alternate-reality things in the sky... tubes, glowing things, very cyberpunk"): two vast tilted
 // rings of light, a slow vertical tube of energy, and black monolith cubes with neon edges drifting high up. Additive, unfogged, inside the dome.
 const SKYX = [];
@@ -559,6 +559,9 @@ function dskyBuild(t) { { try { if (t.image && t.image.width > 1000) { const im 
     t.colorSpace = THREE.SRGBColorSpace; DSKY.tex = t;
     const m = new THREE.Mesh(new THREE.SphereGeometry(690, 48, 24), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, transparent: true, opacity: 0, depthWrite: false, fog: false, toneMapped: false }));
     m.scale.x = -1; m.renderOrder = -10; m.frustumCulled = false; m.visible = false; m.name = 'day sky'; m.userData.noLook = true; scene.add(m); DSKY.dome = m;
+    /* (2367, Colin: 'what is the black thing in the back of those images?') re-centred on the RENDER camera as it draws: placed at camera.position in its tick, a camera moved after
+       that (a camHook / cine cut, a jump) left its far side past the 700 m far plane -- a round hole dead ahead, the background showing through */
+    m.onBeforeRender = function (r, sc, cam) { if (cam && cam.isPerspectiveCamera) { this.position.copy(cam.position); this.updateMatrixWorld(true); } };
     /* (1994, his 1993 slowdown: '+115 programs in play') three keys every lit program by its env map's cube-UV height. This env was always made from a 512-wide
        source (height 512) while the city's is 1024 high (the sky pano itself): the moment the day sky took over (and again at every DAY <-> night hand-over,
        each time the old variants had been freed) EVERY lit material recompiled -- 40+ programs in one frame headless. Made at the city env's height now
