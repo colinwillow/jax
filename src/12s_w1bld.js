@@ -359,8 +359,25 @@ function w1bSbTick(dt) { const P = player, D = W1B.home; if (!D) return; D.hold 
 // triangles are blanked in the block's merged buffers, a copy falls and tumbles off (pooled count, the shared materials: no new program), glass shatters into
 // chips, neon sparks, its colliders go. Runtime cells (not recorded): a blasted building stays blasted.
 const W1BD = { pieces: [], byK: new Map(), fall: [], maxFall: 40, blk: null, ms: {}, det: 0 };
-const W1BCOL = { wall: [0x6e5e92, 0x675888, 0x74669a, 0x6a5a8c], plinth: 0x4c4264, course: 0x9080b4, quoin: 0x9288b0, quoinB: 0x5c5080, frame: 0x8a7cac, gold: 0xd0a058, cope: 0xa092c2 };
+/* the cell TINTS: multipliers over the painted face (01 cellColor ignores a non-base family's colour: a cell's own c.cc override carries it -- one Color per cell, so a
+   scorch tint on one never bleeds into the others) */
+const W1BCOL = { wall: [[.96, .94, 1], [.88, .86, .94], [1.05, 1.01, 1.09], [.92, .89, .98]], plinth: [.6, .56, .7], course: [1.22, 1.16, 1.3], quoin: [1.2, 1.15, 1.26], quoinB: [.74, .7, .86], frame: [1.13, 1.08, 1.2], gold: [1.8, 1.22, .55], cope: [1.26, 1.2, 1.36] };
 const W1BV = new THREE.Vector3();
+/* the 'w1stone' CELL FAMILY (the breakables worker's recipe: the kit cell box, 24 vertices, bevTag; MeshStandard map + glowPatch + cellRot = the kit cells' one
+   program): a painted voxel-stone FACE per cell (soft blotches, speckle, a few chips + a hairline crack, a faint grout edge: the look shader rounds the
+   edges), tinted per cell by the shell's colours. The accent sweep's 'block' splats are OFF on the walls by default (perf DEBUG: W1 BLD WALL SPLATS). */
+function w1bStoneFam() { if (FAM.w1stone) return FAM.w1stone; const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d'), r = w1bRng(23);
+  x.fillStyle = '#7a6b9e'; x.fillRect(0, 0, N, N);
+  for (let i = 0; i < 26; i++) { const g = x.createRadialGradient(r() * N, r() * N, 2, r() * N, r() * N, 18 + r() * 40), v = r() < .5 ? '255,250,255' : '70,60,95'; g.addColorStop(0, `rgba(${v},${.08 + r() * .1})`); g.addColorStop(1, `rgba(${v},0)`); x.fillStyle = g; x.fillRect(0, 0, N, N); }
+  for (let i = 0; i < 1400; i++) { const v = 90 + r() * 140 | 0; x.fillStyle = `rgba(${v},${v - 8},${v + 18},${.1 + r() * .2})`; x.fillRect(r() * N, r() * N, 1 + (r() * 2 | 0), 1 + (r() * 2 | 0)); }
+  for (let i = 0; i < 4; i++) { x.fillStyle = 'rgba(40,30,60,.45)'; const cx = r() < .5 ? r() * 14 : N - r() * 14, cy = r() < .5 ? r() * 14 : N - r() * 14; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + (r() - .5) * 22, cy + 5); x.lineTo(cx + 4, cy + (r() - .5) * 22); x.fill(); }
+  { let px = r() * N, py = r() * N, an = r() * 6.3; x.strokeStyle = 'rgba(45,35,65,.55)'; x.lineWidth = 1; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 5; k++) { an += (r() - .5) * 1.4; px += Math.cos(an) * 9; py += Math.sin(an) * 9; x.lineTo(px, py); } x.stroke(); }
+  x.strokeStyle = 'rgba(40,30,60,.35)'; x.lineWidth = 2; x.strokeRect(1, 1, N - 2, N - 2); x.fillStyle = 'rgba(255,245,255,.12)'; x.fillRect(2, 2, N - 4, 3);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const mat = new THREE.MeshStandardMaterial({ map: t, roughness: .86, metalness: .03 }); mat.name = 'w1b stone cell'; glowPatch(mat, { cells: 1 }); cellRot(mat);
+  const m = new THREE.InstancedMesh(bevTag(new THREE.BoxGeometry(CELL * .985, CELL * .985, CELL * .985)), mat, 1); m.count = 0; m.userData.by = []; FAM.w1stone = m; try { FAMCOL.w1stone = 0x8a7cb0; } catch (e) {} return m; }
+W1B.splat = (() => { try { return localStorage.getItem('jax.w1bsplat') === '1'; } catch (e) { return false; } })();
+function w1bSplat() { const F = FAM.w1stone; if (!F) return; try { const u = renderer.properties.get(F.material).uniforms; if (!u || !u.uAc0) return; const v = u.uAc0.value; if (F.userData.acD == null) F.userData.acD = v.x; v.x = W1B.splat ? F.userData.acD : 0; } catch (e) {} }
 /* DRESSING-ONLY variants of the facade parts (the cells are the wall): local frame = the opening's bottom centre on the wall's OUTER plane, +Z out, the wall
    0.5 m deep into -Z */
 W1BPART.win = { build(X, o = {}) { const w = o.w || 2, h = o.h || 1.5, lit = o.lit || 'cyan', key = lit === 'flick' ? 'flick' : 'glow', pt = o.part || 'all';
@@ -406,7 +423,7 @@ function w1bPiece(X, kind, sup, need, fn, o = {}) { const r0 = {}, a0 = {}; for 
    1 +x, 2 +z, 3 -x), gold, pod (tall: the podium roof height), set (tall: the tower's setback from the street face), seed, carve (a pre-carved blast wedge) } */
 function w1bHouse(B, b, X) { const sid = nextSid++, r = w1bRng(b.seed || 1), I = B.I0 + Math.round(b.x / CELL), K = B.K0 + Math.round(b.z / CELL), J = B.J0, W = Math.round(b.w / CELL), D = Math.round(b.d / CELL), H = Math.round(b.h / CELL);
   const out = { sid, n: 0, b, keys: [] }, open = new Set(), frame = new Set(), ok = (i, j, k) => i + ',' + j + ',' + k, hsh = (a, c, d) => { const v = Math.sin(a * 127.1 + c * 311.7 + d * 74.7 + (b.seed || 1) * 19.3) * 43758.5453; return v - Math.floor(v); };
-  const st = b.street === undefined ? 0 : b.street, glowC = b.neon || (r() < .5 ? 'pink' : 'cyan');
+  const st = b.street === undefined ? 0 : b.street, glowC = b.neon || (r() < .5 ? 'pink' : 'cyan'), back = b.back !== undefined ? b.back : (st + 2) % 4, run = b.run || [0, 1, 2, 3].filter(f => f !== back), deepOK = (f, y) => !run.includes(f) || y >= 8;   /* the layout's rule: on a runnable face nothing sticks out > 0.5 m below 8 m */
   const shells = b.pod ? [[0, 0, W, D, 0, Math.round(b.pod / CELL), { roof: true, parapet: false, ledge: true }], (() => { const s = Math.round((b.set || 2.5) / CELL), q = [0, 0, W, D];
       if (st === 0) { q[1] = s; q[3] = D - s; } else if (st === 2) q[3] = D - s; else if (st === 1) q[2] = W - s; else { q[0] = s; q[2] = W - s; } return [q[0], q[1], q[2], q[3], Math.round(b.pod / CELL), H, { roof: true, parapet: true }]; })()]
     : [[0, 0, W, D, 0, H, { roof: true, parapet: true }]];
@@ -423,7 +440,7 @@ function w1bHouse(B, b, X) { const sid = nextSid++, r = w1bRng(b.seed || 1), I =
       for (let s = 0; j0 + s * 6 + 5 <= j1 - 1; s++) { const js = j0 + s * 6;
         for (let q = 0; q < nb; q++) { const u0 = s0 + q * 6 + 1; let kind = 'win', jo0 = js + 2, jo1 = js + 5, uw = 4;
           if (js === 0 && street) { if (b.type === 'shop') { kind = 'shop'; jo0 = 0; jo1 = 5; uw = 5; } else if (q === Math.floor(nb / 2)) { kind = 'door'; jo0 = 0; jo1 = 5; } }
-          else if (b.type === 'mid' && street && (s === 1 || s === 2) && q === 1 && nb > 2) { kind = 'bal'; jo0 = js; jo1 = js + 5; }
+          else if (b.type === 'mid' && f === back && (s === 1 || s === 2) && q === 1 && nb > 2 && deepOK(f, js * CELL)) { kind = 'bal'; jo0 = js; jo1 = js + 5; }
           if (js === 0 && !street && b.type === 'shop' && q % 2) continue;
           ops.push({ S, f, u0, u1: u0 + uw, j0: jo0, j1: jo1, kind, s, q });
           for (let u = u0; u < u0 + uw; u++) for (let j = jo0; j < jo1; j++) { const [li, lk] = fc(S, f, u); open.add(ok(li, j, lk)); }
@@ -431,7 +448,7 @@ function w1bHouse(B, b, X) { const sid = nextSid++, r = w1bRng(b.seed || 1), I =
   /* a pre-carved BLAST wedge (b.carve: the corner at face f, widening upward) */
   const carved = (li, lj, lk) => { if (!b.carve) return false; const C = b.carve, ci = C.cx ? W - 1 - li : li, ck = C.cz ? D - 1 - lk : lk, top = H - lj, wd = Math.max(0, (C.w || 6) - top * .45 + (hsh(li, lj, lk) - .5) * 2.2); return lj > (C.y0 || 6) && ci < wd && ck < wd; };
   /* 2. the CELLS (tinted: plinth, quoins, storey course, opening frames, wall variants, coping) */
-  const add = (i, j, k, col) => { addCell(I + i, J + j, K + k, col, sid, 'stone'); out.n++; out.keys.push(key(I + i, J + j, K + k)); };
+  const add = (i, j, k, col) => { const K2 = key(I + i, J + j, K + k); addCell(I + i, J + j, K + k, 0x8a7cb0, sid, 'w1stone'); const c = cells.get(K2); if (c) { c.cc = new THREE.Color().setRGB(col[0], col[1], col[2]); cellTint(c, c.cc); } out.n++; out.keys.push(K2); };
   for (const S of shells) { const [i0, k0, w, d, j0, j1, so] = S;
     for (let li = i0; li < i0 + w; li++) for (let lk = k0; lk < k0 + d; lk++) { const ring = li === i0 || li === i0 + w - 1 || lk === k0 || lk === k0 + d - 1;
       const cornr = (li === i0 || li === i0 + w - 1) && (lk === k0 || lk === k0 + d - 1), nearC = ring && (Math.min(li - i0, i0 + w - 1 - li) < 2 && Math.min(lk - k0, k0 + d - 1 - lk) < 2);
@@ -445,7 +462,7 @@ function w1bHouse(B, b, X) { const sid = nextSid++, r = w1bRng(b.seed || 1), I =
      the shell's tris). Its openings would let the seal's flood fill in, so they are PLUGGED with cells of this struct for the seal, then the plugs are lifted
      out quietly (removeCell's own steps minus its unseal: the opening was never a carve) -- their neighbours re-face toward the opening, not the inside */
   out.sealed = 0; if (typeof bfSeal === 'function' && !b.carve) { const plugs = [];
-    for (const q of open) { const [li, lj, lk] = q.split(',').map(Number), K2 = key(I + li, J + lj, K + lk); if (!cells.has(K2)) { addCell(I + li, J + lj, K + lk, W1BCOL.wall[0], sid, 'stone'); const c = cells.get(K2); if (c) plugs.push(c); } }
+    for (const q of open) { const [li, lj, lk] = q.split(',').map(Number), K2 = key(I + li, J + lj, K + lk); if (!cells.has(K2)) { addCell(I + li, J + lj, K + lk, 0x8a7cb0, sid, 'w1stone'); const c = cells.get(K2); if (c) plugs.push(c); } }
     try { out.sealed = bfSeal(sid, { ground: true }) || 0; } catch (e) { W1B.err = 'seal ' + e.message; }
     for (const c of plugs) { hideCell(c); cells.delete(c.K); structs.get(c.sid)?.delete(c.K); for (const [a, b2, d] of NB6) { const n = cells.get(key(c.i + a, c.j + b2, c.k + d)); if (n) cellUncover(n); } } }
   /* 3. the DRESSING, piece by piece (each hung on the cells round it) */
@@ -455,7 +472,7 @@ function w1bHouse(B, b, X) { const sid = nextSid++, r = w1bRng(b.seed || 1), I =
     const wl = (u1 - u0) * CELL, hl = (j1 - j0) * CELL, lit = r() < .18 ? 'dark' : r() < .1 ? 'flick' : ['cyan', 'cyan', 'pink', 'warm'][r() * 4 | 0];
     if (kind === 'win') { const ac = r() < .15 && O.s > 0; w1bPiece(X, 'win', sup, .2, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => W1BPART.win.build(X, { w: wl, h: hl, lit, ac, part: 'frame' })), { n: nrm });
       w1bPiece(X, 'glass', sup, .2, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => W1BPART.win.build(X, { w: wl, h: hl, lit, part: 'glass' })), { n: nrm, nofall: true }); }
-    else if (kind === 'door') w1bPiece(X, 'door', sup, .25, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => { W1BPART.doorD.build(X, { w: wl, h: hl }); if (b.awn) w1bT(X, w1bM(0, hl + .75, 0), () => W1BPART.awning.build(X, { w: wl + 1.2, col: b.awn })); }), { n: nrm });
+    else if (kind === 'door') w1bPiece(X, 'door', sup, .25, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => { W1BPART.doorD.build(X, { w: wl, h: hl }); if (b.awn && deepOK(f, hl)) w1bT(X, w1bM(0, hl + .75, 0), () => W1BPART.awning.build(X, { w: wl + 1.2, col: b.awn })); }), { n: nrm });
     else if (kind === 'shop') { w1bT(X, w1bM(x, y, z, 0, ry, 0), () => W1BPART.shopD.build(X, { w: wl, h: hl, col: r() < .5 ? 'warm' : 'cyan', part: 'inside' }));   /* the shop's inside stays (it stands on the street) */
       w1bPiece(X, 'shop', sup, .25, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => W1BPART.shopD.build(X, { w: wl, h: hl, part: 'front' })), { n: nrm }); }
     else if (kind === 'bal') { const p = w1bPiece(X, 'bal', sup, .25, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => W1BPART.balD.build(X, { w: wl, h: hl, lit: r() < .5 ? 'pink' : 'warm' })), { n: nrm });
@@ -469,8 +486,8 @@ function w1bHouse(B, b, X) { const sid = nextSid++, r = w1bRng(b.seed || 1), I =
       w1bPiece(X, 'ledge', sup, .3, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => { w1bBox(X, 'metal', 0, .03, -.06, 2.9, .06, .1, W1BC.metD); w1bGlow(X, 'glow', 0, .062, -.06, 2.8, .05, W1BT.flat, W1BC.pink, 0); w1bT(X, w1bM(0, .063, -.06, -Math.PI / 2, 0, 0), () => w1bGlow(X, 'glow', 0, 0, 0, 2.8, .05, W1BT.flat, W1BC.pink));
         w1bGlow(X, 'neon', 0, -.25, .004, 2.8, .07, W1BT.tube, W1BC.pink); w1bSpill(X, 0, -.29, .006, 2.8, .9, W1BC.pink, 0, .45); for (const sx of [-1, 1]) { w1bBox(X, 'stone', sx * .9, -.55, .2, .4, .4, .4, W1BC.stL, .04); w1bBox(X, 'stone', sx * .9, -.85, .1, .3, .3, .2, W1BC.stD, .03); } }), { n: new THREE.Vector3(...NRM[st]) }); } }
   { const S = shells[0], f = (st + 1) % 4, [x, y, z, ry] = fp(S, f, 1.2, 0), sup = []; for (let j = 0; j < S[5]; j += 3) sup.push(kc(S, f, 1, j)); w1bPiece(X, 'pipe', sup, .3, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => W1BPART.pipe.build(X, { h: S[5] * CELL - .2 }))); }
-  if (b.type === 'shop' || b.blade) { const S = shells[0], [x, y, z, ry] = fp(S, st, .6, 3.3), sup = [kc(S, st, 0, 7), kc(S, st, 1, 7), kc(S, st, 0, 12), kc(S, st, 1, 12)]; w1bPiece(X, 'sign', sup, .5, () => w1bT(X, w1bM(x, y, z, 0, ry - Math.PI / 2, 0), () => W1BPART.blade.build(X, { h: 3.2, t: r() * 2 | 0, col: glowC === 'pink' ? 'cyan' : 'pink' }))); }
-  if (b.fire) { const S = shells[0], f = b.fire, n = f % 2 ? S[3] : S[2], u = Math.floor(n / 2), [x, y, z, ry] = fp(S, f, u, 0), sup = []; for (let j = 6; j < S[5]; j += 6) for (const du of [-4, 4]) sup.push(kc(S, f, u + du, j - 1));
+  if ((b.type === 'shop' || b.blade) && deepOK(st, 3.3)) { const S = shells[0], [x, y, z, ry] = fp(S, st, .6, 3.3), sup = [kc(S, st, 0, 7), kc(S, st, 1, 7), kc(S, st, 0, 12), kc(S, st, 1, 12)]; w1bPiece(X, 'sign', sup, .5, () => w1bT(X, w1bM(x, y, z, 0, ry - Math.PI / 2, 0), () => W1BPART.blade.build(X, { h: 3.2, t: r() * 2 | 0, col: glowC === 'pink' ? 'cyan' : 'pink' }))); }
+  if (b.fire && deepOK(b.fire === true ? back : b.fire, 0)) { const S = shells[0], f = b.fire === true ? back : b.fire, n = f % 2 ? S[3] : S[2], u = Math.floor(n / 2), [x, y, z, ry] = fp(S, f, u, 0), sup = []; for (let j = 6; j < S[5]; j += 6) for (const du of [-4, 4]) sup.push(kc(S, f, u + du, j - 1));
     w1bPiece(X, 'fire', sup, .5, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => W1BPART.fire.build(X, { n: Math.max(2, Math.floor(S[5] / 6) - (S[5] % 6 < 3 ? 1 : 0)) }))); }
   /* the ROOF UNITS (on the top shell's slab, each hung on the slab cells under it) */
   { const S = top, [i0, k0, w, d, , j1] = S, ry0 = (J + j1) * CELL, kinds = b.roof || ['ac', 'vents', 'antenna', 'tank', 'dish', 'hut'].filter(() => r() < .55); const slots = [[.25, .3], [.7, .3], [.3, .72], [.72, .7], [.5, .5]];
@@ -481,6 +498,10 @@ function w1bHouse(B, b, X) { const sid = nextSid++, r = w1bRng(b.seed || 1), I =
   for (const S of shells) { const [i0, k0, w, d, j0, j1] = S; for (let js = j0 + 6; js < j1 - 2; js += 6) { const sup = []; for (let li = i0; li < i0 + w; li++) sup.push(key(I + li, J + js - 1, K + k0), key(I + li, J + js - 1, K + k0 + d - 1)); for (let lk = k0; lk < k0 + d; lk++) sup.push(key(I + i0, J + js - 1, K + lk), key(I + i0 + w - 1, J + js - 1, K + lk));
       const x0 = (I + i0 + 1) * CELL, x1 = (I + i0 + w - 1) * CELL, z0 = (K + k0 + 1) * CELL, z1 = (K + k0 + d - 1) * CELL, y = (J + js) * CELL, sb = { min: new THREE.Vector3(x0, y - .3, z0), max: new THREE.Vector3(x1, y, z1), m: null, surf: 'stone', w1b: 1 }; STATIC.push(sb);
       w1bPiece(X, 'floor', sup, .35, () => { w1bBox(X, 'stone', (x0 + x1) / 2, y - .15, (z0 + z1) / 2, x1 - x0, .3, z1 - z0, W1BC.stD, .02); w1bT(X, w1bM((x0 + x1) / 2, y - .31, (z0 + z1) / 2, Math.PI / 2, 0, 0), () => w1bGlow(X, 'glow', 0, 0, 0, Math.min(3, x1 - x0 - 1), .5, W1BT.lamp, W1BC.dim)); }, { st: [sb], n: new THREE.Vector3(0, -1, 0) }); } }
+  /* the layout's info: the roofs (cell tops = floors) and the tall's setback LEDGE (the podium strip in front of the tower) */
+  out.roofs = shells.map(S => ({ x0: (I + S[0]) * CELL, z0: (K + S[1]) * CELL, x1: (I + S[0] + S[2]) * CELL, z1: (K + S[1] + S[3]) * CELL, top: (J + S[5]) * CELL }));
+  out.ledges = []; if (b.pod) { const A = shells[0], T = shells[1], x0 = (I + A[0]) * CELL, z0 = (K + A[1]) * CELL, x1 = (I + A[0] + A[2]) * CELL, z1 = (K + A[1] + A[3]) * CELL, tx0 = (I + T[0]) * CELL, tz0 = (K + T[1]) * CELL, tx1 = (I + T[0] + T[2]) * CELL, tz1 = (K + T[1] + T[3]) * CELL, top = (J + A[5]) * CELL;
+    const L = st === 0 ? [x0, z0, x1, tz0] : st === 2 ? [x0, tz1, x1, z1] : st === 1 ? [tx1, z0, x1, z1] : [x0, z0, tx0, z1]; out.ledges.push({ min: new THREE.Vector3(L[0], top - CELL, L[1]), max: new THREE.Vector3(L[2], top, L[3]), top, depth: +Math.min(L[2] - L[0], L[3] - L[1]).toFixed(2) }); }
   return out; }
 /* the moving parts of a piece hide by a zero matrix (the batch tick multiplies it: stays zero) */
 const W1B_Z = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -501,6 +522,10 @@ function w1bDetach(p) { if (p.dead) return; p.dead = true; W1BD.det++; const Bt 
     for (let q = 0; q < 4; q++) puff(c.clone().add(W1BV.set(rand(-1, 1), rand(-.5, .5), rand(-1, 1))), W1BV.set(n.x * rand(.5, 1.5), rand(.2, 1), n.z * rand(.5, 1.5)).clone(), rand(.9, 1.6), .3, rand(1, 1.8), 0xd8d0e8, 0x7a7090, false, .45, 1.8, .8); } catch (e) {}
   if (G) { G.position.copy(c); scene.add(G); const n = p.n, big = p.kind === 'floor' || p.kind === 'fire'; W1BD.fall.push({ G, v: new THREE.Vector3(n.x * rand(1.5, 3.5) + rand(-.8, .8), big ? rand(-1, .5) : rand(1, 3.5), n.z * rand(1.5, 3.5) + rand(-.8, .8)), w: new THREE.Vector3(rand(-3, 3), rand(-2, 2), rand(-3, 3)).multiplyScalar(big ? .25 : 1), t: 0, rest: 0 }); }
   W1BD.ms.detLast = +(performance.now() - t0).toFixed(2); }
+/* the POLL (the hubDeps pattern; the breakables worker's note: 02 collapse drops loose cells without removeCell): a slice of the pieces a frame re-counts
+   its missing cells -- every piece is checked a few times a second, whatever carved it */
+function w1bPoll() { const P = W1BD.pieces, n = P.length; if (!n) return; const per = Math.min(n, 120); for (let q = 0; q < per; q++) { const p = P[W1BD.pi = ((W1BD.pi || 0) + 1) % n]; if (!p || p.dead) continue;
+    let g = 0; for (const K of p.sup) if (!cells.has(K)) g++; if (g > p.gone) p.gone = g; if (p.gone >= p.need) w1bDetach(p); } }
 function w1bFallTick(dt) { for (let i = W1BD.fall.length - 1; i >= 0; i--) { const F = W1BD.fall[i], G = F.G; F.t += dt;
     if (!F.rest) { F.v.y -= 18 * dt; G.position.addScaledVector(F.v, dt); G.rotation.x += F.w.x * dt; G.rotation.y += F.w.y * dt; G.rotation.z += F.w.z * dt;
       const gy = groundUnder(G.position.x, G.position.z, G.position.y + .5); if (G.position.y < gy + .25) { G.position.y = gy + .25; if (Math.abs(F.v.y) > 3) { F.v.y *= -.3; F.v.x *= .5; F.v.z *= .5; F.w.multiplyScalar(.4); } else F.rest = F.t; } }
@@ -510,44 +535,69 @@ function w1bFallTick(dt) { for (let i = W1BD.fall.length - 1; i >= 0; i--) { con
 removeCell = (rc => function (c) { const r = rc.apply(this, arguments); try { if (c && W1BD.byK.size) { const L = W1BD.byK.get(c.K); if (L) { W1BD.byK.delete(c.K); for (const id of L) { const p = W1BD.pieces[id]; if (p && !p.dead && ++p.gone >= p.need) w1bDetach(p); } } } } catch (e) { if (!W1B.err) W1B.err = 'detach ' + e.message; } return r; })(removeCell);
 /* THE BLOCK: 6 buildings round a 10 m street, alleys 5 m (a running jump) and 9 m (a double jump) -- block metres, the street along x at z 0 */
 const W1BBLOCK = [
-  { type: 'low', x: -30, z: -17, w: 12, d: 12, h: 8, street: 2, gold: true, seed: 3, awn: 'pinkM', roof: ['ac', 'vents', 'antenna'] },
-  { type: 'mid', x: -13, z: -19, w: 14, d: 14, h: 11.5, street: 2, seed: 5, fire: 1, roof: ['tank', 'ac', 'dish'] },
+  { type: 'low', x: -30, z: -17, w: 12, d: 12, h: 8, street: 2, gold: true, seed: 3, awn: 'pinkM', run: [1, 3], roof: ['ac', 'vents', 'antenna'] },
+  { type: 'mid', x: -13, z: -19, w: 14, d: 14, h: 11.5, street: 2, seed: 5, fire: true, roof: ['tank', 'ac', 'dish'] },
   { type: 'tall', x: 10, z: -21, w: 16, d: 16, h: 20.5, pod: 10, set: 2.5, street: 2, seed: 7, blade: true, roof: ['antenna', 'dish', 'ac', 'hut'] },
-  { type: 'shop', x: -28, z: 5, w: 12, d: 10, h: 8, street: 0, gold: true, seed: 11, roof: ['vents', 'ac'] },
+  { type: 'shop', x: -28, z: 5, w: 12, d: 10, h: 8, street: 0, gold: true, seed: 11, run: [1, 3], roof: ['vents', 'ac'] },
   { type: 'mid', x: -7, z: 5, w: 14, d: 12, h: 11.5, street: 0, seed: 13, carve: { cx: 1, cz: 0, w: 7, y0: 7 }, roof: ['tank', 'antenna'] },
-  { type: 'low', x: 12, z: 5, w: 10, d: 14, h: 8, street: 0, seed: 17, awn: 'cyanM', roof: ['hut', 'ac'] } ];
-function w1bBlockBuild(O, list) { try { if (window.gc) window.gc(); } catch (e) {} const t0 = performance.now(), heap0 = performance.memory ? performance.memory.usedJSHeapSize : 0, B = { I0: Math.round(O.x / CELL), J0: Math.round(O.y / CELL), K0: Math.round(O.z / CELL) };
+  { type: 'low', x: 12, z: 5, w: 10, d: 14, h: 8, street: 0, seed: 17, awn: 'cyanM', run: [1, 3], roof: ['hut', 'ac'] } ];
+function w1bBlockBuild(O, list, o = {}) { try { if (window.gc) window.gc(); } catch (e) {} const t0 = performance.now(), heap0 = performance.memory ? performance.memory.usedJSHeapSize : 0, B = { I0: Math.round(O.x / CELL), J0: Math.round(O.y / CELL), K0: Math.round(O.z / CELL) };
   const X = w1bX(77); X.y0 = B.J0 * CELL; const houses = [], wasRec = recording; recording = false;
   for (const b of list || W1BBLOCK) houses.push(w1bHouse(B, b, X)); const sealed = houses.filter(h => BSEAL && BSEAL.m.has(h.sid)).length;
   const tc = performance.now(); try { cellsDirty(); } catch (e) {}
   const Bt = w1bBatch(X, 'block'); Bt.city = true; Bt.byKey = {}; for (const m of Bt.meshes) if (!m.isInstancedMesh) Bt.byKey[m.name.slice(4)] = m; X.bt = Bt; scene.add(Bt.root); recording = wasRec; for (const k of W1BKEYS) X.B[k] = null; X.anim = null;   /* the build arrays go (the meshes hold the data; the pieces keep ranges only) */
   const t1 = performance.now(); try { if (window.gc) window.gc(); } catch (e) {} const heap1 = performance.memory ? performance.memory.usedJSHeapSize : 0;   /* (heap: precise only with the tool's --expose-gc + precise-memory flags) */
-  const blk = W1BD.blk = { O: O.clone(), B, houses, Bt, X, cells: houses.reduce((s, h) => s + h.n, 0), pieces: W1BD.pieces.filter(p => p.X === X).length, pieceKinds: W1BD.pieces.reduce((a, p) => (a[p.kind] = (a[p.kind] || 0) + 1, a), {}), buildMs: +(t1 - t0).toFixed(1), cellsMs: +(tc - t0).toFixed(1), sealed, heapMB: +((heap1 - heap0) / 1048576).toFixed(1) };
-  return blk; }
+  const blk = { id: o.id || 'blk' + ((W1BD.nB = (W1BD.nB || 0) + 1)), O: O.clone(), B, houses, Bt, X, cells: houses.reduce((s, h) => s + h.n, 0), pieces: W1BD.pieces.filter(p => p.X === X).length, pieceKinds: W1BD.pieces.reduce((a, p) => (a[p.kind] = (a[p.kind] || 0) + 1, a), {}), buildMs: +(t1 - t0).toFixed(1), cellsMs: +(tc - t0).toFixed(1), sealed, heapMB: +((heap1 - heap0) / 1048576).toFixed(1) };
+  (W1BD.blocks = W1BD.blocks || []).push(blk); if (!o.api) W1BD.blk = blk; return blk; }
 /* the block's cost now: its cells' drawn faces (the stone shards over its footprint) + its dressing meshes */
-function w1bBlockCost() { const k = W1BD.blk; if (!k) return null; let faces = 0, shards = 0, cellsLive = 0; const x0 = k.O.x - 50, x1 = k.O.x + 50, z0 = k.O.z - 40, z1 = k.O.z + 40;
+function w1bBlockCost(k) { k = k || W1BD.blk; if (!k) return null; let faces = 0, shards = 0, cellsLive = 0; const R = k.houses.flatMap(h => h.roofs || []), x0 = Math.min(...R.map(q => q.x0)) - 2, x1 = Math.max(...R.map(q => q.x1)) + 2, z0 = Math.min(...R.map(q => q.z0)) - 2, z1 = Math.max(...R.map(q => q.z1)) + 2;
   for (const M of SHARDS.values()) { if (!M.visible || !M.count || !M.userData.box) continue; const bx = M.userData.box; if (bx.max.x < x0 || bx.min.x > x1 || bx.max.z < z0 || bx.min.z > z1 || bx.max.y < k.O.y - 5) continue; shards++; faces += M.count; }
   for (const h of k.houses) for (const K of h.keys) if (cells.has(K)) cellsLive++;
   const d = w1bStat(k.Bt); return { cells: cellsLive, shards, cellTris: faces * 2, dressDraws: d.draws, dressTris: d.tris, draws: shards + d.draws, tris: faces * 2 + d.tris, falling: W1BD.fall.length, detached: W1BD.det }; }
+/* ---- THE LAYOUT'S API (agreed with the layout worker): w1bBlock(rows, { origin, rot | rotY, sec, lod, id }) -> { root, colliders, ledges, roofs, stat(), dispose() }
+   rows, in the SECTOR frame: { id, type: 'low' (8.5 m) | 'mid' (12) | 'tall' (21, a 10 m ledge 2.5 m deep) | 'shop' (8.5, shop fronts) | 'corner' (12, a blasted corner),
+   at: [x, z] the footprint centre, w, d (m, whole metres), face: the street side (0 -Z, 1 +X, 2 +Z, 3 -X), seed, h (the class height incl. the parapet),
+   run: [faces she wall-runs] (default: all but the back), back (default: opposite the street), gold, roof: ['ac', 'tank', ...], fire: true (a fire escape on the
+   back), awn: 'pinkM' | 'cyanM' (an awning over the door), blade: true }. origin = the platform top (world; y snapped to the 0.5 m cells so the base anchors),
+   rot = the layout's quarter turns (secTf's sense). Cells are added at run time (a blasted building stays blasted). lod: reserved. Nothing builds by itself. */
+const W1BTYPE = { low: { h: 8 }, mid: { h: 11.5 }, tall: { h: 20.5, pod: 10, set: 2.5 }, shop: { h: 8, type: 'shop' }, corner: { h: 11.5, type: 'mid', carve: { sx: 1, sz: -1, w: 7, y0: 7 } } };
+function w1bBlock(rows, o = {}) { const t0 = performance.now(), O0 = o.origin || [0, 0, 0], r = o.rot !== undefined ? ((o.rot % 4) + 4) % 4 : ((Math.round(-(o.rotY || 0) / (Math.PI / 2)) % 4) + 4) % 4, c = [[1, 0], [0, 1], [-1, 0], [0, -1]][r];
+  const O = new THREE.Vector3(Math.round(O0[0] / CELL) * CELL, Math.round(O0[1] / CELL) * CELL, Math.round(O0[2] / CELL) * CELL), snapErr = +Math.abs(O.y - O0[1]).toFixed(3);
+  const tf = (x, z) => [x * c[0] - z * c[1], x * c[1] + z * c[0]], N = [[0, -1], [1, 0], [0, 1], [-1, 0]], fT = f => { const [a, b] = tf(N[f][0], N[f][1]); return N.findIndex(q => Math.round(q[0]) === Math.round(a) && Math.round(q[1]) === Math.round(b)); };
+  const specs = rows.map((R, i) => { const T = W1BTYPE[R.type] || W1BTYPE.mid, [cx, cz] = tf(R.at[0], R.at[1]), w = r % 2 ? R.d : R.w, d = r % 2 ? R.w : R.d, x0 = Math.round((cx + O0[0] - O.x - w / 2) / CELL) * CELL, z0 = Math.round((cz + O0[2] - O.z - d / 2) / CELL) * CELL;
+    const st = fT(R.face || 0), sp = Object.assign({}, T, { type: T.type || R.type, x: x0, z: z0, w, d, h: R.h ? R.h - .5 : T.h, street: st, seed: R.seed || (i + 1) * 7, gold: R.gold, roof: R.roof, fire: R.fire, awn: R.awn, blade: R.blade, id: R.id });
+    if (R.back !== undefined) sp.back = fT(R.back); if (R.run) sp.run = R.run.map(fT);
+    if (T.carve) { const [a, b] = tf(T.carve.sx, T.carve.sz); sp.carve = Object.assign({}, T.carve, { cx: a > 0 ? 1 : 0, cz: b > 0 ? 1 : 0 }); } return sp; });
+  const blk = w1bBlockBuild(O, specs, { id: o.id || (o.sec ? o.sec + ':w1b' + ((W1BD.nB || 0) + 1) : undefined), api: true }); blk.sec = o.sec; blk.snapErr = snapErr;
+  const pieces = W1BD.pieces.filter(p => p.X === blk.X), colliders = pieces.flatMap(p => p.st);
+  return { id: blk.id, root: blk.Bt.root, colliders, ledges: blk.houses.flatMap(h => h.ledges), roofs: blk.houses.flatMap(h => h.roofs), houses: blk.houses.map(h => ({ id: h.b.id, sid: h.sid, type: h.b.type, cells: h.n, sealed: !!(typeof BSEAL !== 'undefined' && BSEAL.m.has(h.sid)) })),
+    stat: () => Object.assign(w1bBlockCost(blk), { buildMs: blk.buildMs, apiMs: +(performance.now() - t0).toFixed(1), snapErr }), dispose: () => w1bBlockDispose(blk, pieces), blk }; }
+/* gone quietly: its cells (removeCell's own steps minus the carve bookkeeping), its seals, its pieces + colliders, its meshes */
+function w1bBlockDispose(blk, pieces) { for (const h of blk.houses) { for (const K of h.keys) { const c = cells.get(K); if (!c) continue; hideCell(c); cells.delete(K); structs.get(c.sid)?.delete(K); }
+    try { if (typeof BSEAL !== 'undefined') BSEAL.m.delete(h.sid); } catch (e) {} structs.delete(h.sid); }
+  for (const p of pieces) { p.dead = true; for (const st of p.st) { const i = STATIC.indexOf(st); if (i >= 0) STATIC.splice(i, 1); } for (const K of p.sup) W1BD.byK.delete(K); }
+  W1BD.pieces = W1BD.pieces.filter(p => !pieces.includes(p)); W1BD.pieces.forEach((p, i) => p.id = i); W1BD.byK.clear(); for (const p of W1BD.pieces) for (const K of p.sup) { let L = W1BD.byK.get(K); if (!L) W1BD.byK.set(K, L = []); L.push(p.id); }
+  scene.remove(blk.Bt.root); for (const m of blk.Bt.meshes) m.geometry.dispose(); const i = W1B.batches.indexOf(blk.Bt); if (i >= 0) W1B.batches.splice(i, 1); const j = (W1BD.blocks || []).indexOf(blk); if (j >= 0) W1BD.blocks.splice(j, 1); try { cellsDirty(); } catch (e) {} }
 /* a measured BLAST (the game's own explode: carve + collapse + debris) */
 function w1bBlast(x, y, z, R) { const n0 = W1BD.det, c0 = cells.size, t0 = performance.now(); explode(new THREE.Vector3(x, y, z), R || 3, 1.4); const ms = performance.now() - t0; const r = { ms: +ms.toFixed(1), cellsGone: c0 - cells.size, detached: W1BD.det - n0, at: [x, y, z].map(v => +v.toFixed(1)) }; (W1BD.ms.blasts = W1BD.ms.blasts || []).push(r); return r; }
 /* the loader WARM-UP group: one draw of every variant the kit uses (stone / metal mesh + their shadow depth, metal instanced, the glow family incl. the additive
    spill, the stone cell family instanced + its instance colour), hidden under the world from load -- 0 programs compiled in play */
-setTimeout(() => { try { const M = w1bMats(), X = w1bX(1); w1bBox(X, 'stone', 0, 0, 0, .1, .1, .1, W1BC.st); w1bBox(X, 'metal', 0, 0, 0, .1, .1, .1, W1BC.met); for (const k of ['glow', 'spill']) w1bGlow(X, k, 0, 0, 0, .1, .1, W1BT.flat, W1BC.white);
+setTimeout(() => { try { w1bStoneFam(); const M = w1bMats(), X = w1bX(1); w1bBox(X, 'stone', 0, 0, 0, .1, .1, .1, W1BC.st); w1bBox(X, 'metal', 0, 0, 0, .1, .1, .1, W1BC.met); for (const k of ['glow', 'spill']) w1bGlow(X, k, 0, 0, 0, .1, .1, W1BT.flat, W1BC.white);
     const wg = new THREE.Group(); wg.name = 'w1b warm'; wg.position.set(0, -60, 0); wg.visible = false;
     for (const k of ['stone', 'metal', 'glow', 'spill']) { const m = new THREE.Mesh(w1bGeom(X.B[k]), M[k]); m.castShadow = m.receiveShadow = k === 'stone' || k === 'metal'; wg.add(m); }
     const G = w1bAnimGeo(), im = new THREE.InstancedMesh(G.fan, M.metal, 1); im.setMatrixAt(0, new THREE.Matrix4()); im.castShadow = true; wg.add(im);
-    const S = famMesh('stone'), w = new THREE.InstancedMesh(S.geometry, S.material, 1); w.setMatrixAt(0, new THREE.Matrix4()); w.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3); w.castShadow = true; wg.add(w);
+    const S = w1bStoneFam(), w = new THREE.InstancedMesh(S.geometry, S.material, 1); w.setMatrixAt(0, new THREE.Matrix4()); w.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3); w.castShadow = true; wg.add(w);
     scene.add(wg); W1B.warm = wg; } catch (e) { W1B.err = 'warm ' + e.message; console.warn('w1b warm', e); } }, 0);
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (W1B.sb && !W1B.built && model && !selecting) w1bSbBuild();
     if (W1B.sb && W1B.fog && scene.fog && !selecting) { scene.fog.near = Math.max(scene.fog.near, 120); scene.fog.far = Math.max(scene.fog.far, 600); }
-    if (W1B.home && !selecting) w1bSbTick(dt); if (W1B.batches.length) w1bTick(dt); if (W1BD.fall.length) w1bFallTick(dt); } catch (e) { if (!W1B.err) { W1B.err = String(e && e.message || e); console.warn('w1bld', e); } } return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.w1bld = { W1B, W1BPART, W1BC, parts: () => W1B.parts, stat: () => W1B.rows ? W1B.rows.reduce((a, R) => { const q = w1bStat(R.Bt); a.draws += q.draws; a.tris += q.tris; return a; }, { draws: 0, tris: 0 }) : null, rows: () => W1B.rows && W1B.rows.map(R => ({ name: R.name, z: R.z, w: R.w, ...w1bStat(R.Bt) })), showRow: i => W1B.showRow(i), W1BD, block: () => W1BD.blk && Object.assign({}, W1BD.blk, { X: undefined, Bt: undefined, houses: W1BD.blk.houses.map(h => ({ type: h.b.type, cells: h.n })) }), cost: w1bBlockCost, blast: w1bBlast, batch: w1bBatch, x: w1bX };
+    if (W1B.home && !selecting) w1bSbTick(dt); if (W1B.batches.length) w1bTick(dt); if (W1BD.fall.length) w1bFallTick(dt); if (W1BD.pieces.length) w1bPoll(); if ((W1B.spT = (W1B.spT || 0) - dt) <= 0) { W1B.spT = 1; w1bSplat(); } } catch (e) { if (!W1B.err) { W1B.err = String(e && e.message || e); console.warn('w1bld', e); } } return r; })(update);
+setTimeout(() => { if (window.JAX) window.JAX.w1bld = { W1B, W1BPART, W1BC, parts: () => W1B.parts, stat: () => W1B.rows ? W1B.rows.reduce((a, R) => { const q = w1bStat(R.Bt); a.draws += q.draws; a.tris += q.tris; return a; }, { draws: 0, tris: 0 }) : null, rows: () => W1B.rows && W1B.rows.map(R => ({ name: R.name, z: R.z, w: R.w, ...w1bStat(R.Bt) })), showRow: i => W1B.showRow(i), W1BD, block: () => W1BD.blk && Object.assign({}, W1BD.blk, { X: undefined, Bt: undefined, houses: W1BD.blk.houses.map(h => ({ type: h.b.type, cells: h.n })) }), cost: w1bBlockCost, blast: w1bBlast, w1bBlock, ledges: () => W1BD.blk && W1BD.blk.houses.flatMap(h => h.ledges), batch: w1bBatch, x: w1bX };
   if (!W1B.sb || typeof perfRow !== 'function') return;
   const btn = (lab, fn) => { const b = document.createElement('button'), l = () => b.textContent = typeof lab === 'function' ? lab() : lab; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); l(); }); perfRow('DEBUG', b); return l; };
   btn(() => 'W1 BLD LABELS: ' + (W1B.labels && W1B.labels.visible === false ? 'OFF' : 'ON'), () => { if (W1B.labels) W1B.labels.visible = !W1B.labels.visible; });
   btn(() => 'W1 BLD FOG: ' + (W1B.fog ? 'SPACE (pushed out to 600 m)' : 'GAME (the live fog)'), () => { W1B.fog = !W1B.fog; });
   btn(() => 'W1 BLD MOTION: ' + (W1B.still ? 'FROZEN' : 'ON'), () => { W1B.still = !W1B.still; });
+  btn(() => 'W1 BLD WALL SPLATS (the accent sweep on the cell walls): ' + (W1B.splat ? 'ON' : 'OFF'), () => { W1B.splat = !W1B.splat; try { localStorage.setItem('jax.w1bsplat', W1B.splat ? '1' : '0'); } catch (e) {} w1bSplat(); });
   btn('W1 BLD: GO TO THE BREAKABLE BLOCK', () => { if (!W1B.bc) return; player.pos.set(W1B.bc.x, W1B.bc.y + .2, W1B.bc.z); player.vel.set(0, 0, 0); W1B.home.p.copy(player.pos); });
   btn('W1 BLD: BLAST the block (the mid on the street, its corner)', () => { const B = W1B.bc; if (B) w1bBlast(B.x + .5, B.y + 4, B.z - 5.4, 3.2); });
   const bl = btn(() => { const q = w1bBlockCost(), k = W1BD.blk; return q ? 'W1 BLD BLOCK: ' + q.cells + ' cells · ' + q.draws + ' draws (' + q.shards + ' cell shards + ' + q.dressDraws + ' dressing) · ' + (q.tris / 1000).toFixed(1) + 'k tris (cells ' + (q.cellTris / 1000).toFixed(1) + 'k) · build ' + k.buildMs + ' ms · +' + k.heapMB + ' MB · ' + q.detached + ' pieces off' : 'W1 BLD BLOCK: -'; }, () => {}); setInterval(bl, 1000);

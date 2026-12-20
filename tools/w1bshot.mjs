@@ -35,7 +35,12 @@ try { const p = await b.newPage({ viewport: { width: 1280, height: 720 } }); con
       await p.waitForTimeout(250); await p.screenshot({ path: path.join(out, 'w1blk_blast_' + k + '_a.jpg'), quality: 88 }); await p.waitForTimeout(700); await p.screenshot({ path: path.join(out, 'w1blk_blast_' + k + '_b.jpg'), quality: 88 }); log('blast ' + k); }
     await p.waitForTimeout(6000); for (const k of ['street', 'aerial', 'rowA', 'tall', 'rowB']) await shoot('after_' + k + '_day', k);
     await p.evaluate(() => { __ev(`TIME.mode = 'NIGHT'`); }); await p.waitForTimeout(3500); await shoot('after_aerial_night', 'aerial'); await shoot('after_rowA_night', 'rowA');
-    R.cost1 = await p.evaluate(() => JAX.w1bld.cost()); R.ms = await p.evaluate(() => JAX.w1bld.W1BD.ms);
+    R.cost1 = await p.evaluate(() => JAX.w1bld.cost());
+    /* THE API: the layout's call -- two buildings in the sector frame, turned a quarter (rot 1), on the shelf deck's free west end; then dispose */
+    R.api = await p.evaluate(() => { const D = JAX.w1bld.W1B.deck, n0 = __ev('cells.size'), s0 = __ev('STATIC.length');
+      const B = JAX.w1bld.w1bBlock([{ id: 'a', type: 'tall', at: [0, -12], w: 16, d: 16, face: 0, seed: 4 }, { id: 'b', type: 'corner', at: [0, 10], w: 14, d: 12, face: 2, seed: 9 }], { origin: [D.c.x - 40, D.Y + .2, D.c.z + 40], rot: 1, sec: 'sbtest' });
+      const st = B.stat(), out = { stat: st, houses: B.houses, ledges: B.ledges.map(l => ({ depth: l.depth, top: +l.top.toFixed(2) })), roofs: B.roofs.length, colliders: B.colliders.length, cellsAdded: __ev('cells.size') - n0 };
+      B.dispose(); out.afterDispose = { cellsLeft: __ev('cells.size') - n0, staticLeft: __ev('STATIC.length') - s0 }; return out; }); R.ms = await p.evaluate(() => JAX.w1bld.W1BD.ms);
     R.progsEnd = await p.evaluate(() => JAX.renderer.info.programs.length); R.cprog = await p.evaluate(() => JAX.CPROG ? { n: JAX.CPROG.n, log: [...new Set((JAX.CPROG.log || []).map(e => Array.isArray(e) ? e[0] + ' ' + e[1] + ' ' + e[2] : String(e).slice(0, 120)))] } : null); }
   if (shots && !blockM) {
     await p.evaluate(() => { const st = document.createElement('style'); st.textContent = 'body > *:not(canvas) { visibility: hidden !important; }'; document.head.appendChild(st);
