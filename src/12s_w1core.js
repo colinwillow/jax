@@ -101,7 +101,7 @@ function w1kTick(I, dt) { const e = (k, on, r) => on ? Math.min(1, k + dt / r) :
   I.UA.uOn.value = I.kA; I.UB.uOn.value = I.kB;
   if (I.openT > 0) { I.openT -= dt; if (I.openT <= 0) w1kOpenNow(I); }
   w1kDrive(I.mats.U, { a: I.kA >= 1, b: I.kB >= 1, open: I.open }, I.D, dt);   /* the bolts retract, then the leaves part (3 s): 12s_w1kparts */
-  I.kO = I.mats.U.uO.value; I.UC.uOn.value = I.kO; for (const U of [I.UA, I.UB, I.UC]) U.uT.value = clock; }
+  I.kO = I.mats.U.uO.value; I.UC.uOn.value = I.kO; for (const U of [I.UA, I.UB, I.UC]) U.uT.value = clock; if (I.units) w1kRevertTick(I, dt); }
 W1K.stat = () => { let draws = 0, tris = 0, far = 0; for (const I of W1K.list) { for (const m of [...I.nearG.children, ...I.beams]) { draws++; tris += (m.geometry.index ? m.geometry.index.count : m.geometry.getAttribute('position').count) / 3; } for (const m of I.farG.children) far += m.geometry.index.count / 3; } return { n: W1K.list.length, draws, tris: Math.round(tris), far: Math.round(far), perInstance: W1K.list.length ? { draws: draws / W1K.list.length, tris: Math.round(tris / W1K.list.length) } : null }; };
 // ---- BREAKING (the cube piece's pattern, on the game's own block system: 01 addCell / the carve of 03 explode, 09 bulletHit, melSweep). A unit is drawn by the
 // tower's merged kit meshes (0 cells) until something reaches it; then its kit vertex ranges (near AND far LOD, stone + glow: whatever sits on it goes with it)
@@ -109,9 +109,9 @@ W1K.stat = () => { let draws = 0, tris = 0, far = 0; for (const I of W1K.list) {
 // sandboxes), ANCHORED (ANCHSID: a blown-out panel never drags the tower down); then the game's own carve takes the hit. The tier colliders stay: what she
 // stands on never goes. Nothing rebuilds itself (RESET in the sandbox rebuilds the instance). Switch: perf DEBUG W1 CORE BREAKABLE (jax.w1kbrk).
 W1K.brk = (() => { try { return localStorage.getItem('jax.w1kbrk') !== '0'; } catch (e) { return true; } })(); W1K.cellsN = 0; W1K.cellMs = 0;
-function w1kBlank(m, a, b) { if (!m || b <= a) return; const P = m.geometry.attributes.position, A = P.array, x = A[a * 3], y = A[a * 3 + 1], z = A[a * 3 + 2]; for (let i = a; i < b; i++) { A[i * 3] = x; A[i * 3 + 1] = y; A[i * 3 + 2] = z; } P.needsUpdate = true; }
+function w1kBlank(m, a, b, U) { if (!m || b <= a) return; const P = m.geometry.attributes.position, A = P.array; if (U) U.saved.push([m, a, A.slice(a * 3, b * 3)]); const x = A[a * 3], y = A[a * 3 + 1], z = A[a * 3 + 2]; for (let i = a; i < b; i++) { A[i * 3] = x; A[i * 3 + 1] = y; A[i * 3 + 2] = z; } P.needsUpdate = true; }
 function w1kBreakUnit(I, U) { if (U.broken || typeof addCell !== 'function') return 0; const t0 = performance.now(); U.broken = true; I.brokenN++;
-  for (const [G, r] of [[I.nearG, U.n], [I.farG, U.f]]) { if (!r) continue; const M = G.userData.meshes; w1kBlank(M.S, r.s0, r.s1); w1kBlank(M.G, r.g0, r.g1); }
+  U.saved = []; for (const [G, r] of [[I.nearG, U.n], [I.farG, U.f]]) { if (!r) continue; const M = G.userData.meshes; w1kBlank(M.S, r.s0, r.s1, U); w1kBlank(M.G, r.g0, r.g1, U); }
   const fam = typeof w1cFam === 'function' ? (w1cFam(), 'w1cube') : 'base', sid = nextSid++; ANCHSID.add(sid); U.sid = sid; let n = 0; const b = U.box;
   const i0 = Math.round(b.min.x / CELL), i1 = Math.round(b.max.x / CELL), j0 = Math.round(b.min.y / CELL), j1 = Math.round(b.max.y / CELL), k0 = Math.round(b.min.z / CELL), k1 = Math.round(b.max.z / CELL);
   for (let j = j0; j < Math.max(j1, j0 + 1); j++) for (let i = i0; i < Math.max(i1, i0 + 1); i++) for (let k = k0; k < Math.max(k1, k0 + 1); k++) { const K = key(i, j, k); if (!cells.has(K)) { addCell(i, j, k, 0x8a72b8, sid, fam); if (cells.has(K)) n++; } }
@@ -121,8 +121,21 @@ const w1kNearUnit = (p, R) => { for (const I of W1K.list) { if (!I.units || I.bb
 /* a round reaching the shell: the unit turns to cells, and the round is carried .5 m on (the panels stand .3 m inside the tier's collider face) so the carve takes it */
 bulletHit = (f => function (p, dir) { try { if (W1K.brk && W1K.list.length && p) { w1kBreakAt(p, .6); if (dir && w1kNearUnit(p, .6)) arguments[0] = p.clone().addScaledVector(dir, .5); } } catch (e) {} return f.apply(this, arguments); })(bulletHit);
 explode = (f => function (p, R = 2.3) { try { if (W1K.brk && W1K.list.length && p) w1kBreakAt(p, R + .5); } catch (e) {} return f.apply(this, arguments); })(explode);
-melSweep = (f => function (m) { try { if (W1K.brk && W1K.list.length) { const P = player, w = GF.local ? gfW(P.pos, new THREE.Vector3()) : P.pos; w1kBreakAt(w, 2.2); } } catch (e) {} return f.apply(this, arguments); })(melSweep);
-function w1kSbRebuild() { const I = W1K.inst && W1K.inst.I; if (!I) return; for (const U of I.units) if (U.sid) { for (const K of [...(structs.get(U.sid) || [])]) { const c = cells.get(K); if (c) removeCell(c); } ANCHSID.delete(U.sid); }
+/* MELEE (the cube's rule, tightened): only what her strike's limb actually sweeps -- each segment of the swing (09 melSweep -> the conMelee hook) breaks the units
+   within .35 m of it, once per strike (m.hitT), and reports the hit point so the strike lands */
+if (typeof conMelee === 'function') conMelee = (cm => function (a, b, m, push) { let at = null; try { if (W1K.brk && W1K.list.length) { const mid = a.clone().lerp(b, .5);
+      for (const I of W1K.list) { if (!I.units || I.bb.distanceToPoint(b) > 3) continue; for (const U of I.units) { if (U.broken || m.hitT.has(U)) continue; const d = Math.min(U.box.distanceToPoint(a), U.box.distanceToPoint(mid), U.box.distanceToPoint(b)); if (d > .35) continue;
+          m.hitT.set(U, m.t); if (w1kBreakUnit(I, U)) at = b.clone(); } } } } catch (e) {} const r = cm.apply(this, arguments); return r || at; })(conMelee);
+/* THE REVERT (the cube's): a broken unit still UNDAMAGED (every cell it laid still there) goes back to the kit once she is W1K.revR m away -- its kit ranges return
+   at once, its cells go in slices (W1K.revN a frame). A carved one stays cells (the crater is real). Cells do not pile up round a fight she has left. */
+W1K.revR = 40; W1K.revN = 80;
+const w1kUndamaged = U => U.broken && U.sid && !U.rev && (structs.get(U.sid) || { size: -1 }).size === U.cells;
+function w1kRevertStart(I, U) { for (const [m, a, arr] of U.saved || []) { const P = m.geometry.attributes.position; P.array.set(arr, a * 3); P.needsUpdate = true; } U.saved = null;
+  const sid = U.sid, keys = [...(structs.get(sid) || [])]; U.sid = null; ANCHSID.delete(sid); U.broken = false; I.brokenN--; W1K.cellsN -= U.cells || 0; W1K.reverts = (W1K.reverts || 0) + 1;
+  U.rev = (function* () { let n = 0; for (const K of keys) { const c = cells.get(K); if (c) removeCell(c); if (++n % W1K.revN === 0) yield n; } try { cellsDirty(); } catch (e) {} })(); }
+function w1kRevertTick(I, dt) { for (const U of I.units) if (U.rev && U.rev.next().done) U.rev = null; if ((I.revT = (I.revT || 0) - dt) > 0 || !I.brokenN) return; I.revT = .5;
+  const P = player, w = GF.local ? gfW(P.pos, new THREE.Vector3()) : P.pos; for (const U of I.units) if (w1kUndamaged(U) && U.box.distanceToPoint(w) > W1K.revR) w1kRevertStart(I, U); }
+function w1kSbRebuild() { const I = W1K.inst && W1K.inst.I; if (!I) return; for (const U of I.units) { if (U.rev) while (!U.rev.next().done); U.rev = null; if (U.sid) for (const K of [...(structs.get(U.sid) || [])]) { const c = cells.get(K); if (c) removeCell(c); } ANCHSID.delete(U.sid); }
   try { cellsDirty(); } catch (e) {} W1K.cellsN = 0; w1kDispose(I); W1K.inst = w1kBuild('w1sb', W1K.sbArgs); }
 // ---------------------------------------------------------------- THE SANDBOX (?sb=w1core): a deck in the sky, one instance, mock neighbours, two node plates
 function w1kSbBuild() { W1K.built = true; const P = player, Y = groundUnder(P.pos.x, P.pos.z, P.pos.y + 1) + W1K.padY, c = new THREE.Vector3(P.pos.x, Y, P.pos.z), S = 140, Th = 2;
