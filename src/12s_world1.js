@@ -163,6 +163,7 @@ function w1PropBuild(S) { const V = S.T.prop, O = new THREE.Vector3(...S.O), Wp 
   try { w1PropBld(S); } catch (e) { console.warn('w1 bld', e); st.bldErr = String(e && e.message); }
   try { w1PropStreet(S); } catch (e) { console.warn('w1 street', e); st.streetErr = String(e && e.message); }
   try { w1PropBricks(S); } catch (e) { console.warn('w1 bricks', e); st.brickErr = String(e && e.message); }
+  try { w1PropClutter(S); } catch (e) { console.warn('w1 clutter', e); st.clutErr = String(e && e.message); }
   try { warmObj(g); } catch (e) {}
   st.hubL = (typeof LCH !== 'undefined' && LCH.list.find(L => L.id === 'hub' || L.id === S.id + ':hub')) || null;
   try { secListen(S, 'w1bpSeal', d => { if (d && d.open && st.seal) w1PropBoom(st.sealC.clone(), 99); }); } catch (e) {}   /* the props worker's brick SHELL round the seal (12s_w1props): a hole blown low in it opens the generator too */ if (st.hubL) lchLive(st.hubL, false); }
@@ -235,6 +236,13 @@ const W1PROP_BRK = [[9, -87, 16, -86, 3.5, 11], [-1, -91, 9, -90, 3, 3], [27, -7
 function w1PropBricks(S) { if (typeof w1bpWall !== 'function') return; const O = S.O, top = S.T.prop.bodies.find(b => b.arm === 'purple').max[1]; S.prop.bricks = [];
   for (const [x0, z0, x1, z1, h, seed] of W1PROP_BRK) { const gx = x1 - x0 > z1 - z0;
     S.prop.bricks.push(w1bpWall(O[0] + x0, O[2] + z0, O[0] + x1, O[2] + z1, O[1] + top, O[1] + top + h, { anchorBase: true, gaps: (i, j, k, I, J, K) => { const a = gx ? i : k, hh = w1bpH(a + seed * 31, k + i, seed); return (j === J - 1 && hh < .34) || (j === J - 2 && hh < .07 && w1bpH(a, 9, seed) < .5) || (j >= J - 3 && w1bpH(a * .21, 3, seed) < .16); } })); } }
+/* the START CORNER's BARRELS / FIRE / DEBRIS (Colin's concept): the game's explosive barrels (01 addBarrel: shoot them, they blow + burn, 12s_w1props) bunched by the
+   brick walls, two BURNING barrels (a fire that keeps going: the props worker's burn, never burning down) and rubble piles + crates (the props kit). Sector frame. */
+const W1PROP_CLUT = { barrels: [[7.5, -84.6], [6.6, -85.8], [17.6, -88.6], [26.5, -73]], fires: [[28.5, -82], [9, -61.8]], rubble: [[12, -84.2, .4], [4, -89.3, 1.3], [31, -68.8, 2.2], [24, -89, 0]], crates: [[33.5, -66, .3, 'pink'], [-0.5, -88.6, 1.1, 'cyan']] };
+function w1PropClutter(S) { const O = S.O, y = O[1] + S.T.prop.bodies.find(b => b.arm === 'purple').max[1], C = W1PROP_CLUT, out = S.prop.clutter = { barrels: 0, fires: 0, props: 0 };
+  if (typeof addBarrel === 'function') for (const [x, z] of C.barrels.concat(C.fires)) { addBarrel(O[0] + x, O[2] + z, y); out.barrels++; }
+  if (typeof W1BP !== 'undefined' && W1BP.burns) for (const [x, z] of C.fires) { W1BP.burns.push({ x: O[0] + x, y: y + 1.05, z: O[2] + z, t: 0, T: 1e9, acc: 0, sm: 0, pts: [[0, 0], [.15, -.1], [-.12, .1]], keep: true }); out.fires++; }
+  if (typeof w1bpPlace === 'function') { for (const [x, z, ry] of C.rubble) if (w1bpPlace('rubble', O[0] + x, y, O[2] + z, ry)) out.props++; for (const [x, z, ry, col] of C.crates) if (w1bpPlace('crate', O[0] + x, y, O[2] + z, ry, { col })) out.props++; } }
 function w1PropNeed(S, k) { const st = S.prop; if (k.startsWith('beat:')) return S.done.has(k.slice(5)); if (k === 'seal') return !st.seal; if (k === 'cell') return st.cell; if (k === 'plates') return st.plates.every(Boolean); return false; }
 function w1PropLog(S, what) { S.prop.log.push([+clock.toFixed(1), what]); if (S.prop.log.length > 24) S.prop.log.shift(); }
 function w1PropTick(S, P, dt) { const st = S.prop; if (!st) return; const p = P.pos, near = (q, r) => p.distanceTo(q) < r;

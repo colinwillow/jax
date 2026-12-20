@@ -1,0 +1,121 @@
+{
+ "tag": "b5",
+ "errors": [],
+ "cams": {
+  "pad": {
+   "off": {
+    "draws": 264,
+    "tris": 401368
+   },
+   "on": {
+    "draws": 278,
+    "tris": 419065
+   }
+  },
+  "blade": {
+   "off": {
+    "draws": 298,
+    "tris": 384782
+   },
+   "on": {
+    "draws": 314,
+    "tris": 428252
+   }
+  },
+  "street": {
+   "off": {
+    "draws": 338,
+    "tris": 456959
+   },
+   "on": {
+    "draws": 349,
+    "tris": 487394
+   }
+  },
+  "wide": {
+   "off": {
+    "draws": 520,
+    "tris": 461492
+   },
+   "on": {
+    "draws": 543,
+    "tris": 550625
+   }
+  },
+  "hub": {
+   "off": {
+    "draws": 254,
+    "tris": 350036
+   },
+   "on": {
+    "draws": 258,
+    "tris": 379784
+   }
+  },
+  "drop": {
+   "off": {
+    "draws": 314,
+    "tris": 316204
+   },
+   "on": {
+    "draws": 326,
+    "tris": 359795
+   }
+  }
+ },
+ "setup": {
+  "err": null,
+  "skin": {
+   "draws": 4,
+   "tris": 20684
+  },
+  "skinErr": null,
+  "bld": [
+   {
+    "houses": 6,
+    "draws": 19,
+    "tris": 76642,
+    "ms": 594.8,
+    "snap": 0
+   },
+   {
+    "houses": 3,
+    "draws": 14,
+    "tris": 29336,
+    "ms": 121.4,
+    "snap": 0
+   }
+  ],
+  "bldErr": null,
+  "street": {
+   "draws": 4,
+   "tris": 4156
+  },
+  "streetErr": null,
+  "bricks": [
+   {
+    "sid": 25,
+    "n": 150
+   },
+   {
+    "sid": 26,
+    "n": 201
+   },
+   {
+    "sid": 27,
+    "n": 225
+   },
+   {
+    "sid": 28,
+    "n": 56
+   }
+  ],
+  "brickErr": null,
+  "clutter": {
+   "barrels": 6,
+   "fires": 2,
+   "props": 6
+  },
+  "clutErr": null
+ }
+}
