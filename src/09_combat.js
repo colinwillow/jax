@@ -68,6 +68,12 @@ function flipStart(d, P = player) { // d: a world direction on the ground (null 
 // thrust FINISH a flip in progress -- on in its own direction to the next whole turn (the one the landing settle was already aiming at, if it had begun),
 // at no less than its own rate (never the 411 ease the shorter way, which unwound an early flip), the tuck held through it; then the flip ends and the
 // upright float / jetpack pose takes over (08 animate). A flip already within a hair of upright just completes.
+/* (his, on 2313: 'a LEFT or RIGHT melee in the AIR -- the camera ROTATES and AIMS DOWN'; measured: a sideways flick in the air pitched the camera to -21 deg) AIR SIDE
+   FLICK: LEVEL (default) -- the air thumb pitch (ATP: the pad's height = how far down she aims, so a flick across the pad's MIDDLE read as half-way down, and 10 ohcSrc
+   bent the camera onto it) only latches on a push that is not mostly sideways (|x| > ASF.k |y|): the L / R swings stay level, the camera with them. OLD = as before */
+var ASF = { on: (() => { try { return localStorage.getItem('jax.asf') !== 'OLD'; } catch (e) { return true; } })(), k: 1.4 };
+setTimeout(() => { if (window.JAX) window.JAX.asf = ASF; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'AIR SIDE FLICK: ' + (ASF.on ? 'LEVEL (an L / R flick in the air never pitches the aim / the camera down)' : 'OLD'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ASF.on = !ASF.on; try { localStorage.setItem('jax.asf', ASF.on ? 'LEVEL' : 'OLD'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 function flipFinish(P = player) { const F = P.aflip; if (!F || F.finish) return;
   /* (build 601, his: "half the time the double jump doesn't do a flip"): a flip finished in its first frames (a jump HELD through the double -- the touch
      hold-double, Space, the pad's A) rounded to 0 turns and ended upright at once; it now always completes at least one whole turn */
@@ -2112,7 +2118,7 @@ function atpRead(now) { const P = player, touch = pads.R.id !== null, ok = ATP.o
      FIRE.at from where it landed, so a slide from the top to the bottom dropped out passing the centre. Now an air shot LATCHES once the thumb goes past FIRE.at
      and holds until the thumb LIFTS (or she lands): firing / aiming never stops, and the pitch is the thumb's VERTICAL position on the pad (its y: the top =
      level, the landing point = -45, one pad radius below it = -90; linear, then the deadzone + the curve) -- the centre is just a point on the way. */
-  if (!ok) ATP.latch = false; else if (!ATP.latch && Math.hypot(pads.R.x, pads.R.y) > FIRE.at && (airsFresh(pads.R.t0) || input.firing)) ATP.latch = true; /* (AIRS) a thumb held from the ground (the charge) / through a hit never latches the air aim; a shot already firing carries on */
+  if (!ok) ATP.latch = false; else if (!ATP.latch && Math.hypot(pads.R.x, pads.R.y) > FIRE.at && (airsFresh(pads.R.t0) || input.firing) && !(ASF.on && Math.abs(pads.R.x) > Math.abs(pads.R.y) * ASF.k)) ATP.latch = true; /* (ASF) a SIDEWAYS flick (an L / R swing) never latches the air pitch */ /* (AIRS) a thumb held from the ground (the charge) / through a hit never latches the air aim; a shot already firing carries on */
   const adt = clamp((now - (ATP.tp || now)) / 1000, 0, .1); ATP.tp = now;
   if (ATP.latch && AIRP.on) { const fy = pads.R.oy + pads.R.y * PAD_R, H = Math.PI / 2;
     if (!ATP.rel) { ATP.rel = true; ATP.fy0 = fy; const held = now - ATP.t < ATP.keep * 1000 && ATP.last != null ? ATP.last : 0; ATP.cur = held; ATP.snapE = 0;
