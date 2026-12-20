@@ -29,7 +29,7 @@ const EXP = [
     for (const f of ['+x', '+z', '-x', '-z', '+y', '-y']) { const { tr, n } = await M.dropOn(f, 6, -4); const s0 = M.snap(); if (!s0.g || s0.own === 'world') { R[f] = { fail: 'no landing', s0 }; continue; }
       let lost = false, pk = 0, j = 0; const t2 = await M.run(70, (i, P) => { if (i === 2) { input.jump = true; input.jumpSide = 'K'; } if (i === 14) { input.jump = true; input.jumpSide = 'K'; }
         if (GF.orb.own === 'world') lost = true; pk = Math.max(pk, orbDist(W1C.inst.body, P.pos)); });
-      const e = M.snap(); R[f] = { land: { skin: s0.skin, up: s0.up }, jumpPeakSkin: +pk.toFixed(2), lostOwner: lost, back: e.g === 1 && e.own !== 'world' }; }
+      const e = M.snap(); R[f] = { land: { skin: s0.skin, up: s0.up }, jumpPeakSkin: +pk.toFixed(2), lostOwner: lost, back: e.g === 1 && e.own !== 'world', end: e }; }
     return R; })()`],
   ['node', `(async () => { const M = __w1, I = W1C.inst; let ev = []; const L = e => ev.push(e.detail); window.addEventListener('sec:nodeLit', L);
     I.lit = false; await M.dropOn('-x', 2.6, 0); await M.run(10); const touch = { lit: I.lit, how: I.litHow, ev: ev.slice() };
@@ -104,6 +104,14 @@ const EXP = [
     let sh = 0; for (const Mx of SHARDS.values()) if (Mx.visible && Mx.count && Mx.userData.sk && Mx.userData.sk.startsWith('stone')) sh++;
     R.faceBlasted = { cellsAdded: nC() - c0, w1cubeCellsTotal: W1C.cellsN, blocksBroken: I.brokenN + '/' + I.units.length, stoneShardsDrawn: sh, worstCellifyMs: +W1C.cellMs.toFixed(1) };
     return R; })()`],
+  ['nodewalk', `(async () => { const M = __w1, I = W1C.inst, P = player, R = {}; w1CubeUnlight(I); const F = W1CFACE['-x'];
+    // the node by WALKING: down the -x face's channel arm, up the centre frame's two steps (.5 m, then +.45), into the node
+    await M.dropOn('-x', 0, 16); const w = new THREE.Vector3(...F[2]).multiplyScalar(-1).applyQuaternion(I.g.quaternion), l = w.clone().applyQuaternion(GF.Qd.clone().invert()); P.yaw = camYaw = Math.atan2(l.x, l.z);
+    let air = 0, t = -1; await M.run(150, (i, P) => { keys.KeyW = true; if (!P.grounded) air++; if (I.lit && t < 0) t = i; if (I.lit && i > t + 5) return false; }); keys.KeyW = false;
+    R.walkToNode = { lit: I.lit, how: I.litHow, seconds: t >= 0 ? +(t / 30).toFixed(1) : null, airFrames: air };
+    // the face neon API: dark, then lit again
+    w1CubeFace(I, '+x', false); const pk = I.asm.byList.pink.geometry.attributes.position.array; let z = 0; for (let k = 0; k < pk.length; k++) if (pk[k] === 0) z++; w1CubeFace(I, '+x', true); let z2 = 0; for (let k = 0; k < pk.length; k++) if (pk[k] === 0) z2++;
+    R.faceApi = { zeroedWhenDark: z, zeroedWhenLit: z2 }; return R; })()`],
   ['fall', `(async () => { const M = __w1, P = player; const D0 = await M.dropOn('-y', 4, 4); const s0 = M.snap(); const dtr = D0.tr.filter((f, i) => i < 8 || i % 10 === 0); P.hp = HP.max; const hp0 = P.hp; W1C.lastFall = null; JET.fuel = JET.max;
     let esc = null, t = 0; const tr = await M.run(30 * 14, (i, P) => { if (i === 1) { input.jump = true; input.jumpSide = 'K'; } keys.Space = i > 2 && i < 90; if (!esc && GF.orb.own === 'world') esc = { i, skin: +orbDist(W1C.inst.body, P.pos).toFixed(2), hAboveSlab: +(P.pos.y - W1C.origin[1]).toFixed(1) }; if (W1C.lastFall) return false; });
     keys.Space = false; const slab = M.snap(); await M.run(20); return { dtr, onBottom: s0, escape: esc, fall: W1C.lastFall, hp0, hpEnd: P.hp, down: !!P.down, end: M.snap(), upEnd: GF.up.toArray(), kind: GF.kind }; })()`],

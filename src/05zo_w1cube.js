@@ -60,6 +60,7 @@ function w1CubeBuild(T, opt) { const O = opt.origin.clone(), rotY = opt.rotY || 
   I.draws = A.draws; I.tris = A.tris; I.lodDraws = I.lodG.children.length; I.lodTris = I.lodG.children.reduce((t, m) => t + m.geometry.attributes.position.count / 3, 0) | 0; I.cols = A.cols.length;
   I.goal = () => I.lit ? null : I.nodePos.toArray();
   if (typeof secSpotSet === 'function') secSpotSet(sec, T.id, () => I.nodePos.toArray());   /* the node's spot: the pad's cable + the HUD's go-here */
+  for (const f of opt.facesDark || []) w1CubeFace(I, f, false);
   W1C.insts.push(I); return I; }
 function w1CubeDispose(I) { for (const U of I.units || []) if (U.broken) W1C.cellsN -= U.n0 || 0; W1C.cellsN = Math.max(0, W1C.cellsN); for (const U of I.units || []) if (U.sid) { for (const K of [...(structs.get(U.sid) || [])]) { const c = cells.get(K); if (c) removeCell(c); } ANCHSID.delete(U.sid); } try { cellsDirty(); } catch (e) {} scene.remove(I.g); for (const m of I.meshes) m.geometry.dispose(); for (const B of I.statics) { const k = STATIC.indexOf(B); if (k >= 0) STATIC.splice(k, 1); }
   w1OrbDrop(I.body); const k = W1C.insts.indexOf(I); if (k >= 0) W1C.insts.splice(k, 1); }
@@ -72,6 +73,10 @@ function w1CubeLight(I, how) { if (I.lit) return; I.lit = true; I.litT = 0; I.li
   if (typeof secEmit === 'function') secEmit(I.sec, 'nodeLit', { id: I.T.id }); else window.dispatchEvent(new CustomEvent('sec:nodeLit', { detail: { sec: I.sec, id: I.T.id } }));
   if (typeof secBeat === 'function') secBeat(I.sec, I.T.id);
   W1C.log.push('nodeLit ' + I.T.id + ' (' + how + ') sec ' + I.sec); }
+// A FACE'S NEON, on / off (the layout's PROPELLER hub: a face lights as its generator's beam arrives). Its kerbs' + frame's + node / socket's pink and cyan go
+// dark or come back (kit geometry only; a broken kerb's cells are untouched). opt.facesDark: [faces] start dark. The rounded edges' neon stays lit.
+function w1CubeFace(I, face, on) { const A = I.asm; for (const RI of A.info) if (RI.face === face && !RI.hidden) (on ? w1ckAsmShow : w1ckAsmHide)(A, RI, ['pink', 'cyan']); (I.faceOn || (I.faceOn = {}))[face] = !!on;
+  if (on) { try { const n = W1CV(W1CFACE[face][0]).applyQuaternion(I.g.quaternion), p = I.c.clone().addScaledVector(n, I.h + 1); for (let k = 0; k < 18; k++) puff(p.clone(), new THREE.Vector3().randomDirection().multiplyScalar(rand(3, 8)), rand(.25, .5), .06, .02, 0xffffff, 0xff4fc0, true, 1, 1.5); sfxSet('powerup', .5, 1.1, 1.2); } catch (e) {} } }
 function w1CubeUnlight(I) { I.lit = false; I.litT = 0; }   /* (sandbox) the node closes again */
 function w1CubeShot(p) { for (const I of W1C.insts) if (!I.lit && p.distanceTo(I.nodePos) < 2.6) { w1CubeLight(I, 'shot'); return true; } return false; }
 // HIT REACTIONS (the kit's bar: hits / blasts reach it): a shot or a blast on the cube's parts throws pink-white sparks + stone chips and flicks its neon brighter;
@@ -148,7 +153,7 @@ function w1cJobDone(I, U) { const A = I.asm; U.job = null; U.broken = true; w1ck
 function w1cBreak(I, U, why = 'hit') { if (U.broken) { if (why === 'hit') U.prep = false; return 0; } const t0 = performance.now(); if (!U.job) U.job = w1cJob(I, U); let r; do r = U.job.next(); while (!r.done);
   w1cJobDone(I, U); U.prep = why === 'prep'; const ms = performance.now() - t0; W1C.cellMs = Math.max(W1C.cellMs, ms); W1C.lastBreak = { cells: U.n0, ms: +ms.toFixed(1), why }; return U.n0; }
 // back to the kit: an UNDAMAGED prepped block she walked away from (its cells counted = laid) -- the kit block + its colliders return at once, the cells go in slices
-function w1cRevertStart(I, U) { const A = I.asm; w1ckAsmShow(A, U.RI); for (const RI of U.att) w1ckAsmShow(A, RI);
+function w1cRevertStart(I, U) { const A = I.asm; w1ckAsmShow(A, U.RI); for (const RI of U.att) w1ckAsmShow(A, RI); if (I.faceOn && I.faceOn[U.RI.face] === false) w1ckAsmHide(A, U.RI, ['pink', 'cyan']);   /* a dark face stays dark */
   for (const ci of U.cols) { const B = I.colStat[ci]; if (!STATIC.includes(B)) STATIC.push(B); const lb = A.lodBox.get(ci); if (lb !== undefined) { const c = A.cols[ci], G = w1ckG(); w1ckBox(G, c.lo, c.hi, W1CK.reg.top); const P = I.lodG.children[0].geometry.attributes.position; P.array.set(G.p, lb * 3); P.needsUpdate = true; } }
   U.broken = false; U.prep = false; W1C.cellsN -= U.n0 || 0; I.brokenN--; const sid = U.sid; U.sid = null; ANCHSID.delete(sid); const keys = [...(structs.get(sid) || [])];
   U.rev = (function* () { let n = 0; for (const K of keys) { const c = cells.get(K); if (c) removeCell(c); if (++n % 60 === 0) yield n; } try { cellsDirty(); } catch (e) {} })(); }

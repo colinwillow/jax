@@ -149,8 +149,8 @@ const W1CKP = {
     return { master: w1ckMerge([G]), pink: w1ckMerge([P]), cyan: w1ckMerge([C]) }; },
   // FRAME: the stepped square round each face's centre (two lipped steps; s = the outer size)
   frame(o) { const { s = 12, w = 1.4 } = o, R = W1CK.reg, G = w1ckG(), P = w1ckG(), regs = w1ckRegs(R.trim, R.side, R.dark);
-    for (const [k, hh, ww] of [[0, .6, w], [1, 1.1, w * .55]]) { const a = s / 2 - k * w * .6, i0 = a - ww; for (const [x0, z0, x1, z1] of [[-a, -a, a, -i0], [-a, i0, a, a], [-a, -i0, -i0, i0], [i0, -i0, a, i0]]) w1ckBev(G, W1CV3(x0, 0, z0), W1CV3(x1, hh, z1), .1, regs, 7); }
-    const r = s / 2 - w - .15; for (const [a, b] of [[[-r, -r], [r, -r]], [[r, -r], [r, r]], [[r, r], [-r, r]], [[-r, r], [-r, -r]]]) w1ckTube(P, W1CV3(a[0], .65, a[1]), W1CV3(b[0], .65, b[1]), .08, 6, false);
+    for (const [k, hh, ww] of [[0, .5, w], [1, .95, w * .55]]) { const a = s / 2 - k * w * .6, i0 = a - ww; for (const [x0, z0, x1, z1] of [[-a, -a, a, -i0], [-a, i0, a, a], [-a, -i0, -i0, i0], [i0, -i0, a, i0]]) w1ckBev(G, W1CV3(x0, 0, z0), W1CV3(x1, hh, z1), .1, regs, 7); }
+    const r = s / 2 - w - .15; for (const [a, b] of [[[-r, -r], [r, -r]], [[r, -r], [r, r]], [[r, r], [-r, r]], [[-r, r], [-r, -r]]]) w1ckTube(P, W1CV3(a[0], .55, a[1]), W1CV3(b[0], .55, b[1]), .08, 6, false);
     return { master: w1ckMerge([G]), pink: w1ckMerge([P]) }; },
   // NODE DEVICE: a housing (metal + gold trim + a screen + 4 cyan corner lamps), two SHUTTERS over a well, a CRYSTAL in it; open t: shutters slide out, crystal rises + spins
   node(o) { const R = W1CK.reg, G = w1ckG(), K = w1ckG(), P = w1ckG();
@@ -225,7 +225,7 @@ function w1ckCols(kind, o = {}) { const B = (a, b) => [a, b];
   if (kind === 'mass') { const { w = 10, d = 8, h = 2, chip = 1.6, tier = 0 } = o, x = w / 2, z = d / 2, out = [B([-x, 0, -z], [x - chip, h, z]), B([x - chip, 0, -z], [x, h, z - chip])];
     if (tier) out.push(B([-x + 1.2, h, z - 1.2 - Math.min(5, d * .5)], [-x + 1.2 + Math.min(5, w * .5), h + tier, z - 1.2])); return out; }
   if (kind === 'kerb') { const { L = 8 } = o; return [B([-L / 2, 0, -.35], [L / 2, .45, .35])]; }
-  if (kind === 'frame') { const { s = 12, w = 1.4 } = o, out = []; for (const [k, hh, ww] of [[0, .6, w], [1, 1.1, w * .55]]) { const a = s / 2 - k * w * .6, i0 = a - ww; for (const [x0, z0, x1, z1] of [[-a, -a, a, -i0], [-a, i0, a, a], [-a, -i0, -i0, i0], [i0, -i0, a, i0]]) out.push(B([x0, 0, z0], [x1, hh, z1])); } return out; }
+  if (kind === 'frame') { const { s = 12, w = 1.4 } = o, out = []; for (const [k, hh, ww] of [[0, .5, w], [1, .95, w * .55]]) { const a = s / 2 - k * w * .6, i0 = a - ww; for (const [x0, z0, x1, z1] of [[-a, -a, a, -i0], [-a, i0, a, a], [-a, -i0, -i0, i0], [i0, -i0, a, i0]]) out.push(B([x0, 0, z0], [x1, hh, z1])); } return out; }
   if (kind === 'node') return [B([-2.6, 0, -2.6], [2.6, .9, 2.6]), B([-2.6, .9, -2.6], [2.6, 1.25, -1.6]), B([-2.6, .9, 1.6], [2.6, 1.25, 2.6])];
   if (kind === 'socket') return [B([-3.5, 0, -3.5], [3.5, .5, 3.5]), B([-2.6, .5, -2.6], [2.6, .9, 2.6]), B([-1.8, .9, -1.8], [1.8, 1.02, 1.8])];
   return []; }
@@ -239,7 +239,7 @@ function w1ckAsm(rows, opt = {}) { const M = w1ckMats(), lists = { master: [...(
   /* ROW INFO (the breakables, w1cube): each row's vertex ranges in the merged meshes (so one row can be blanked) + its colliders + where it sits */
   const vc = g => g.attributes.position.count, off = { master: lists.master.reduce((t, g) => t + vc(g), 0), pink: lists.pink.reduce((t, g) => t + vc(g), 0), cyan: lists.cyan.reduce((t, g) => t + vc(g), 0) }, info = [];
   for (const [kind, o = {}, pos = [0, 0, 0], q = 0, ex = {}] of rows) { const D = W1CKP[kind](o), Mx = ex.base ? ex.base.clone().multiply(w1ckRowM(pos, q, ex)) : w1ckRowM(pos, q, ex);
-    const RI = { kind, ranges: [], cols: [], at: new THREE.Vector3().setFromMatrixPosition(Mx) }; info.push(RI);
+    const RI = { kind, ranges: [], cols: [], at: new THREE.Vector3().setFromMatrixPosition(Mx), face: ex.face }; info.push(RI);
     for (const k of ['master', 'pink', 'cyan']) if (D[k]) { const gg = D[k].clone().applyMatrix4(Mx); lists[k].push(gg); RI.ranges.push({ list: k, start: off[k], count: vc(gg) }); off[k] += vc(gg); }
     if (D.moving && ex.key) for (const mv of D.moving) { if (ex.noClamps && mv.name === 'clamps') continue; const K = ex.key + ':' + mv.mat; const KK = (keyed[K] = keyed[K] || { mat: mv.mat, anim: mv.anim, key: ex.key, geos: [], n: 0 }), gg = mv.geo.clone().applyMatrix4(Mx);
       KK.geos.push(gg); RI.ranges.push({ list: K, start: KK.n, count: vc(gg) }); KK.n += vc(gg); }
@@ -255,8 +255,8 @@ function w1ckAsm(rows, opt = {}) { const M = w1ckMats(), lists = { master: [...(
   const tris = meshes.reduce((t, m) => t + m.geometry.attributes.position.count / 3, 0) | 0;
   return { g, meshes, S, movers, groups, cols, draws: meshes.length, tris, info, byList }; }
 // blank one row's geometry in the merged meshes (its vertices collapse to a point: nothing drawn, nothing re-merged)
-function w1ckAsmHide(A, RI) { if (RI.hidden) return; for (const r of RI.ranges) { const m = A.byList[r.list]; if (!m) continue; const P = m.geometry.attributes.position; if (!r.bak) r.bak = P.array.slice(r.start * 3, (r.start + r.count) * 3); P.array.fill(0, r.start * 3, (r.start + r.count) * 3); P.needsUpdate = true; } RI.hidden = true; }
-function w1ckAsmShow(A, RI) { if (!RI.hidden) return; for (const r of RI.ranges) { const m = A.byList[r.list]; if (!m || !r.bak) continue; const P = m.geometry.attributes.position; P.array.set(r.bak, r.start * 3); P.needsUpdate = true; } RI.hidden = false; }
+function w1ckAsmHide(A, RI, only) { if (RI.hidden && !only) return; for (const r of RI.ranges) { if (only && !only.includes(r.list)) continue; const m = A.byList[r.list]; if (!m) continue; const P = m.geometry.attributes.position; if (!r.bak) r.bak = P.array.slice(r.start * 3, (r.start + r.count) * 3); P.array.fill(0, r.start * 3, (r.start + r.count) * 3); P.needsUpdate = true; } if (!only) RI.hidden = true; }
+function w1ckAsmShow(A, RI, only) { if (!RI.hidden && !only) return; for (const r of RI.ranges) { if (only && !only.includes(r.list)) continue; const m = A.byList[r.list]; if (!m || !r.bak) continue; const P = m.geometry.attributes.position; P.array.set(r.bak, r.start * 3); P.needsUpdate = true; } if (!only) RI.hidden = false; }
 // the assembly's motions: keyed movers (an inset set breathes out along the assembly's +Y; a halo set turns), the node groups (open value)
 function w1ckAsmAnim(A, dt, clk) { for (const m of A.movers) { const a = m.userData.anim;
     if (a === 'slide') m.position.y = .32 * Math.max(0, Math.sin(clk * .7 + (m.userData.key === 'insetB' ? 2.4 : 0)));
@@ -334,7 +334,7 @@ function w1ckFaceM(F, h) { const n = W1CV3(...F[0]), t1 = W1CV3(...F[1]); let t2
 // 1 master + 1 pink + 1 cyan mesh, 2 inset sets, 3 halo meshes, the node's group. Returns the asm + the face frames + the LOD (skin + neon + mass blocks).
 function w1ckCube(T, faceB) { const h = T.h, r = T.r, rows = [], extra = { master: w1ckSkin(h, r), pink: [], cyan: [] }, frames = {};
   for (const [fk, F] of Object.entries(faceB)) { const spec = T.faces[fk] || {}, M = w1ckFaceM(F, h); frames[fk] = M;
-    for (const row of w1ckFaceRows({ dev: spec.dev, quads: (spec.quads || 'ABCD').split('') })) { const ex = Object.assign({}, row[4] || {}, { base: M }); rows.push([row[0], row[1], row[2], row[3], ex]); }
+    for (const row of w1ckFaceRows({ dev: spec.dev, quads: (spec.quads || 'ABCD').split('') })) { const ex = Object.assign({}, row[4] || {}, { base: M, face: fk }); rows.push([row[0], row[1], row[2], row[3], ex]); }
     const Gp = w1ckG(), Gc = w1ckG(); for (let k = 0; k < 4; k++) w1ckEdgeNeon(Gp, Gc, k, r, h - r, .5); extra.pink.push(w1ckApplyM(w1ckGeo(Gp), M)); extra.cyan.push(w1ckApplyM(w1ckGeo(Gc), M)); }
   for (const [axis, H] of Object.entries(T.halos || {})) { const base = axis === 'x' ? new THREE.Matrix4().makeRotationZ(-Math.PI / 2) : axis === 'z' ? new THREE.Matrix4().makeRotationX(Math.PI / 2) : new THREE.Matrix4();
     for (const s of [-1, 1]) rows.push(['halo', { r: H[1] }, [0, s * H[2], 0], 0, { key: 'halo' + axis.toUpperCase(), base, noClamps: true }]); }   /* the halo part is two rings itself (r, .78 r) */
