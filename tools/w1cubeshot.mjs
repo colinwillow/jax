@@ -70,6 +70,20 @@ const EXP = [
     // 5 the far LOD: a broken block's box is gone from it
     { const ci = I.units.find(U => U.broken && !U.prep && U.RI.kind === 'mass').cols[0], lb = I.asm.lodBox.get(ci), P = I.lodG.children[0].geometry.attributes.position; let z = true; for (let k = lb * 3; k < (lb + 36) * 3; k++) if (P.array[k] !== 0) z = false; R.lodShowsBreak = z; }
     R.newPrograms = pg() - p0; return R; })()`],
+  ['melee', `(async () => { const M = __w1, I = W1C.inst, R = {}, P = player; W1C.noPrep = true;
+    // MELEE: she stands in a +y channel beside an intact block, facing it, and swings (unarmed smash + the armed melee)
+    await M.dropOn('+y', 3, 9); const U = I.units.filter(U => !U.broken && U.RI.kind === 'mass').sort((a, b) => a.box.distanceToPoint(P.pos) - b.box.distanceToPoint(P.pos))[0];
+    const d0 = U.box.distanceToPoint(P.pos), tgt = U.box.clampPoint(P.pos, new THREE.Vector3()), w = tgt.clone().sub(P.pos), l = w.clone().applyQuaternion(GF.Qd.clone().invert()); P.yaw = camYaw = Math.atan2(l.x, l.z);
+    await M.run(60, (i, P) => { keys.KeyW = true; if (U.box.distanceToPoint(P.pos) < .9) return false; }); keys.KeyW = false; const d1 = U.box.distanceToPoint(P.pos);
+    if (!window.__msw) { window.__msw = 1; const f = melSweep; melSweep = function () { window.__mswN = (window.__mswN || 0) + 1; return f.apply(this, arguments); }; } window.__mswN = 0;
+    let used = 'weapon ' + weapon(); try { meleeGo(null, true); used += ' meleeGo mel=' + !!P.mel; } catch (e) { used += ' err ' + e.message.slice(0, 80); }
+    await M.run(40); used += ' sweeps=' + window.__mswN; if (!U.broken) { try { input.fist = true; await M.run(2); input.fist = false; await M.run(40); used += ' fist sweeps=' + window.__mswN; } catch (e) {} } R.melee = { used, distToBlock: +d0.toFixed(2), walkedTo: +d1.toFixed(2), broken: U.broken, cellsLaid: U.n0 || 0, carved: U.sid ? (U.n0 - (structs.get(U.sid) || { size: 0 }).size) : 0, lastBreak: W1C.lastBreak };
+    W1C.noPrep = false;
+    // REVERT: cap 1 undamaged prepped block; she preps on +y, moves to -y; the +y ones go back to the kit
+    W1C.prepMax = 1; await M.dropOn('+z', 3, 9); await M.run(120); const pre = I.units.filter(U => U.broken && U.prep && w1cUndamaged(U)), S0 = STATIC.length;
+    await M.dropOn('-z', 3, 9); await M.run(240); const back = pre.filter(U => !U.broken);
+    R.revert = { preppedOnPlusZ: pre.length, backToKit: back.length, kitShown: back.every(U => !U.RI.hidden), collidersBack: back.every(U => U.cols.every(ci => STATIC.includes(I.colStat[ci]))), cellsLeft: back.reduce((t, U) => t + (U.rev ? -1 : 0), 0), worstSliceMs: +(W1C.prepMsMax || 0).toFixed(1) };
+    W1C.prepMax = 4; return R; })()`],
   ['breaks', `(async () => { const M = __w1, I = W1C.inst, R = {}, fw = (f, u, v, up) => { const F = W1CFACE[f]; return new THREE.Vector3(...F[0]).multiplyScalar(I.h + up).addScaledVector(new THREE.Vector3(...F[1]), u).addScaledVector(new THREE.Vector3(...F[2]), v).applyQuaternion(I.g.quaternion).add(I.c); };
     const unitAt = p => I.units.find(U => U.box.containsPoint(p)), nC = () => cells.size, nS = () => STATIC.length;
     // 1 a SHOT into a whole block (the +y face): it turns to cells, the shot carves one
@@ -101,6 +115,8 @@ const SHOTS = [ // [name, setup js] -- camHook views (fixed cameras) + her own c
   ['intact', `(() => { const I = W1C.inst, c = I.c; DBG.camHook = cam => { cam.position.set(c.x + 62, c.y + 14, c.z - 30); cam.lookAt(c.x + 20, c.y, c.z); }; })()`],
   ['blasted', `(() => { const I = W1C.inst, c = I.c, F = W1CFACE['+x']; for (const u of [-13, 0, 13]) for (const v of [-13, 13]) explode(new THREE.Vector3(...F[0]).multiplyScalar(I.h + 3).addScaledVector(new THREE.Vector3(...F[1]), u).addScaledVector(new THREE.Vector3(...F[2]), v).applyQuaternion(I.g.quaternion).add(c), 4, 1);
     DBG.camHook = cam => { cam.position.set(c.x + 62, c.y + 14, c.z - 30); cam.lookAt(c.x + 20, c.y, c.z); }; })()`],
+  ['cellsclose', `(() => { const I = W1C.inst, U = I.units.find(U => U.broken && !U.prep && U.RI.kind === 'mass'); const c = U.box.getCenter(new THREE.Vector3()), n = c.clone().sub(I.c), ax = ['x', 'y', 'z'].reduce((m, k) => Math.abs(n[k]) > Math.abs(n[m]) ? k : m, 'x'), o = new THREE.Vector3(); o[ax] = Math.sign(n[ax]) * 7;
+    DBG.camHook = cam => { cam.position.copy(c).add(o).add(new THREE.Vector3(0, ax === 'y' ? 0 : 2.5, 3)); cam.lookAt(c); }; })()`],
   ['far', `(() => { const I = W1C.inst, c = I.c; DBG.camHook = cam => { cam.position.set(c.x + 190, c.y + 40, c.z - 150); cam.lookAt(c.x, c.y, c.z); }; })()`],
 ];
 const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, stdio: 'ignore' });

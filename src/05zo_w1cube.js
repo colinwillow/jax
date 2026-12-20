@@ -101,12 +101,13 @@ function w1CubeTick(I, dt) { const P = player, t = clock, nf = typeof TIME !== '
 function w1cFam() { if (FAM.w1cube) return FAM.w1cube; const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), R = (() => { let s = 77; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; })();
   const gr = g.createLinearGradient(0, 0, N, N); gr.addColorStop(0, 'hsl(268,30%,52%)'); gr.addColorStop(1, 'hsl(262,32%,36%)'); g.fillStyle = gr; g.fillRect(0, 0, N, N);
   for (let k = 0; k < 500; k++) { g.fillStyle = R() < .5 ? `rgba(255,230,255,${R() * .08})` : `rgba(0,0,0,${R() * .14})`; g.fillRect(R() * N, R() * N, 1 + R() * 3, 1 + R() * 2); }
-  g.fillStyle = 'rgba(255,235,255,.32)'; g.fillRect(0, 0, N, 5); g.fillRect(0, 0, 5, N); g.fillStyle = 'rgba(10,4,20,.55)'; g.fillRect(0, N - 6, N, 6); g.fillRect(N - 6, 0, 6, N);   // its bevel (lit / shadow)
-  g.strokeStyle = 'rgba(14,6,24,.6)'; g.lineWidth = 1.4; g.beginPath(); let x = 30 + R() * 60, y = 8; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (R() - .5) * 18; y += 8 + R() * 10; g.lineTo(x, Math.min(y, N - 8)); } g.stroke();   // a hairline crack
-  g.fillStyle = 'rgba(14,6,24,.85)'; g.beginPath(); g.moveTo(N, 0); g.lineTo(N - 18, 0); g.lineTo(N, 14); g.fill();   // a chipped corner
+  /* (his note: the per-cell bevel read busy up close) a SOFT bevel: a wide low-contrast fall-off to the edges, no hard lines, no crack -- the blocks read as one carved mass */
+  for (const [x0, y0, x1, y1, c] of [[0, 0, 0, 1, 'rgba(255,235,255,.10)'], [0, 0, 1, 0, 'rgba(255,235,255,.10)'], [N, 0, N - 1, 0, 'rgba(10,4,20,.16)'], [0, N, 0, N - 1, 'rgba(10,4,20,.16)']]) {
+    const gg = g.createLinearGradient(x0, y0, x0 + (x1 - x0) * 22, y0 + (y1 - y0) * 22); gg.addColorStop(0, c); gg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gg; g.fillRect(0, 0, N, N); }
+  g.fillStyle = 'rgba(14,6,24,.35)'; g.beginPath(); g.moveTo(N, 0); g.lineTo(N - 12, 0); g.lineTo(N, 9); g.fill();   // a small worn corner
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const mat = new THREE.MeshStandardMaterial({ map: t, color: new THREE.Color(1, 1, 1), roughness: .82, metalness: .04 }); mat.name = 'w1cube cell'; glowPatch(mat, { cells: 1 }); cellRot(mat);
-  const m = new THREE.InstancedMesh(bevTag(new THREE.BoxGeometry(CELL * .985, CELL * .985, CELL * .985)), mat, 1); m.count = 0; m.userData.by = []; FAM.w1cube = m; try { FAMCOL.w1cube = 0x8a72b8; } catch (e) {} return m; }
+  const m = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL, CELL, CELL), mat, 1);   /* NO bevTag: the look shader's per-cell round-over read busy (his note); flat faces + the soft painted edge read as one carved mass (same program: an untagged box reads zeros) */ m.count = 0; m.userData.by = []; FAM.w1cube = m; try { FAMCOL.w1cube = 0x8a72b8; } catch (e) {} return m; }
 W1C.cellsN = 0; W1C.cellMs = 0; W1C.sliceMs = 3; W1C.prepR = 6; W1C.prepMax = 4;
 // A BLOCK -> CELLS as a JOB (a generator: it lays its cells bottom layer first, so a few frames' slices never show a gap; the kit block stays drawn + solid until
 // the last cell is down, then it swaps in one step). w1cBreak runs a job to the end now (a hit needs the cells this frame); the PREP (w1cPrep) runs jobs in
@@ -143,7 +144,7 @@ function w1cPrep0(I, dt, t0) { const P = player, budget = W1C.sliceMs; I.prepT =
   // too many undamaged prepped blocks: the farthest one (well out of reach) goes back to the kit
   const prepped = I.units.filter(w1cUndamaged); if (prepped.length > W1C.prepMax) { let far = null, fd = W1C.prepR + 5; for (const U of prepped) { const d = U.box.distanceToPoint(P.pos); if (d > fd) { fd = d; far = U; } } if (far) w1cRevertStart(I, far); } }
 function w1cBreakAt(p, R) { let n = 0; for (const I of W1C.insts) { if (!I.units || orbDist(I.body, p) > R + 8) continue; for (const U of I.units) if (U.box.distanceToPoint(p) <= R) { if (!U.broken) { U.prepping = false; n += w1cBreak(I, U, 'hit'); } else U.prep = false; } } return n; }
-melSweep = (f => function (m) { try { if (W1C.insts.length) { const P = player; w1cBreakAt(P.pos, 2.6); } } catch (e) {} return f.apply(this, arguments); })(melSweep);
+melSweep = (f => function (m) { try { if (W1C.insts.length) { const P = player, w = GF.local ? gfW(P.pos, new THREE.Vector3()) : P.pos; w1cBreakAt(w, 2.6); } } catch (e) {} return f.apply(this, arguments); })(melSweep);   /* (inside her update on the cube P.pos is in her LOCAL frame: gfW puts it back in the world) */
 bulletHit = (f => function (p, dir) { if (W1C.insts.length) { if (w1CubeShot(p)) return 'block_metal'; w1CubeHit(p, 'shot');
     if (w1cBreakAt(p, .2) && dir) { const q = p.clone().addScaledVector(dir, .06); arguments[0] = q; } } return f.apply(this, arguments); })(bulletHit);   /* a shot into a whole block: it turns to cells, then the shot carves one */
 explode = (f => function (p, R = 2.3) { try { if (W1C.insts.length && p) { w1CubeHit(p, 'blast'); const t0 = performance.now(), n = w1cBreakAt(p, R + .5); if (n) W1C.lastBlast = { cells: n, cellifyMs: +(performance.now() - t0).toFixed(1) }; } } catch (e) {}
