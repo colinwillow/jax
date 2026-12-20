@@ -148,3 +148,29 @@ Ranked by what it would buy.
 
 - Make the bare base feel populated *inside* the budget: silhouettes (big / medium / small), shared textures with per-instance variation, instancing, far impostors.
 - Then add systems back **one at a time**, each with its line on the sheet measured here before it ships.
+
+## THE PROGRAM GATE + THE CITY'S PROGRAMS BY FEATURE (b2440 crash: progs 366 vs 250, died 84 s after jack-in)
+
+`bash tools/check.sh --progs` (also in `--full`): boots the story city the way his phone does (iPhone 13, LOW by phone default). It **fails** when the programs at jack-in exceed the LOW loader budget (`10_update LDB.progs` = 250). The check uses the peak at jack-in and the count 15 s later, whichever is higher. `node tools/progfeat.mjs <label>` gives the same breakdown without failing: who **created** each live program (warm = the loader, draw / shadow = first use in play) and who still **uses** it. Output: `tools/progfeat_<label>.json`.
+
+Headless b2440 (swiftshader; the program COUNT matches the phone's): **407-413 at jack-in, 363-365 at +15 s** (his phone: 366). Of the 363: 168 are used by one feature, 61 are shared, and **134 are used by nothing in the scene**.
+
+| programs | feature (who created them) |
+|---|---|
+| 54 | **TITLE STAGE** (the select screen's hero / arms / pads / sprites): still live in play |
+| 40 | **ENEMY prewarms** (walkers, flyers, mech, golem, wasp, octo, robots, helper robot, puck) |
+| 26 | streets + street kit |
+| 24 | loot / drops / canisters (lootDrop, pickWarm, dropGreen, dropCore) |
+| 23 | sky / backdrop (night sky 00_core:329, far mountains :379, sun shafts :498, sky freighter, horizon, backdrop) |
+| 21 | HER (GFROOT: body, gear, guns) |
+| 15 | beat 1 (b1Sky, b1Add) |
+| 13 | other scenes (post / PMREM / look quads) |
+| 10 | **LOADER ZOO** (10_update PLOAD.zoo; 9 of 10 are used by nothing after the warm) |
+| 9 | city bikes / truck / jet |
+| 8 + 2 | **WORLD 1 kit warms in the CITY** (w1 kit warm, w1b warm, w1k warm) |
+| 8 | goggles (10c) |
+| 8 | beacons (05k) |
+| 5 | hub slice |
+| 97 | 73 smaller owners (Array.map 8, arrMake 3, shardOf 3, weather 3, barrels, scatter, ...) |
+
+Where most of the 134 unused programs came from: the title stage 21, other scenes 11, the loader zoo 9, streetGrid 8, her body 8, `T` 5, lootDrop 5, w1 kit 3.

@@ -29,3 +29,7 @@ const miss = qs.filter(q => !rows[q]), bad = Object.entries(rows).filter(([, f])
 if (!qs.length || !folders.length) { console.error("check FAIL: could not read SANDBOXES / SBFOLDERS in src/10_update.js"); process.exit(1); }
 if (miss.length || bad.length) { console.error("check FAIL: sandbox folders (SBF in src/10_update.js)" + (miss.length ? " | no folder: " + miss.join(", ") : "") + (bad.length ? " | unknown folder: " + bad.join(", ") : "")); process.exit(1); }
 console.log("sandbox folders ok (" + qs.length + " in " + folders.length + " folders)");'
+# (2441) `bash tools/check.sh --progs`: the PROGRAM GATE -- the story city booted as his phone does (iPhone 13, LOW by phone default), FAILS when the shader
+# programs at jack-in (the peak, before the 8 s stale drop, and 15 s after) exceed the LOW loader budget (10_update LDB.progs, 250). His 2440 died at 366.
+# tools/progfeat_gate.json names every program's feature (who created it, who still uses it). ~3 min. Also in --full.
+if [ "$1" = "--progs" ] || [ "$1" = "--full" ]; then node tools/progfeat.mjs gate --gate || { echo "check FAIL: shader programs over the LOW budget (above)"; exit 1; }; fi
