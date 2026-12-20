@@ -12,5 +12,5 @@ setTimeout(() => { if (typeof perfStep !== 'function' || typeof perfRow !== 'fun
   row('LIFT (shadows)', 'lift', .01, -.2, .3, sg); row('GAMMA (mids)', 'gamma', .05, .5, 2, f2); row('GAIN (highlights)', 'gain', .05, .5, 1.6, f2); row('VIGNETTE (extra)', 'vig', .05, 0, 1, f2);
   const b = document.createElement('button'); b.textContent = 'COLOUR: RESET (all neutral)';
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); Object.assign(G, CGDEF); cgSave();
-    try { for (const r of PSEC.el.COLOUR.children) { const sp = r.querySelector && r.querySelector('span'), v = r.querySelector && r.querySelector('b'); const m = sp && v && CGUI.show.find(x => x[0] === sp.textContent); if (m) v.textContent = m[2](G[m[1]]); } } catch (er) {} });   /* the rows' numbers back to neutral */
+    try { for (const r of PSEC.box.querySelectorAll('[data-psec="COLOUR"]')) { const sp = r.querySelector && r.querySelector('span'), v = r.querySelector && r.querySelector('b'); const m = sp && v && CGUI.show.find(x => x[0] === sp.textContent); if (m) v.textContent = m[2](G[m[1]]); } } catch (er) {} });   /* the rows' numbers back to neutral */
   perfRow('COLOUR', b); }, 0);

@@ -86,6 +86,7 @@
 08g_sigil
 08h_wake
 08i_splash3
+08k_dnav
 08c_cine
 08d_score
 09_combat

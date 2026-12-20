@@ -33,6 +33,7 @@ runs the result from a blob URL -- no build step. **Order matters**: a `const`/`
 | `07_player` | player state, character loading, cast, mirrored melee clips, select stage |
 | `08_select` | character select screen |
 | `09_combat` | ribbons, pickaxe / saber / light sword, air flips, melee, jetpack, RPG, pistol |
+| `08k_dnav` | the DEBUG PANEL's two-level menu: categories > sub-categories > rows, breadcrumb, pinned / recent, the label rules that file the old rows |
 | `10_update` | the frame loop, shader pre-warm, GI, the look, debug hooks |
 | `12n_fracture` | THE FRACTURE SANDBOX `?sb=fracture`: three houses pre-fractured offline (big + small chunks, support graph), one shader for every piece (poses in a float texture: 1 draw a house intact, 2 broken), Rapier for big chunks / islands + a light solver for small pieces, caps, HUD + perf MISC switches |
 
@@ -40,6 +41,7 @@ runs the result from a blob URL -- no build step. **Order matters**: a `const`/`
 - City perf run (headless): `node tools/cityperf.mjs [label] [--secs=90] [--ls='{"jax.x":"0"}'] [--eval=probe.js] [--rapier=<rapier dist dir>]` -- the same skate + fight through the city every run: fps, draws, cpu, lookRender, programs compiled IN PLAY (who + key diff), tex MB, the draw census. Memory bisect across builds: `node tools/bisectmem.mjs <worktree> [label]`. Part `12h_pool` = PROGRAM KEEP, PLAY REHEARSAL 2, BLAST FX BUDGET, BLAST LIGHT, DEBRIS CAP (perf PERFORMANCE).
 - Fracture houses (offline): `bash tools/fracture/build.sh` -- `tools/fracture/houses.py` (the pipeline's headless Blender python: models the three houses as convex parts, two-level Voronoi fracture, the support graph) + Draco -> `models/fracture/house_*.{glb,json}`. Frames + numbers: `node tools/frxshot.mjs [--rapier=<dir>] [--ls='{"jax.frxphys":"OWN"}'] [--out=dir]`.
 - First-contact hitch probe (headless): `node tools/firstcontact.mjs [label]` -- enters play with 3 bots, scripts fire / contact / blast / kill / KO over 50 s, prints the worst frame per beat and every shader program compiled in play (with the object and its cache-key diff vs the warmed variant). In game: perf DEBUG > WARM-UP ON / OFF + the FIRST 30 s readout.
+- Debug panel rows: file each new row with a category path, `perfRow('WORLD 1/CUBE', el)` (the categories / subs are `DNAV.tree` in `src/08k_dnav.js`; a new sub is made on first use); a row with no path is filed by the label rules there, else lands in OTHER.
 - Parallel workers: one lane per part where possible; a change that must touch another lane's part is kept small and named in the commit.
 
 ## What's in it

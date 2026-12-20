@@ -2286,7 +2286,10 @@ function psecInit() { if (PSEC.box) return true; const box = document.getElement
   const wrap = document.createElement('div'); wrap.id = 'psecs'; box.insertBefore(wrap, stage.nextSibling);
   for (const n of PSEC.names) { const body = document.createElement('div'); body.className = 'psb'; wrap.appendChild(psecHead(n, n === 'TITLE' ? PSEC.st[n] !== 0 : PSEC.st[n] === 1, body)); wrap.appendChild(body); PSEC.el[n] = body; }
   return true; }
-function perfRow(sec, el) { if (!psecInit()) { setTimeout(() => perfRow(sec, el), 50); return; } (PSEC.el[sec] || PSEC.el.MISC).appendChild(el); el.dataset.psec = PSEC.el[sec] ? sec : 'MISC'; }
+function perfRow(sec, el) { if (!psecInit()) { setTimeout(() => perfRow(sec, el), 50); return; }
+  /* (08k DNAV) a CATEGORY PATH files the row straight into the two-level menu: perfRow('WORLD 1/CUBE', el); a bare category ('AUDIO') = its rules, then CAT/OTHER */
+  if (sec && !PSEC.el[sec] && typeof DNAV !== 'undefined') { if (sec.includes('/')) el.dataset.dpath = sec; else if (DNAV.tree.some(t => t[0] === sec)) el.dataset.dcat = sec; }
+  (PSEC.el[sec] || PSEC.el.MISC).appendChild(el); el.dataset.psec = PSEC.el[sec] ? sec : 'MISC'; }
 function psecOf(el) { if (el.dataset && el.dataset.p && PSEC.keys[el.dataset.p]) return PSEC.keys[el.dataset.p]; if (el.id === 'tune') return 'LOOK';
   const t = (el.textContent || '').trim().toUpperCase(); if (!t) return null; for (const [s, re] of PSEC.rules) if (re.test(t)) return s; return 'MISC'; }
 function psecSweep() { if (!psecInit()) return; const now = performance.now();
@@ -2314,7 +2317,7 @@ setInterval(psecSweep, PSEC.every);
   const draw = () => { el.classList.toggle('fold', TD.fold); const p = document.getElementById('perf'); el.classList.toggle('on', !TD.fold && !!(p && p.classList.contains('on'))); };
   const setFold = f => { TD.fold = f; try { localStorage.setItem('jax.tdbgfold', f ? '1' : '0'); } catch (e) {} draw(); };
   const openPanel = () => { const bd = document.getElementById('build'); if (bd) bd.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
-    const p = document.getElementById('perf'); if (p && p.classList.contains('on') && PSEC.el.TITLE) { psecSweep(); const b = PSEC.el.TITLE; if (b.style.display === 'none') b.previousSibling.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); p.scrollTop = 0; } draw(); };
+    const p = document.getElementById('perf'); if (p && p.classList.contains('on') && PSEC.el.TITLE) { psecSweep(); if (typeof dnavGo === 'function') { dnavSweep(); dnavGo(['MENUS', 'TITLE']); } p.scrollTop = 0; } draw(); }; /* (08k) the title pill opens DEBUG > MENUS > TITLE */
   let hold = 0, held = false;
   el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); held = false; clearTimeout(hold); if (TD.fold) { held = true; setFold(false); return; } /* the tab only unfolds */
     if (e.target.classList.contains('tdc')) { held = true; setFold(true); return; } hold = setTimeout(() => { held = true; setFold(true); }, 550); });

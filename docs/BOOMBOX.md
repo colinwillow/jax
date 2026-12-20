@@ -572,3 +572,21 @@ Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node 
   - With no saved amount: CURVE on = 100 %, CURVE off = OFF.
   - It is independent of FILTER BLEND.
   - `F.curve` (and `jax.fltcurve`) stays in sync as amount > 0.
+
+## DEBUG PANEL CATEGORIES (src/08k_dnav.js)
+- The perf panel (behind the build badge) is a two-level menu: category tiles, then sub-category tiles, then the rows. A sticky back arrow + breadcrumb (DEBUG › WORLD 1 › CUBE, each crumb tappable) sits under the search. The open place is kept (`jax.dnav`).
+- Only re-filing: every row keeps its element, storage key and handler. Where a row goes:
+  1. its declared path, `perfRow('CAT/SUB', el)`;
+  2. else the first `DNAV.rules` regex on its label;
+  3. else its old section's default (`DNAV.fb`);
+  4. else OTHER › MISC.
+- An empty status chip follows the row before it.
+- Top level:
+  - PINNED: long-press any row or tile to pin it, again to unpin (`jax.dnpins`).
+  - RECENT: the last 6 rows tapped (`jax.dnrecent`).
+  - The tiles show the row's live text. Tapping a plain switch's tile toggles it in place; a row with its own +/- or sub-menu jumps to it and flashes.
+  - Then CATEGORIES, then NUMBERS.
+- PLACES holds every sandbox as a jump button, grouped WORLD 1 / CITY / ARENAS / NATURE / WORKSHOP / OTHER.
+- Search (05s psrch) runs across every sub-category. Each match carries its CAT › SUB crumb; the crumb text matches whole rows only, never their +/- buttons.
+- The title's DEBUG pill opens MENUS › TITLE.
+- Debug: `JAX.dnav.state()` (path, pins, recent, row counts per sub), `JAX.dnav.go(['WORLD 1','CUBE'])`.

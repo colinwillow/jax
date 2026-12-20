@@ -1336,12 +1336,13 @@ function wcapTick() { WCAP.peak = Math.max(WCAP.peak * .98, WCAP.n); WCAP.n = 0;
 // The index (each section's control rows) is built when the panel opens; no CSS filter.
 const PSRCH = { el: null, inp: null, idx: null, open: false, q: (() => { try { return sessionStorage.getItem('jax.psq') || ''; } catch (e) { return ''; } })() };
 const PS_CTL = 'button, select, input, textarea, [data-p]';
-function psrchIndex() { const out = []; for (const n of PSEC.names) { const b = PSEC.el[n]; if (!b) continue; for (const e of b.querySelectorAll('*')) { if (e.matches(PS_CTL) || e.querySelector(PS_CTL)) out.push({ e, sec: n }); } } PSRCH.idx = out; return out; }
+function psrchIndex() { const out = []; const bs = [...PSEC.box.querySelectorAll('#dnav .dnb')].map(b => [b, b.dataset.crumb]).concat(PSEC.names.map(n => [PSEC.el[n], n]));   /* (08k) the sub-category boxes first: the crumb is CAT › SUB */
+  for (const [b, sec] of bs) { if (!b) continue; for (const e of b.querySelectorAll('*')) { if (e.matches(PS_CTL) || e.querySelector(PS_CTL)) out.push({ e, sec, top: e.parentElement === b }); } } PSRCH.idx = out; return out; }
 function psrchClear() { const box = PSEC.box; for (const e of box.querySelectorAll('.psm, .psa')) { e.classList.remove('psm', 'psa'); delete e.dataset.pscrumb; } box.classList.remove('pss'); }
 function psrchRun() { const box = PSEC.box; if (!box || !PSRCH.inp) return; const q = PSRCH.inp.value.trim().toLowerCase(); PSRCH.q = PSRCH.inp.value; try { sessionStorage.setItem('jax.psq', PSRCH.q); } catch (e) {}
   PSRCH.x.style.visibility = q ? 'visible' : 'hidden'; psrchClear(); if (!q) { PSRCH.n.textContent = ''; return; }
   const idx = PSRCH.idx || psrchIndex(), hit = new Set();
-  for (const it of idx) { if (!it.e.isConnected) continue; const t = ((it.e.textContent || '') + ' ' + (it.e.value || '') + ' ' + it.sec).toLowerCase(); if (t.includes(q)) hit.add(it); }
+  for (const it of idx) { if (!it.e.isConnected) continue; const t = ((it.e.textContent || '') + ' ' + (it.e.value || '') + ' ' + (it.top ? it.sec : '')).toLowerCase();   /* the section name counts for a whole row only, never its - / + */ if (t.includes(q)) hit.add(it); }
   const els = new Map([...hit].map(it => [it.e, it])); /* the deepest matching control rows only: drop any match that holds another match */
   for (const it of hit) { let p = it.e.parentElement; while (p && p !== box) { if (els.has(p)) els.delete(p); p = p.parentElement; } }
   let n = 0; for (const [e, it] of els) { e.classList.add('psm'); e.dataset.pscrumb = it.sec; n++; let p = e.parentElement; while (p && p !== box) { p.classList.add('psa'); p = p.parentElement; } }
