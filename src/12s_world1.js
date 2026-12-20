@@ -119,12 +119,14 @@ function w1VoxOwn() { const O = GF.orb; if (!O || typeof O.own !== 'number') ret
    (1) the flat world owns her, she stands on a beam's box -> the beam takes her (its top face: the same up, nothing turns);
    (2) a beam owns her and her feet are INSIDE another body (a wall she walked into, the next beam past a corner) -> that one takes her (the frame turns 90 deg);
    (3) a beam owns her, she is on its top face, off its box and over a plain deck (a plaza, a pad) -> the flat world takes her back. */
-const _w1vp = new THREE.Vector3();
+const _w1vp = new THREE.Vector3(), _w1vn = new THREE.Vector3();
 function w1VoxPre(dt, P) { const S = W1.inst; if (!S || !S.vox || !S.vox.bodies.length || !GF.orb || !P.grounded) return; const O = GF.orb, L = S.vox.bodies, p = P.pos, take = (k, why) => { orbTake(k, P); S.vox.log.push([+clock.toFixed(1), why, k]); if (S.vox.log.length > 16) S.vox.log.shift(); };
   if (O.own === 'world') { const onPlain = () => { for (const b of STATIC) if (!b.cz && p.x > b.min.x - .5 && p.x < b.max.x + .5 && p.z > b.min.z - .5 && p.z < b.max.z + .5 && p.y > b.max.y - .4 && p.y < b.max.y + .4) return true; return false; };
     for (const v of L) for (const b of v.sts) { if (p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && p.y > b.max.y - .3 && p.y < b.max.y + .3) { if (onPlain()) return; take(v.k, 'onto ' + v.body.arm); return; } } return; }   /* (not while a plain deck -- a pad, a bridge -- is also under her: taken there, her frame's collision pushed her out of the pad's box: a 30 m shove) */
   if (typeof O.own !== 'number') return; const ownB = O.bodies[O.own];
-  for (let k = 0; k < O.bodies.length; k++) { const B = O.bodies[k]; if (B !== ownB && orbDist(B, p) < -.15) { take(k, 'into ' + (B.arm || 'body' + k)); return; } }
+  /* INTO: only a body she is moving INTO (her velocity against its outward normal) -- the channels run 2 m into the hub, so on a channel's side she is inside the cube
+     too: without this the two took her in turn every few frames (the green front side would not step on: the route run, 2398). A 0.3 s hold after any take. */
+  if (clock - (S.vox.intoT || -9) > .3) for (let k = 0; k < O.bodies.length; k++) { const B = O.bodies[k]; if (B === ownB) continue; const d = orbDist(B, p, _w1vn); if (d < -.15 && P.vel.dot(_w1vn) < -.5) { S.vox.intoT = clock; take(k, 'into ' + (B.arm || 'body' + k)); return; } }
   const own = w1VoxOwn(); if (!own) return;
   if (_w1vp.set(0, 1, 0).applyQuaternion(GF.Qd).y > .95) { const H = own.hv, c = own.c; if (Math.abs(p.x - c.x) > H.x + .3 || Math.abs(p.z - c.z) > H.z + .3) {
       for (const b of STATIC) if (!b.cz && p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z && p.y > b.max.y - .4 && p.y < b.max.y + .4) { take('world', 'off ' + own.arm); return; } } } }
