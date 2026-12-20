@@ -615,3 +615,12 @@ returns a pad object (`root` to add to the scene, `col` a STATIC box that rides 
 - Land: a damped spring (k 45, c 5: one visible bounce) kicked by her fall speed x RECOIL, tipped toward the landing point; thrust flares with the dip. Then EXPAND (staggered per
   piece, `delay` table, a small overshoot); step off -> close after .35 s, over `closeT`. Sounds: imp_metal + servo + liftUp on the land, liftDown on the close.
 - Perf SIGIL PAD: RE-LAND, EXPAND SPEED (.6/.9/1.3 s), RECOIL (SOFT/MEDIUM/STRONG), STATE (AUTO/CLOSED/OPEN). Debug `JAX.sigpad` (stat, reland, cam, state, make).
+### 2nd pass (Colin on 2386): glowing blocks, no triangle outline, a real sink
+- The laser triangle (inner + corner tethers) is gone; the only lines left are 8 faint spokes.
+- Every sigil piece is a GLOWING BLOCK: one unit-cube geometry (`spBlockGeo`: a subdivided core lit from its edges in to a dark centre + an outset bright
+  edge frame, all vertex colour on one MeshBasic) instanced for the bars (3 rows of 5), ticks (they tick round in steps), runes, beads, dots, reticle arcs,
+  studs and hub, tinted per instance. The corner triangles are glowing prisms (`spPrismGeo`). 7 draws.
+- The sink: `sigPadLand` sizes the spring's kick so its first minimum = SINK x clamp((v - 1.5) / 12.5) for a normal landing, SLAM SINK x clamp(v / 26, .6, 1.3)
+  for a slam (`player.slam` seen in the fall), and a slam uses .72 x the damping (a bigger rebound). She rides the bounce (pinned to the deck for 1.6 s unless
+  she jumps). Perf: SLAM LAND, SINK (.2-.6 m), SLAM SINK (.6-1.2 m), REBOUND (LOW / MEDIUM / HIGH / BOUNCY = damping .4 / .25 / .15 / .08).
+- The sandbox pad hovers 2.2 m over the slab (room for a slam), two steps up to it.
