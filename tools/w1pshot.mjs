@@ -55,6 +55,10 @@ const srv = spawn('python3', ['-m', 'http.server', String(PORT)], { cwd: ROOT, s
     const fly = async (id, tag, us) => { await p.evaluate(id => JAX.lch.fire(id), id); for (const u of us) { await at(u); await shot(tag + '_' + Math.round(u * 100), 0); } await done(); await W(1500); await shot(tag + '_land', 0); await stat(tag + ' done'); };
     if (want('A')) await fly('sb01:A', 'A', [.12, .45, .8]);
     if (want('pose')) { await p.evaluate(() => JAX.w1p.go('A')); await W(1500); await side(true); await p.evaluate(() => JAX.lch.fire('sb01:A')); await at(.3); await shot('pose_30', 0); await at(.55); await shot('pose_55', 0); await done(); await side(false); }
+    if (want('shoot')) { const run = async (fire, tag) => { await p.evaluate(() => JAX.w1p.go('A')); await W(1500); await p.evaluate(() => JAX.lch.fire('sb01:A')); await at(.3); if (fire) await p.evaluate(() => { JAX.lch.LCH.dbgFire = true; });
+        await at(.45); await shot('shoot_' + tag + '_45', 0); await at(.6); await p.evaluate(() => { JAX.lch.LCH.dbgFire = false; }); await at(.68); await shot('shoot_' + tag + '_70', 0); await done(); await W(1200);
+        console.log(JSON.stringify({ tag: 'shoot ' + tag, last: await p.evaluate(() => JAX.lch.last()), gnd: await p.evaluate(() => JAX.player.grounded) })); };
+      await run(false, 'none'); await run(true, 'fire'); }
     if (want('wing')) { const tgt = [36, 300, 456], run = async (keysDown, tag) => { await p.evaluate(() => JAX.w1p.go('A')); await W(1500); await p.evaluate(() => JAX.lch.fire('sb01:A')); await at(.1); for (const k of keysDown) await p.keyboard.down(k);
         await at(.35); await shot('wing_' + tag + '_35', 0); await at(.6); await shot('wing_' + tag + '_60', 0); await done(); for (const k of keysDown) await p.keyboard.up(k); await W(1500);
         const r = await p.evaluate(() => ({ last: JAX.lch.last(), pos: JAX.player.pos.toArray().map(v => +v.toFixed(2)), gnd: JAX.player.grounded })); r.offTarget = +Math.hypot(r.last.at[0] - tgt[0], r.last.at[2] - tgt[2]).toFixed(2); r.onRoof = r.gnd && r.pos[1] > 299; console.log(JSON.stringify({ tag: 'wing ' + tag, ...r })); };

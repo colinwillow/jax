@@ -89,12 +89,17 @@ function lchPre(P, dt) { LCH.frame++; LCH.dt = dt; const F = LCH.F;
     if (!LCH.F) return; }
   const G = LCH.F; if (G.ph !== 'fly') return;
   G.mx = input.move.x || 0; G.my = input.move.y || 0; G.tap = G.tap || !!input.jump;
-  input.move.set(0, 0); input.jump = input.roll = input.swing = input.slide = input.slam = input.aiming = input.firing = input.fist = input.downShot = input.tpsAim = false; input.rollQ = 0; input.swingQ = 0; P.jumpBuf = 0;
+  /* (2345, Colin: 'aim and shoot mid-launch; let go and straight back to the flight pose, the trajectory never stops or slows') AIM + FIRE pass through to the game's
+     own gun code (the flight still writes her position + velocity after it, so no hang / recoil / blast touches the arc); the rest is eaten */
+  if (LCH.dbgFire) input.firing = true;   /* (debug: JAX.lch.LCH.dbgFire) */
+  if (input.firing && P.fireCd <= 0) G.shots = (G.shots || 0) + 1;
+  const aim = !!(input.aiming || input.firing || input.tpsAim || input.downShot); G.aimT = aim ? .12 : Math.max(0, (G.aimT || 0) - dt);   /* (let go: back to the flight pose in ~.3 s) */
+  input.move.set(0, 0); input.jump = input.roll = input.swing = input.slide = input.slam = input.fist = false; input.rollQ = 0; input.swingQ = 0; P.jumpBuf = 0;
   P.aflip = null; P.flipT = 9; P.slam = null; P.slamAfter = 0; P.rollT = 0; P.slideT = 0; P.wr = null; P.wrKick = null; P.wrPrime = null; P.wrLip = null; if (P.mel) P.mel = null; }
 // ---- per frame, after her move: the flight writes her
 function lchPost(P, dt) { const F = LCH.F; if (!F) return;
   if (F.ph === 'out') { F.out += dt; F.wk = Math.max(0, F.wk - dt / .4); if (F.wk <= 0 && F.out > .4) { LCH.F = null; lchWind(0); if (model) { model.rotation.set(0, 0, 0); model.position.set(0, 0, 0); } } return; }
-  F.t += dt; F.wk = Math.min(1, F.wk + dt / .22); const L = F.L;
+  F.t += dt; F.wk = Math.min(1, F.wk + dt / .22); F.aimK = (F.aimK || 0) + (((F.aimT || 0) > 0 ? 1 : 0) - (F.aimK || 0)) * (1 - Math.exp(-(F.aimT > 0 ? 14 : 11) * dt)); const L = F.L;   /* (aimK: 1 while she shoots, eased back to the flight pose) */
   // the path parameter: the arc runs at linear time (a real throw) and the lift on its eased schedule -- each capped by a GLIDE: going DOWN her speed is held
   // to L.vGlide (the suit), easing to L.vLand over the last 15 % (a landing she can take); the lift's whole climb is held to L.vCap (spec 4: ~45 m/s)
   let rate = F.kind === 'arc' ? 1 / F.T : Math.max(0, (lchS(F, F.t)[0] - F.sp) / dt); lchBezD(F, F.sp, _lnchB); const bl = _lnchB.length() || 1;
@@ -128,11 +133,11 @@ function lchPost(P, dt) { const F = LCH.F; if (!F) return;
 // her world position + velocity -> her state (her LOCAL frame when a gravity body owns her)
 function lchPut(P, pw, vw) { if (GF.local && typeof gfL === 'function') { gfL(pw, P.pos); P.vel.copy(vw).applyQuaternion(_lnchQ.copy(GF.Qd).invert()); } else { P.pos.copy(pw); P.vel.copy(vw); }
   P.grounded = false; P.air = Math.max(P.air || 0, .6); P.jumps = 2; P.dropPeak = 0; P.jumpT = 9;
-  const h = Math.hypot(P.vel.x, P.vel.z); if (h > .5) P.yaw = Math.atan2(P.vel.x, P.vel.z); }
+  const h = Math.hypot(P.vel.x, P.vel.z); if (h > .5 && !(LCH.F && LCH.F.aimK > .3)) P.yaw = Math.atan2(P.vel.x, P.vel.z); }   /* (aiming: her facing is the gun code's) */
 function lchRelease(P, F, why) { F.ph = 'out'; LCH.lock = LCH.list.find(L => L !== F.L && L.p.distanceTo(F.pW) < L.r + 3) || null; F.why = why; F.out = 0; const v = why === 'blocked' ? _lnchC.copy(F.vW).multiplyScalar(.4) : _lnchC.copy(F.vW);
   lchPut(P, F.pW, v);
   P.dropPeak = 0; try { sfxSet('whoosh', .45, 1.2, 1.4); } catch (e) {}
-  LCH.last = { id: F.L.id, why, T: +F.T.toFixed(2), t: +F.t.toFixed(2), vMax: +F.vMax.toFixed(1), vEnd: +F.vW.length().toFixed(1), top: +F.hMax.toFixed(1), steer: +F.s.length().toFixed(1), spins: F.spins || 0, captT: F.captT != null ? +F.captT.toFixed(2) : null, skin: F.L.to.orb != null && GF.orb && typeof orbDist === 'function' ? +orbDist(GF.orb.bodies[F.L.to.orb], F.pW).toFixed(1) : null, at: F.pW.toArray().map(x => +x.toFixed(1)) }; }
+  LCH.last = { id: F.L.id, why, T: +F.T.toFixed(2), t: +F.t.toFixed(2), vMax: +F.vMax.toFixed(1), vEnd: +F.vW.length().toFixed(1), top: +F.hMax.toFixed(1), steer: +F.s.length().toFixed(1), spins: F.spins || 0, shots: F.shots || 0, captT: F.captT != null ? +F.captT.toFixed(2) : null, skin: F.L.to.orb != null && GF.orb && typeof orbDist === 'function' ? +orbDist(GF.orb.bodies[F.L.to.orb], F.pW).toFixed(1) : null, at: F.pW.toArray().map(x => +x.toFixed(1)) }; }
 // ---- AT RENDER (chained onto scene.onBeforeRender, re-chained if something replaced it): her pose, the camera, the speed lines
 function lchHook() { if (scene.onBeforeRender === LCH.hookFn) return; const prev = scene.onBeforeRender;
   LCH.hookFn = function (...a) { try { lchRender(); } catch (e) { if (!LCH.err) { LCH.err = String(e && e.stack || e).slice(0, 300); console.warn('launcher', e); } } if (prev) return prev.apply(this, a); }; scene.onBeforeRender = LCH.hookFn; }
@@ -141,7 +146,7 @@ function lchRender() { const F = LCH.F, dt = Math.min(.1, LCH.dt || 1 / 60);
   lchLines(F); LCH.poseF = LCH.frame; }
 // HER POSE: pitched about her hips so her body lies along the flight, rolled by the spin + bank, arms + legs spread
 const LCHPOSE = { arm: [.92, .3, -.24], fore: [.93, .36, -.06], leg: [.26, -.95, -.18], shin: [.22, -.92, -.32] };
-function lchPose(F) { const P = player, w = F.wk; if (!model) return; const rc = typeof RECS !== 'undefined' ? RECS[charId] : null;
+function lchPose(F) { const P = player, w = F.wk * (1 - .88 * (F.aimK || 0)); if (!model) return;   /* (shooting: she comes up out of the flight pose to aim; let go, straight back) */ const rc = typeof RECS !== 'undefined' ? RECS[charId] : null;
   if (rc && !rc.hipsB) rc.scene.traverse(o => { if (o.isBone && /Hips$/.test(o.name)) rc.hipsB = o; });
   model.rotation.set(0, 0, 0); model.position.set(0, 0, 0); model.updateMatrixWorld(true);
   const pv = _lnchC; if (rc && rc.hipsB) { rc.hipsB.getWorldPosition(pv); model.worldToLocal(pv); pv.multiply(model.scale); } else pv.set(0, .95, 0);
