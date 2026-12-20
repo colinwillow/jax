@@ -8,7 +8,7 @@
 // rest of the ball. FLY OUT (perf MISC) lifts her ~1 km to see the whole ball; up there the city's sky + fog give way to space. Debug: JAX.planet.
 // Not yet: a seam to a second city face, the patch's own edge (past it she walks on, over the stand-in), enemies tuned for it.
 const PLN = { on: /[?&]sb=planet\b/.test(location.search), R: (() => { try { const v = +localStorage.getItem('jax.planetR'); return [150, 255, 400].includes(v) ? v : 255; } catch (e) { return 255; } })(),
-  Y: 0, fly: null, space: false, built: false, err: 0, stat: {}, skyOff: new Set() };
+  Y: 0, fly: null, space: false, built: false, err: 0, stat: {}, skyOff: new Set(), flatOff: new Set() };
 // ---- THE BEND (before anything compiles: this part runs at load, the first program links later)
 if (PLN.on) THREE.ShaderChunk.project_vertex = `vec4 mvPosition = vec4( transformed, 1.0 );
 #ifdef USE_BATCHING
@@ -62,10 +62,14 @@ function plnFace() { const C = CGR.C, h = CGR.half, N = 64, gq = new THREE.Plane
   const [map, em] = plnFaceTex(); map.flipY = em.flipY = false; const m = new THREE.Mesh(gq, PLN.fMat = new THREE.MeshStandardMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 1, roughness: .9, metalness: 0 }));
   m.name = 'planet face'; PLN.fMat.name = 'planet face'; m.frustumCulled = false; return m; }
 // ---- THE LOOK: on the ground the city's own (its sky, fog, light); up high, space (no sky sheets, no fog, a dark background)
-function plnLook() { try { for (const gg of mtnL) gg.visible = false; } catch (e) {} try { for (const S of WSH.list) S.group.visible = false; } catch (e) {}   /* (the far mountain + water sheets: flat-world backdrops, they would wrap the ball) */
+function plnLook() { try { for (const gg of mtnL) gg.visible = false; } catch (e) {}   /* (the far mountain sheets: a flat-world backdrop, it would wrap the ball. The GRID WARP sheets (03b WSH) stay: line meshes, bent like everything else) */
   if (plnLook.hook) return; plnLook.hook = true; PLN.bg = new THREE.Color(0x07050f); const prev = scene.onBeforeRender;
   scene.onBeforeRender = function (...a) { const r = prev ? prev.apply(this, a) : undefined; if (!PLN.on) return r;
     try { for (const id in HZN.g) HZN.g[id].visible = false; } catch (e) {}   /* (the horizon silhouettes: drawn unbent, a flat world's horizon) */
+    /* the FLAT BACKDROPS: back-layer meshes (renderOrder <= -3) on their own vertex shader (not bent) that WRITE depth -- a flat world's skyline ring: on the
+       ball it stood as a dark band across the horizon, hiding the curve's far ground (the near cover looked afloat in front of it); hidden on the planet */
+    if (!PLN.flatT || --PLN.flatT <= 0) { PLN.flatT = 60; scene.traverse(o => { const m = o.material; if (o.isMesh && o.renderOrder <= -3 && m && m.isShaderMaterial && m.depthWrite && !/project_vertex/.test(m.vertexShader || '')) PLN.flatOff.add(o); }); }
+    for (const o of PLN.flatOff) o.visible = false;
     if (PLN.space) { if (scene.background) scene.background = PLN.bg; /* (null = the look's player hi-res pass: left null) */ if (scene.fog) { scene.fog.near = 1e5; scene.fog.far = 2e5; }
       if (!PLN.skyT || --PLN.skyT <= 0) { PLN.skyT = 30; const her = typeof GFROOT !== 'undefined' ? GFROOT : null; scene.traverse(o => { if (o === scene || !o.visible || o === PLN.g || o === her || o === ground) return; let sky = o.renderOrder <= -2 || /^(hzn\.|tripo|skylife|sky)/i.test(o.name || '');
           if (!sky && (o.isMesh || o.isPoints) && o.parent === scene || (!sky && (o.isMesh || o.isPoints) && !o.isInstancedMesh)) { const g = o.geometry; if (g) { if (!g.boundingSphere) g.computeBoundingSphere(); if (g.boundingSphere && _plsv.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).y > 80) { let q = o.parent; while (q && q !== her) q = q.parent; sky = !q; } } }
@@ -92,6 +96,15 @@ function plnTick(dt) { const P = player; if (!PLN.built) { if (CGR.plan) plnBuil
   try { ground.visible = !PLN.space; } catch (e) {}   /* (up high the face's painted plan reads instead of the ground plane) */
   PLN.stat.alt = +(P.pos.y - PLN.Y).toFixed(1); }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (PLN.on && !selecting) { plnLook(); plnTick(dt); } } catch (e) { if (!PLN.err++) console.warn('planet', e); } return r; })(update);
+// GROUND COVER off the city grid's ROADS: the scatter (01 gscatBuild) keeps off the old street list only, so on the grid it grew tufts + pebbles down the
+// carriageways; after each build the pieces on a grid road / sidewalk (its own occupancy grid, cgOcc: 1 = road) are dropped (swap with the last, count - 1)
+if (PLN.on && typeof gscatBuild === 'function') gscatBuild = (f => function (px, pz) { const r = f.apply(this, arguments); try { const P = CGR.plan; if (!P) return r;
+    const O = PLN.occ && PLN.occ.seed === P.seed ? PLN.occ : (PLN.occ = Object.assign(cgOcc(P), { seed: P.seed })), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), c1 = new THREE.Color(), c2 = new THREE.Color(); let gone = 0;
+    for (const k of ['peb', 'scrap', 'tuft', 'crys']) { const m = GSCAT[k]; if (!m) continue; const ap = m.geometry.attributes.aGsP; let n = m.count;
+      for (let i = 0; i < n; i++) { m.getMatrixAt(i, M); const x = M.elements[12], z = M.elements[14]; if (!cgIn(x, z) || O.get(x, z) !== 1) continue;
+        n--; if (i < n) { m.getMatrixAt(n, M2); m.setMatrixAt(i, M2); if (m.instanceColor) { m.getColorAt(n, c2); m.setColorAt(i, c2); } ap.array[i] = ap.array[n]; } i--; gone++; }
+      m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; ap.needsUpdate = true; }
+    PLN.stat.coverOff = gone; } catch (e) { if (!PLN.err++) console.warn('planet cover', e); } return r; })(gscatBuild);
 // ---- perf MISC: PLANET
 setTimeout(() => { if (!PLN.on || typeof perfRow !== 'function') return; const B = (lbl, fn) => { const b = document.createElement('button'), l = () => b.textContent = 'PLANET: ' + lbl(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); l(); }); perfRow('MISC', b); };
   B(() => 'RADIUS ' + PLN.R + ' m (tap: next, reload)', () => { const v = PLN.R === 150 ? 255 : PLN.R === 255 ? 400 : 150; try { localStorage.setItem('jax.planetR', v); } catch (e) {} PLN.R = v; });
