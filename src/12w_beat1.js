@@ -137,6 +137,36 @@ float b1Tri(vec2 p) { const float k = 1.7320508; p.x = abs(p.x) - 1.; p.y = p.y 
   g.setAttribute('aS', new THREE.InstancedBufferAttribute(A, 4)); m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); m.receiveShadow = true; m.userData.noLook = true;
   b1Add(m); B1.slabM = m; B1.slabs = list; B1.n.slabs = N; try { if (typeof warmObj === 'function') warmObj(m); } catch (e) {} }
 const _b1Z = new THREE.Matrix4().makeScale(0, 0, 0);
+// (match pass 10) CARVED STONE: a chipped, bevelled stone SHELL over each big cover block + round the ring's plinth (the ref's carved blocks, not a grid of cubes):
+// a bevelled body, a split cap of uneven, slightly turned slabs (a chipped corner = one cap piece short), dark cracks down the faces, rubble chips at the foot.
+// Still breakable: each shell stands on its blocks -- one of them shot / blasted / slammed out and the shell drops (the blocks under it show), back when they rebuild.
+// One draw: kitMat's look + a per-shell visibility uniform (aSh).
+function b1ShellMat() { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: 0, envMapIntensity: .55 }), V = B1.shVis = { value: new Array(96).fill(1) };
+  m.onBeforeCompile = s => { s.uniforms.uGK = { value: 2.2 }; s.uniforms.uVis = V;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aG; attribute float aAO; attribute float aSh; uniform float uVis[96]; varying float vG; varying float vAO;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vG = aG; vAO = aAO; if (uVis[int(aSh + .5)] < .5) transformed = vec3(0.);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGK; varying float vG; varying float vAO;').replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= vAO * (1. - vG * .75);')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  totalEmissiveRadiance += vColor.rgb * vG * uGK + diffuseColor.rgb * vec3(.2, .13, .24);'); };
+  m.customProgramCacheKey = () => 'b1shell1'; return m; }
+function b1Shells() { const top = B1.top, C = CELL, T = Math.round(top / C), L = [], sh = [], ST = [0xb4acc6, 0xa69eb8, 0xc0b8d0, 0x9a92ae], DK = 0x3a3346;
+  const tag = (n0, id) => { for (let i = n0; i < L.length; i++) { const g = L[i], n = g.attributes.position.count; g.setAttribute('aSh', new THREE.BufferAttribute(new Float32Array(n).fill(id), 1)); } };
+  const keysBox = (x0, z0, w, d, j0, nj) => { const K = [], I0 = Math.round(x0 / C), K0 = Math.round(z0 / C); for (let a = 0; a < Math.round(w / C); a++) for (let b = 0; b < Math.round(d / C); b++) for (let j = 0; j < nj; j++) K.push(key(I0 + a, T + j0 + j, K0 + b)); return K; };
+  for (const [x0, z0, w, d, h] of B1.cover) { if (h < .5) continue; const id = sh.length, n0 = L.length, r = q => b1H(x0 * 7 | 0, z0 * 7 | 0, q), F = { x: x0 + w / 2, y: top, z: z0 + d / 2, ry: 0 }, col = ST[(r(1) * 4) | 0];
+    conBlk(L, F, w + .06, h - .1, d + .06, 0, (h - .1) / 2, 0, col, { ch: .12 });
+    const sx = w > d, half = (sx ? w : d) / 2; for (const sd of [-1, 1]) { const hh = .14 + r(sd + 3) * .1 - (r(sd + 5) < .3 ? .12 : 0), cw = sx ? half - .02 : w + .02, cd = sx ? d + .02 : half - .02;
+      conBlk(L, F, cw, hh, cd, sx ? sd * half / 2 : 0, h - .1 + hh / 2, sx ? 0 : sd * half / 2, ST[((r(sd + 7) * 4) | 0)], { ch: .07, ry: (r(sd + 9) - .5) * .06 }); }
+    for (let q = 0; q < 3; q++) { const fx = r(q + 11) < .5, t = (r(q + 13) - .5) * .8; conBlk(L, F, fx ? .025 : .03, h * (.4 + r(q + 15) * .4), fx ? .03 : .025, fx ? t * w : (r(q + 17) < .5 ? -1 : 1) * (w / 2 + .035), h * .45, fx ? (r(q + 17) < .5 ? -1 : 1) * (d / 2 + .035) : t * d, DK, { ch: .005 }); }
+    for (let q = 0; q < 3; q++) { const a = r(q + 21) * 6.28, s2 = .12 + r(q + 23) * .16; conBlk(L, { x: F.x + Math.cos(a) * (w / 2 + .25), y: top, z: F.z + Math.sin(a) * (d / 2 + .25), ry: a }, s2, s2 * .7, s2 * 1.2, 0, s2 * .35, 0, col, { ch: .03 }); }
+    tag(n0, id); sh.push({ keys: keysBox(x0, z0, w, d, 0, Math.round(h / C)), on: true }); }
+  /* the plinth: a ring of carved segment stones per tier, each shell on the blocks under it */
+  const [rx, rz] = B1.ring.at, padR = 9.2 * B1.ring.pad;
+  for (const [r0, r1, j, hh, n] of [[padR - 1.6, padR, 0, .5, 18], [0, padR - 1.6, 1, .5, 12]]) for (let q = 0; q < n; q++) { const a = (q + .5) / n * 6.283, rm = r0 > 0 ? (r0 + r1) / 2 : r1 * .62, dep = r0 > 0 ? r1 - r0 : r1 * .76, ch2 = 2 * (r0 > 0 ? r1 : r1 * .95) * Math.sin(Math.PI / n) * 1.04;
+    const id = sh.length, n0 = L.length, F = { x: rx + Math.sin(a) * rm, y: top + j * .5, z: rz + Math.cos(a) * rm, ry: a }, hv = hh + .04 + b1H(q, j, 81) * .07 - (b1H(q, j, 82) < .2 ? .08 : 0);
+    conBlk(L, F, ch2, hv, dep, 0, hv / 2, 0, ST[(b1H(q, j, 83) * 4) | 0], { ch: .08 }); if (b1H(q, j, 84) < .5) conBlk(L, F, .03, hv * .6, .025, (b1H(q, j, 85) - .5) * ch2 * .6, hv * .45, dep / 2 + .02, DK, { ch: .005 });
+    tag(n0, id); const K = []; for (const [i, k] of [[0, 0], [.5, 0], [-.5, 0]]) { const px = F.x + Math.cos(a) * i * ch2 * .5, pz = F.z - Math.sin(a) * i * ch2 * .5; K.push(key(Math.floor(px / C), T + j, Math.floor(pz / C))); } sh.push({ keys: K, on: true }); }
+  if (sh.length > 96) sh.length = 96; const g = mergeGeometries(L); for (const q of L) q.dispose(); g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, b1ShellMat()); m.receiveShadow = m.castShadow = true; m.userData.noLook = true; b1Add(m); B1.shells = sh; B1.shellM = m; B1.n.shells = sh.length; B1.n.shellTris = g.attributes.position.count / 3 | 0; }
+function b1ShellTick() { if (!B1.shells) return; const V = B1.shVis.value; for (let i = 0; i < B1.shells.length; i++) { const S = B1.shells[i]; let on = true; for (const K of S.keys) if (!cells.has(K)) { on = false; break; } V[i] = on ? 1 : 0; } }
 function b1SlabTick() { const m = B1.slabM; if (!m) return; let ch = 0; for (let n = 0; n < B1.slabs.length; n++) { const sl = B1.slabs[n], on = sl.keys.every(K => cells.has(K)); if (on !== sl.on) { sl.on = on; m.setMatrixAt(n, on ? sl.M : _b1Z); ch = 1; } } if (ch) m.instanceMatrix.needsUpdate = true; }
 // THE FAR SKYLINE LANDMARKS from her terrace (his ref: the PINK MOON over the city + the HALO TOWER): the backdrop's own pieces (00c cybTower / cybMat / cybLights:
 // the skyline tower kit) + a cyan HALO ring round it + the moon disc; in a group that follows the camera like the backdrop layers, shown only near the terrace.
@@ -240,7 +270,7 @@ function b1Kit() { const top = B1.top, [rx, rz] = B1.ring.at, s = B1.ring.pad, L
     conTube(L, pts, .11, 0x221c2a); conTube(L, pts2, .035, PKc, .55);
     for (let q = 3; q < 14; q += 4) { const P = pts[q]; conBlk(L, { x: P.x, y: top, z: P.z, ry: Math.atan2(ux, uz) }, .45, .26, .3, 0, .13, 0, 0xd9a01e, { ch: .04 }); } }
   /* (match pass 9) LIT EDGES: the big stone blocks' top edges picked out by a thin neon line (pink on her side, cyan beyond), like the ref's rim-lit stone */
-  for (const [x0, z0, w, d, h] of B1.cover.filter(b => b[4] >= 1)) { const c = (x0 + z0) % 2 ? PKc : CYc, y = h + .02, F = { x: 0, y: top, z: 0, ry: 0 };
+  for (const [x0, z0, w, d, h] of B1.cover.filter(b => b[4] >= 1)) { const c = (x0 + z0) % 2 ? PKc : CYc, y = h + .1, F = { x: 0, y: top, z: 0, ry: 0 };
     conGlow(L, F, w, .035, .035, x0 + w / 2, y, z0, c, 1.5); conGlow(L, F, w, .035, .035, x0 + w / 2, y, z0 + d, c, 1.5); conGlow(L, F, .035, .035, d, x0, y, z0 + d / 2, c, 1.5); conGlow(L, F, .035, .035, d, x0 + w, y, z0 + d / 2, c, 1.5); }
   /* a fat CABLE draped over the big block on her right, down its face and across the floor to a lamp */
   { const P = [[-7.6, 2.06, -154.2], [-6.2, 2.08, -154.3], [-5.95, 1.6, -154.4], [-5.9, .6, -154.2], [-5.6, .12, -153.4], [-4.6, .1, -152.6], [-5.2, .1, -151.2]].map(([x, y, z]) => new THREE.Vector3(x, top + y, z));
@@ -288,6 +318,7 @@ function b1Vines(m, rIn, rOut, dep) { m.updateMatrixWorld(true); const L = [], k
   const g = mergeGeometries(L); for (const q of L) q.dispose(); const vm = new THREE.Mesh(g, kitMat()); vm.userData.noLook = true; b1Add(vm); B1.n.vineTris = g.attributes.position.count / 3 | 0; }
 function b1Build() { B1.built = true; b1VortexMat(); B1.gen = b1CellsG();
   try { b1Sky(); } catch (e) { B1.err = 'sky: ' + e.message; }
+  try { b1Shells(); } catch (e) { B1.err = 'shells: ' + e.message; console.warn('beat1 shells', e); }
   try { b1Kit(); } catch (e) { B1.err = 'kit: ' + e.message; console.warn('beat1 kit', e); }
   /* HIS RING: cyber_ring.glb (the backdrop's loader: one shared geometry), 11 m, standing on the pad facing her landing, its opening's foot at the pad's deck */
   try { libLoad('cyber_ring', e => { const Rg = B1.ring, k = Rg.D / Math.max(e.size.x, e.size.y), pos = e.geo.attributes.position, rs = [];
@@ -305,7 +336,7 @@ if (B1.on) {
   genChunkG = (g0 => function* (cx, cz) { if (b1ChunkSkip(cx, cz)) { const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [], lamps: [], crystals: [], skip: 1, b1: 1 }; chunks.set(cx + ',' + cz, ch); return ch; } return yield* g0(cx, cz); })(genChunkG);
   /* the jack-in: the story drop (the hub's gate -> a skydive) lands on the terrace, W of the ring */
   if (typeof conDropPt === 'function') conDropPt = (f => function () { if (b1Solo()) { CONDROP.land = { name: 'BEAT1', x: B1.land[0], z: B1.land[1], top: B1.top }; return [B1.land[0], 0, B1.land[1]]; } return f.apply(this, arguments); })(conDropPt);
-  update = (up => function (dt) { const r = up.apply(this, arguments); try { if (b1Solo() && !selecting && model && player) { if (!B1.built) b1Build(); if (B1.vU) B1.vU.uT.value += dt; if ((B1.st = (B1.st || 0) + dt) > .25) { B1.st = 0; b1SlabTick(); }
+  update = (up => function (dt) { const r = up.apply(this, arguments); try { if (b1Solo() && !selecting && model && player) { if (!B1.built) b1Build(); if (B1.vU) B1.vU.uT.value += dt; if ((B1.st = (B1.st || 0) + dt) > .25) { B1.st = 0; b1SlabTick(); b1ShellTick(); }
         if (B1.sky) { const c = camera.position, d = Math.hypot(c.x, c.z + 150); B1.sky.position.set(c.x, 0, c.z); B1.sky.visible = d < 160; if (B1.mist) B1.mist.visible = d < 220 && c.y > 7.5; if (B1.veil) B1.veil.visible = Math.hypot(c.x, c.z + 152) < 47;
           /* the terrace's own AIR (the ref's pink-violet night): near it the fog sinks toward pink-violet (the sky layers follow) */
           const w = Math.max(0, Math.min(1, (130 - d) / 60)); if (w > 0 && scene.fog) { const n = MTNU.uNight.value; (B1._fc || (B1._fc = new THREE.Color())).setRGB(.72 - .44 * n, .55 - .45 * n, .8 - .46 * n); scene.fog.color.lerp(B1._fc, .6 * w); MTNU.uFog.value.copy(scene.fog.color); } }
