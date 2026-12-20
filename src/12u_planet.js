@@ -71,7 +71,7 @@ function plnLook() { try { for (const gg of mtnL) gg.visible = false; } catch (e
     try { for (const id in HZN.g) HZN.g[id].visible = false; } catch (e) {}   /* (the horizon silhouettes: drawn unbent, a flat world's horizon) */
     /* the FLAT BACKDROPS: back-layer meshes (renderOrder <= -3) on their own vertex shader (not bent) that WRITE depth -- a flat world's skyline ring: on the
        ball it stood as a dark band across the horizon, hiding the curve's far ground (the near cover looked afloat in front of it); hidden on the planet */
-    if (!PLN.flatT || --PLN.flatT <= 0) { PLN.flatT = 60; scene.traverse(o => { const m = o.material; if (o.isMesh && o.renderOrder <= -3 && m && m.isShaderMaterial && m.depthWrite && !/project_vertex/.test(m.vertexShader || '')) PLN.flatOff.add(o); }); }
+    if (!PLN.flatT || --PLN.flatT <= 0) { PLN.flatT = 60; scene.traverse(o => { const m = o.material; if (o.isMesh && m && m.isShaderMaterial && !/project_vertex/.test(m.vertexShader || '') && (o.renderOrder <= -3 && m.depthWrite || o.renderOrder <= -1 && !(o.geometry && o.geometry.type === 'SphereGeometry'))) PLN.flatOff.add(o);   /* (+ the flat horizon haze rings / cylinders round her: back layers on their own shader; the sky dome (a sphere) stays) */ }); }
     for (const o of PLN.flatOff) o.visible = false;
     if (PLN.space) { if (scene.background) scene.background = PLN.bg; /* (null = the look's player hi-res pass: left null) */ if (scene.fog) { scene.fog.near = 1e5; scene.fog.far = 2e5; }
       if (!PLN.skyT || --PLN.skyT <= 0) { PLN.skyT = 30; const her = typeof GFROOT !== 'undefined' ? GFROOT : null; scene.traverse(o => { if (o === scene || !o.visible || o === PLN.g || o === her || o === ground) return; let sky = o.renderOrder <= -2 || /^(hzn\.|tripo|skylife|sky)/i.test(o.name || '');
@@ -86,7 +86,7 @@ function plnLook() { try { for (const gg of mtnL) gg.visible = false; } catch (e
     return r; };
   const prevA = scene.onAfterRender; scene.onAfterRender = function (...a) { if (PLN.camMask !== null && PLN.camR) { PLN.camR.layers.mask = PLN.camMask; PLN.camMask = null; } return prevA ? prevA.apply(this, a) : undefined; }; }
 // ---- BUILD (once the city grid has its plan): the ground plane gets enough vertices to bend, the stand-in goes under it
-function plnBuild() { PLN.built = true; const g = PLN.g = new THREE.Group(); g.name = 'planet'; scene.add(g); g.add(PLN.stand = plnStandIn()); if (PLN.on) g.add(PLN.face = plnFace());
+function plnBuild() { PLN.built = true; const g = PLN.g = new THREE.Group(); g.name = 'planet'; scene.add(g); g.add(PLN.stand = plnStandIn()); if (PLN.city) { PLN.stand.material = ground.material; PLN.sMat = null; PLN.stand.position.y = PLN.Y - .25; }   /* (the story city: the stand-in IS the city ground -- its own material + world-placed pattern, continued past the ground plane; no new program) */ if (PLN.on) g.add(PLN.face = plnFace());
   try { ground.geometry.dispose(); ground.geometry = new THREE.PlaneGeometry(WORLD * 4, WORLD * 4, 160, 160); } catch (e) { PLN.err++; console.warn('planet ground', e); }   /* (the ground follows her; 3.5 m steps so it curves) */ }
 function plnHome() { const F = PLN.fly; PLN.fly = null; DBG.camHook = null; camera.up.set(0, 1, 0); if (PLN.on) { try { cgPlace(player); } catch (e) {} } else if (F) player.pos.copy(F.from); player.vel.set(0, 0, 0); }   /* (the story city: back where she flew from) */
 // ---- FLY OUT: up ~560 m over 5 s (her own flat world: she just rises), the camera above her looking down at the whole ball; COME BACK = her start
