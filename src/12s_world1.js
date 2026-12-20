@@ -161,6 +161,7 @@ function w1PropBuild(S) { const V = S.T.prop, O = new THREE.Vector3(...S.O), Wp 
   { const si = V.boxes.length - 1; st.sealSt = S.statics[si]; st.sealC = Wp([(V.seal[0] + V.seal[3]) / 2, (V.seal[1] + V.seal[4]) / 2, (V.seal[2] + V.seal[5]) / 2]); }
   try { w1PropSkin(S); } catch (e) { console.warn('w1 skin', e); st.skinErr = String(e && e.message); }
   try { w1PropBld(S); } catch (e) { console.warn('w1 bld', e); st.bldErr = String(e && e.message); }
+  try { w1PropStreet(S); } catch (e) { console.warn('w1 street', e); st.streetErr = String(e && e.message); }
   try { warmObj(g); } catch (e) {}
   st.hubL = (typeof LCH !== 'undefined' && LCH.list.find(L => L.id === 'hub' || L.id === S.id + ':hub')) || null;
   try { secListen(S, 'w1bpSeal', d => { if (d && d.open && st.seal) w1PropBoom(st.sealC.clone(), 99); }); } catch (e) {}   /* the props worker's brick SHELL round the seal (12s_w1props): a hole blown low in it opens the generator too */ if (st.hubL) lchLive(st.hubL, false); }
@@ -219,6 +220,13 @@ const W1PROP_BLD = { purple: [{ id: 'pw1', type: 'low', at: [-7, -88], w: 10, d:
 function w1PropBld(S) { if (!W1.bld || typeof w1bBlock !== 'function') return; const st = S.prop; st.bld = [];
   for (const id of ['purple', 'yellow']) { const top = S.T.prop.bodies.find(b => b.arm === id).max[1]; const B = w1bBlock(W1PROP_BLD[id], { origin: [S.O[0], S.O[1] + top, S.O[2]], rot: S.rot, sec: S.id, id: S.id + ':bld_' + id }); st.bld.push(B); }
   st.bldStat = st.bld.map(B => { try { const s = B.stat(); return { houses: B.houses.length, draws: s.draws, tris: s.tris, ms: s.apiMs, snap: s.snapErr }; } catch (e) { return { houses: B.houses.length }; } }); }
+/* the START CORNER's FIRST STREET (Colin's concept: the painted road, the crosswalk, the curbs): the street kit (12s_w1street) laid on the purple platform from the
+   start pad north past the first fight -- an 18 m street (12 m road: lane dashes, the neon edge lines, kerbs + reflector studs, grates; 3 m paved sidewalks)
+   32 m long, then a CROSSING (the crosswalk bars, the neon turning the corners). Visual: the platform's collider stays her floor (the kerb steps are 0.2 m). */
+function w1PropStreet(S) { if (typeof w1skSub !== 'function') return; const O = S.O, top = S.T.prop.bodies.find(b => b.arm === 'purple').max[1], G = { stone: [], asphalt: [], metal: [], neon: [], glow: [] };
+  const lay = (sub, x, z, rotY = 0) => { for (const f of Object.keys(sub.geos)) for (const g of sub.geos[f]) { const c = g.clone(); if (rotY) c.rotateY(rotY); c.translate(O[0] + x, O[1] + top + .02, O[2] + z); G[f].push(c); } };
+  lay(w1skSub('street', { len: 32 }), 18, -80); lay(w1skSub('crossing'), 18, -55);
+  const M = w1skMesh(G, 'world1 start street'); scene.add(M.group); S.prop.street = M; S.prop.streetStat = { draws: M.draws, tris: M.tris }; }
 function w1PropNeed(S, k) { const st = S.prop; if (k.startsWith('beat:')) return S.done.has(k.slice(5)); if (k === 'seal') return !st.seal; if (k === 'cell') return st.cell; if (k === 'plates') return st.plates.every(Boolean); return false; }
 function w1PropLog(S, what) { S.prop.log.push([+clock.toFixed(1), what]); if (S.prop.log.length > 24) S.prop.log.shift(); }
 function w1PropTick(S, P, dt) { const st = S.prop; if (!st) return; const p = P.pos, near = (q, r) => p.distanceTo(q) < r;
