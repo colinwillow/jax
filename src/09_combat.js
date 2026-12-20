@@ -2913,7 +2913,7 @@ function slideTackle(P, dt) { /* (10, while P.slideT > 0, in her frame) the hits
    L / R swings lay the SLIDE's streak (the same ribbon, colours, fade and budget: SLT.n points, .35 s) standing UPRIGHT from her knees to her chest along her path --
    where she was glows on behind her as she carries forward. Perf PLAYER & MOVES: MELEE TRAIL ON / OFF */
 var MTRL = { on: (() => { try { return localStorage.getItem('jax.mtrl') !== 'OFF'; } catch (e) { return true; } })(), pts: [], mesh: null, n: 0, lo: .35, hi: 1.45 };
-function mtrlTick(dt) { if (!MTRL.on || !SLT.trail) { if (MTRL.mesh) MTRL.mesh.visible = false; return; } const P = player, m = P.mel, N = SLT.n;
+function mtrlTick(dt) { if (!MTRL.on || !SLT.trail || (typeof MFX !== 'undefined' && MFX.aligned)) { /* (09b MELEE FX ALIGNED: no trail) */ if (MTRL.mesh) MTRL.mesh.visible = false; return; } const P = player, m = P.mel, N = SLT.n;
   if (!MTRL.mesh) { MTRL.mesh = new THREE.Mesh(SLT.trail.geometry.clone(), SLT.trail.material); MTRL.mesh.frustumCulled = false; MTRL.mesh.visible = false; scene.add(MTRL.mesh); }
   const live = !!m && !selecting && (m.sm || P.melKey === 'up' || P.melKey === 'side' || m.air);   /* (SMASH melee too: the up-kick is a smash attack) */ if (live) { const up = gravDir(_sU.set(0, 1, 0)); MTRL.pts.unshift({ p: P.pos.clone().addScaledVector(up, (MTRL.lo + MTRL.hi) / 2), r: up.clone(), t: 0 }); if (MTRL.pts.length > N) MTRL.pts.length = N; MTRL.n++; }
   for (const s of MTRL.pts) s.t += dt; while (MTRL.pts.length && MTRL.pts[MTRL.pts.length - 1].t > .35) MTRL.pts.pop();

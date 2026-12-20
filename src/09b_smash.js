@@ -106,6 +106,8 @@ function smAssist(h, tS, R) { const P = player, cone = SMAS.ang * Math.PI / 180;
   for (const G of golems) if (G.alive && !(G.drop > 0)) consider(G.c || G.pos, G.c ? 0 : G.robot ? ROBOT.S * .55 : (G.cy || .8), G._smT && G._smT.v, G, 0);
   if (!best) { for (const b of barrels) if (b.alive) consider(b.pos, .5, null, null, 1); for (const Rp of PROPS) if (Rp.alive && Rp.c) consider(Rp.c, 0, null, null, 1); }
   return best; }
+setTimeout(() => { if (window.JAX) window.JAX.mfx = MFX; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'MELEE FX: ' + (MFX.aligned ? 'ALIGNED (swipe flashes flat along her travel, no trail)' : 'OLD (2416: vertical trail + upright cards)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MFX.aligned = !MFX.aligned; try { localStorage.setItem('jax.mfx', MFX.aligned ? 'ALIGNED' : 'OLD'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.mspr = MSPR; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'MELEE SPRITE: ' + (MSPR.mode === 'TRAVEL' ? 'TRAVEL (along her direction of travel)' : 'LIMB (turned with the limb, old)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MSPR.mode = MSPR.mode === 'TRAVEL' ? 'LIMB' : 'TRAVEL'; try { localStorage.setItem('jax.mspr', MSPR.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 function smashSet(on) { SMASH.on = !!on; try { localStorage.setItem('jax.smash', SMASH.on ? '1' : '0'); } catch (e) {} }
@@ -288,16 +290,25 @@ function smHit() { return SMSTY.sheets === 'V3' ? 'hit3' : 'hit'; }
 /* (his: 'the flipbook sprite is drawn at the hand's angle and spins with the complex actions, so it never lines up') MELEE SPRITE: TRAVEL (default) -- a melee card
    that would ride the limb's swing plane (09g 'plane') is drawn along her DIRECTION OF TRAVEL instead (her velocity, else the strike's heading): a camera-facing card,
    its +X along that, at her chest just ahead, never turned with the limb. LIMB = as before. */
+/* (Colin, on 2416: 'the melee sprite-sheet flashes look randomly rotated ... align them to her direction of travel like the slide tackle's streaks'; the 2416 vertical
+   trail 'reads as a flat 2-D sheet, you can barely see it') MELEE FX: ALIGNED (default) -- every SWIPE card (not the hit bursts) lies FLAT on the ground plane under her,
+   its +X (the art's own direction: every frame of the sheet sweeps left -> right) along her travel, riding with her, the same orientation every time; no trail.
+   The old camera-facing card was turned to her travel's SCREEN angle -- from behind that points into the screen, so the slash stood near vertical and its mirror
+   flipped at random. OLD = the 2416 look (the vertical MELEE TRAIL + MELEE SPRITE as set). Perf PLAYER & MOVES: MELEE FX */
+var MFX = { aligned: (() => { try { return localStorage.getItem('jax.mfx') !== 'OLD'; } catch (e) { return true; } })(), y: .1, fwd: .7, k: 1.25, n: 0 };
 var MSPR = { mode: (() => { try { return localStorage.getItem('jax.mspr') === 'LIMB' ? 'LIMB' : 'TRAVEL'; } catch (e) { return 'TRAVEL'; } })(), n: 0 };
 function msprTravel(fw) { const P = player, h = Math.hypot(P.vel.x, P.vel.z), hd = P.mel && P.mel.h != null ? P.mel.h : P.yaw; if (h > 1.5) fw.set(P.vel.x / h, 0, P.vel.z / h); else fw.set(Math.sin(hd), 0, Math.cos(hd)); return gravDir(fw); }
 function smashSheet(name, at, o = {}) { const S = SMSHEET[name]; if (!S || !S.ok) return null;
-  if (MSPR.mode === 'TRAVEL' && (o.mode || S.mode) === 'plane') { const f0 = o.follow; MSPR.n++; o = Object.assign({}, o, { mode: 'bill', dir: msprTravel(new THREE.Vector3()), follow: C => { const keep = f0 ? f0(C) : false, P = player; msprTravel(C.fw); C.p.copy(P.pos).addScaledVector(C.fw, .55).addScaledVector(gravDir(_smUp.set(0, 1, 0)), 1.15); return keep; } }); }
+  if (MFX.aligned && !S.hit) { const f0 = o.follow; MFX.n++; o = Object.assign({}, o, { mode: 'flat', dir: msprTravel(new THREE.Vector3()), follow: C => { const keep = f0 ? f0(C) : false, P = player; msprTravel(C.fw); C.p.copy(P.pos).addScaledVector(C.fw, MFX.fwd).addScaledVector(gravDir(_smUp.set(0, 1, 0)), MFX.y); return keep; } }); }
+  else if (MSPR.mode === 'TRAVEL' && (o.mode || S.mode) === 'plane') { const f0 = o.follow; MSPR.n++; o = Object.assign({}, o, { mode: 'bill', dir: msprTravel(new THREE.Vector3()), follow: C => { const keep = f0 ? f0(C) : false, P = player; msprTravel(C.fw); C.p.copy(P.pos).addScaledVector(C.fw, .55).addScaledVector(gravDir(_smUp.set(0, 1, 0)), 1.15); return keep; } }); }
   const C = smCards.filter(c => c.S === S).reduce((a, b) => (b.m.visible ? b.t : 99) > (a.m.visible ? a.t : 99) ? b : a); /* a free card, else the oldest */
   C.t = -(o.delay > 0 ? o.delay : 0); C.n = S.frames; C.fps = o.fps || S.fps || 30; C.p.copy(at); C.k = (o.size || S.size) * SMSTY.size; C.flip = o.flip ? -1 : 1; C.mode = o.mode || S.mode || 'bill'; C.side = o.side || 1;
   C.follow = o.follow || null; C.mir = null; if (o.dir) C.fw.copy(o.dir).normalize(); if (C.follow) C.follow(C); C.m.visible = true; smCardPose(C); return C; }
 function smCardPose(C) { smCardPose0(C); smCardLayer(C); }
 function smCardPose0(C) { const m = C.m, up = gravDir(_smUp.set(0, 1, 0)), fw = C.fw;
   if (C.mode === 'plane') { if (!C.bx) { m.position.copy(C.p); m.scale.setScalar(1e-4); return; } m.position.copy(C.p); m.quaternion.setFromRotationMatrix(_smM.makeBasis(C.bx, C.by, _smZ.crossVectors(C.bx, C.by).normalize())); m.scale.set(C.k * C.flip, C.k * C.S.asp, 1); return; } /* (1619) SPRITE PLANE: in the blade's swing plane (09g: C.bx = the blade's motion, C.by = out from her) */
+  if (C.mode === 'flat') { _smX.copy(fw).addScaledVector(up, -fw.dot(up)); if (_smX.lengthSq() < 1e-6) _smX.set(1, 0, 0); _smX.normalize(); _smY.crossVectors(up, _smX).normalize(); m.position.copy(C.p);
+    m.quaternion.setFromRotationMatrix(_smM.makeBasis(_smX, _smY, _smZ.crossVectors(_smX, _smY).normalize())); m.scale.set(C.k * MFX.k, C.k * C.S.asp * MFX.k * C.flip * (C.side || 1), 1); return; } /* MELEE FX ALIGNED: flat on the ground, +X along her travel */
   if (C.mode === 'bill') { const d = _smA.copy(fw).transformDirection(camera.matrixWorldInverse); let a = Math.atan2(d.y, d.x), fl = C.flip;
     if (C.mir == null) C.mir = d.x < 0 ? -1 : 1; /* (1619, his: 'they turn and go weird directions'): the mirror is decided ONCE when the card starts -- it flipped mid-play whenever her travel crossed the screen's vertical */
     if (C.mir < 0) { a += Math.PI; fl = -fl; }
@@ -316,7 +327,7 @@ function smashCards(rdt) { for (const C of smCards) { if (!C.m.visible) continue
   if (C.t < 0) { C.m.material.uniforms.uA.value = 0; smCardPose(C); continue; }
   const f = Math.floor(C.t * C.fps); if (f >= C.n) { C.m.visible = false; continue; }
   const D = C.S.dim; C.m.material.uniforms.uFrame.value = f; C.m.material.uniforms.uA.value = D && f >= D[0] && f <= D[1] ? D[2] : 1; smCardPose(C); } }
-function smCardLayer(C) { const m = C.m, mt = m.material, behind = SMSTY.layer === 'BEHIND' && C.mode !== 'plane' /* (1619) a swing-plane card is IN the swing: not pushed behind her */, hit = !!C.S.hit;
+function smCardLayer(C) { const m = C.m, mt = m.material, behind = SMSTY.layer === 'BEHIND' && C.mode !== 'plane' && C.mode !== 'flat' /* (1619) a swing-plane card is IN the swing: not pushed behind her */, hit = !!C.S.hit;
   if (behind && !hit) m.position.addScaledVector(camera.getWorldDirection(_smA), SMSTY.back);
   const dt = behind && !hit; if (mt.depthTest !== dt || mt.stencilWrite !== behind) { mt.depthTest = dt; mt.stencilWrite = behind; mt.stencilRef = 1; mt.stencilFunc = THREE.NotEqualStencilFunc;
     mt.stencilFail = mt.stencilZFail = mt.stencilZPass = THREE.KeepStencilOp; mt.needsUpdate = true; } }
