@@ -511,7 +511,7 @@ function distTW(cx, cz) { const D = distR(cx, cz), sm = distSeam(cx, cz), E = sm
 /* the height profile: a seam takes the LOWER of the two */
 function distH(cx, cz) { const D = distR(cx, cz), sm = distSeam(cx, cz); if (!sm) return D.h; const E = DISTRICTS[sm], lo = h => h ? h.big.maxT : 6; return lo(E.h) < lo(D.h) ? E.h : D.h; }
 function themePick(R, W = THEME_W) { const ks = Object.keys(THEMES); let t = 0; for (const k of ks) t += W[k] ?? 1; let r = R() * t; for (const k of ks) { r -= W[k] ?? 1; if (r <= 0) return k; } return ks[ks.length - 1]; }
-function themeOf(cx, cz) { return themePick(rng(cx, cz), distTW(cx, cz)); }
+function themeOf(cx, cz) { cx = plnCW(cx); cz = plnCW(cz); return themePick(rng(cx, cz), distTW(cx, cz)); }   /* (12u PLANET CITY: wraps with the ball) */
 setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { DIST, DISTRICTS, distOf }); if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'DISTRICTS: ' + (DIST.on ? 'ON (WORKS / SKATE YARD / FLYER NEST / SKYLINE by 160 m cell; here: ' + (typeof player !== 'undefined' ? distOf(Math.round(player.pos.x / CH.size), Math.round(player.pos.z / CH.size)) : '?') + ')' : 'OFF (today\'s single city mix)') + ' -- next load'; l(); setInterval(l, 2000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DIST.on = !DIST.on; l(); try { localStorage.setItem('jax.districts', DIST.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 // (build 619, his: "the world is now so spread apart, with all this DEAD ZONE between regions... it feels really dead") THE PLUS keeps only its CROSS

@@ -308,7 +308,7 @@ function updateAppear(dt) { layPump(); const n = appearing.length; if (!n) retur
 /* (1530) GENT: where a chunk's build time goes (the stress run's 418 / 311 ms "Chunks" frames); JAX.gent */
 const GENT = { last: null, log: [], unl: [] }; setTimeout(() => { if (window.JAX) window.JAX.gent = GENT; }, 0);
 function* genChunkG(cx, cz) {
-  const R = rng(cx, cz), cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2;
+  const R = rng(plnCW(cx), plnCW(cz)), cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz * cs - cs / 2;   /* (12u PLANET CITY: the seed wraps with the ball's period, so the city repeats round it) */
   const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [], lamps: [], crystals: [] };
   chunks.set(cx + ',' + cz, ch);
   CURV.mask = null;   /* (2013) a build stopped mid-way never left its mask on */

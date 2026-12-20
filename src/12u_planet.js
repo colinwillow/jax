@@ -13,6 +13,7 @@ const PLN = { on: /[?&]sb=planet\b/.test(location.search), city: !/[?&]sb=/.test
   Y: 0, fly: null, /* THE WRAP: the flat world repeats every 2 pi R in x and in z -- straight on in any direction she comes back round to the start */ space: false, built: false, err: 0, stat: {}, skyOff: new Set(), flatOff: new Set(), L: 27, camMask: null, camR: null };
 // ---- THE BEND (before anything compiles: this part runs at load, the first program links later)
 PLN.bend = PLN.on || PLN.city;
+if (PLN.city) { PLN.Nc = Math.max(20, Math.round(2 * Math.PI * PLN.R / 32)); PLN.R = PLN.Nc * 32 / (2 * Math.PI); }   /* (the story city: the period is a whole number of 32 m chunks -- 50 at 255 m -> R 254.6) */
 if (PLN.bend) THREE.ShaderChunk.project_vertex = `vec4 mvPosition = vec4( transformed, 1.0 );
 #ifdef USE_BATCHING
 	mvPosition = batchingMatrix * mvPosition;
@@ -30,6 +31,8 @@ mvPosition = modelViewMatrix * mvPosition;
 gl_Position = projectionMatrix * mvPosition;`;
 // a flat point -> where the bend draws it (the same maths, on the CPU: frames + checks)
 if (PLN.on) CGR.free = true;   /* (12m: she may leave the patch -- the rest of the ball is the stand-in, and the wrap brings her round) */
+/* a chunk coordinate -> its copy inside the period (02 genChunkG / 01 themeOf seed from it): the story city repeats round the ball. Off the ball: unchanged */
+function plnCW(c) { try { if (!PLN.city) return c; const N = PLN.Nc; return (((c + N / 2) % N) + N) % N - N / 2; } catch (e) { return c; } }
 PLN.P = 2 * Math.PI * PLN.R; PLN.tile = PLN.P / 64;   /* the period + the stand-in's tile (a whole number of tiles a period: the wrap is seamless) */
 const _plsv = new THREE.Vector3();
 function plnBent(p, cam = camera.position, out = new THREE.Vector3()) { const dx = p.x - cam.x, dz = p.z - cam.z, s = Math.hypot(dx, dz), R = PLN.R; if (s < 1e-3) return out.copy(p);
@@ -97,14 +100,14 @@ function plnFlyTick(dt) { const F = PLN.fly; if (!F) return; const P = player; F
   DBG.camHook = c => { c.position.set(P.pos.x, P.pos.y + 40 + 160 * e, P.pos.z); c.up.set(0, 0, -1); c.lookAt(P.pos.x, PLN.Y - PLN.R * .35, P.pos.z + .01); }; }
 // ---- THE WRAP: past half a period from the city face's centre she (and the camera + its springs) moves one period back -- the stand-in under her is the
 // same tile there, the city face is far over the horizon, so nothing she can see changes; the bend then reads it as walking all the way round the ball
-function plnWrap(P) { const C = CGR.C, Pd = PLN.P, sh = new THREE.Vector3(); for (const [a, c] of [['x', C[0]], ['z', C[1]]]) { const d = P.pos[a] - c; if (Math.abs(d) > Pd / 2) sh[a] = -Math.sign(d) * Pd; }
+function plnWrap(P) { const C = PLN.city ? [-16, -16] : CGR.C, Pd = PLN.P, sh = new THREE.Vector3(); for (const [a, c] of [['x', C[0]], ['z', C[1]]]) { const d = P.pos[a] - c; if (Math.abs(d) > Pd / 2) sh[a] = -Math.sign(d) * Pd; }
   if (!sh.x && !sh.z) return; P.pos.add(sh); if (P.safe && P.safe.isVector3) P.safe.add(sh); camPos.add(sh); camLook.add(sh); camera.position.add(sh); camera.updateMatrixWorld();
   try { if (TPS.look) TPS.look.add(sh); } catch (e) {} try { wrCamShift(sh); } catch (e) {} try { if (WALLB.base) WALLB.base.add(sh); } catch (e) {} try { if (PLN.fly) { PLN.fly.from.add(sh); PLN.fly.to.add(sh); } } catch (e) {}
   PLN.stat.wraps = (PLN.stat.wraps || 0) + 1; }
 // ---- TICK
 function plnTick(dt) { const P = player; if (!PLN.built) { if (PLN.city ? typeof model !== 'undefined' && model : CGR.plan) plnBuild(); else return; }
   if (camera.far < 4000) { camera.far = 4000; camera.updateProjectionMatrix(); }   /* (this sandbox: the whole ball from ~1.3 km) */
-  if (PLN.on) plnWrap(P);
+  plnWrap(P);
   if (PLN.stand) { const T = PLN.tile; PLN.stand.position.x = Math.round(camera.position.x / T) * T; PLN.stand.position.z = Math.round(camera.position.z / T) * T; }
   plnFlyTick(dt); PLN.space = camera.position.y - PLN.Y > 90;
   if (PLN.space) try { KL.afu.uAfMode.value = 0; } catch (e) {}   /* (space: the look's atmos fog -- up to 80 % violet by depth -- would swallow the ball from 1 km; set after 05zj's tick, a uniform: no compile) */
