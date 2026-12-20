@@ -1087,7 +1087,35 @@ function faceAdd(c, f) { let M = c.m = shardOf(c); /* the CURRENT shard: a cell 
 function faceFree(c, f) { const M = c.m, by = M.userData.by, fb = M.userData.fb, s = c.fs[f], last = M.count - 1; if (s < 0) return;
   if (s !== last) { const o = by[last], of = fb[last]; M.getMatrixAt(last, _fM); M.setMatrixAt(s, _fM); M.getColorAt(last, _c); M.setColorAt(s, _c); by[s] = o; fb[s] = of; o.fs[of] = s; }
   by[last] = undefined; fb[last] = undefined; M.count = last; c.fs[f] = -1; BFACE.faces--; if (!last) M.visible = false; M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true; }
-function cellFaces(c) { if (c.idx < 0 || !c.fs) return; for (let f = 0; f < 6; f++) { const d = NB6[f], want = !cells.has(key(c.i + d[0], c.j + d[1], c.k + d[2])); if (want && c.fs[f] < 0) faceAdd(c, f); else if (!want && c.fs[f] >= 0) faceFree(c, f); } }
+function cellFaces(c) { if (c.idx < 0 || !c.fs) return; const S = BSEAL.on && BSEAL.m.size ? BSEAL.m.get(c.sid) : null; for (let f = 0; f < 6; f++) { const d = NB6[f], want = !cells.has(key(c.i + d[0], c.j + d[1], c.k + d[2])) && !(S && bsealIn(S, c.i + d[0], c.j + d[1], c.k + d[2])); if (want && c.fs[f] < 0) faceAdd(c, f); else if (!want && c.fs[f] >= 0) faceFree(c, f); } }
+/* (2325, the W1 building kit: its 1-cell hollow shells drew every INSIDE face -- ~half the block's tris) SEALED INSIDES: bfSeal(sid) on a finished
+   struct flood-fills the empty cells of its bounding box from the box's border (ground: the bottom border is the street, solid). Empty cells the fill
+   cannot reach are its INSIDE (a bitset over the box); while it stays sealed, a face of that struct looking into its inside is not drawn. A door / a
+   window / an open bottom lets the fill in = nothing sealed, nothing skipped (the city's houses). The FIRST carve of any of its cells unseals it and
+   re-faces its cells at once (BSEAL.lastMs), so a hole shows the inside exactly as before. Perf PERFORMANCE: BLOCK FACES: SKIP SEALED INSIDES (jax.bfseal). */
+const BSEAL = { on: (() => { try { return localStorage.getItem('jax.bfseal') !== '0'; } catch (e) { return true; } })(), m: new Map(), n: 0, cells: 0, skipped: 0, unsealed: 0, lastMs: 0, maxMs: 0, sealMs: 0 };
+function bsealIn(S, i, j, k) { const x = i - S.i0, y = j - S.j0, z = k - S.k0; if (x < 0 || y < 0 || z < 0 || x >= S.W || y >= S.H || z >= S.D) return false; const n = (y * S.D + z) * S.W + x; return (S.bits[n >> 3] >> (n & 7) & 1) === 1; }
+function bfSeal(sid, o = {}) { if (!BSEAL.on || !BFACE.on) return 0; const ks = structs.get(sid); if (!ks || !ks.size) return 0; const t0 = performance.now();
+  let i0 = 1e9, j0 = 1e9, k0 = 1e9, i1 = -1e9, j1 = -1e9, k1 = -1e9; for (const K of ks) { const c = cells.get(K); if (!c) continue; if (c.i < i0) i0 = c.i; if (c.i > i1) i1 = c.i; if (c.j < j0) j0 = c.j; if (c.j > j1) j1 = c.j; if (c.k < k0) k0 = c.k; if (c.k > k1) k1 = c.k; }
+  const W = i1 - i0 + 1, H = j1 - j0 + 1, D = k1 - k0 + 1, N = W * H * D; if (W < 3 || H < 2 || D < 3 || N > 4e6) return 0;
+  const out = new Uint8Array(N), q = new Int32Array(N); let qh = 0, qt = 0; const ground = o.ground !== undefined ? !!o.ground : j0 === 0;
+  const idx = (x, y, z) => (y * D + z) * W + x, solid = (x, y, z) => cells.has(key(i0 + x, j0 + y, k0 + z));
+  const seed = (x, y, z) => { const n = idx(x, y, z); if (out[n] || solid(x, y, z)) return; out[n] = 1; q[qt++] = n; };
+  for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) { seed(0, y, z); seed(W - 1, y, z); } for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { seed(x, y, 0); seed(x, y, D - 1); }
+  for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { seed(x, H - 1, z); if (!ground) seed(x, 0, z); }
+  while (qh < qt) { const n = q[qh++], x = n % W, z = ((n - x) / W) % D, y = (n - x - z * W) / (W * D);
+    for (const [a, b, c] of NB6) { const X = x + a, Y = y + b, Z = z + c; if (X < 0 || Y < 0 || Z < 0 || X >= W || Y >= H || Z >= D) continue; const m = idx(X, Y, Z); if (out[m] || solid(X, Y, Z)) continue; out[m] = 1; q[qt++] = m; } }
+  const bits = new Uint8Array((N + 7) >> 3); let inside = 0; for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { const n = idx(x, y, z); if (out[n] || solid(x, y, z)) continue; bits[n >> 3] |= 1 << (n & 7); inside++; }
+  BSEAL.sealMs += performance.now() - t0; if (!inside) return 0;
+  BSEAL.m.set(sid, { i0, j0, k0, W, H, D, bits, inside }); BSEAL.n++; BSEAL.cells += ks.size;
+  if (!recording) { const f0 = BFACE.faces; for (const K of ks) { const c = cells.get(K); if (c && c.fs && c.m && c.m.userData.fm) cellFaces(c); } BSEAL.skipped += f0 - BFACE.faces; }   /* (a chunk being recorded faces after, with the seal in place) */
+  return inside; }
+/* the first carve of a sealed struct: unsealed, its cells re-faced now (their inside faces appear with the hole) */
+function bfUnseal(sid) { const S = BSEAL.m.get(sid); if (!S) return; const t0 = performance.now(); BSEAL.m.delete(sid); BSEAL.unsealed++; const ks = structs.get(sid);
+  if (ks) for (const K of ks) { const c = cells.get(K); if (c && c.fs && c.m && c.m.userData.fm) cellFaces(c); }
+  BSEAL.lastMs = +(performance.now() - t0).toFixed(1); BSEAL.maxMs = Math.max(BSEAL.maxMs, BSEAL.lastMs); }
+setTimeout(() => { if (window.JAX) { window.JAX.BSEAL = BSEAL; window.JAX.bfSeal = bfSeal; window.JAX.BFACE = BFACE; } if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLOCK FACES: SKIP SEALED INSIDES: ' + (BSEAL.on ? 'ON (' + BSEAL.m.size + ' sealed structs, ' + BSEAL.unsealed + ' opened' + (BSEAL.maxMs ? ', worst open ' + BSEAL.maxMs + ' ms' : '') + ')' : 'OFF (every inside face drawn)') + ' -- next load'; l(); setInterval(l, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BSEAL.on = !BSEAL.on; l(); try { localStorage.setItem('jax.bfseal', BSEAL.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 /* the drop-in pose / a colour, for every slot the cell has (02 appear, 05f centipede) */
 function cellPose(c, m4) { if (m4) (c.pm || (c.pm = new THREE.Matrix4())).copy(m4); else c.pm = null; if (c.idx < 0) return; if (c.m) SHDIRTY.add(c.m); if (c.fs && c.m.userData.fm) { for (let f = 0; f < 6; f++) if (c.fs[f] >= 0) c.m.setMatrixAt(c.fs[f], faceMat(c, f, _fM)); } else c.m.setMatrixAt(c.idx, m4 || _fM.makeTranslation((c.i + .5) * CELL, (c.j + .5) * CELL, (c.k + .5) * CELL)); }
 function cellTint(c, col) { c.cc = col ? (c.cc || new THREE.Color()).copy(col) : null; if (c.idx < 0) return; const M = c.m; SHDIRTY.add(M); cellColor(c, _c); if (c.fs && M.userData.fm) { for (let f = 0; f < 6; f++) if (c.fs[f] >= 0) M.setColorAt(c.fs[f], _c); } else M.setColorAt(c.idx, _c); if (M.instanceColor) M.instanceColor.needsUpdate = true; }
@@ -1100,7 +1128,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 function cullKeys(keys) { for (const K of keys) { const c = cells.get(K); if (c) cullCell(c); } }
 function removeCell(c) {
   hideCell(c); if (REMOVED.length < 4000) REMOVED.push([c.i, c.j, c.k]);
-  cells.delete(c.K); structs.get(c.sid)?.delete(c.K);
+  cells.delete(c.K); structs.get(c.sid)?.delete(c.K); if (BSEAL.m.size && BSEAL.m.has(c.sid)) bfUnseal(c.sid);
   for (const [a, b, d] of NB6) { const n = cells.get(key(c.i + a, c.j + b, c.k + d)); if (n) cellUncover(n); } // uncovered: drawn again (BLOCK FACES: or its face toward the hole)
 }
 const cellAt = (x, y, z) => GF.local ? gravCellAt(x, y, z) : (cells.get(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL))) || voxAt(x, y, z)); /* (build 248) || the voxel sandbox (02b) */
@@ -1119,6 +1147,7 @@ function buildBox(x0, y0, z0, w, h, d, colorFn, { hollow = false, door = null, w
     if (windows && edge && !top && j % 6 >= 2 && j % 6 <= 3 && ((i % 4 === 2 && (k === 0 || k === D - 1)) || (k % 4 === 2 && (i === 0 || i === W - 1)))) continue;
     addCell(I + i, J + j, K + k, colorFn(i, j, k), sid);
   }
+  if (hollow) try { bfSeal(sid); } catch (e) { console.warn('[bfseal]', e); }   /* (2325) a sealed hollow (no door / window / open bottom) skips its inside faces */
 }
 const brick = (i, j, k) => jitter(((i + k + (j & 1)) % 2) ? 0xa8513c : 0x9a4634, .06);
 const concrete = () => jitter(0xb8b2a6, .05);
@@ -1325,7 +1354,7 @@ function* unloadChunkG(ch) { if (typeof CHSTG !== 'undefined' && CHSTG.g && CHST
   { let n = 0; for (const K of ch.keys) { const c = cells.get(K); if (c) removeCell(c); ORIG.delete(K); inFlight.delete(K); if (++n % 150 === 0) yield 1; } }
   REMOVED.length = 0; // (an unloaded chunk is not a collapse)
   const frBefore = CFREE.on ? new Set(scene.children) : null;   /* (2003) CHUNK FREE: what this unload takes out of the scene (no yield from here to the end) */
-  for (const sid of ch.sids) { structs.delete(sid); SIDHIT.delete(sid); rebuildQ.delete(sid); }
+  for (const sid of ch.sids) { structs.delete(sid); SIDHIT.delete(sid); rebuildQ.delete(sid); BSEAL.m.delete(sid); }
   for (const b of ch.statics) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); staticGroup.remove(b.m); b.m.geometry.dispose(); b.m.material.map?.dispose(); b.m.material.dispose(); }
   for (const b of ch.barrels) { b.alive = false; scene.remove(b.m); const i = barrels.indexOf(b); if (i >= 0) barrels.splice(i, 1); }
   for (const G of ch.golems) removeGolem(G);

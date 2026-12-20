@@ -426,7 +426,7 @@ function collapse(sids) {
     _c.setHex(c.color); const sz = bs === 1 ? 1 : Math.max(1, Math.cbrt(B.n));
     spawnDebris((B.x / B.n + .5) * CELL, (B.y / B.n + .5) * CELL, (B.z / B.n + .5) * CELL, dv.x + rand(-.4, .4), rand(-.5, .5), dv.z + rand(-.4, .4), _c.getHex(), CELL * .98 * sz, rand(5, 8), .6, c.fam); }
   /* removeCell per block re-showed each block's covered neighbours -- mostly blocks about to go too: all leave first, then the survivors they uncover show */
-  for (const c of loose) { hideCell(c); if (REMOVED.length < 4000) REMOVED.push([c.i, c.j, c.k]); cells.delete(c.K); structs.get(c.sid)?.delete(c.K); }
+  for (const c of loose) { hideCell(c); if (REMOVED.length < 4000) REMOVED.push([c.i, c.j, c.k]); cells.delete(c.K); structs.get(c.sid)?.delete(c.K); if (BSEAL.m.size && BSEAL.m.has(c.sid)) bfUnseal(c.sid); }
   for (const c of loose) for (const [a, b, d] of NB6) { const n = cells.get(key(c.i + a, c.j + b, c.k + d)); if (n) cellUncover(n); }
   REMOVED.length = 0;
   archLantern();
