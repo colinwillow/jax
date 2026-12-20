@@ -222,10 +222,15 @@ function bladeGround(P, S, dt, wish, mag, boosting) { const B = BLADES, p = P.po
   let go = false, braking = false; if (BLADES.forceAim != null) aimW.set(Math.sin(BLADES.forceAim), 0, Math.cos(BLADES.forceAim));   /* (debug: JAX.blades.aim(yaw)) */
   S.strafe = !!(P.aimNow || input.firing || input.aiming || input.tpsAim || BLADES.forceAim != null) && aimW.lengthSq() > .5;
   if (S.strafe) { S.steer = 0; S.braked = 0;
+    /* (SMART SKATING, aiming) a hard pull against a fast forward roll = the HOCKEY STOP (then the strafe goes on); a sideways thumb at speed = a CARVE that way */
+    { const Q = SKSM, al = v.dot(S.H), hs = Math.hypot(v.x, v.z); bladeStick(wish, nrm, _zbS); const sf = _zbS.dot(S.H) * mag, sr = _zbT.crossVectors(S.H, _zbS).dot(nrm) * mag;
+      if (Q.pull <= 1 && !S.hk && al > Q.hkV && sf < -Q.pull) { S.hk = { t: 0, side: sr >= 0 ? 1 : -1, T: new THREE.Vector3(v.x, 0, v.z).normalize(), v0: hs, stopT: 0 }; Q.n++; }
+      const ck = Q.carve && !S.hk ? zbSm(Q.cvV0, Q.cvV1, hs) * zbSm(.45, .85, Math.abs(sr)) : 0; S.cvK = (S.cvK || 0) + (ck - (S.cvK || 0)) * (1 - Math.pow(.5, dt / (ck > (S.cvK || 0) ? .06 : SKSM.cvRel))); if (ck > .05) S.cvSide = Math.sign(sr) || 1; }
     _zbT.copy(aimW).setY(0).addScaledVector(nrm, -aimW.dot(nrm)); if (_zbT.lengthSq() > 1e-4) { _zbT.normalize(); const e = Math.atan2(_zbS.crossVectors(S.H, _zbT).dot(nrm), S.H.dot(_zbT)), d = Math.max(-B.aimRate * dt, Math.min(B.aimRate * dt, e)); if (d) { _zbQ.setFromAxisAngle(nrm, d); S.H.applyQuaternion(_zbQ).normalize(); } }
     _zbF.copy(S.H); _zbR.crossVectors(_zbF, nrm).normalize(); along = v.dot(_zbF); lat = v.dot(_zbR);
     bladeStick(wish, nrm, _zbS); const f = _zbS.dot(_zbF) * mag, r = _zbS.dot(_zbR) * mag;
-    go = mag > .1; S.thumbGo = go; S.drive += ((go ? zbSm(B.softAt, B.hardAt, mag) : 0) - S.drive) * (1 - Math.pow(.5, dt / .12));
+    go = mag > .1 && !S.hk; S.thumbGo = go; S.drive += ((go ? zbSm(B.softAt, B.hardAt, mag) : 0) - S.drive) * (1 - Math.pow(.5, dt / .12));
+    if (S.hk) { const sg = Math.sign(along); along -= sg * Math.min(Math.abs(along), (B.brake + SKSM.hkBrake) * dt); lat *= Math.exp(-4 * dt); S.hk.t += dt; if (Math.hypot(along, lat) < .4) { S.hk.stopT += dt; if (S.hk.stopT > SKSM.hkHold) S.hk = null; } }
     if (go) { const tf = f >= 0 ? Math.max(f * B.strafeFwd, Math.min(along, B.pushMax)) : f * B.strafeBack, tr = r * B.strafeSide, acc = B.strafeAcc * dt;
       along += Math.max(-acc, Math.min(acc, tf - along)); lat += Math.max(-acc, Math.min(acc, tr - lat)); }
     if (along * S.stance < -B.fakieAt) S.stance = -S.stance;
@@ -240,16 +245,21 @@ function bladeGround(P, S, dt, wish, mag, boosting) { const B = BLADES, p = P.po
   if (!back) S.braked = 0; braking = back && (Math.abs(along) > .55 || S.braked); if (braking) S.braked = 1;
   /* (1687, Colin: "she brakes, comes to a stop -- and then just stays stopped") BRAKE THEN REVERSE: the stick still held > ~110 deg off her nose once the brake has her
      under B.revAt m/s = the TURNAROUND (the fakie one): her heading flips to the thumb's side, the body eases round (S.swiv), the brake latch clears, she pushes that way */
-  if (braking && B.reverse && Math.abs(along) < B.revAt && Math.abs(lat) < B.revAt + 1) { const sd = _zbT.crossVectors(_zbF, _zbS).dot(nrm); S.H.negate(); S.swiv = (sd >= 0 ? -1 : 1) * Math.PI; S.revN = (S.revN || 0) + 1;
+  if (braking && B.reverse && !S.hk && Math.abs(along) < B.revAt && Math.abs(lat) < B.revAt + 1) { const sd = _zbT.crossVectors(_zbF, _zbS).dot(nrm); S.H.negate(); S.swiv = (sd >= 0 ? -1 : 1) * Math.PI; S.revN = (S.revN || 0) + 1;
     _zbF.copy(S.H); _zbR.crossVectors(_zbF, nrm).normalize(); along = v.dot(_zbF); lat = v.dot(_zbR); S.braked = 0; braking = false; rel = zbWrap(rel - Math.PI); fwdR = Math.cos(rel) * mag; back = false; }
   go = mag > 0 && fwdR > B.ahead; S.thumbGo = go && !braking;
   S.drive += ((go ? (B.sprintHeld ? 1 : zbSm(B.softAt, B.hardAt, mag)) : 0) - S.drive) * (1 - Math.pow(.5, dt / .12));   /* (1629 SPRINT: his hard stride) */
+  /* (SMART SKATING) the CARVE: how fast x how hard the snap (a gentle turn reads 0) */
+  { const Q = SKSM, ck = Q.carve && !braking && !S.hk && mag > .45 ? zbSm(Q.cvV0, Q.cvV1, spd) * zbSm(Q.cvA0, Q.cvA1, Math.abs(rel)) : 0; S.cvK = (S.cvK || 0) + (ck - (S.cvK || 0)) * (1 - Math.pow(.5, dt / (ck > (S.cvK || 0) ? .06 : SKSM.cvRel))); if (ck > .05) S.cvSide = Math.sign(rel) || 1; }
   // STEER (not braking): toward the thumb, read against the leading end; the CARVE limits how fast the velocity may follow
-  let turned = 0; if (!braking && mag > 0 && Math.abs(rel) > 1e-4) { const r0 = B.turn + (B.turnV - B.turn) * Math.min(1, spd / B.turnRef), rate = B.carve && spd > 2 ? Math.min(r0, B.carve * B.gripA / spd) : r0; /* (Colin's 'boat' turns, measured 1621: at 18 m/s her nose turned 3.3 rad/s but the grip lets the velocity follow only 40/18 = 2.2, so the body swung up to 180 deg off her travel, skidding round a pivot -- CARVE caps the nose at what the wheels can follow: she leans INTO a line, the nose stays on the travel) */ turned = Math.max(-rate * dt, Math.min(rate * dt, rel)); }
+  let turned = 0; if (!braking && mag > 0 && Math.abs(rel) > 1e-4) { const r0 = B.turn + (B.turnV - B.turn) * Math.min(1, spd / B.turnRef), rate = (B.carve && spd > 2 ? Math.min(r0, B.carve * B.gripA / spd) : r0) * (1 + SKSM.cvNose * (S.cvK || 0)); /* (Colin's 'boat' turns, measured 1621: at 18 m/s her nose turned 3.3 rad/s but the grip lets the velocity follow only 40/18 = 2.2, so the body swung up to 180 deg off her travel, skidding round a pivot -- CARVE caps the nose at what the wheels can follow: she leans INTO a line, the nose stays on the travel) */ turned = Math.max(-rate * dt, Math.min(rate * dt, rel)); }
   S.steer = turned / dt; if (turned) { _zbQ.setFromAxisAngle(nrm, turned); S.H.applyQuaternion(_zbQ); }
   if (turned) { const vv = Math.hypot(along, lat), maxRot = vv > .05 ? (B.gripA / vv) * dt : Math.abs(turned), rot = Math.max(-maxRot, Math.min(maxRot, turned)), e = rot - turned;
     if (e) { const a2 = along * Math.cos(e) + lat * Math.sin(e); lat = -along * Math.sin(e) + lat * Math.cos(e); along = a2; } }
   if (braking) along -= Math.sign(along) * Math.min(Math.abs(along), B.brake * dt);
+  /* (SMART SKATING) the HOCKEY STOP: the brake pulled past SKSM.pull at speed -- committed: it brakes on (the brake + hkBrake) until she stops, unless she pushes on */
+  { const Q = SKSM; if (Q.pull <= 1 && braking && !S.hk && fwdR < -Q.pull && spd > Q.hkV) { S.hk = { t: 0, side: Math.sin(rel) >= 0 ? 1 : -1, T: new THREE.Vector3(v.x, 0, v.z).normalize(), v0: spd, stopT: 0 }; Q.n++; }
+    if (S.hk) { S.hk.t += dt; if (go) S.hk = null; else { along -= Math.sign(along) * Math.min(Math.abs(along), ((braking ? 0 : B.brake) + Q.hkBrake) * dt); lat *= Math.exp(-4 * dt); if (Math.hypot(along, lat) < .4) { S.hk.stopT += dt; if (S.hk.stopT > Q.hkHold) S.hk = null; } } } }
   // THE STROKE: a half-sine shove each period, the phase crossing the plant (a warm re-press continues the cycle)
   { const dv = S.drive, hf = Math.max(0, Math.min(1, 1 - spd / B.hardFade)), kP = B.softP + ((1 + (B.hardP - 1) * hf) - B.softP) * dv, kV = B.softK + ((1 + (B.hardK - 1) * hf) - B.softK) * dv;
     S.period = (B.pushFast + (B.pushDur - B.pushFast) * Math.min(1, spd / B.pushEase)) * kP;
@@ -271,7 +281,8 @@ function bladeGround(P, S, dt, wish, mag, boosting) { const B = BLADES, p = P.po
     if (!go && !(S.shoveT > 0) && !boosting && (pull < B.restG || (hold && pull < B.brakeHold))) {
       if (pull < B.restG && S.flatT > B.coastAfter && Math.hypot(along, lat) < B.creepV) along -= Math.sign(along) * Math.min(Math.abs(along), B.creep * dt);
       if (Math.hypot(along, lat) < B.restV || (hold && Math.abs(along) < .55)) { along = 0; lat = 0; rest = true; } } }
-  lat *= Math.exp(-(S.strafe ? B.strafeGrip : B.grip) * dt);   /* (a strafe's glide is meant: a light bite) */
+  lat *= Math.exp(-(S.strafe ? B.strafeGrip : B.grip) * (1 - SKSM.cvSlip * (S.cvK || 0)) * dt);   /* (a strafe's glide is meant: a light bite) (SMART SKATING: the carve's skid -- the side grip eased) */
+  if ((S.cvK || 0) > .02) along *= Math.exp(-SKSM.cvScrub * S.cvK * dt); if (S.cvK > (S.cvPk || 0)) S.cvPk = S.cvK; if ((S.cvPk || 0) > .35 && S.cvK < .12) { if (S.thumbGo) along += Math.sign(along || 1) * SKSM.cvOut * S.cvPk; S.cvPk = 0; SKSM.outN++; }   /* ...and she POWERS OUT on the new line */
   // REBUILD in the turned frame + surface gravity (none at rest)
   _zbF.copy(S.H); _zbR.crossVectors(_zbF, nrm).normalize(); v.copy(_zbF).multiplyScalar(along).addScaledVector(_zbR, lat);
   if (!rest) { v.x += B.g * nrm.y * nrm.x * dt; v.y += B.g * (nrm.y * nrm.y - 1) * dt; v.z += B.g * nrm.y * nrm.z * dt; }
@@ -687,7 +698,7 @@ setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.SKCR =
    (a T-stop)") PROCEDURAL like the crouch, blended in with the brake (in .12 s, out .15 s), only on the ground; BLADES.tstopFx = the dragging skate's world point
    + strength each frame (the skid spark / sound hook). Perf BLADES BRAKE POSE: T-STOP / OFF */
 var SKTS = { mode: (() => { try { return localStorage.getItem('jax.skbrake') || 'ALWAYS'; } catch (e) { return 'ALWAYS'; } })(), fastV: 4, minHold: .22, holdT: 0, k: 0, in: .12, out: .15, lean: 8, lThigh: [.32, -.94, -.12], lShin: [-.28, -.96, -.05], rThigh: [-.4, -.9, .22], rShin: [-.45, -.88, .2], rToe: [-.05, -.25, 1], dbg: {} };
-function skTstop(dt) { const P = player, S = P.sk, B = BLADES, sp = S ? Math.hypot(S.v.x, S.v.z) : 0, brk = !!(B.tstop && S && S.gnd && S.braked && sp > (SKTS.mode === 'FAST' ? SKTS.fastV : .5) && model && !selecting);
+function skTstop(dt) { const P = player, S = P.sk, B = BLADES, sp = S ? Math.hypot(S.v.x, S.v.z) : 0, brk = !!(B.tstop && S && S.gnd && S.braked && !S.hk && sp > (SKTS.mode === 'FAST' ? SKTS.fastV : .5) && model && !selecting);   /* (SMART SKATING) the hockey stop owns her legs */
   /* (Colin, Dec 12: he LOVES the T-stop -- 'make it play ANY time she brakes') it always gated at .5 m/s, but under ~4 m/s the skate idle's stand pass (skStand: braking
      with the stick back reads 'calm') ran after it and rebuilt her legs. Now skStand yields while it is on (SKTS.k), and once on it holds SKTS.minHold s (a tap never flickers).
      Perf SKATE BRAKE: ALWAYS (default) / FAST ONLY (above SKTS.fastV, the old look) */
@@ -702,6 +713,56 @@ function skTstop(dt) { const P = player, S = P.sk, B = BLADES, sp = S ? Math.hyp
   if (typeof SKCH !== 'undefined' && SKCH.ankY[charId] != null) { model.updateMatrixWorld(true); const ay = model.worldToLocal(b.LeftFoot.getWorldPosition(_zkT)).y, dy = (ay - SKCH.ankY[charId]) * model.scale.y; if (dy > 0) { b.Hips.getWorldPosition(_zkA); _zkA.y -= dy * k; b.Hips.parent.worldToLocal(_zkA); b.Hips.position.copy(_zkA); b.Hips.updateMatrixWorld(true); model.updateMatrixWorld(true); } SKTS.dbg.drop = +(dy * 100).toFixed(1); }
   b.RightFoot.getWorldPosition(_zkT); B.tstopFx = { x: _zkT.x, y: _zkT.y, z: _zkT.z, k: +(k * Math.min(1, sp / 6)).toFixed(2) }; SKTS.dbg.k = +k.toFixed(2); }
 setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.SKTS = SKTS; }, 60);
+/* (Colin, Dec 20) SMART SKATING -- her skate movement + poses, legs / hips only (her chest is turned back, fully while she aims: the gun keeps its aim).
+   CARVE / CUT: a hard snap of the thumb at speed (bladeGround: S.cvK from her speed SKSM.cvV0..cvV1 x the snap SKSM.cvA0..cvA1 rad off her nose): her nose may turn
+     SKSM.cvNose x faster than the wheels follow, the side grip eases (cvSlip) -- a short SKID on the outside edge -- a little speed scrubbed (cvScrub), and on the way out
+     she POWERS OUT along the new line (cvOut m/s x the carve's peak). Pose: leaned INTO the turn (cvLean deg, at the hips), the inside knee bent, the outside leg out
+     on its edge; spray + the skid scrape off the outside skate. A gentle turn stays the normal lean (cvK 0). Perf SKATE CARVE ON / OFF.
+   HOCKEY STOP: the thumb pulled straight BACK past SKSM.pull (perf HOCKEY STOP PULL) at more than hkV m/s: a hop (hop m, hopT s), her hips turned hkYaw deg so both skates
+     run sideways to the travel, leaned back (hkLean), an extra hkBrake m/s2 on the brake until she stops (held hkHold s), a big spray + the scrape. A lighter pull is the
+     T-stop brake as before. Aiming / firing (the strafe): a hard pull against a fast forward roll stops the same way; a sideways thumb at speed is a carve. The gamepad's
+     stick is the same wish -> the same thing. */
+var SKSM = { carve: (() => { try { return localStorage.getItem('jax.skcarve') !== 'OFF'; } catch (e) { return true; } })(), pull: (() => { try { const v = parseFloat(localStorage.getItem('jax.skhockey')); return isFinite(v) ? v : .8; } catch (e) { return .8; } })(),
+  hkV: 5, hkBrake: 6, hkHold: .35, cvV0: 5, cvV1: 11, cvA0: .45, cvA1: 1.1, cvNose: .8, cvRel: .35, cvArm: 18, cvSlip: .6, cvScrub: .35, cvOut: 1.6, cvLean: 24, hkYaw: 90, hkLean: 22, hop: .07, hopT: .2,
+  hkIn: .08, hkOut: .22, cv: 0, hk: 0, side: 1, T: new THREE.Vector3(0, 0, 1), n: 0, outN: 0, err: 0, dbg: {} };
+const _skmA = new THREE.Vector3(), _skmB = new THREE.Vector3(), _skmY = new THREE.Vector3(0, 1, 0);
+function skSmFrame(b) { b.RightUpLeg.getWorldPosition(_zkA); b.LeftUpLeg.getWorldPosition(_zkB); _zkR.copy(_zkA).sub(_zkB).normalize(); b.Hips.getWorldPosition(_zkA); b.Spine2.getWorldPosition(_zkU); _zkU.sub(_zkA); _zkU.addScaledVector(_zkR, -_zkU.dot(_zkR)).normalize(); _zkF.crossVectors(_zkU, _zkR).normalize(); }
+function skSmRot(bone, axis, deg) { if (!bone || !deg) return; bone.updateMatrixWorld(true); skCrWorld(bone, new THREE.Quaternion().setFromAxisAngle(axis, deg * Math.PI / 180)); }
+/* the planted skate(s) back on the floor: the hips moved until the LOWER ankle is at her standing ankle height (05z SKCH.ankY, cached by skStand) */
+function skSmGround(b, k) { if (typeof SKCH === 'undefined' || SKCH.ankY[charId] == null) return 0; model.updateMatrixWorld(true); const yl = model.worldToLocal(b.LeftFoot.getWorldPosition(_zkT)).y, yr = model.worldToLocal(b.RightFoot.getWorldPosition(_zkT)).y;
+  const dy = Math.max(-.15, Math.min(.15, (Math.min(yl, yr) - SKCH.ankY[charId]) * model.scale.y)); b.Hips.getWorldPosition(_zkA); _zkA.y -= dy * k; b.Hips.parent.worldToLocal(_zkA); b.Hips.position.copy(_zkA); b.Hips.updateMatrixWorld(true); model.updateMatrixWorld(true); return dy; }
+function skSmSpray(p, dir, n, sz) { if (typeof puff !== 'function') return; for (let i = 0; i < n; i++) puff(_skmB.copy(p).add(_skmA.set(rand(-.06, .06), .02, rand(-.06, .06))), new THREE.Vector3(dir.x * rand(.6, 1.2) + rand(-.6, .6), rand(.5, 1.6), dir.z * rand(.6, 1.2) + rand(-.6, .6)), rand(.12, .22) * sz, .05, .45, 0xf4eef8, 0xb8c0d8, true, .45, 1.4); }
+function skSmart(dt) { const P = player, S = P.sk, B = BLADES, on = !!(S && S.gnd && model && !selecting), sp = S ? Math.hypot(S.v.x, S.v.z) : 0;
+  SKSM.cv += ((on ? (S.cvK || 0) : 0) - SKSM.cv) * Math.min(1, dt * 14);
+  SKSM.hk = on && S.hk ? Math.min(1, SKSM.hk + dt / SKSM.hkIn) : Math.max(0, SKSM.hk - dt / SKSM.hkOut); if (S && S.hk) { SKSM.side = S.hk.side; SKSM.T.copy(S.hk.T); }
+  if ((SKSM.cv < .01 && SKSM.hk < .005) || !model || !S) return;
+  const b = skCrBones(); if (!b || !b.Hips || !b.Spine2 || !b.LeftUpLeg || !b.RightUpLeg) return; model.updateMatrixWorld(true);
+  const aim = !!(P.aimNow || P.holdUp || S.strafe || input.firing || input.aiming || input.tpsAim);
+  if (SKSM.hk > .005) { const k = SKSM.hk * SKSM.hk * (3 - 2 * SKSM.hk), s = SKSM.side, t = S.hk ? S.hk.t : 1, T = SKSM.T;
+    /* her hips turned side-on to the travel, then leaned BACK (away from it); the chest turned back (all of it while she aims) */
+    skSmRot(b.Hips, _skmY, s * SKSM.hkYaw * k); _skmA.crossVectors(T, _skmY).normalize(); const L = _skmA.clone(); skSmRot(b.Hips, L, SKSM.hkLean * k);
+    skSmRot(b.Spine2, L, -SKSM.hkLean * k * (aim ? 1 : .3)); skSmRot(b.Spine2, _skmY, -s * SKSM.hkYaw * k * (aim ? 1 : .35));
+    model.updateMatrixWorld(true); skSmFrame(b);
+    for (const sd of ['Left', 'Right']) { const r = sd === 'Right' ? 1 : -1; skCrAim(b[sd + 'UpLeg'], b[sd + 'Leg'], .42, -.9, .07 * r, k); skCrAim(b[sd + 'Leg'], b[sd + 'Foot'], -.3, -.95, .02 * r, k); }
+    const dy = skSmGround(b, k); if (t < SKSM.hopT) { b.Hips.getWorldPosition(_zkA); _zkA.y += SKSM.hop * Math.sin(Math.PI * t / SKSM.hopT) * k; b.Hips.parent.worldToLocal(_zkA); b.Hips.position.copy(_zkA); b.Hips.updateMatrixWorld(true); model.updateMatrixWorld(true); }
+    /* the spray off both skates' leading edges, along the travel; the scrape (06) from the lead skate */
+    const fl = b.LeftFoot.getWorldPosition(new THREE.Vector3()), fr = b.RightFoot.getWorldPosition(new THREE.Vector3()), lead = fl.dot(T) > fr.dot(T) ? fl : fr, kk = k * Math.min(1, sp / 6);
+    if (kk > .05 && t > SKSM.hopT * .7) { const d = _skmB.copy(T).multiplyScalar(3.2 * kk); skSmSpray(fl, d.clone(), Math.random() < kk ? 2 : 1, 1 + kk); skSmSpray(fr, d, Math.random() < kk ? 2 : 1, 1 + kk); }
+    B.tstopFx = { x: lead.x, y: lead.y, z: lead.z, k: +Math.max(kk, sp > .5 ? .35 * k : 0).toFixed(2) }; SKSM.dbg = { mode: 'hockey', k: +k.toFixed(2), t: +t.toFixed(2), sp: +sp.toFixed(1), drop: +(dy * 100).toFixed(1) }; return; }
+  { const k = SKSM.cv * SKSM.cv * (3 - 2 * SKSM.cv), s = S.cvSide || 1;   /* s +1 = a LEFT turn (her left), -1 = right */
+    skSmFrame(b); const F = _zkF.clone(); skSmRot(b.Hips, F, -s * SKSM.cvLean * k); skSmRot(b.Spine2, F, s * SKSM.cvLean * k * (aim ? 1 : .4));   /* leaned into the turn; the chest back up */
+    model.updateMatrixWorld(true); skSmFrame(b); const inS = s > 0 ? 'Left' : 'Right', outS = s > 0 ? 'Right' : 'Left', ro = outS === 'Right' ? 1 : -1;
+    skCrAim(b[inS + 'UpLeg'], b[inS + 'Leg'], .4, -.92, -.04 * ro, k); skCrAim(b[inS + 'Leg'], b[inS + 'Foot'], -.34, -.94, 0, k);   /* the inside knee bent under her */
+    skCrAim(b[outS + 'UpLeg'], b[outS + 'Leg'], .06, -.94, .34 * ro, k); skCrAim(b[outS + 'Leg'], b[outS + 'Foot'], .02, -.96, .26 * ro, k);   /* the outside leg out on its edge */
+    if (!aim && b[outS + 'Arm']) skSmRot(b[outS + 'Arm'], _zkF, -ro * SKSM.cvArm * k);   /* the outside arm swung out for balance (a hanging arm read 0.5 cm into her leaned hip -- measured); while she aims the aim owns her arms */
+    const dy = skSmGround(b, k), fo = b[outS + 'Foot'].getWorldPosition(new THREE.Vector3()), kk = k * Math.min(1, sp / 8);
+    if (kk > .08) { const d = _skmB.copy(_zkR).multiplyScalar(ro * 2.6 * kk); d.y = 0; skSmSpray(fo, d, Math.random() < kk * 1.4 ? 1 : 0, .8 + kk); }
+    B.tstopFx = { x: fo.x, y: fo.y, z: fo.z, k: +(kk * .85).toFixed(2) }; SKSM.dbg = { mode: 'carve', k: +k.toFixed(2), side: s, sp: +sp.toFixed(1), drop: +(dy * 100).toFixed(1) }; } }
+skTstop = (f => function (dt) { f.apply(this, arguments); try { skSmart(dt); } catch (e) { if (!SKSM.err++) console.warn('sksmart', e); } })(skTstop);
+setTimeout(() => { if (window.JAX && window.JAX.blades) window.JAX.blades.SKSM = SKSM; if (window.JAX) window.JAX.sksm = { SKSM, BLADES }; if (typeof perfRow !== 'function') return;
+  const b = document.createElement('button'), l = () => b.textContent = 'SKATE CARVE: ' + (SKSM.carve ? 'ON (a hard snap at speed digs in, skids on the outside edge, powers out)' : 'OFF'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKSM.carve = !SKSM.carve; try { localStorage.setItem('jax.skcarve', SKSM.carve ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
+  if (typeof perfStep === 'function') perfStep('HOCKEY STOP PULL (stick back past this, at speed)', () => SKSM.pull, v => { SKSM.pull = Math.round(v * 100) / 100; try { localStorage.setItem('jax.skhockey', String(SKSM.pull)); } catch (e) {} }, .05, .5, 1.05, v => v > 1 ? 'OFF (T-stop only)' : (+v).toFixed(2), 'PLAYER & MOVES'); }, 70);
 arnLater(() => { if (typeof ARN === 'undefined' || !ARN.on || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADES BRAKE POSE: ' + (BLADES.tstop ? 'T-STOP (weight on the left, right skate dragged sideways)' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BLADES.tstop = !BLADES.tstop; try { localStorage.setItem('jax.sktstop', BLADES.tstop ? 'T-STOP' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 /* (1694, Colin on the skate idle frames: "if this is an idle, why are her arms forward ... the gun is upside down ... her weight is shifted as though she's sitting or
@@ -724,7 +785,7 @@ function skStFlat(foot, i, U, k) { if (!foot || SKF.model !== model || !SKF.seat
   const F = _zsF.setFromMatrixColumn(M, 2).normalize(), Fh = _zsH.copy(F).addScaledVector(U, -F.dot(U)); if (Fh.lengthSq() < 1e-6) return; Fh.normalize(); const Rr = _zsR.crossVectors(U, Fh).normalize();
   const Qs = _zsQ1.setFromRotationMatrix(_zsM2.extractRotation(M)), Qt = _zsQ2.setFromRotationMatrix(_zsM2.makeBasis(Rr, U, Fh)), d = Qt.multiply(Qs.invert()); d.slerp(_zkI.identity(), 1 - k); skCrWorld(foot, d); }
 const _zsM = new THREE.Matrix4(), _zsM2 = new THREE.Matrix4(), _zsF = new THREE.Vector3(), _zsH = new THREE.Vector3(), _zsR = new THREE.Vector3(), _zsQ1 = new THREE.Quaternion(), _zsQ2 = new THREE.Quaternion();
-function skStand(dt) { const P = player, S = P.sk, want = !!(SKST.on && S && S.gnd && P.skIdle && model && !selecting && !(SKTS.k > .01) && !(typeof skCharging === 'function' && skCharging()));   /* (1757) the T-stop / the charge tuck / the big-land crouch own her legs */
+function skStand(dt) { const P = player, S = P.sk, want = !!(SKST.on && S && S.gnd && P.skIdle && model && !selecting && !(SKTS.k > .01) && !(typeof SKSM !== 'undefined' && (SKSM.hk > .01 || SKSM.cv > .05)) && !(typeof skCharging === 'function' && skCharging()));   /* (SMART SKATING: the carve / hockey stop too) (1757) the T-stop / the charge tuck / the big-land crouch own her legs */
   SKST.k = want ? Math.min(1, SKST.k + dt / SKST.in) : Math.max(0, SKST.k - dt / SKST.out); const k = SKST.k * SKST.k * (3 - 2 * SKST.k); if (k < .005 || !model || !S) return;
   const b = skCrBones(); if (!b) return; model.updateMatrixWorld(true);
   const U = _zkU.copy(_zsUp); if (typeof RIDE !== 'undefined' && RIDE.tq) U.applyQuaternion(RIDE.tq);   /* her ground's up */
