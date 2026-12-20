@@ -1,0 +1,54 @@
+{
+ "tag": "b1",
+ "errors": [],
+ "cams": {
+  "wide": {
+   "off": {
+    "draws": 465,
+    "tris": 322137
+   },
+   "on": {
+    "draws": 468,
+    "tris": 349936
+   }
+  },
+  "blade": {
+   "off": {
+    "draws": 242,
+    "tris": 278938
+   },
+   "on": {
+    "draws": 248,
+    "tris": 308956
+   }
+  },
+  "hub": {
+   "off": {
+    "draws": 203,
+    "tris": 268329
+   },
+   "on": {
+    "draws": 205,
+    "tris": 297501
+   }
+  },
+  "drop": {
+   "off": {
+    "draws": 147,
+    "tris": 216159
+   },
+   "on": {
+    "draws": 157,
+    "tris": 246111
+   }
+  }
+ },
+ "setup": {
+  "err": null,
+  "skin": {
+   "draws": 4,
+   "tris": 20684
+  },
+  "skinErr": null
+ }
+}

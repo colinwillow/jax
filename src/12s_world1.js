@@ -15,6 +15,7 @@ var W1 = { on: neon01 || /[?&]sb=(world1|w1street)\b/.test(location.search), kit
   look: neon01 || (() => { try { return localStorage.getItem('jax.w1look') !== 'OFF'; } catch (e) { return true; } })(),
   layout: (() => { const ok = v => ['SLAB', 'ARCH', 'VOXNET', 'PROPELLER'].includes(v) ? v : null, m = /[?&]w1layout=(\w+)/.exec(location.search); const al = { PROP: 'PROPELLER' }; if (m && ok(al[m[1].toUpperCase()] || m[1].toUpperCase())) return al[m[1].toUpperCase()] || m[1].toUpperCase(); try { return ok(localStorage.getItem('jax.w1layout')) || 'SLAB'; } catch (e) { return 'SLAB'; } })(),   /* SLAB / ARCH (on hold) / VOXNET (the voxel-beam network); ?w1layout=VOXNET overrides */
   flipTurn: (() => { try { return localStorage.getItem('jax.w1flip') === 'ROLL' ? 'ROLL' : 'PITCH'; } catch (e) { return 'PITCH'; } })(),   /* the flip door's 180 deg turn: PITCH = head-over (about her right), ROLL = sideways (about her facing) */
+  skin: (() => { try { return localStorage.getItem('jax.w1skin') !== 'OFF'; } catch (e) { return true; } })(),   /* the propeller's LOOK: the blades in the street kit's stone / metal / neon (OFF: the blockout colours) */
   voxGrav: (() => { try { return localStorage.getItem('jax.w1voxg') !== 'OFF'; } catch (e) { return true; } })(),   /* VOXNET: every beam its own gravity (OFF: plain solid boxes, the flat world's gravity) */ ckpt: null, ckptLog: [], riding: null, die: null, fallLog: [], fallMode: (() => { try { return localStorage.getItem('jax.w1fall') === 'WRAP' ? 'WRAP' : 'DEATH'; } catch (e) { return 'DEATH'; } })(), dieY: -70, cullOn: (() => { try { return localStorage.getItem('jax.w1cull') !== 'OFF'; } catch (e) { return true; } })(), dress: (() => { try { return localStorage.getItem('jax.w1dress') === 'ON'; } catch (e) { return false; } })() /* (parked, default OFF: the sector is being re-laid as floating platforms -- Colin, b2327) */, cull: 340, fogNear: 140, fogFar: 560, beats: [], n: 0 };
 /* (12t CITY: METRO, Dec 20) SKY MODE: under ?sb=metro this sector floats OVER THE CITY (docs/CITY_METRO.md) -- the city stays on (no chunk skip, no void
    floor, no space look, no skydive, no fall-death: a fall lands her in the city), the layout is the PROPELLER, nothing culled (she sees it from the
@@ -157,6 +158,7 @@ function w1PropBuild(S) { const V = S.T.prop, O = new THREE.Vector3(...S.O), Wp 
   { const q = V.cell, n = new THREE.Vector3(q[3], q[4], q[5]); st.cellM = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.4, 2.4), st.mats.green.dim); st.cellM.position.copy(Wp(q)).addScaledVector(n, 1.2); g.add(st.cellM); st.cellP = Wp(q).addScaledVector(n, 1); }
   { const F = V.flip, c = st.doorC = Wp(F.c), h = F.half; st.doorM = new THREE.Group(); for (const dx of [-h / 2, h / 2]) for (const dy of [-h / 2, h / 2]) { const m = new THREE.Mesh(new THREE.BoxGeometry(h - .15, h - .15, F.th * 2 + .3), st.mats.green.dim); m.position.set(c.x + dx, c.y + dy, c.z); st.doorM.add(m); } g.add(st.doorM); }
   { const si = V.boxes.length - 1; st.sealSt = S.statics[si]; st.sealC = Wp([(V.seal[0] + V.seal[3]) / 2, (V.seal[1] + V.seal[4]) / 2, (V.seal[2] + V.seal[5]) / 2]); }
+  try { w1PropSkin(S); } catch (e) { console.warn('w1 skin', e); st.skinErr = String(e && e.message); }
   try { warmObj(g); } catch (e) {}
   st.hubL = (typeof LCH !== 'undefined' && LCH.list.find(L => L.id === 'hub' || L.id === S.id + ':hub')) || null;
   try { secListen(S, 'w1bpSeal', d => { if (d && d.open && st.seal) w1PropBoom(st.sealC.clone(), 99); }); } catch (e) {}   /* the props worker's brick SHELL round the seal (12s_w1props): a hole blown low in it opens the generator too */ if (st.hubL) lchLive(st.hubL, false); }
@@ -166,6 +168,44 @@ function w1Blade(id, face) { const S = W1.inst; if (!S || !S.T.prop) return null
   const c = [0, 1, 2].map(q => (D.min[q] + D.max[q]) / 2), h = [0, 1, 2].map(q => (D.max[q] - D.min[q]) / 2), ax = { x: 0, y: 1, z: 2 }[face[1]], sg = face[0] === '-' ? -1 : 1;
   const o = c.slice(); o[ax] += sg * h[ax]; const n = [0, 0, 0]; n[ax] = sg; const rest = [0, 1, 2].filter(q => q !== ax), u = [0, 0, 0], v = [0, 0, 0]; u[rest[0]] = 1; v[rest[1]] = 1;
   return { origin: [o[0] + S.O[0], o[1] + S.O[1], o[2] + S.O[2]], sector: o, n, u, v, half: [h[rest[0]], h[rest[1]]], up: ax === 1 && sg === 1 }; }
+/* ================================================================ THE LOOK (Colin, live: "still a blockout?!"): each blade's two big faces tiled in 8 m BEVELLED
+   PANELS (the street kit's chamfered stone, 12s_w1street w1skBev / w1skG), grooves between them, three shades of the blade's own colour + a lit accent panel now and
+   then; a darker CORE under them (the blade's own boxes: green's door hole stays open); METAL edge caps round every rim + a NEON CHASE line along both faces'
+   edges (the kit's animated strip, in the blade's colour); the channels the same; a GLOW PORT (metal ring + additive disc) round each generator; the final deck
+   paved. Visual only: the colliders and gravity bodies are untouched. One merged mesh per kit material (5 draws for all of it). Perf MISC: WORLD 1 PROPELLER SKIN. */
+const W1SKIN = { purple: [0x9a6ae0, 0x7f52c4, 0xb88cf0], green: [0x4fb46c, 0x3c9658, 0x74d48c], orange: [0xe08a40, 0xc06c2c, 0xf4a860], yellow: [0xe0bc48, 0xc49c34, 0xf4d670], chan: [0xb8b0d8, 0x9890bc, 0xd4cef0], final: [0x6c6488, 0x585074, 0x8a82a8] };
+function w1PropSkin(S) { if (typeof w1skMats !== 'function') return; const V = S.T.prop, O = S.O, st = S.prop, G = { stone: [], asphalt: [], metal: [], neon: [], glow: [] };
+  const rng = w1skRng(1301), F = V.flip, hole = (a0, a1, b0, b1, ax) => ax === 2 && a1 > F.c[0] - F.half && a0 < F.c[0] + F.half && b1 > F.c[1] - F.half && b0 < F.c[1] + F.half;
+  const neonC = k => { const c = new THREE.Color(W1SKIN[k][2]); return new THREE.Color(c.r * 2.4, c.g * 2.4, c.b * 2.4); };
+  const box = (fam, x0, y0, z0, x1, y1, z1, tint, b = .12) => { const g = w1skBev(x1 - x0, y1 - y0, z1 - z0, b); G[fam].push(w1skG(g, fam, tint, [(x0 + x1) / 2 + O[0], y0 + O[1], (z0 + z1) / 2 + O[2]])); };
+  const skinBox = (k, mn, mx, n, faces, panels, core = true) => { const P = W1SKIN[k], ax = { x: 0, y: 1, z: 2 }[n], A = [0, 1, 2].filter(q => q !== ax), d = .35;
+    /* the core: inset under the panels on the two big faces */
+    const cmn = mn.slice(), cmx = mx.slice(); cmn[ax] += d; cmx[ax] -= d; if (core) box('stone', cmn[0], cmn[1], cmn[2], cmx[0], cmx[1], cmx[2], new THREE.Color(P[1]).multiplyScalar(.55), .05);
+    for (const sg of faces) { const fv = sg > 0 ? mx[ax] : mn[ax];
+      if (panels) { const a0 = mn[A[0]], a1 = mx[A[0]], b0 = mn[A[1]], b1 = mx[A[1]], N = 8;
+        for (let a = a0; a < a1 - .01; a += N) for (let b = b0; b < b1 - .01; b += N) { const pa0 = a + .12, pa1 = Math.min(a + N, a1) - .12, pb0 = b + .12, pb1 = Math.min(b + N, b1) - .12; if (hole(pa0, pa1, pb0, pb1, ax)) continue;
+          const r = rng(), sh = r < .12 ? 2 : r < .55 ? 0 : 1, lo = [0, 0, 0], hi = [0, 0, 0]; lo[A[0]] = pa0; hi[A[0]] = pa1; lo[A[1]] = pb0; hi[A[1]] = pb1; lo[ax] = sg > 0 ? fv - d - .02 : fv; hi[ax] = sg > 0 ? fv : fv + d + .02;
+          const tint = new THREE.Color(P[sh]).multiplyScalar(sg > 0 || ax !== 1 ? 1 : .72); box('stone', lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], tint, .1);
+          if (rng() < .07) { const c = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2]; c[ax] = fv + sg * .03; const L = [2.4, 2.4, 2.4]; L[ax] = .06; const g = new THREE.BoxGeometry(L[0], L[1], L[2]); G.glow.push(w1skG(g, 'glow', neonC(k).multiplyScalar(.5), [c[0] + O[0], c[1] + O[1], c[2] + O[2]])); } } }   /* a lit accent panel now and then */
+      /* the neon chase along this face's 4 edges + the metal cap on the rim */
+      const e = .3; for (const q of [0, 1]) { const along = A[q], other = A[1 - q], len = mx[along] - mn[along];
+        for (const side of [mn[other], mx[other]]) { const c = [0, 0, 0]; c[along] = (mn[along] + mx[along]) / 2; c[other] = side - Math.sign(side - (mn[other] + mx[other]) / 2) * .4; c[ax] = fv + sg * .06;
+          const L = [0, 0, 0]; L[along] = len - .8; L[other] = .22; L[ax] = .14; const gN = new THREE.BoxGeometry(L[0], L[1], L[2]), nn = w1skPlain(gN), pp = nn.attributes.position, uv = new Float32Array(pp.count * 2);
+          for (let i = 0; i < pp.count; i++) { uv[i * 2] = (pp.getComponent(i, along) + len / 2) * .125; uv[i * 2 + 1] = .5; } nn.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); w1skTint(nn, neonC(k)); nn.translate(c[0] + O[0], c[1] + O[1], c[2] + O[2]); G.neon.push(nn); } } }
+    /* the metal caps round the rim (the 4 thin sides) */
+    for (const q of [0, 1]) { const along = A[q], other = A[1 - q]; for (const side of [mn[other], mx[other]]) { const lo = mn.slice(), hi = mx.slice(); lo[other] = side - .3; hi[other] = side + .3; lo[ax] -= .05; hi[ax] += .05; box('metal', lo[0], lo[1], lo[2], hi[0], hi[1], hi[2], new THREE.Color(0x9c98b4), .12); } } };
+  for (const D of V.bodies) { const k = D.arm.startsWith('ch_') ? 'chan' : D.arm, n = k === 'chan' ? (D.arm === 'ch_green' ? 'z' : D.arm === 'ch_orange' ? 'x' : 'y') : ({ purple: 'y', yellow: 'y', green: 'z', orange: 'x' })[k];
+    if (D.arm === 'green') { for (const b of V.boxes) if (b[6] === 'green') skinBox('green', b.slice(0, 3), b.slice(3, 6), 'z', [], false); skinBox('green', D.min, D.max, 'z', [1, -1], true, false); /* (cores round the hole, panels skip it; the rim caps of the whole slab) */ }
+    else skinBox(k, D.min, D.max, n, [1, -1], true); }
+  { const b = V.boxes.find(b => b[6] === 'final'); if (b) skinBox('final', b.slice(0, 3), b.slice(3, 6), 'y', [1], true); }
+  /* the GENERATOR PORTS: a metal ring + a glowing disc round each switch, in its blade's colour */
+  for (const Gn of V.gens) { const n = new THREE.Vector3(...Gn.n), at = new THREE.Vector3(...Gn.at).add(new THREE.Vector3(...O)), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+    const ring = new THREE.TorusGeometry(4.2, .35, 6, 20); ring.rotateX(Math.PI / 2); ring.applyQuaternion(q); ring.translate(at.x + n.x * .2, at.y + n.y * .2, at.z + n.z * .2); G.metal.push(w1skG(ring, 'metal', new THREE.Color(0xc8c4dc)));
+    const disc = new THREE.CircleGeometry(3.8, 20); disc.rotateX(-Math.PI / 2); disc.applyQuaternion(q); disc.translate(at.x + n.x * .08, at.y + n.y * .08, at.z + n.z * .08); G.glow.push(w1skG(disc, 'glow', neonC(Gn.id).multiplyScalar(.7))); }
+  const M = w1skMesh(G, 'world1 propeller skin'); st.skin = M; scene.add(M.group); st.skinStat = { draws: M.draws, tris: M.tris };
+  st.skinMats = new Set(['purple', 'green', 'orange', 'yellow', 'chan', 'final'].map(k => W1.mats && W1.mats[k]).filter(Boolean)); st.blockM = S.cells.filter(m => st.skinMats.has(m.material));
+  w1PropSkinShow(S, W1.skin); }
+function w1PropSkinShow(S, on) { const st = S.prop; if (!st || !st.skin) return; st.skin.group.visible = !!on; S.cells = S.cells.filter(m => !st.blockM.includes(m)); if (!on) S.cells.push(...st.blockM); for (const m of st.blockM) m.visible = !on; }
 function w1PropNeed(S, k) { const st = S.prop; if (k.startsWith('beat:')) return S.done.has(k.slice(5)); if (k === 'seal') return !st.seal; if (k === 'cell') return st.cell; if (k === 'plates') return st.plates.every(Boolean); return false; }
 function w1PropLog(S, what) { S.prop.log.push([+clock.toFixed(1), what]); if (S.prop.log.length > 24) S.prop.log.shift(); }
 function w1PropTick(S, P, dt) { const st = S.prop; if (!st) return; const p = P.pos, near = (q, r) => p.distanceTo(q) < r;
@@ -410,6 +450,8 @@ setTimeout(() => { if (window.JAX) window.JAX.w1 = { W1, T: W1T, get inst() { re
   { const b = document.createElement('button'), l = () => b.textContent = 'WORLD 1 LAYOUT: ' + W1.layout + ({ ARCH: ' (the archipelago blockout, on hold; reload)', VOXNET: ' (the voxel-beam network: every beam its own gravity; reload)', PROPELLER: ' (the propeller: 4 blades round the gravity-cube hub; reload)' }[W1.layout] || ' (the slab; reload)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1.layout = { SLAB: 'PROPELLER', PROPELLER: 'VOXNET', VOXNET: 'ARCH', ARCH: 'SLAB' }[W1.layout] || 'SLAB'; try { localStorage.setItem('jax.w1layout', W1.layout); } catch (er) {} l(); }); perfRow('MISC', b); }
   { const b = document.createElement('button'), l = () => b.textContent = 'WORLD 1: FLIP DOOR TURN ' + W1.flipTurn + (W1.flipTurn === 'PITCH' ? ' (head-over: about her right)' : ' (sideways: about her facing)'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1.flipTurn = W1.flipTurn === 'PITCH' ? 'ROLL' : 'PITCH'; try { localStorage.setItem('jax.w1flip', W1.flipTurn); } catch (er) {} l(); }); perfRow('MISC', b); }
+  { const b = document.createElement('button'), l = () => b.textContent = 'WORLD 1 PROPELLER SKIN: ' + (W1.skin ? 'ON (stone panels, metal rims, neon, glow ports)' : 'OFF (the blockout colours)'); l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1.skin = !W1.skin; try { localStorage.setItem('jax.w1skin', W1.skin ? 'ON' : 'OFF'); } catch (er) {} if (W1.inst) w1PropSkinShow(W1.inst, W1.skin); l(); }); perfRow('MISC', b); }
   row('WORLD 1 BEAM GRAVITY', 'voxGrav', 'jax.w1voxg', 'ON (VOXNET: every beam its own gravity -- tops, sides, undersides; reload)', 'OFF (VOXNET: the beams are plain solid boxes; reload)');
   row('WORLD 1 FAR CULL', 'cullOn', 'jax.w1cull', 'ON (block cells past ' + W1.cull + ' m hidden)', 'OFF (all drawn)');
   const b = document.createElement('button'); b.textContent = 'WORLD 1: BACK TO THE START PAD'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (W1.inst) w1Place(player, false); }); perfRow('MISC', b); }, 0);
