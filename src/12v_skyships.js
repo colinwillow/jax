@@ -12,13 +12,13 @@ var SKY3 = { on: (() => { try { return localStorage.getItem('jax.skyships') !== 
   LN: [[.35, -140, 120, 22, [1, 3, 4], 260], [.35 + Math.PI, 120, 150, 16, [2, 0, 1], 320], [1.95, 60, 95, 30, [3, 4, 3], 230], [1.95 + Math.PI, -220, 175, 12, [2, 1], 380],
        [-.9, 260, 210, 9, [0, 2], 420], [2.8, -60, 70, 26, [4, 3], 300]],
   meshes: [], ships: [], lights: null, ready: false, n: 0, dbg: {} };
-function sk3Load() { if (SKY3.loading || typeof gltfLoader === 'undefined' || BACKDROP !== 'SKYLINE' || (typeof MEMSAFE !== 'undefined' && MEMSAFE.low)) return; SKY3.loading = true;
+function sk3Load() { if (SKY3.loading || typeof gltfLoader === 'undefined' || (typeof MEMSAFE !== 'undefined' && MEMSAFE.low)) return; SKY3.loading = true;
   Promise.all(SKY3.M.map(D => gltfLoader.loadAsync('./models/vehicles/' + D.f + '.glb?v=' + BUILD).then(g => { let src = null; g.scene.traverse(o => { if (o.isMesh && !src) src = o; }); return src; }).catch(e => { console.warn('sky ship', D.f, e); return null; })))
-    .then(list => { list.forEach((src, i) => { if (src) sk3Build(i, src); }); sk3Lanes(); sk3Lights(); SKY3.ready = true; sk3Far(); try { for (const m of SKY3.meshes) if (m) { if (typeof pickWarm === 'function') pickWarm(m); else renderer.compile(m, camera, scene); } if (SKY3.lights) renderer.compile(SKY3.lights, camera, scene); } catch (e) {} }); }
+    .then(list => { list.forEach((src, i) => { if (src) sk3Build(i, src); }); sk3Lanes(); sk3Lights(); SKY3.ready = true; sk3Far(); try { padsPrep(); } catch (e) { console.warn('sky ship pads', e); } try { for (const m of SKY3.meshes) if (m) { if (typeof pickWarm === 'function') pickWarm(m); else renderer.compile(m, camera, scene); } if (SKY3.lights) renderer.compile(SKY3.lights, camera, scene); } catch (e) {} }); }
 function sk3Build(i, src) { const D = SKY3.M[i], g = src.geometry.clone(); g.computeBoundingBox();
   /* its nose onto +z: a set yaw, or (04, yawed in its file) the long axis of its plan, the end farther from its +x engines first */
   let yaw = D.yaw; if (yaw === null) { const p = g.attributes.position; let sxx = 0, szz = 0, sxz = 0, n = p.count; for (let k = 0; k < n; k++) { const x = p.getX(k), z = p.getZ(k); sxx += x * x; szz += z * z; sxz += x * z; } const a = .5 * Math.atan2(2 * sxz, sxx - szz); yaw = Math.PI / 2 - a; let s = 0; for (let k = 0; k < n; k++) s += Math.pow(p.getX(k) * Math.cos(a) + p.getZ(k) * Math.sin(a), 3); if (s < 0) yaw += Math.PI; }
-  g.rotateY(yaw); g.computeBoundingBox(); const bb = g.boundingBox, len = Math.max(bb.max.z - bb.min.z, bb.max.x - bb.min.x, 1e-3), k = D.L / len; g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -(bb.min.z + bb.max.z) / 2); g.scale(k, k, k); g.computeBoundingSphere();
+  g.rotateY(yaw); g.computeBoundingBox(); const bb = g.boundingBox, len = Math.max(bb.max.z - bb.min.z, bb.max.x - bb.min.x, 1e-3), k = D.L / len; g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -(bb.min.z + bb.max.z) / 2); g.scale(k, k, k); g.computeBoundingSphere(); g.computeBoundingBox(); D.bot = g.boundingBox.min.y; D.hw = (g.boundingBox.max.x - g.boundingBox.min.x) / 2; D.geo = g;
   const mat = src.material.clone(); mat.emissiveMap = mat.map; mat.emissive = new THREE.Color(0, 0, 0); mat.fog = true; D.mat = mat; D.yawK = +yaw.toFixed(2);
   const cnt = SKY3.LN.reduce((s, L) => s + L[4].filter(x => x === i).length, 0) || 1, m = new THREE.InstancedMesh(g, mat, cnt); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; m.userData.noLook = true; m.name = 'sky ship ' + D.f; m.renderOrder = -3.8;
   scene.add(m); SKY3.meshes[i] = m; }
@@ -47,7 +47,45 @@ function sk3Far() { if (typeof SKT === 'undefined' || !SKT.mesh) return; const g
   if (!SKY3.base) SKY3.base = { L: aL.array.slice(), M: aM.array.slice() };
   for (let i = 0; i < aL.count; i++) { const k = on ? SKY3.farK : 1, s = on ? SKY3.farS : 1; aL.array[i * 4 + 1] = SKY3.base.L[i * 4 + 1] * k; aL.array[i * 4 + 2] = SKY3.base.L[i * 4 + 2] * (on ? 1.6 : 1); aL.array[i * 4 + 3] = SKY3.base.L[i * 4 + 3] / k; aM.array[i * 4] = SKY3.base.M[i * 4] * s; aM.array[i * 4 + 1] = SKY3.base.M[i * 4 + 1] * s; }
   aL.needsUpdate = true; aM.needsUpdate = true; }
-if (typeof hznTick === 'function') hznTick = (f => function () { const r = f.apply(this, arguments); try { sk3Tick(); } catch (e) { if (!SKY3.err) { SKY3.err = 1; console.warn('sky ships', e); } } return r; })(hznTick);
+if (typeof hznTick === 'function') hznTick = (f => function () { const r = f.apply(this, arguments); try { sk3Tick(); padsTick(); } catch (e) { if (!SKY3.err) { SKY3.err = 1; console.warn('sky ships', e); } } return r; })(hznTick);
 setTimeout(() => { try { sk3Load(); } catch (e) { console.warn('sky ships load', e); } if (window.JAX) window.JAX.sks = SKY3; if (typeof perfRow !== 'function' || BACKDROP !== 'SKYLINE') return;
   const b = document.createElement('button'), lb = () => b.textContent = 'SKY SHIPS 3-D: ' + (SKY3.on ? 'ON (' + SKY3.n + ' ships on ' + SKY3.LN.length + ' lanes, ' + SKY3.meshes.filter(Boolean).length + ' + 1 draws; the sprites = the far layer)' : 'OFF (the sprite traffic only)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKY3.on = !SKY3.on; try { localStorage.setItem('jax.skyships', SKY3.on ? 'ON' : 'OFF'); } catch (er) {} sk3Far(); lb(); }); perfRow('LOOK', b); setInterval(() => { if (b.isConnected && b.offsetParent) lb(); }, 2000); }, 0);
+
+// ---------------------------------------------------------------- FLIGHT PADS (Colin, Dec 20, step 3: "ships land on and take off from pads"): the World 1 START pads (12s_w1pads W1P.list,
+// the kit pad's centre S.c) and the HUB (two plaza spots) each get ONE ship at a time on a loop: APPROACH (a 260 m glide in from its lane height, easing down to a hover
+// 16 m over its spot), HOVER (bob, yaw onto the pad), SET DOWN (on its thrusters), PARKED, LIFT OFF, DEPART (climbing out along its heading), a gap, the next model.
+// The thrusters are the SHARED THRUSTER FX of 2337 (12s_w1padkit: the kit's additive plume material + its embers) -- here plume-only units under the hull
+// (padThr), thrust by state (approach .7 / hover 1.3 / set-down 1.8 / parked 0 / lift 2.4 / depart 1.4 -> .5). Each pad's ship + its plumes are built + warmed at
+// load (hidden until used): 0 compiles in play, ~4 draws a pad. Only the pads within PADS.near m of her run. Perf LOOK: SHIP PADS ON / OFF.
+var PADS = { on: (() => { try { return localStorage.getItem('jax.shippads') !== 'OFF'; } catch (e) { return true; } })(), near: 600, list: [], models: [0, 3, 4], built: false, n: 0, dbg: {} };
+function padThr(parent, D) { if (typeof w1pkMats !== 'function' || typeof w1pkAsm !== 'function') return null; w1pkMats(); const P = w1pkPart(), noz = [], L = D.L, y = D.bot + .3, s = [[.3, .28], [-.3, .28], [.3, -.28], [-.3, -.28]];
+  for (const [fx, fz] of s) { const m = w1pkTRS(fx * D.hw * 1.6, y, fz * L, 0, 0); const A = w1pkAsm(); A.add('plume', { L: Math.max(5, L * .42), n: 8 }); P.merge(A.stat, m); noz.push([new THREE.Vector3(0, 0, 0).applyMatrix4(m), new THREE.Vector3(0, -1, 0)]); }
+  const meshes = w1pkMeshes(P, parent), add = meshes.find(m => m.material === W1PK.M.add), T = { meshes, nozzles: noz, k: 1, t: 0 };
+  T.set = k => { T.k = k; if (add) { add.visible = k > .02; w1pkTint(add, k * .8); } }; T.tick = dt => { T.t += dt; if (typeof w1pkEmbers === 'function') w1pkEmbers(T, parent, noz, dt, (T.k - .6) * .8); }; T.set(1); return T; }
+function padSpots() { const out = []; try { if (typeof W1P !== 'undefined') for (const I of W1P.list) if (I.start && I.start.c) out.push({ id: I.sec, c: I.start.c.clone().add(new THREE.Vector3(0, 0, -6)), y: I.start.c.y }); } catch (e) {}
+  try { if (typeof HUB !== 'undefined' && GF.kind === 'flat' && !/[?&]sb=/.test(location.search)) for (const [x, z] of [[HUB.x + 34, HUB.z + 26], [HUB.x - 34, HUB.z - 26]]) { const y = floorBelow(x, z, 40); if (isFinite(y) && y > -5) out.push({ id: 'hub' + x, c: new THREE.Vector3(x, y, z), y }); } } catch (e) {}
+  return out; }
+function padsPrep() { PADS.built = true; padsSync(); }
+function padsSync() { const spots = padSpots(); for (const sp of spots) { if (PADS.list.some(P => P.id === sp.id)) continue; const P = { id: sp.id, c: sp.c, y: sp.y, st: 'gap', t: 2 + PADS.list.length * 3.5, mi: PADS.models[PADS.list.length % PADS.models.length], g: new THREE.Group(), hd: Math.random() * 6.28 };
+    P.g.visible = false; P.g.userData.noLook = true; scene.add(P.g); for (const mi of PADS.models) { const D = SKY3.M[mi]; if (!D || !D.geo) continue; const o = new THREE.Group(); const m = new THREE.Mesh(D.geo, D.mat); m.castShadow = true; o.add(m); o.visible = false; o.userData.mi = mi; P.g.add(o); o.thr = padThr(o, D); }
+    try { P.g.visible = true; for (const o of P.g.children) o.visible = true; P.g.position.set(P.c.x, P.c.y - 400, P.c.z); P.g.updateMatrixWorld(true); renderer.compile(P.g, camera, scene); } catch (e) {} for (const o of P.g.children) o.visible = false; P.g.visible = false;   /* warmed off screen */
+    PADS.list.push(P); } PADS.n = PADS.list.length; }
+const padSm = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+const _pdA = new THREE.Vector3(), _pdB = new THREE.Vector3();
+function padsTick() { if (!PADS.built) return; const dt = Math.min(.05, (performance.now() - (PADS.lt || performance.now())) / 1000); PADS.lt = performance.now(); if ((PADS.sync = (PADS.sync || 0) + dt) > 3) { PADS.sync = 0; padsSync(); }
+  for (const P of PADS.list) { const far = camera.position.distanceTo(P.c) > PADS.near; if (!PADS.on || far || selecting) { P.g.visible = false; continue; } P.t -= dt; const D = SKY3.M[P.mi], o = P.g.children.find(c => c.userData.mi === P.mi); if (!o || !D) continue;
+    const hov = 16, top = P.y - D.bot + .05, fx = Math.sin(P.hd), fz = Math.cos(P.hd); let x = P.c.x, z = P.c.z, y = top, k = 0, pitch = 0, yaw = P.hd, T0;
+    if (P.st === 'gap') { P.g.visible = false; if (P.t <= 0) { P.st = 'approach'; P.t = T0 = 7; P.mi = PADS.models[(PADS.models.indexOf(P.mi) + 1) % PADS.models.length]; P.hd = (P.hd + 1.9) % 6.283; } continue; }
+    for (const c of P.g.children) c.visible = c === o; P.g.visible = true; const tt = { approach: 7, hover: 2.6, down: 3.2, parked: 9, lift: 2.6, depart: 6 }[P.st], u = 1 - Math.max(0, P.t) / tt;
+    if (P.st === 'approach') { const e = 1 - Math.pow(1 - u, 2.2), d = 260 * (1 - e); x = P.c.x - fx * d; z = P.c.z - fz * d; y = top + hov + (110 - hov) * (1 - padSm(u * 1.15)); k = .7 + .6 * u; pitch = .12 * (1 - u); }
+    else if (P.st === 'hover') { y = top + hov + Math.sin(u * 6.28) * .4; k = 1.3; yaw = P.hd + Math.sin(u * 3.14) * .12; }
+    else if (P.st === 'down') { y = top + hov * (1 - padSm(u)); k = 1.8 - .8 * u; }
+    else if (P.st === 'parked') { y = top; k = u < .08 ? 1 - u / .08 : (u > .88 ? (u - .88) / .12 : 0); }
+    else if (P.st === 'lift') { y = top + hov * padSm(u); k = 2.4; }
+    else if (P.st === 'depart') { const e = u * u, d = 300 * e; x = P.c.x + fx * d; z = P.c.z + fz * d; y = top + hov + 120 * padSm(u); k = 1.4 - .9 * u; pitch = -.18 * Math.sin(u * 3.14); }
+    if (P.t <= 0) { P.st = { approach: 'hover', hover: 'down', down: 'parked', parked: 'lift', lift: 'depart', depart: 'gap' }[P.st]; P.t = P.st === 'gap' ? 5 + Math.random() * 6 : { hover: 2.6, down: 3.2, parked: 9, lift: 2.6, depart: 6 }[P.st]; if (P.st === 'parked') { try { sfxSet && camera.position.distanceTo(P.c) < 60 && sfxSet('land', .25, .7, .8); } catch (e) {} } }
+    P.g.position.set(x, y, z); o.rotation.set(pitch, D.spin ? 0 : yaw, 0, 'YXZ'); if (o.thr) { o.thr.set(k); o.thr.tick(dt); } }
+}
+setTimeout(() => { if (window.JAX) window.JAX.pads = PADS; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'SHIP PADS: ' + (PADS.on ? 'ON (' + PADS.n + ' pads: ships land / take off on thrusters)' : 'OFF'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PADS.on = !PADS.on; try { localStorage.setItem('jax.shippads', PADS.on ? 'ON' : 'OFF'); } catch (er) {} lb(); }); perfRow('LOOK', b); setInterval(() => { if (b.isConnected && b.offsetParent) lb(); }, 3000); }, 0);
