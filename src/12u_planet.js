@@ -7,10 +7,13 @@
 // are flat too, so the shadows still line up. THE OTHER FACES (step 1): a plain stand-in -- a flat painted disc round the patch that the same bend wraps into the
 // rest of the ball. FLY OUT (perf MISC) lifts her ~1 km to see the whole ball; up there the city's sky + fog give way to space. Debug: JAX.planet.
 // Not yet: a seam to a second city face, the patch's own edge (past it she walks on, over the stand-in), enemies tuned for it.
-const PLN = { on: /[?&]sb=planet\b/.test(location.search), R: (() => { try { const v = +localStorage.getItem('jax.planetR'); return [150, 255, 400].includes(v) ? v : 255; } catch (e) { return 255; } })(),
+/* PLANET CITY (Colin, Dec 20: "we've built the game, now the game needs to be wrapped around a ball"): perf MISC > PLANET CITY: ON / OFF (jax.planetcity, reload)
+   puts the REAL story city (no ?sb=) on the ball -- the same bend, the space look, the stand-in past what is loaded. The sandbox (?sb=planet) keeps its city-grid face + wrap. */
+const PLN = { on: /[?&]sb=planet\b/.test(location.search), city: !/[?&]sb=/.test(location.search) && (() => { try { return localStorage.getItem('jax.planetcity') === '1'; } catch (e) { return false; } })(), R: (() => { try { const v = +localStorage.getItem('jax.planetR'); return [150, 255, 400].includes(v) ? v : 255; } catch (e) { return 255; } })(),
   Y: 0, fly: null, /* THE WRAP: the flat world repeats every 2 pi R in x and in z -- straight on in any direction she comes back round to the start */ space: false, built: false, err: 0, stat: {}, skyOff: new Set(), flatOff: new Set(), L: 27, camMask: null, camR: null };
 // ---- THE BEND (before anything compiles: this part runs at load, the first program links later)
-if (PLN.on) THREE.ShaderChunk.project_vertex = `vec4 mvPosition = vec4( transformed, 1.0 );
+PLN.bend = PLN.on || PLN.city;
+if (PLN.bend) THREE.ShaderChunk.project_vertex = `vec4 mvPosition = vec4( transformed, 1.0 );
 #ifdef USE_BATCHING
 	mvPosition = batchingMatrix * mvPosition;
 #endif
@@ -64,7 +67,7 @@ function plnFace() { const C = CGR.C, h = CGR.half, N = 64, gq = new THREE.Plane
 // ---- THE LOOK: on the ground the city's own (its sky, fog, light); up high, space (no sky sheets, no fog, a dark background)
 function plnLook() { try { for (const gg of mtnL) gg.visible = false; } catch (e) {}   /* (the far mountain sheets: a flat-world backdrop, it would wrap the ball. The GRID WARP sheets (03b WSH) stay: line meshes, bent like everything else) */
   if (plnLook.hook) return; plnLook.hook = true; PLN.bg = new THREE.Color(0x07050f); const prev = scene.onBeforeRender;
-  scene.onBeforeRender = function (...a) { const r = prev ? prev.apply(this, a) : undefined; if (!PLN.on) return r;
+  scene.onBeforeRender = function (...a) { const r = prev ? prev.apply(this, a) : undefined; if (!PLN.bend) return r;
     try { for (const id in HZN.g) HZN.g[id].visible = false; } catch (e) {}   /* (the horizon silhouettes: drawn unbent, a flat world's horizon) */
     /* the FLAT BACKDROPS: back-layer meshes (renderOrder <= -3) on their own vertex shader (not bent) that WRITE depth -- a flat world's skyline ring: on the
        ball it stood as a dark band across the horizon, hiding the curve's far ground (the near cover looked afloat in front of it); hidden on the planet */
@@ -83,9 +86,9 @@ function plnLook() { try { for (const gg of mtnL) gg.visible = false; } catch (e
     return r; };
   const prevA = scene.onAfterRender; scene.onAfterRender = function (...a) { if (PLN.camMask !== null && PLN.camR) { PLN.camR.layers.mask = PLN.camMask; PLN.camMask = null; } return prevA ? prevA.apply(this, a) : undefined; }; }
 // ---- BUILD (once the city grid has its plan): the ground plane gets enough vertices to bend, the stand-in goes under it
-function plnBuild() { PLN.built = true; const g = PLN.g = new THREE.Group(); g.name = 'planet'; scene.add(g); g.add(PLN.stand = plnStandIn()); g.add(PLN.face = plnFace());
+function plnBuild() { PLN.built = true; const g = PLN.g = new THREE.Group(); g.name = 'planet'; scene.add(g); g.add(PLN.stand = plnStandIn()); if (PLN.on) g.add(PLN.face = plnFace());
   try { ground.geometry.dispose(); ground.geometry = new THREE.PlaneGeometry(WORLD * 4, WORLD * 4, 160, 160); } catch (e) { PLN.err++; console.warn('planet ground', e); }   /* (the ground follows her; 3.5 m steps so it curves) */ }
-function plnHome() { PLN.fly = null; DBG.camHook = null; camera.up.set(0, 1, 0); try { cgPlace(player); } catch (e) {} player.vel.set(0, 0, 0); }
+function plnHome() { const F = PLN.fly; PLN.fly = null; DBG.camHook = null; camera.up.set(0, 1, 0); if (PLN.on) { try { cgPlace(player); } catch (e) {} } else if (F) player.pos.copy(F.from); player.vel.set(0, 0, 0); }   /* (the story city: back where she flew from) */
 // ---- FLY OUT: up ~560 m over 5 s (her own flat world: she just rises), the camera above her looking down at the whole ball; COME BACK = her start
 function plnFlyOut() { const P = player; if (PLN.fly) return; PLN.fly = { t: 0, from: P.pos.clone(), to: P.pos.clone().add(new THREE.Vector3(0, 560, 0)) }; }
 function plnFlyTick(dt) { const F = PLN.fly; if (!F) return; const P = player; F.t += dt; const k = Math.min(1, F.t / 5), e = k * k * (3 - 2 * k), want = F.from.clone().lerp(F.to, e);
@@ -99,16 +102,16 @@ function plnWrap(P) { const C = CGR.C, Pd = PLN.P, sh = new THREE.Vector3(); for
   try { if (TPS.look) TPS.look.add(sh); } catch (e) {} try { wrCamShift(sh); } catch (e) {} try { if (WALLB.base) WALLB.base.add(sh); } catch (e) {} try { if (PLN.fly) { PLN.fly.from.add(sh); PLN.fly.to.add(sh); } } catch (e) {}
   PLN.stat.wraps = (PLN.stat.wraps || 0) + 1; }
 // ---- TICK
-function plnTick(dt) { const P = player; if (!PLN.built) { if (CGR.plan) plnBuild(); else return; }
+function plnTick(dt) { const P = player; if (!PLN.built) { if (PLN.city ? typeof model !== 'undefined' && model : CGR.plan) plnBuild(); else return; }
   if (camera.far < 4000) { camera.far = 4000; camera.updateProjectionMatrix(); }   /* (this sandbox: the whole ball from ~1.3 km) */
-  plnWrap(P);
+  if (PLN.on) plnWrap(P);
   if (PLN.stand) { const T = PLN.tile; PLN.stand.position.x = Math.round(camera.position.x / T) * T; PLN.stand.position.z = Math.round(camera.position.z / T) * T; }
   plnFlyTick(dt); PLN.space = camera.position.y - PLN.Y > 90;
   if (PLN.space) try { KL.afu.uAfMode.value = 0; } catch (e) {}   /* (space: the look's atmos fog -- up to 80 % violet by depth -- would swallow the ball from 1 km; set after 05zj's tick, a uniform: no compile) */
   { const n = TIME.f || 0; if (PLN.sMat) PLN.sMat.emissiveIntensity = (PLN.space ? 1.2 : .35) + 1.2 * n; if (PLN.fMat) PLN.fMat.emissiveIntensity = (PLN.space ? 1.1 : .2) + 1.3 * n; }
-  { const C = CGR.C, near = Math.max(Math.abs(P.pos.x - C[0]), Math.abs(P.pos.z - C[1])) < CGR.half + 120; PLN.nearCity = near; try { ground.visible = !PLN.space && near; } catch (e) {} }   /* (the city's ground plane only round the city face: out on the stand-in its own world-placed pattern would jump at the wrap) */   /* (up high the face's painted plan reads instead of the ground plane) */
+  { const C = CGR.C, near = PLN.city || Math.max(Math.abs(P.pos.x - C[0]), Math.abs(P.pos.z - C[1])) < CGR.half + 120; PLN.nearCity = near; try { ground.visible = !PLN.space && near; } catch (e) {} }   /* (the city's ground plane only round the city face: out on the stand-in its own world-placed pattern would jump at the wrap) */   /* (up high the face's painted plan reads instead of the ground plane) */
   PLN.stat.alt = +(P.pos.y - PLN.Y).toFixed(1); }
-update = (up => function (dt) { const r = up.apply(this, arguments); try { if (PLN.on && !selecting) { plnLook(); plnTick(dt); } } catch (e) { if (!PLN.err++) console.warn('planet', e); } return r; })(update);
+update = (up => function (dt) { const r = up.apply(this, arguments); try { if (PLN.bend && !selecting) { plnLook(); plnTick(dt); } } catch (e) { if (!PLN.err++) console.warn('planet', e); } return r; })(update);
 // GROUND COVER off the city grid's ROADS: the scatter (01 gscatBuild) keeps off the old street list only, so on the grid it grew tufts + pebbles down the
 // carriageways; after each build the pieces on a grid road / sidewalk (its own occupancy grid, cgOcc: 1 = road) are dropped (swap with the last, count - 1)
 if (PLN.on && typeof gscatBuild === 'function') gscatBuild = (f => function (px, pz) { const r = f.apply(this, arguments); try { const P = CGR.plan; if (!P) return r;
@@ -119,11 +122,13 @@ if (PLN.on && typeof gscatBuild === 'function') gscatBuild = (f => function (px,
       m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; ap.needsUpdate = true; }
     PLN.stat.coverOff = gone; } catch (e) { if (!PLN.err++) console.warn('planet cover', e); } return r; })(gscatBuild);
 // ---- perf MISC: PLANET
-setTimeout(() => { if (!PLN.on || typeof perfRow !== 'function') return; const B = (lbl, fn) => { const b = document.createElement('button'), l = () => b.textContent = 'PLANET: ' + lbl(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); l(); }); perfRow('MISC', b); };
+setTimeout(() => { if (typeof perfRow !== 'function') return; if (!/[?&]sb=/.test(location.search)) { const b = document.createElement('button'), l = () => b.textContent = 'PLANET CITY: ' + (PLN.city ? 'ON (the story city on a ball)' : 'OFF (flat)') + ' -- tap, then reload'; l();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PLN.city = !PLN.city; try { localStorage.setItem('jax.planetcity', PLN.city ? '1' : '0'); } catch (er) {} l(); }); perfRow('MISC', b); }
+  if (!PLN.bend) return; const B = (lbl, fn) => { const b = document.createElement('button'), l = () => b.textContent = 'PLANET: ' + lbl(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); l(); }); perfRow('MISC', b); };
   B(() => 'RADIUS ' + PLN.R + ' m (tap: next, reload)', () => { const v = PLN.R === 150 ? 255 : PLN.R === 255 ? 400 : 150; try { localStorage.setItem('jax.planetR', v); } catch (e) {} PLN.R = v; });
   B(() => PLN.fly ? 'COME BACK DOWN' : 'FLY OUT (see the whole ball)', () => PLN.fly ? plnHome() : plnFlyOut());
   B(() => 'TIME ' + (PLN.night ? 'NIGHT' : 'DAY'), () => { PLN.night = !PLN.night; TIME.mode = PLN.night ? 'NIGHT' : 'DAY'; });
-  B(() => 'BACK TO THE START', () => plnHome());
+  if (PLN.on) B(() => 'BACK TO THE START', () => plnHome());
   const st = document.createElement('div'); st.style.cssText = 'font:11px monospace;color:#cfe;padding:4px;white-space:pre-wrap'; perfRow('MISC', st);
-  setInterval(() => { if (!PLN.built) return; const r = renderer.info.render; st.textContent = `PLANET R ${PLN.R} m (one face = the 400 m city grid, seed ${CGR.seed}) | alt ${PLN.stat.alt} m | ${PLN.space ? 'SPACE' : 'ground'}\nframe ${r.calls} draws ${Math.round(r.triangles / 1000)}k tris`; }, 500); }, 0);
+  setInterval(() => { if (!PLN.built) return; const r = renderer.info.render; st.textContent = `PLANET R ${PLN.R} m (${PLN.on ? 'one face = the 400 m city grid, seed ' + CGR.seed : 'the story city'}) | alt ${PLN.stat.alt} m | ${PLN.space ? 'SPACE' : 'ground'}\nframe ${r.calls} draws ${Math.round(r.triangles / 1000)}k tris`; }, 500); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.planet = { PLN, bent: plnBent, home: () => plnHome(), flyOut: () => plnFlyOut() }; }, 0);
