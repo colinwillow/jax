@@ -103,16 +103,16 @@ const W1KPARTS = {
   // 1 WALL PANEL: a tier's skin module (w x h, ~1 m deep): a recessed field of coursed stone inside a raised carved frame, a sill, worn corners
   panel(S, G, o = {}) { const w = o.w ?? 4, h = o.h ?? 5, d = o.d ?? 1, L = o.lod | 0, sd = o.seed ?? 1;
     w1kBox(S, -w / 2, 0, -d, w / 2, h, -.25, { tile: W1KTL.stone, c: .08, lod: L, seed: sd });   /* the field (set back) */
-    if (L) return; const f = .45; for (const [x0, x1, y0, y1] of [[-w / 2, -w / 2 + f, 0, h], [w / 2 - f, w / 2, 0, h], [-w / 2 + f, w / 2 - f, h - f, h], [-w / 2 + f, w / 2 - f, 0, f + .1]]) w1kBox(S, x0, y0, -.3, x1, y1, 0, { tile: W1KTL.plate, c: .1, jit: .1, lod: L, seed: sd + x0 * 3 + y0 });
+    if (L) return; const f = .45; for (const [x0, x1, y0, y1] of [[-w / 2, -w / 2 + f, 0, h], [w / 2 - f, w / 2, 0, h], [-w / 2 + f, w / 2 - f, h - f, h], [-w / 2 + f, w / 2 - f, 0, f + .1]]) w1kBox(S, x0, y0, -.3, x1, y1, 0, { tile: W1KTL.plate, c: 0, lod: L, seed: sd + x0 * 3 + y0 });   /* (plain edges: the field + the sill carry the bevels; tower-scale budget) */
     w1kBox(S, -w / 2 + f - .1, f + .1, -.32, w / 2 - f + .1, f + .32, .18, { tile: W1KTL.ashlar, c: .07, lod: L, seed: sd + 7 }); },   /* the sill ledge (catches light) */
   // 2 CORNER BUTTRESS: a chamfered pillar (s x s, h tall) on a stepped foot, a stepped cap, a CYAN inset strip on its two outer faces
   buttress(S, G, o = {}) { const s = o.s ?? 2.4, h = o.h ?? 10, L = o.lod | 0, sd = o.seed ?? 2, r = s / 2;
     w1kBox(S, -r - .3, 0, -r - .3, r + .3, .8, r + .3, { tile: W1KTL.ashlar, c: .15, jit: .12, lod: L, seed: sd }); w1kBox(S, -r, .8, -r, r, h - 1, r, { tile: W1KTL.stone, c: .18, jit: .08, lod: L, seed: sd + 1 });
-    w1kBox(S, -r - .2, h - 1, -r - .2, r + .2, h - .5, r + .2, { tile: W1KTL.trim, c: .1, lod: L, seed: sd + 2 }); w1kBox(S, -r - .4, h - .5, -r - .4, r + .4, h, r + .4, { tile: W1KTL.ashlar, c: .15, jit: .1, lod: L, seed: sd + 3 });
+    w1kBox(S, -r - .2, h - 1, -r - .2, r + .2, h - .5, r + .2, { tile: W1KTL.trim, c: 0, lod: L, seed: sd + 2 }); w1kBox(S, -r - .4, h - .5, -r - .4, r + .4, h, r + .4, { tile: W1KTL.ashlar, c: .15, jit: .1, lod: L, seed: sd + 3 });
     for (const ry of [0, Math.PI / 2]) { G.at(0, 0, 0, ry); if (!L) { S.at(0, 0, 0, ry); w1kBox(S, -.25, 1.4, r - .12, .25, h - 1.6, r + .02, { tile: W1KTL.dark, c: 0, lod: 1 }); S.pop(); } w1kGlowQuad(G, 0, h / 2 - .1, r + .03, .22, h - 3.4, 2, 3); G.pop(); } },
   // 3 NEON BAND: a dark metal channel (len) holding a PINK tube; the tube pulses up the tower when its side is powered
   band(S, G, o = {}) { const len = o.len ?? 8, L = o.lod | 0, side = o.side ?? 0;
-    w1kBox(S, -len / 2, -.35, -.2, len / 2, .35, .1, { tile: W1KTL.metal, c: .06, lod: L }); if (!L) { w1kBox(S, -len / 2, .25, .1, len / 2, .35, .4, { tile: W1KTL.metal, c: .03, lod: L }); w1kBox(S, -len / 2, -.35, .1, len / 2, -.25, .4, { tile: W1KTL.metal, c: .03, lod: L }); }
+    w1kBox(S, -len / 2, -.35, -.2, len / 2, .35, .1, { tile: W1KTL.metal, c: .06, lod: L }); if (!L) { w1kBox(S, -len / 2, .25, .1, len / 2, .35, .4, { tile: W1KTL.metal, c: 0, lod: L }); w1kBox(S, -len / 2, -.35, .1, len / 2, -.25, .4, { tile: W1KTL.metal, c: 0, lod: L }); }
     w1kGlowBar(G, 0, 0, .24, len - .1, .26, 0, side, o.seed ?? 0, o.hh); },
   // 4 GLYPH SCREEN: a chunky metal bezel round a recessed screen (an animated machine glyph); round: an octagonal bezel (his top-tier screens); 4 status ticks
   screen(S, G, o = {}) { const w = o.w ?? 3, L = o.lod | 0, b = .35, side = o.side ?? 0, sd = o.seed ?? 3, r = w / 2;
@@ -122,7 +122,7 @@ const W1KPARTS = {
     w1kGlowQuad(G, 0, 0, -.28, w - 2 * b + .04, w - 2 * b + .04, 1, side, o.hh, sd); if (!L) for (let k = 0; k < 4; k++) w1kGlowQuad(G, -r + b + .25 + k * .3, -r + b / 2, .16, .16, .08, 2, 3, o.hh, sd); },
   // 5 ARMOUR SHUTTER (one leaf: a riveted plate on a rail lip; two of them cover a screen and SLIDE APART when its side is powered -- the moving part)
   shutter(S, G, o = {}) { const w = o.w ?? 1.6, h = o.h ?? 3.2, L = o.lod | 0; w1kBox(S, -w / 2, -h / 2, 0, w / 2, h / 2, .22, { tile: W1KTL.plate, c: .06, jit: .04, lod: L, seed: o.seed ?? 5 });
-    if (!L) for (const y of [-h / 2 + .4, 0, h / 2 - .4]) w1kBox(S, -w / 2 + .1, y - .06, .22, w / 2 - .1, y + .06, .3, { tile: W1KTL.trim, c: .02, lod: L }); },
+    if (!L) for (const y of [-h / 2 + .4, 0, h / 2 - .4]) w1kBox(S, -w / 2 + .1, y - .06, .22, w / 2 - .1, y + .06, .3, { tile: W1KTL.trim, c: 0, lod: L }); },
   // 6 LEDGE LIP: the cantilevered walkable rim round a tier (len x dp), its front edge a pink band, carved CORBELS under it every 2 m (the finished underside)
   lip(S, G, o = {}) { const len = o.len ?? 8, dp = o.dp ?? 1.6, L = o.lod | 0, sd = o.seed ?? 6;
     w1kBox(S, -len / 2, -.6, 0, len / 2, 0, dp, { tile: W1KTL.ashlar, c: .1, jit: .1, lod: L, seed: sd });
@@ -165,15 +165,15 @@ const W1KPARTS = {
       G.at(0, 0, 0, k * Math.PI / 2); G.push(new THREE.Matrix4().makeRotationX(-Math.PI / 2)); w1kGlowQuad(G, 0, -(r - .55), .04, s - 1.2, .12, 3, 3, 60); G.pop(); G.pop(); } },
   // 13 NEON GUARD RAIL (his pink rails round the ledges): a stone kerb, dark metal posts every 2 m, a PINK neon top rail + a thinner mid rail (len along X)
   rail(S, G, o = {}) { const len = o.len ?? 8, L = o.lod | 0, h = 1.1, side = o.side ?? 0; w1kBox(S, -len / 2, 0, -.2, len / 2, .25, .2, { tile: W1KTL.ashlar, c: .06, jit: .05, lod: L, seed: 150 });
-    for (let x = -len / 2 + .1; x <= len / 2 - .05; x += Math.min(2, len - .2)) w1kBox(S, x - .08, .25, -.08, x + .08, h, .08, { tile: W1KTL.metal, c: L ? 0 : .02, lod: L });
+    for (let x = -len / 2 + .1; x <= len / 2 - .05; x += Math.min(2, len - .2)) w1kBox(S, x - .08, .25, -.08, x + .08, h, .08, { tile: W1KTL.metal, c: 0, lod: L });
     w1kGlowBar(G, 0, h, 0, len, .14, 0, side, 150, o.hh); if (!L) w1kGlowBar(G, 0, .65, 0, len, .06, 0, side, 151, o.hh); },
   // 14 DOOR NICHE (his small lit doorways round the base): a stepped stone surround, a recessed CYAN panel that scans, a hazard sill
   niche(S, G, o = {}) { const w = o.w ?? 2, h = o.h ?? 3, L = o.lod | 0; w1kBox(S, -w / 2 - .5, 0, -.6, w / 2 + .5, h + .6, .1, { tile: W1KTL.ashlar, c: .12, jit: .1, lod: L, seed: 160 });
     w1kBox(S, -w / 2, .2, -.4, w / 2, h, .12, { tile: W1KTL.dark, c: 0, lod: 1 }); if (!L) { w1kBox(S, -w / 2 - .15, h, -.2, w / 2 + .15, h + .25, .3, { tile: W1KTL.trim, c: .05, lod: L }); w1kBox(S, -w / 2, 0, .1, w / 2, .2, .5, { tile: W1KTL.hazard, c: .03, lod: L }); }
     w1kGlowQuad(G, 0, h / 2 + .1, .14, w - .3, h - .4, 6, 3, h, 160); },
   // 12 HIVE ROOM parts (the inside, finished): a floor GRATE tile (4 x 4), a wall RIB (h tall) with a cyan cable strip, a ceiling cable TRAY with lamp strips
-  grate(S, G, o = {}) { w1kBox(S, -2, 0, -2, 2, .15, 2, { tile: W1KTL.grate, c: .03, lod: o.lod | 0 }); if (!o.lod) w1kBox(S, -2, 0, -2.05, 2, .2, -1.9, { tile: W1KTL.metal, c: .02, lod: 0 }); },
-  rib(S, G, o = {}) { const h = o.h ?? 8.5, L = o.lod | 0; w1kBox(S, -.5, 0, 0, .5, h, 1.1, { tile: W1KTL.stone, c: .12, jit: .1, lod: L, seed: 140 }); w1kBox(S, -.7, h - 1.2, 0, .7, h, 1.6, { tile: W1KTL.ashlar, c: .1, lod: L, seed: 141 });
+  grate(S, G, o = {}) { w1kBox(S, -2, 0, -2, 2, .15, 2, { tile: W1KTL.grate, c: 0, lod: o.lod | 0 }); },
+  rib(S, G, o = {}) { const h = o.h ?? 8.5, L = o.lod | 0; w1kBox(S, -.5, 0, 0, .5, h, 1.1, { tile: W1KTL.stone, c: .12, jit: .1, lod: L, seed: 140 }); w1kBox(S, -.7, h - 1.2, 0, .7, h, 1.6, { tile: W1KTL.ashlar, c: 0, lod: L, seed: 141 });
     w1kGlowQuad(G, 0, h / 2 - .5, 1.12, .16, h - 2.4, 2, 3, h / 2); },
   tray(S, G, o = {}) { const len = o.len ?? 8, L = o.lod | 0; w1kBox(S, -len / 2, -.5, -.6, len / 2, 0, .6, { tile: W1KTL.metal, c: .05, lod: L }); if (!L) for (let x = -len / 2 + 1; x < len / 2; x += 2) w1kBox(S, x - .08, 0, -.1, x + .08, 1, .1, { tile: W1KTL.trim, c: 0, lod: 1 });
     G.at(0, -.52, 0, 0); G.push(new THREE.Matrix4().makeRotationX(Math.PI / 2)); w1kGlowQuad(G, 0, 0, 0, len - .4, .3, 3, 3, 8); G.pop(); G.pop(); },
@@ -182,7 +182,7 @@ const W1KPARTS = {
 const W1KSUBS = {
   // A FACE BAY (w x h of a tier face; origin = its base centre on the face plane, +Z out): stone panels across, the pink band under the ledge, and (screen)
   // a glyph screen behind two ARMOUR SHUTTERS that slide apart as its side powers (motion channel side + 1)
-  bay(S, G, o = {}) { const w = o.w ?? 12, h = o.h ?? 10, side = o.side ?? 0, L = o.lod | 0, n = Math.max(1, Math.round(w / 4)), pw = w / n;
+  bay(S, G, o = {}) { const w = o.w ?? 12, h = o.h ?? 10, side = o.side ?? 0, L = o.lod | 0, n = Math.max(1, Math.round(w / 5)), pw = w / n;
     for (let i = 0; i < n; i++) { S.at(-w / 2 + pw * (i + .5), 0, 0); W1KPARTS.panel(S, G, { w: pw, h: h - 1.25, d: 1, lod: L, seed: (o.seed || 0) + i * 7 }); S.pop(); }
     S.at(0, h - .85, 0); G.at(0, h - .85, 0); W1KPARTS.band(S, G, { len: w, side, lod: L }); S.pop(); G.pop();
     if (o.screen) { const sw = 3.2, y = h * .45; S.at(0, y, .25); G.at(0, y, .25); W1KPARTS.screen(S, G, { w: sw, side, round: o.round, lod: L, seed: (o.seed || 0) + 3 }); S.pop(); G.pop();
@@ -216,6 +216,39 @@ const W1KSUBS = {
     for (const x of [-6, 0, 6]) { S.at(x, h - .1, 0, Math.PI / 2); G.at(x, h - .1, 0, Math.PI / 2); W1KPARTS.tray(S, G, { len: 2 * r - 1, lod: L }); S.pop(); G.pop(); }
     for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { if (Math.abs(i) < 1 && Math.abs(j) < 1) continue; S.at(i * 4, 0, j * 4); W1KPARTS.grate(S, G, { lod: L }); S.pop(); } },
 };
+// ---------------------------------------------------------------- THE STRUCTURE (level 3): THE FINISHED TOWER, in the piece's own frame (base centre at 0, +Y up,
+// the door on -Z), on the blockout's tiers + colliders (W1KT: the climb is unchanged). The visual core is the tier box inset .9 m: the bays' frames stand on
+// the collider faces (.3 m in: nothing she touches pokes out past them but the bands, screens and shutters, < .5 m). o: { T, dC, dS (Vector2: the nodes'
+// directions), lc, ls (Vector3: the nodes, local), sock: [x, z], sockYaw, lod }. Returns the emitters' lens points (local) for the beams.
+function w1kTower(S, G, o) { const T = o.T, H = T.tierH, n = T.tiers.length, top = n * H, L = o.lod | 0, dC = o.dC, dS = o.dS, inH = H - T.roof, out = {};
+  const sideAt = (x, z) => { const d = new THREE.Vector2(x, z).normalize(); return d.dot(dC) >= d.dot(dS) ? 0 : 1; };
+  const box = (x0, y0, z0, x1, y1, z1, tile, sd) => w1kBox(S, x0, y0, z0, x1, y1, z1, { tile, c: .15, jit: .1, lod: L, seed: sd });
+  // the CORE MASS: the hollow base (walls round the hive room, its roof = the first ledge) + the solid tiers above, all .9 m inside the collider faces
+  { const w = T.tiers[0] - .9, r = T.tiers[0] - T.wall, dw = T.door.w / 2; box(-w, 0, r, w, inH, w, W1KTL.ashlar, 1); box(-w, 0, -r, -r, inH, r, W1KTL.ashlar, 2); box(r, 0, -r, w, inH, r, W1KTL.ashlar, 3);
+    box(-w, 0, -w, -dw - .6, inH, -r, W1KTL.ashlar, 4); box(dw + .6, 0, -w, w, inH, -r, W1KTL.ashlar, 5); box(-w, inH - .01, -w, w, H, w, W1KTL.ashlar, 6); }
+  for (let k = 1; k < n; k++) { const w = T.tiers[k] - .9; box(-w, k * H, -w, w, (k + 1) * H, w, k % 2 ? W1KTL.stone : W1KTL.ashlar, 10 + k); }
+  const FACES = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+  for (let k = 0; k < n; k++) { const w = T.tiers[k], y0 = k * H, Lf = 2 * (w - 2.3);
+    // CORNERS
+    for (const [sx, sz, yw] of [[1, 1, 0], [-1, 1, -Math.PI / 2], [-1, -1, Math.PI], [1, -1, Math.PI / 2]]) { S.at(sx * (w - 1.1), y0, sz * (w - 1.1), yw); G.at(sx * (w - 1.1), y0, sz * (w - 1.1), yw); W1KSUBS.corner(S, G, { h: H, lod: L, seed: k * 4 + sx + sz }); S.pop(); G.pop(); }
+    // FACES: the door set on the base's -Z face; bays of <= 12 m elsewhere, the middle bay of tiers 1 / 3 / 5 carrying a screen (round up top)
+    for (const [nx, nz] of FACES) { const yw = Math.atan2(nx, nz), fx = nx * (w - .3), fz = nz * (w - .3); S.at(fx, y0, fz, yw); G.at(fx, y0, fz, yw);
+      if (k === 0 && nz === -1) W1KSUBS.doorSet(S, G, { w: T.door.w, h: T.door.h, lod: L });
+      else { const nb = Math.max(1, Math.ceil(Lf / 12)), bw = Lf / nb, mid = (nb - 1) / 2, scr = k === 1 || k === 3 || k === 5;
+        for (let i = 0; i < nb; i++) { const bx = -Lf / 2 + bw * (i + .5), wx = fx + Math.cos(yw) * bx, wz = fz - Math.sin(yw) * bx;
+          S.at(bx, 0, 0); G.at(bx, 0, 0); W1KSUBS.bay(S, G, { w: bw, h: H, side: sideAt(wx, wz), screen: scr && Math.abs(i - mid) < .6, round: k === n - 1, lod: L, seed: k * 31 + i * 7 + nx * 3 + nz }); S.pop(); G.pop(); } }
+      S.pop(); G.pop();
+      // the LEDGE EDGE on this tier's top (the top deck's too)
+      S.at(nx * w, y0 + H, nz * w, yw); G.at(nx * w, y0 + H, nz * w, yw); W1KSUBS.ledge(S, G, { len: 2 * w + .4, side: sideAt(nx, nz), lod: L, hh: y0 + H }); S.pop(); G.pop(); } }
+  // THE CROWN on the top deck: emitters on the pylons nearest each node, aimed at it; the spire set back from the launcher; the socket
+  const s = T.tiers[n - 1], ps = 1.4, near = d => { let b = null, bd = -9; for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const q = new THREE.Vector2(sx, sz).normalize().dot(d); if (q > bd) { bd = q; b = [sx, sz]; } } return b; };
+  const used = { A: near(dC), B: near(dS) }; if (used.A[0] === used.B[0] && used.A[1] === used.B[1]) used.B = [used.A[0], -used.A[1]];
+  const aims = {}; for (const k of ['A', 'B']) { const [sx, sz] = used[k], e = new THREE.Vector3(sx * (s - ps / 2), top + 9.4, sz * (s - ps / 2)), d = (k === 'A' ? o.lc : o.ls).clone().sub(e); aims[k] = [Math.atan2(d.x, d.z), Math.atan2(d.y, Math.hypot(d.x, d.z))];
+    out[k] = e.clone().add(new THREE.Vector3(Math.sin(aims[k][0]) * Math.cos(aims[k][1]), Math.sin(aims[k][1]), Math.cos(aims[k][0]) * Math.cos(aims[k][1])).multiplyScalar(1.6)); }
+  S.at(0, top, 0); G.at(0, top, 0); W1KSUBS.crown(S, G, { s, used, aims, spire: [-dC.x * 3.6, -dC.y * 3.6], socket: o.sock, socketYaw: o.sockYaw, lod: L }); S.pop(); G.pop();
+  // THE HIVE ROOM inside the base (finished)
+  W1KSUBS.room(S, G, { r: T.tiers[0] - T.wall, h: inH, lod: L });
+  return out; }
 // build a sub-assembly (or a part) into its meshes: STONE (static, casts shadows), MOVING stone (no shadow: its shadow would stay shut), GLOW; the bounce baked
 function w1kBuildMeshes(fn, o, mats) { const S = w1kAcc(false), Mv = w1kAcc(false), G = w1kAcc(true);
   const S2 = new Proxy(S, { get: (t, k) => k === 'poly' ? (pts, uvs, e) => (t.mo[3] ? Mv : t).poly.call(t.mo[3] ? Mv : t, pts, uvs, e) : k === 'push' || k === 'pop' || k === 'at' ? (...a) => { Mv[k](...a); return t[k](...a), S2; } : k === 'move' ? (...a) => { Mv.move(...a); t.move(...a); return S2; } : k === 'still' ? () => { Mv.still(); t.still(); return S2; } : t[k] });

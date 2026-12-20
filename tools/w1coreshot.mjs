@@ -14,7 +14,7 @@ try { const p = await b.newPage({ viewport: { width: 960, height: 600 } }); cons
   await p.goto(`http://localhost:${port}/index.html?sb=w1core&go=1&noacct`);
   await p.waitForFunction(() => window.JAX && JAX.w1core && JAX.w1core.W1K.inst && window.LOADDONE && !document.getElementById('load') && window.__ev, null, { timeout: 600000, polling: 500 });
   const log = s => console.log('STEP ' + s + ' ' + new Date().toISOString().slice(11, 19)); log('booted'); await p.waitForTimeout(4000);
-  const R = { stat: await p.evaluate(() => JAX.w1core.stat()) };
+  const R = { stat: await p.evaluate(() => JAX.w1core.stat()), cprogStart: await p.evaluate(() => __ev('typeof CPROG !== "undefined" ? CPROG.n : null')) };
   const C = await p.evaluate(() => { const c = JAX.w1core.W1K.deck.c; return [c.x, c.y, c.z]; });
   if (shots) {
     await p.evaluate(() => { const st = document.createElement('style'); st.textContent = 'body > *:not(canvas) { visibility: hidden !important; }'; document.head.appendChild(st);
@@ -49,5 +49,6 @@ try { const p = await b.newPage({ viewport: { width: 960, height: 600 } }); cons
       // the events: light both, wait for the open
       window.dispatchEvent(new CustomEvent('sec:nodeLit', { detail: { sec: 'w1sb', id: 'cube' } })); window.dispatchEvent(new CustomEvent('sec:nodeLit', { detail: { sec: 'w1sb', id: 'sphere' } }));
       for (let q = 0; q < 30 * 5; q++) await sleep(); out.state = JAX.w1core.state(); out.coreOpenEvents = evOpen; out.doorCollider = STATIC.includes(W1K.inst.I.doorBox); return out; })()`)); log('climb'); }
+  R.cprogEnd = await p.evaluate(() => __ev('typeof CPROG !== "undefined" ? [CPROG.n, CPROG.log.slice(-6).map(l => l[1] + " / " + l[2])] : null'));
   R.errs = errs.slice(0, 8); console.log(JSON.stringify(R, null, 1));
 } finally { await b.close(); srv.kill(); }
