@@ -164,6 +164,7 @@ function w1PropBuild(S) { const V = S.T.prop, O = new THREE.Vector3(...S.O), Wp 
   try { w1PropStreet(S); } catch (e) { console.warn('w1 street', e); st.streetErr = String(e && e.message); }
   try { w1PropBricks(S); } catch (e) { console.warn('w1 bricks', e); st.brickErr = String(e && e.message); }
   try { w1PropClutter(S); } catch (e) { console.warn('w1 clutter', e); st.clutErr = String(e && e.message); }
+  try { w1PropRobots(S); } catch (e) { console.warn('w1 robots', e); st.robErr = String(e && e.message); }
   try { warmObj(g); } catch (e) {}
   st.hubL = (typeof LCH !== 'undefined' && LCH.list.find(L => L.id === 'hub' || L.id === S.id + ':hub')) || null;
   try { secListen(S, 'w1bpSeal', d => { if (d && d.open && st.seal) w1PropBoom(st.sealC.clone(), 99); }); } catch (e) {}   /* the props worker's brick SHELL round the seal (12s_w1props): a hole blown low in it opens the generator too */ if (st.hubL) lchLive(st.hubL, false); }
@@ -243,6 +244,11 @@ function w1PropClutter(S) { const O = S.O, y = O[1] + S.T.prop.bodies.find(b => 
   if (typeof addBarrel === 'function') for (const [x, z] of C.barrels.concat(C.fires)) { addBarrel(O[0] + x, O[2] + z, y); out.barrels++; }
   if (typeof W1BP !== 'undefined' && W1BP.burns) for (const [x, z] of C.fires) { W1BP.burns.push({ x: O[0] + x, y: y + 1.05, z: O[2] + z, t: 0, T: 1e9, acc: 0, sm: 0, pts: [[0, 0], [.15, -.1], [-.12, .1]], keep: true }); out.fires++; }
   if (typeof w1bpPlace === 'function') { for (const [x, z, ry] of C.rubble) if (w1bpPlace('rubble', O[0] + x, y, O[2] + z, ry)) out.props++; for (const [x, z, ry, col] of C.crates) if (w1bpPlace('crate', O[0] + x, y, O[2] + z, ry, { col })) out.props++; } }
+/* the START CORNER's ROBOTS (Colin's concept: a couple of robots in the street): two of the game's robot enemies (04 addGolem, the mech skin when it is loaded)
+   standing on the first street when she lands -- one at the crossing ahead, one by the east wall. Lifted onto the platform (addGolem looks for its ground from 40 m). */
+const W1PROP_ROB = [[22, -60, Math.PI], [31, -76, -Math.PI / 2]];
+function w1PropRobots(S) { if (typeof addGolem !== 'function') return; const O = S.O, y = O[1] + S.T.prop.bodies.find(b => b.arm === 'purple').max[1]; S.prop.robots = [];
+  for (const [x, z, yaw] of W1PROP_ROB) { const G = addGolem(O[0] + x, O[2] + z, 0); if (!G) continue; G.pos.set(O[0] + x, y, O[2] + z); G.yaw = yaw; G.vel.set(0, 0, 0); G.w1start = true; S.prop.robots.push(G); } }
 function w1PropNeed(S, k) { const st = S.prop; if (k.startsWith('beat:')) return S.done.has(k.slice(5)); if (k === 'seal') return !st.seal; if (k === 'cell') return st.cell; if (k === 'plates') return st.plates.every(Boolean); return false; }
 function w1PropLog(S, what) { S.prop.log.push([+clock.toFixed(1), what]); if (S.prop.log.length > 24) S.prop.log.shift(); }
 function w1PropTick(S, P, dt) { const st = S.prop; if (!st) return; const p = P.pos, near = (q, r) => p.distanceTo(q) < r;
