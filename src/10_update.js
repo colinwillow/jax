@@ -893,7 +893,7 @@ setTimeout(() => { if (window.JAX) window.JAX.LDGUARD = LDGUARD; if (typeof perf
 /* (2444, Colin: 'free the title stage's programs once play starts') TITLE RELEASE: at the play loader's fade, on LOW, every program only the TITLE STAGE's materials
    hold (none of the play scene's materials has it) is let go -- the title compiles them again if he goes back to it. Programs both use stay. Perf PERFORMANCE:
    TITLE RELEASE (jax.stgrel). */
-const STGREL = { on: (() => { try { const v = localStorage.getItem('jax.stgrel'); if (v) return v !== '0'; } catch (e) {} return true; })(), n: 0, freed: 0, before: 0, after: 0 };
+const STGREL = { on: (() => { try { return localStorage.getItem('jax.stgrel') === '1'; } catch (e) { return false; } })(),   /* (2445) default OFF (Colin via the orchestrator: no free-now-rebuild-later of the title; jax.stgrel = 1 to try) */ n: 0, freed: 0, before: 0, after: 0 };
 function stageRelease() { if (!STGREL.on || !MEMSAFE.low || typeof spdRel !== 'function') return; const R = renderer, P = R.properties, live = new Set(), seen = new Set(); STGREL.before = R.info.programs.length;
   scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { const p = m && P.get(m); if (p && p.programs) for (const q of p.programs.values()) live.add(q); } });
   stage.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m || seen.has(m)) continue; seen.add(m); const p = P.get(m); if (!p || !p.programs) continue;
