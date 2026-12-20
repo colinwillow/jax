@@ -10,7 +10,7 @@
 //   ckoCable(pts, o) / ckoRail(a, b, o) / ckoBlocks(x, y, z, w, d, h, o)  run pieces (a hose along points, a railing between two points, a breakable heap of cells)
 // Hits: a shot / her melee / a blast on a placed piece -> sparks + a jolt (+ a lamp stutter). Every program is warmed at load (0 compiles in play).
 // Sandbox ?sb=ckit (DEV): the lineup, day / night. Debug: JAX.cko (CKO, place, build, cable, rail, blocks, cost, kinds).
-const CKO = { on: /[?&]sb=ckit\b/.test(location.search), K: {}, recs: [], t: 0, err: null, built: false, lbl: [],
+const CKO = { on: /[?&]sb=ckit\b/.test(location.search), K: {}, recs: [], t: 0, err: null, built: false, lbl: [], sleepD: 70, nearR: 2.6, wind: 1,
   react: (() => { try { return localStorage.getItem('jax.ckoReact') !== 'OFF'; } catch (e) { return true; } })(),
   flick: (() => { try { return localStorage.getItem('jax.ckoFlick') !== 'OFF'; } catch (e) { return true; } })() };
 const CKC = { dk: 0x2a2633, dk2: 0x3a3044, metal: 0x4a4256, metal2: 0x5c5468, stone: 0x6a6078, stone2: 0x7e7490, stone3: 0x463f52, pk: 0xff3ad2, cy: 0x3fe8ff, amber: 0xffb030,
@@ -19,7 +19,7 @@ const CKC = { dk: 0x2a2633, dk2: 0x3a3044, metal: 0x4a4256, metal2: 0x5c5468, st
 function ckoMerge(L) { const g = mergeGeometries(L); for (const q of L) q.dispose(); L.length = 0; return g; }
 const ckoH = (a, b, c = 0) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v); };
 // ---- THE PIECES: build(K, o) pushes into K.body / K.glow / K.sway (the swaying part, built about its PIVOT) with the kit's helpers in the piece's own frame
-function ckoKit() { const K = { body: [], glow: [], sway: [] }, F0 = { x: 0, y: 0, z: 0, ry: 0 };
+function ckoKit() { const K = { body: [], glow: [], sway: [], seg: [[], [], [], [], []] }, F0 = { x: 0, y: 0, z: 0, ry: 0 };
   K.B = (w, h, d, x, y, z, col, opt = {}, L = K.body) => conBlk(L, opt.F || F0, w, h, d, x, y, z, col, opt);
   K.G = (w, h, d, x, y, z, col, k = 1.4, opt = {}, L = K.glow) => conGlow(L, opt.F || F0, w, h, d, x, y, z, col, k, opt);
   K.T = (pts, r, col, glow = 0, L = K.body) => conTube(L, pts.map(p => Array.isArray(p) ? new THREE.Vector3(...p) : p), r, col, glow);
@@ -27,24 +27,44 @@ function ckoKit() { const K = { body: [], glow: [], sway: [] }, F0 = { x: 0, y: 
 const CKOK = {
   /* BANNER: a 5.2 m dark pole on a bolted footing, a crossbar with end caps + a cyan neon under it; the TORN magenta cloth (strips of uneven length, ragged tips,
      the triangle SIGIL in neon) hangs from the bar and SWAYS (its own pool, pivot on the bar) */
-  banner: { box: [.3, 5.3, .3], tags: ['pole'], pivot: [0, 5.05, 0], build(K, o = {}) { const s = o.seed || 1, PK = o.col === 'cyan' ? CKC.cy : CKC.pk;
+  banner: { box: [.3, 5.3, .3], tags: ['pole'], hp: 6, cloth: [.75, 1.2],  brk: 'pole', chain: { pivot: [0, 5.05, .1], lens: [1, 1, 1.6], amp: .09 }, build(K, o = {}) { const s = o.seed || 1, PK = o.col === 'cyan' ? CKC.cy : CKC.pk;
     K.B(.6, .12, .6, 0, .06, 0, CKC.metal); for (const [a, b] of [[-.22, -.22], [.22, -.22], [-.22, .22], [.22, .22]]) K.B(.07, .06, .07, a, .15, b, CKC.metal2, { ch: .01 });
     K.B(.16, 5.2, .16, 0, 2.7, 0, CKC.dk); K.B(.22, .3, .22, 0, .45, 0, CKC.dk2); K.B(.22, .2, .22, 0, 5.2, 0, CKC.dk2);
     K.B(1.8, .1, .1, 0, 5.1, .1, CKC.dk2); for (const sx of [-1, 1]) K.B(.14, .16, .14, sx * .92, 5.1, .1, CKC.metal2, { ch: .02 }); K.G(1.5, .035, .035, 0, 5.03, .16, CKC.cy, 1.3);
-    const Ls = K.sway, P = { F: { x: 0, y: -5.05, z: .1, ry: 0 } };   /* the cloth, about the pivot (the bar) */
+    const L = [0, 1, 2], top = [0, 1, 2];   /* the CLOTH in three chained segments (each built about its own top edge): live cloth, the sway runs down it */
     for (let q = 0; q < 5; q++) { const ln = 2.3 + ckoH(s * 7, q, 31) * 1.2 - (q === 1 || q === 3 ? .55 : 0), x = -.6 + q * .3, col = q % 2 ? CKC.cloth2 : CKC.cloth;
-      K.G(.3, ln, .03, x, 5.05 - ln / 2, 0, col, .12, Object.assign({ ch: .005 }, P), Ls);   /* (faintly self-lit: the torn pink reads at night) */
-      for (const sd of [-1, 1]) K.G(.17, .22, .028, x + sd * .07, 5.05 - ln - .06, 0, col, .12, Object.assign({ ch: .004, rz: sd * .55 }, P), Ls); }   /* the ragged tips */
-    K.B(.12, .18, .035, -.16, 3.4, .002, CKC.dk, Object.assign({ ch: .005, rz: .5 }, P), Ls); K.B(.1, .12, .035, .38, 3.1, .002, CKC.dk, Object.assign({ ch: .005, rz: -.4 }, P), Ls);   /* burn holes */
-    conSigil(Ls, P.F, 0, 4.05, .03, .72, PK, 1.5); } },
+      for (const k of L) { const y0 = top[k], y1 = Math.min(ln, k === 2 ? 9 : y0 + 1); if (y1 <= y0) continue; K.G(.3, y1 - y0, .03, x, -(y1 - y0) / 2, 0, col, .12, { ch: .005 }, K.seg[k]);
+        if (ln <= y0 + (k === 2 ? 9 : 1)) for (const sd of [-1, 1]) K.G(.17, .22, .028, x + sd * .07, -(ln - y0) - .06, 0, col, .12, { ch: .004, rz: sd * .55 }, K.seg[k]); } }
+    K.B(.12, .18, .035, -.16, -.65, .002, CKC.dk, { ch: .005, rz: .5 }, K.seg[1]); K.B(.1, .12, .035, .38, -.95, .002, CKC.dk, { ch: .005, rz: -.4 }, K.seg[1]);   /* burn holes */
+    conSigil(K.seg[1], { x: 0, y: 0, z: 0, ry: 0 }, 0, -.0, .03, .72, PK, 1.5); } },
+  /* FLAG ON A POLE: a 4 m pole, a pennant flag (wide at the pole, a torn swallow-tail) flying off a top arm in three chained segments, the sigil on it */
+  flag: { box: [.24, 4.2, .24], tags: ['pole'], hp: 4, cloth: [.3, .5],  brk: 'pole', chain: { pivot: [0, 4.0, 0], lens: [.55, .55, .55], amp: .14, axis: 'side' }, build(K, o = {}) { const C = o.col === 'cyan' ? CKC.cy : o.col === 'purple' ? 0x9a5cff : CKC.pk, cl = o.col === 'cyan' ? 0x1e6a7a : o.col === 'purple' ? 0x4a2a8a : CKC.cloth;
+    K.B(.36, .1, .36, 0, .05, 0, CKC.metal); K.B(.1, 4.1, .1, 0, 2.1, 0, CKC.dk); K.B(.16, .12, .16, 0, 4.15, 0, CKC.metal2, { ch: .02 }); K.G(.05, .05, .05, 0, 4.24, 0, CKC.amber, 1.6);
+    for (let k = 0; k < 3; k++) { const h = 1.0 - k * .22; K.G(.03, h, .55, 0, -h / 2, -.275, cl, .14, { ch: .004 }, K.seg[k]);   /* a flag segment hangs off the pole sideways (along -z), each a little shorter: the pennant taper */
+      if (k === 2) for (const sd of [-1, 1]) K.G(.028, .3, .3, 0, -h * (sd > 0 ? .2 : .8), -.6, cl, .14, { ch: .004, rx: sd * .6 }, K.seg[k]); }
+    conSigil(K.seg[0], { x: 0, y: 0, z: 0, ry: Math.PI / 2 }, .3, -.45, .025, .34, C, 1.5); } },
+  /* WALL BANNER: a bracket + bar on a wall (its back at z 0, hanging off +z), a long torn cloth in four chained segments, the sigil; o.len */
+  wallBanner: { box: null, tags: [], hp: 3, cloth: [.6, 1.2],  brk: 'cloth', chain: { pivot: [0, 0, .22], lens: [.8, .8, .8, .8], amp: .06 }, build(K, o = {}) { const C = o.col === 'cyan' ? CKC.cy : CKC.pk;
+    K.B(.12, .3, .2, -.5, -.05, .1, CKC.dk2); K.B(.12, .3, .2, .5, -.05, .1, CKC.dk2); K.B(1.3, .07, .07, 0, 0, .22, CKC.metal, { ch: .015 }); K.G(1.1, .03, .03, 0, .06, .22, CKC.cy, 1.2);
+    for (let k = 0; k < 4; k++) for (let q = 0; q < 4; q++) { if (k === 3 && ckoH(q, 9, o.seed || 1) < .5) continue; const w = .26, x = -.42 + q * .28, col = (q + k) % 2 ? CKC.cloth2 : CKC.cloth, h = k === 3 ? .4 + ckoH(q, 3, o.seed || 1) * .4 : .8;
+      K.G(w, h, .025, x, -h / 2, 0, col, .12, { ch: .004 }, K.seg[k]); if (k === 3 || (k === 2 && ckoH(q, 9, o.seed || 1) < .5)) for (const sd of [-1, 1]) K.G(.15, .18, .022, x + sd * .06, -h - .05, 0, col, .12, { ch: .004, rz: sd * .55 }, K.seg[k]); }
+    conSigil(K.seg[1], { x: 0, y: 0, z: 0, ry: 0 }, 0, -.4, .02, .5, C, 1.5); } },
+  /* PENNANT: one small triangle flag of a string (its top edge at y 0); ckoPennants() strings them */
+  pennant: { box: null, tags: [], hp: 1, cloth: [.16, .14],  brk: 'cloth', chain: { pivot: [0, 0, 0], lens: [.35], amp: .3 }, build(K, o = {}) { const cl = o.col === 'cyan' ? 0x2a8aa0 : o.col === 'purple' ? 0x6a3ab0 : 0xc8408c;
+    K.G(.36, .06, .02, 0, -.03, 0, cl, .2, { ch: .003 }, K.seg[0]); K.G(.24, .12, .02, 0, -.12, 0, cl, .2, { ch: .003 }, K.seg[0]); K.G(.12, .14, .02, 0, -.24, 0, cl, .2, { ch: .003 }, K.seg[0]); } },
+  /* HALF-SIZE CUBE LIGHT: a .5 m glowing cube (pink / cyan / purple) with a dark rim at its foot, a soft glow POOL on the ground under it (its own pool); it
+     brightens as she passes, a few flicker, a shot POPS it dark (sparks, a pop, chips): it relights after a while */
+  cubeLight: { box: [.5, .5, .5], tags: ['perch'], hp: 1, brk: 'pop', pool: 1.7, build(K, o = {}) { const C = o.col === 'cyan' ? CKC.cy : o.col === 'purple' ? 0x9a5cff : CKC.pk;
+    K.B(.52, .06, .52, 0, .03, 0, CKC.dk, { ch: .01 }); K.G(.46, .42, .46, 0, .27, 0, C, 1.5); for (const sx of [-1, 1]) for (const sz of [-1, 1]) K.B(.05, .5, .05, sx * .235, .25, sz * .235, CKC.dk, { ch: .008 });
+    K.B(.52, .04, .52, 0, .49, 0, CKC.dk, { ch: .008 }); } },
   /* CUBE LAMP: a short post on a plate, a cap with corner pins, a GLOWING cube in a dark edge frame (pink / cyan); it flickers */
-  cubeLamp: { box: [.5, 1.35, .5], tags: ['cover'], build(K, o = {}) { const C = o.col === 'cyan' ? CKC.cy : CKC.pk;
+  cubeLamp: { box: [.5, 1.35, .5], tags: ['cover'], hp: 4, brk: 'pole', pops: 1, build(K, o = {}) { const C = o.col === 'cyan' ? CKC.cy : CKC.pk;
     K.B(.34, .08, .34, 0, .04, 0, CKC.metal); K.B(.13, .82, .13, 0, .48, 0, CKC.dk); K.B(.46, .07, .46, 0, .92, 0, CKC.dk2);
     for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { K.B(.05, .42, .05, a * .2, 1.15, b * .2, CKC.dk, { ch: .01 }); }   /* the frame's 4 uprights */
     for (const y of [.96, 1.36]) for (const s of [-1, 1]) { K.B(.44, .04, .04, 0, y, s * .2, CKC.dk, { ch: .008 }); K.B(.04, .04, .44, s * .2, y, 0, CKC.dk, { ch: .008 }); }
     K.G(.34, .36, .34, 0, 1.16, 0, C, 1.7); K.B(.18, .04, .18, 0, 1.4, 0, CKC.metal2, { ch: .01 }); } },
   /* TECH CRATE: 1.3 x .95 x .95 blue-grey case (cover, a perch): a lid seam, orange corner plates, side handles, a lit SCREEN in a bezel, a hazard label, feet */
-  techCrate: { box: [1.3, .95, .95], tags: ['cover', 'perch'], build(K, o = {}) { const C = o.col === 'pink' ? CKC.pk : CKC.cy;
+  techCrate: { box: [1.3, .95, .95], tags: ['cover', 'perch'], hp: 8, brk: 'box', loot: 'crate', build(K, o = {}) { const C = o.col === 'pink' ? CKC.pk : CKC.cy;
     K.B(1.3, .78, .95, 0, .49, 0, CKC.crate, { ch: .06 }); K.B(1.34, .1, .99, 0, .9, 0, CKC.crate2, { ch: .04 }); K.B(1.32, .03, .97, 0, .82, 0, CKC.dk, { ch: .01 }); for (const sz of [-1, 1]) K.G(1.0, .025, .02, 0, .82, sz * .49, C, .9); K.G(.02, .025, .7, .66, .82, 0, C, .9);   /* the lid seam lit */
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { K.B(.18, .24, .18, sx * .58, .2, sz * .4, CKC.orange, { ch: .03 }); K.B(.16, .14, .16, sx * .59, .88, sz * .41, CKC.orange, { ch: .03 }); }
     for (const sx of [-1, 1]) { K.B(.04, .05, .36, sx * .67, .62, 0, CKC.metal2, { ch: .01 }); for (const z of [-.16, .16]) K.B(.05, .1, .04, sx * .66, .62, z, CKC.metal2, { ch: .01 }); }
@@ -52,7 +72,7 @@ const CKOK = {
     for (let i = 0; i < 4; i++) K.B(.06, .12, .02, .3 + i * .075, .42, .485, i % 2 ? CKC.hazK : CKC.haz, { ch: .004, rz: .5 });
     for (const sx of [-1, 1]) K.B(.16, .08, .8, sx * .45, .04, 0, CKC.dk, { ch: .02 }); } },
   /* TECH CASE: a small .8 x .48 x .5 hard case (a pickup look): a carry handle, latches, a pink status strip, corner guards */
-  techCase: { box: [.8, .5, .5], tags: ['cover', 'pickup'], build(K, o = {}) { const C = o.col === 'cyan' ? CKC.cy : CKC.pk;
+  techCase: { box: [.8, .5, .5], tags: ['cover', 'pickup'], hp: 2, brk: 'box', loot: 'crate', build(K, o = {}) { const C = o.col === 'cyan' ? CKC.cy : CKC.pk;
     K.B(.8, .4, .5, 0, .22, 0, CKC.crate2, { ch: .05 }); K.B(.82, .04, .52, 0, .3, 0, CKC.dk, { ch: .01 });
     for (const sx of [-1, 1]) { K.B(.06, .12, .04, sx * .22, .32, .26, CKC.metal2, { ch: .01 }); K.B(.06, .14, .06, sx * .12, .5, 0, CKC.dk, { ch: .01 }); }
     K.B(.3, .05, .07, 0, .57, 0, CKC.dk, { ch: .015 }); K.G(.44, .03, .02, 0, .18, .255, C, 1.6);
@@ -81,31 +101,46 @@ const CKOK = {
     K.B(W + .2, .12, .3, 0, .02, .05, CKC.moss, { ch: .04 }); } },
 };
 // ---- POOLS: one instanced mesh per piece type + layer (body + glow in ONE geometry: the kit material draws both; the SWAY layer its own pool)
-function ckoGeo(id, o = {}) { const K = ckoKit(); CKOK[id].build(K, o); const out = {}; const main = K.body.concat(K.glow); if (main.length) out.main = ckoMerge(main); if (K.sway.length) out.sway = ckoMerge(K.sway);
-  for (const g of Object.values(out)) g.computeBoundingSphere(); return out; }
+function ckoGeo(id, o = {}) { const K = ckoKit(), D = CKOK[id]; D.build(K, o); const out = {}; const main = K.body.concat(K.glow); if (main.length) out.main = ckoMerge(main);
+  K.seg.forEach((L, k) => { if (L.length) out['seg' + k] = ckoMerge(L); }); for (const g of Object.values(out)) g.computeBoundingSphere(); return out; }
+/* the GROUND GLOW POOL under a light (Colin: "a soft glow pool on the ground under each"): a flat additive quad, a painted radial falloff, the light's colour per instance */
+function ckoPoolMat() { if (CKO.poolMat) return CKO.poolMat; const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), gr = g.createRadialGradient(N / 2, N / 2, 0, N / 2, N / 2, N / 2);
+  gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(.35, 'rgba(255,255,255,.22)'); gr.addColorStop(.7, 'rgba(255,255,255,.06)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, N, N);
+  const t = new THREE.CanvasTexture(cv); return (CKO.poolMat = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, name: 'cko glow pool' })); }
+const CKOCOL = { pink: CKC.pk, cyan: CKC.cy, purple: 0x9a5cff };
 function ckoKind(id, o = {}) { const key = id + (o.col ? ':' + o.col : '') + (o.seed != null ? ':s' + o.seed : ''); if (CKO.K[key]) return CKO.K[key];
   const G = ckoGeo(id, o), cap = o.cap || 64, Kd = CKO.K[key] = { id, key, meshes: {}, n: 0, cap, tris: 0 };
   for (const [layer, g] of Object.entries(G)) { const m = new THREE.InstancedMesh(g, kitMat(), cap); m.count = 0; m.name = 'cko ' + key + ' ' + layer; m.castShadow = true; m.receiveShadow = true;
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
     m.frustumCulled = false; m.userData.noLook = true; scene.add(m); Kd.meshes[layer] = m; Kd.tris += g.attributes.position.count / 3; }
+  if (CKOK[id].pool) { const g = new THREE.PlaneGeometry(CKOK[id].pool, CKOK[id].pool); g.rotateX(-Math.PI / 2); g.translate(0, .02, 0); const m = new THREE.InstancedMesh(g, ckoPoolMat(), cap); m.count = 0; m.name = 'cko ' + key + ' pool';
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.renderOrder = 3; m.userData.noLook = true; scene.add(m); Kd.meshes.pool = m; Kd.tris += 2; }
   return Kd; }
 const _ckoM = new THREE.Matrix4(), _ckoQ = new THREE.Quaternion(), _ckoE = new THREE.Euler(), _ckoV = new THREE.Vector3(), _ckoS = new THREE.Vector3(1, 1, 1), _ckoP = new THREE.Vector3();
-function ckoPose(R) { const D = CKOK[R.id], j = R.jolt > .01 ? Math.sin(CKO.t * 38 + R.ph) * R.jolt * .04 : 0; _ckoE.set(j, R.ry, j * .7, 'YXZ'); _ckoQ.setFromEuler(_ckoE); _ckoM.compose(R.p, _ckoQ, R.sc || _ckoS);
-  const M = R.Kd.meshes; if (M.main) { M.main.setMatrixAt(R.i, _ckoM); M.main.instanceMatrix.needsUpdate = true; }
-  if (M.sway) { const pv = D.pivot || [0, 0, 0]; _ckoP.set(...pv).applyQuaternion(_ckoQ).add(R.p); _ckoE.set(R.sw || 0, R.ry, j * .7 + (R.sw2 || 0), 'YXZ'); _ckoQ.setFromEuler(_ckoE); _ckoM.compose(_ckoP, _ckoQ, R.sc || _ckoS); M.sway.setMatrixAt(R.i, _ckoM); M.sway.instanceMatrix.needsUpdate = true; } }
+const _ckoZ = new THREE.Matrix4().makeScale(0, 0, 0), _ckoQ2 = new THREE.Quaternion(), _ckoAx = new THREE.Vector3();
+/* the pose: the body + its CHAIN of cloth segments (each hangs from the end of the one above, turned a little more: the wave runs down it); a broken piece's
+   instance is scaled to nothing */
+function ckoPose(R) { const D = CKOK[R.id], M = R.Kd.meshes, j = R.jolt > .01 ? Math.sin(CKO.t * 38 + R.ph) * R.jolt * .04 : 0; _ckoE.set(j, R.ry, j * .7, 'YXZ'); _ckoQ.setFromEuler(_ckoE); _ckoM.compose(R.p, _ckoQ, R.sc || _ckoS);
+  const set = (m, mat) => { m.setMatrixAt(R.i, mat); m.instanceMatrix.needsUpdate = true; };
+  if (M.main) set(M.main, R.dead ? _ckoZ : _ckoM); if (M.pool) set(M.pool, R.dead ? _ckoZ : _ckoM);
+  if (D.chain) { const C = D.chain, side = C.axis === 'side', pv = _ckoP.set(...C.pivot).applyQuaternion(_ckoQ).add(R.p), q = _ckoQ2.copy(_ckoQ);
+    for (let k = 0; k < C.lens.length; k++) { const m = M['seg' + k]; if (!m) break; const a = (R.cl && R.cl[k]) || 0; q.multiply(new THREE.Quaternion().setFromAxisAngle(_ckoAx.set(side ? 0 : 1, side ? 1 : 0, 0), a));
+      set(m, R.dead || R.torn ? _ckoZ : new THREE.Matrix4().compose(pv, q, R.sc || _ckoS)); pv.add(_ckoAx.set(0, side ? 0 : -C.lens[k], side ? -C.lens[k] : 0).applyQuaternion(q)); } } }
 function ckoTint(R, k) { for (const m of Object.values(R.Kd.meshes)) { m.instanceColor.setXYZ(R.i, k, k, k); m.instanceColor.needsUpdate = true; } }
 function ckoCull(Kd) { const b = new THREE.Box3(); for (const R of CKO.recs) if (R.Kd === Kd) b.expandByPoint(R.p); if (b.isEmpty()) return; b.expandByScalar(7); for (const m of Object.values(Kd.meshes)) { m.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); m.frustumCulled = true; } }
 /* PLACE one live instance (world frame; quarter turns keep the collider exact: colliders are axis-aligned) */
 function ckoPlace(id, x, y, z, ry = 0, o = {}) { const D = CKOK[id]; if (!D) throw new Error('cko: no piece ' + id); const Kd = ckoKind(id, o); if (Kd.n >= Kd.cap) return null;
   const R = { id, Kd, i: Kd.n++, p: new THREE.Vector3(x, y, z), ry, o, tags: (D.tags || []).slice(), jolt: 0, hit: 0, ph: ckoH(x, z, 7) * 50, sc: o.scale ? new THREE.Vector3(o.scale, o.scale, o.scale) : null };
-  CKO.recs.push(R); for (const m of Object.values(Kd.meshes)) { m.count = Kd.n; m.visible = true; } ckoPose(R);
+  CKO.recs.push(R); for (const m of Object.values(Kd.meshes)) { m.count = Kd.n; m.visible = true; } ckoPose(R); R.hp = D.hp;
+  if (Kd.meshes.pool) { const c = new THREE.Color(CKOCOL[o.col || 'pink']); Kd.meshes.pool.instanceColor.setXYZ(R.i, c.r, c.g, c.b); Kd.meshes.pool.instanceColor.needsUpdate = true; }
   if (D.box && o.solid !== false) { const k = o.scale || 1, [w, h, d] = D.box.map(v => v * k), q = Math.abs(Math.sin(ry)) > .7, hw = (q ? d : w) / 2, hd = (q ? w : d) / 2;
     R.st = { min: new THREE.Vector3(x - hw, y, z - hd), max: new THREE.Vector3(x + hw, y + h, z + hd), m: null, surf: 'metal', cko: R }; STATIC.push(R.st); }
   ckoCull(Kd); return R; }
 /* BUILD into the caller's own list (merge it into your draw); returns world collider boxes [x0, y0, z0, x1, y1, z1] (none made solid here) */
 function ckoBuild(id, L, F, o = {}) { const D = CKOK[id], K = ckoKit(); D.build(K, o); const M = new THREE.Matrix4().compose(new THREE.Vector3(F.x, F.y || 0, F.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), F.ry || 0), new THREE.Vector3(1, 1, 1));
   for (const g of K.body.concat(K.glow)) { g.applyMatrix4(M); L.push(g); }
-  if (K.sway.length) { const pv = D.pivot || [0, 0, 0], P = new THREE.Matrix4().makeTranslation(...pv); for (const g of K.sway) { g.applyMatrix4(P).applyMatrix4(M); L.push(g); } }
+  if (D.chain) { const C = D.chain, pv = new THREE.Vector3(...C.pivot); K.seg.forEach((Ls, k) => { if (!Ls.length) return; const P = new THREE.Matrix4().makeTranslation(pv.x, pv.y, pv.z); for (const g of Ls) { g.applyMatrix4(P).applyMatrix4(M); L.push(g); }
+      if (k < C.lens.length) pv.add(C.axis === 'side' ? new THREE.Vector3(0, 0, -C.lens[k]) : new THREE.Vector3(0, -C.lens[k], 0)); }); }
   if (!D.box) return []; const [w, h, d] = D.box, q = Math.abs(Math.sin(F.ry || 0)) > .7, hw = (q ? d : w) / 2, hd = (q ? w : d) / 2; return [[F.x - hw, F.y || 0, F.z - hd, F.x + hw, (F.y || 0) + h, F.z + hd]]; }
 // ---- RUN PIECES (one merged draw per call: an instanced mesh of 1, the same program)
 function ckoMesh(L, name) { if (!L.length) return null; const g = ckoMerge(L); g.computeBoundingSphere(); const m = new THREE.InstancedMesh(g, kitMat(), 1); m.setMatrixAt(0, new THREE.Matrix4());
@@ -117,6 +152,12 @@ function ckoCable(pts, o = {}, L = null) { const own = !L; L = L || []; const P 
   for (let k = 3; k < n - 2; k += 5) { const p = S[k], t = C.getTangentAt(k / n), F = { x: p.x, y: p.y - .12, z: p.z, ry: Math.atan2(t.x, t.z) }; conBlk(L, F, .4, .3, .3, 0, .14, 0, CKC.metal, { ch: .04 }); conBlk(L, F, .5, .06, .12, 0, .02, 0, CKC.metal2, { ch: .01 }); }
   for (const u of [0, 1]) { const p = S[u ? n : 0], t = C.getTangentAt(u ? 1 : 0), F = { x: p.x, y: p.y - .12, z: p.z, ry: Math.atan2(t.x, t.z) }; conBlk(L, F, .55, .4, .7, 0, .2, 0, CKC.dk, { ch: .05 }); conGlow(L, F, .3, .06, .04, 0, .3, u ? .36 : -.36, col, 1.6); }
   return own ? ckoMesh(L, 'cable') : null; }
+/* PENNANT STRING from a to b (world points): a sagging cord (one draw) + n little triangle flags hung along it, each live cloth (they swing in the wind,
+   one after the other down the string); a shot tears one off (it drops) */
+function ckoPennants(a, b, n = 12, o = {}) { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), mid = A.clone().lerp(B, .5); mid.y -= (o.sag ?? .8) * 2; const C = new THREE.QuadraticBezierCurve3(A, mid, B), L = [];
+  conTube(L, C.getPoints(20), .018, CKC.dk); ckoMesh(L, 'pennant cord'); const out = [], cols = o.cols || ['pink', 'pink', 'cyan', 'pink', 'purple'];
+  for (let i = 0; i < n; i++) { const u = (i + .5) / n, p = C.getPoint(u), tg = C.getTangent(u), ry = Math.atan2(tg.x, tg.z) - Math.PI / 2; const R = ckoPlace('pennant', p.x, p.y - .01, p.z, ry, { col: cols[i % cols.length], solid: false }); if (R) { R.ph = i * .55; out.push(R); } }
+  return out; }
 /* RAILING from a to b (world, at y): HAZARD POSTS every ~1.6 m (yellow / black bands, an amber cap light on the end posts), two rails, a cyan strip on the top
    rail; a collider per post (a low wall she cannot walk through, can vault) */
 function ckoRail(a, b, o = {}, L = null) { const own = !L; L = L || []; const y = a[1] || 0, dx = b[0] - a[0], dz = b[2] - a[2], len = Math.hypot(dx, dz), ry = Math.atan2(dx, dz), Fm = { x: (a[0] + b[0]) / 2, y, z: (a[2] + b[2]) / 2, ry }, boxes = [];
@@ -133,22 +174,42 @@ function ckoBlocks(x, y, z, w, d, h, o = {}) { const sid = nextSid++, I0 = Math.
       const fam = j === 0 ? 'pj5' : ckoH(i, j + k * 3, s + 1) < .18 ? 'pj6' : 'pj0'; addCell(I0 + i, J0 + j, K0 + k, FAMCOL[fam] || 0x56525e, sid, fam); n++; } }
   if (o.hold) ANCHSID.add(sid); try { cellsDirty(); } catch (e) {} return { sid, n }; }
 // ---- HITS: shots / her melee / blasts on placed pieces (no-ops while none are placed)
-function ckoAt(p, pad = .15) { for (const R of CKO.recs) { const s = R.st; if (s && p.x > s.min.x - pad && p.x < s.max.x + pad && p.y > s.min.y - pad && p.y < s.max.y + pad && p.z > s.min.z - pad && p.z < s.max.z + pad) return R; } return null; }
-function ckoHit(R, k, p, src) { if (!CKO.react) return; R.jolt = Math.max(R.jolt, k); R.hit = Math.max(R.hit, .3 + .4 * k); if (src !== 'blast' && p) for (let i = 0; i < (src === 'melee' ? 10 : 6); i++) {
-    const v = new THREE.Vector3(rand(-1, 1), rand(-.2, 1.2), rand(-1, 1)).normalize().multiplyScalar(rand(3, 7)); puff(p, v, rand(.18, .34), .06, .02, facH(0xffffff), facH(R.id === 'cubeLamp' ? 0x60f0ff : 0xffc060), true, 1, 1.5, -10); }
-  if (src === 'melee') try { sfxSet('imp_metal', .55, .9, 1.1); } catch (e) {} }
+function ckoAt(p, pad = .15) { for (const R of CKO.recs) { if (!R.st && R.id === 'pennant' && !R.torn && R.p.distanceTo(p) < .3) return R; const s = R.st; if (s && p.x > s.min.x - pad && p.x < s.max.x + pad && p.y > s.min.y - pad && p.y < s.max.y + pad && p.z > s.min.z - pad && p.z < s.max.z + pad) return R; } return null; }
+function ckoHit(R, k, p, src) { if (!CKO.react || R.dead) return; const D = CKOK[R.id]; R.jolt = Math.max(R.jolt, k); R.hit = Math.max(R.hit, .3 + .4 * k); R.awake = 3;
+  if (src !== 'blast' && p) for (let i = 0; i < (src === 'melee' ? 10 : 6); i++) { const v = new THREE.Vector3(rand(-1, 1), rand(-.2, 1.2), rand(-1, 1)).normalize().multiplyScalar(rand(3, 7)); puff(p, v, rand(.18, .34), .06, .02, facH(0xffffff), facH(D.pool || D.pops ? CKOCOL[R.o.col || 'pink'] : 0xffc060), true, 1, 1.5, -10); }
+  if (src === 'melee') try { sfxSet('imp_metal', .55, .9, 1.1); } catch (e) {}
+  if ((D.pops || D.pool) && !R.darkT) { R.darkT = D.pool ? 25 : 1e9; try { sfxSet('pop', .6, 1.2, 1.5, R.p); } catch (e) {} const c = R.p.clone().setY(R.p.y + (D.pool ? .3 : 1.15)); for (let i = 0; i < 4; i++) spawnDebris(c.x, c.y, c.z, rand(-3, 3), rand(2, 5), rand(-3, 3), CKOCOL[R.o.col || 'pink'] || CKC.pk, rand(.05, .1), rand(1, 2), 10); }
+  if (D.hp && src !== 'pop') { R.hp = (R.hp ?? D.hp) - (src === 'blast' ? 4 * k : src === 'melee' ? 2 : 1); if (R.hp <= 0 && D.brk !== 'pop') ckoBreak(R, p, src); }
+  if (D.chain && (src === 'shot' || src === 'blast') && D.brk === 'cloth' && R.hp <= 0) R.torn = true; }
+/* BREAK: the piece goes as REAL PIECES (09b chunkSpawn: slabs of its own box that fly, tumble, land, settle, sleep, sink; pooled + capped), its collider goes,
+   a pole FALLS as one long piece, the cloth drops; a crate / case pays out (05g lootRoll) */
+function ckoBreak(R, p, src) { const D = CKOK[R.id]; R.dead = true; ckoPose(R); if (R.st) { const i = STATIC.indexOf(R.st); if (i >= 0) STATIC.splice(i, 1); }
+  const push = p ? R.p.clone().sub(p).setY(0).normalize().multiplyScalar(src === 'blast' ? 6 : 2.5) : new THREE.Vector3(rand(-2, 2), 0, rand(-2, 2)), b = D.box;
+  if (b) { const k = R.sc ? R.sc.x : 1, hw = b[0] * k / 2, hd = b[2] * k / 2, min = new THREE.Vector3(R.p.x - hw, R.p.y, R.p.z - hd), max = new THREE.Vector3(R.p.x + hw, R.p.y + b[1] * k, R.p.z + hd);
+    const col = D.brk === 'box' ? (R.id === 'techCase' ? CKC.crate2 : CKC.crate) : CKC.dk; try { chunkSpawn(min, max, col, push, D.brk === 'pole' ? 2 : 4, .9); } catch (e) {} }
+  if (D.chain) { const top = R.p.clone().add(new THREE.Vector3(...D.chain.pivot)); const cs = D.cloth || [.5, .8]; try { chunkAdd(top.x, top.y - cs[1], top.z, cs[0], cs[1], .02, CKC.cloth, push.clone().setY(1), new THREE.Vector3(rand(-2, 2), rand(-2, 2), rand(-2, 2))); } catch (e) {} }
+  for (let i = 0; i < 6; i++) spawnDebris(R.p.x, R.p.y + .5, R.p.z, rand(-4, 4), rand(2, 6), rand(-4, 4), i % 2 ? CKC.metal : CKC.dk2, rand(.06, .14), rand(1.5, 3), 10);
+  try { sfxSet(D.brk === 'box' ? 'crash' : 'clang', .7, .85, 1.05, R.p); } catch (e) {} if (D.loot) try { lootRoll(R.p.clone().setY(R.p.y + .6), D.loot); } catch (e) {} }
 bulletHit = (f => function (p, dir, dmg) { if (CKO.recs.length) try { const R = ckoAt(p); if (R) { ckoHit(R, .6, p, 'shot'); return 'block_metal'; } } catch (e) {} return f.apply(this, arguments); })(bulletHit);
 explode = (f => function (p, R = 2.3) { const out = f.apply(this, arguments); if (CKO.recs.length && p) try { for (const Q of CKO.recs) { const d = Q.p.distanceTo(p); if (d < R + 2.5) ckoHit(Q, Math.min(1.4, 1.6 - d / (R + 2.5)), null, 'blast'); } } catch (e) {} return out; })(explode);
 melSweep = (f => function (m) { const r = f.apply(this, arguments); if (CKO.recs.length && m && m.last) try { for (const b of m.last) { const R = ckoAt(b); if (R && !m.hitT.has(R)) { m.hitT.set(R, m.t); ckoHit(R, 1.2, b, 'melee'); } } } catch (e) {} return r; })(melSweep);
 // ---- THE TICK: lamps flicker, banners sway in the wind, jolts settle
-function ckoTick(dt) { CKO.t += dt; const t = CKO.t; for (const R of CKO.recs) { let pose = false;
-    if (R.jolt > .01) { R.jolt = Math.max(0, R.jolt - dt * 3); pose = true; } else if (R.jolt) { R.jolt = 0; pose = true; } R.hit = Math.max(0, R.hit - dt);
-    if (R.Kd.meshes.sway) { R.sw = Math.sin(t * 1.3 + R.ph) * .07 + Math.sin(t * 3.1 + R.ph * 2) * .025 + (R.hit > 0 ? Math.sin(t * 20) * .15 * R.hit : 0); R.sw2 = Math.sin(t * .9 + R.ph) * .03; pose = true; }
+function ckoTick(dt) { CKO.t += dt; const t = CKO.t, cam = camera.position, P = player.pos; let awake = 0;
+  for (const R of CKO.recs) { if (R.dead) continue; const D = CKOK[R.id], d = cam.distanceTo(R.p); if (R.awake > 0) R.awake -= dt; if (d > CKO.sleepD && !(R.awake > 0)) continue; awake++;   /* SLEEP: far + quiet = nothing runs */
+    let pose = false; if (R.jolt > .01) { R.jolt = Math.max(0, R.jolt - dt * 3); pose = true; } else if (R.jolt) { R.jolt = 0; pose = true; } R.hit = Math.max(0, R.hit - dt);
+    if (D.chain && !R.torn) { const C = D.chain, w = CKO.wind * (1 + .6 * Math.sin(t * .23 + R.ph)), cl = R.cl || (R.cl = []); for (let k = 0; k < C.lens.length; k++) { const ph = t * 1.9 - k * .7 + R.ph;   /* the wave runs DOWN the cloth (phase-delayed) */
+        cl[k] = (k ? .35 : 1) * C.amp * w * (Math.sin(ph) * .8 + Math.sin(ph * 2.3 + 1) * .3) + (R.hit > 0 ? Math.sin(t * 22 - k) * .25 * R.hit : 0); } pose = true; }
     if (pose) ckoPose(R);
-    if (R.id === 'cubeLamp') { let k = .92 + .08 * Math.sin(t * 7 + R.ph); if (CKO.flick && Math.sin(t * 1.1 + R.ph) > .985) k = Math.sin(t * 61) > 0 ? .3 : 1; if (R.hit > 0) k *= Math.sin(t * 70) > 0 ? 1.4 : .15; ckoTint(R, k); } } }
+    if (D.pops || D.pool) { const near = Math.hypot(P.x - R.p.x, P.z - R.p.z) < CKO.nearR && Math.abs(P.y - R.p.y) < 3; R.nk = (R.nk || 1) + ((near ? 1.45 : 1) - (R.nk || 1)) * Math.min(1, dt * 4);   /* PROXIMITY: it brightens as she passes */
+      let k = (.93 + .07 * Math.sin(t * 7 + R.ph)) * R.nk; if (CKO.flick && (R.ph % 5) < 1.2 && Math.sin(t * 1.1 + R.ph) > .97) k = Math.sin(t * 61) > 0 ? .25 : 1;   /* a few flicker */
+      if (R.darkT) { R.darkT -= dt; if (R.darkT <= 0) { R.darkT = 0; } k = R.darkT > 0 ? (R.darkT < 1.2 ? (Math.sin(t * 40) > 0 ? .9 : .1) : .06) : k; }   /* popped: dark, then it flickers back on */
+      if (R.hit > 0 && !R.darkT) k *= Math.sin(t * 70) > 0 ? 1.4 : .15; const m = R.Kd.meshes.main; m.instanceColor.setXYZ(R.i, D.pool ? 1 : k, D.pool ? 1 : k, D.pool ? 1 : k); if (D.pool) { const g = R.Kd.meshes.main; }
+      if (D.pool) { const c = new THREE.Color(CKOCOL[R.o.col || 'pink']).multiplyScalar(k), pm = R.Kd.meshes.pool; pm.instanceColor.setXYZ(R.i, c.r, c.g, c.b); pm.instanceColor.needsUpdate = true; m.instanceColor.setXYZ(R.i, Math.max(.06, k), Math.max(.06, k), Math.max(.06, k)); }
+      m.instanceColor.needsUpdate = true; } }
+  CKO.awakeN = awake; }
 // ---- WARM-UP: the kit material's INSTANCED variant (+ its shadow) in the scene from load, so the loader compiles it (the merged runs share the pool's program)
 setTimeout(() => { try { const g = ckoMerge([ckoKitOne()]); const w = new THREE.InstancedMesh(g, kitMat(), 1); w.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, -70, 0));
-    w.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3); w.castShadow = w.receiveShadow = true; w.visible = false; w.name = 'cko warm'; scene.add(w); CKO.warm = w; } catch (e) { CKO.err = 'warm ' + e.message; } }, 0);
+    w.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3); w.castShadow = w.receiveShadow = true; w.visible = false; w.name = 'cko warm'; scene.add(w); CKO.warm = w; const pm = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), ckoPoolMat(), 1); pm.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, -70, 0)); pm.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3); pm.visible = false; pm.name = 'cko warm pool'; scene.add(pm); } catch (e) { CKO.err = 'warm ' + e.message; } }, 0);
 function ckoKitOne() { const L = []; conBlk(L, { x: 0, y: 0, z: 0, ry: 0 }, .2, .2, .2, 0, 0, 0, CKC.dk); return L[0]; }
 // ---- cost: per piece type = its draws (main + sway, all instances) + its triangles each
 function ckoCost() { const out = {}; for (const Kd of Object.values(CKO.K)) if (Kd.n) out[Kd.key] = { n: Kd.n, draws: Object.keys(Kd.meshes).length, tris: Math.round(Kd.tris) };
@@ -157,7 +218,7 @@ function ckoCost() { const out = {}; for (const Kd of Object.values(CKO.K)) if (
 if (CKO.on) { try { QUIET.r = 1e9; } catch (e) {} try { HIVE.built = 1; } catch (e) {} try { SKYLIFE.on = false; } catch (e) {} try { WXC.mode = 'CLEAR'; } catch (e) {}
   genChunkG = function* (cx, cz) { const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [], lamps: [], crystals: [] }; chunks.set(cx + ',' + cz, ch); ch.skip = 1; return ch; }; }
 function ckoSandbox() { CKO.built = true; const X = -4000, Z = -4000, P = player, lab = (s, x, y, z, k) => CKO.lbl.push({ s, p: new THREE.Vector3(X + x, y, Z + z), k }); CKO.site = [X, Z];
-  { const L = []; for (let x = -20; x < 20; x += 2) for (let z = -8; z < 10; z += 2) conBlk(L, { x: X + x + 1, y: 0, z: Z + z + 1, ry: 0 }, 1.96, .3, 1.96, 0, -.15, 0, ckoH(x, z, 2) < .5 ? CKC.stone3 : CKC.stone, { ch: .04 });
+  { const L = []; for (let x = -20; x < 22; x += 2) for (let z = -8; z < 14; z += 2) conBlk(L, { x: X + x + 1, y: 0, z: Z + z + 1, ry: 0 }, 1.96, .3, 1.96, 0, -.15, 0, ckoH(x, z, 2) < .5 ? CKC.stone3 : CKC.stone, { ch: .04 });
     for (let x = -20; x < 20; x += 4) conGlow(L, { x: X + x + 2, y: 0, z: Z + 3.2, ry: 0 }, 2.6, .02, .1, 0, .005, 0, CKC.pk, 1.1); ckoMesh(L, 'sandbox floor'); }
   const S = (id, x, z, ry, o, s) => { const R = ckoPlace(id, X + x, 0, Z + z, ry, o); if (s) lab(s, x, (CKOK[id].box ? CKOK[id].box[1] : 1) + .5, z, R.Kd.key); return R; };
   S('banner', -17, -4, 0, {}, 'BANNER (torn, sigil, sways)'); S('banner', -14.5, -4, 0, { col: 'cyan', seed: 2 });
@@ -168,7 +229,13 @@ function ckoSandbox() { CKO.built = true; const X = -4000, Z = -4000, P = player
   S('moss', 11.5, -4, 0, { seed: 1 }, 'MOSS'); { const R = S('vines', 15.5, -6, 0, { seed: 1 }); R.p.y = 3; ckoPose(R); ckoBlocks(X + 14, 0, Z - 7, 3, 1, 3, { seed: 5, rag: 0 }); lab('VINES (on a ledge)', 15.5, 3.6, -6, 'vines:s1'); }
   ckoCable([[X - 16, 0, Z + 1], [X - 11, 0, Z + 2.2], [X - 6, 0, Z + .8], [X - 1, 0, Z + 2]], { col: 'pink' }); lab('FLOOR CABLE', -8, .8, 1.5, 'cable');
   ckoRail([X + 2, 0, Z + 1.5], [X + 10, 0, Z + 1.5]); lab('RAILING + HAZARD POSTS', 6, 1.8, 1.5, 'rail');
-  P.pos.set(X, .1, Z + 7); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI; P.safe = P.pos.clone(); P.grounded = true; CKO.home = P.pos.clone();
+  /* GROUP 1b: half-size CUBE LIGHTS lining a path + on a ledge, FLAGS on poles, a WALL BANNER, a PENNANT string */
+  CKO.test = {}; const cl = ['pink', 'cyan', 'purple']; CKO.test.lights = []; for (let i = 0; i < 9; i++) CKO.test.lights.push(S('cubeLight', -18 + i * 1.6, 6.5, 0, { col: cl[i % 3] }, i === 4 ? 'CUBE LIGHTS (pop when shot, brighten near her)' : null));
+  for (let i = 0; i < 3; i++) S('cubeLight', -16 + i * 2, 9, 0, { col: cl[(i + 1) % 3] });
+  CKO.test.flags = [S('flag', -2, 7, 0, {}, 'FLAGS (live cloth)'), S('flag', .5, 7, 0, { col: 'cyan' }), S('flag', 3, 7, 0, { col: 'purple' })];
+  ckoBlocks(X + 6, 0, Z + 8.5, 4, 1, 3.5, { seed: 7, rag: 0 }); { const R = S('wallBanner', 8, 9.5, 0, { seed: 2 }); R.p.y = 3.4; ckoPose(R); CKO.test.wall = R; lab('WALL BANNER (live cloth)', 8, 4, 9.5, 'wallBanner:s2'); }
+  CKO.test.pen = ckoPennants([X + 11, 3.2, Z + 6], [X + 19, 3.6, Z + 6], 14); S('banner', 11, 6.3, 0, { seed: 3 }); S('banner', 19, 6.3, 0, { col: 'cyan', seed: 4 }); lab('PENNANT STRING', 15, 3.4, 6, 'pennant:pink');
+  P.pos.set(X, .1, Z + 12); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI; P.safe = P.pos.clone(); P.grounded = true; CKO.home = P.pos.clone();
   try { ENEMY.on = false; enemyHide(); } catch (e) {} ckoLook(); ckoUI(); }
 function ckoLook() { try { ground.visible = false; } catch (e) {} try { TBD.g.visible = false; } catch (e) {} try { for (const S of WSH.list) S.group.visible = false; } catch (e) {} try { for (const g of mtnL) g.visible = false; } catch (e) {} try { for (const id in HZN.g) HZN.g[id].visible = false; } catch (e) {}
   if (!CKO.bg) CKO.bg = new THREE.Color(0x0c0818); scene.background = CKO.bg; if (scene.fog) { scene.fog.color.setHex(0x120c22); scene.fog.near = 60; scene.fog.far = 260; } }
@@ -183,7 +250,7 @@ function ckoLabels(cam) { const el = CKO.labEl; if (el.children.length !== CKO.l
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (CKO.on && !CKO.built && model && !selecting) ckoSandbox(); if (CKO.recs.length && !selecting) ckoTick(dt);
     if (CKO.on && CKO.built && !selecting) { ckoLook(); if (player.pos.y < -20 || player.pos.distanceTo(CKO.home) > 200) { player.pos.copy(CKO.home); player.vel.set(0, 0, 0); } }
     if (CKO.ui) { CKO.ui.style.display = selecting ? 'none' : 'flex'; CKO.labEl.style.display = selecting ? 'none' : ''; } } catch (e) { if (!CKO.err) { CKO.err = String(e && e.stack || e).slice(0, 300); console.warn('cko', e); } } return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.cko = { CKO, kinds: Object.keys(CKOK), place: ckoPlace, build: ckoBuild, cable: ckoCable, rail: ckoRail, blocks: ckoBlocks, cost: ckoCost, err: () => CKO.err, time: m => { try { setTime(m); } catch (e) {} return TIME.mode; } };
+setTimeout(() => { if (window.JAX) window.JAX.cko = { CKO, kinds: Object.keys(CKOK), place: ckoPlace, build: ckoBuild, cable: ckoCable, rail: ckoRail, blocks: ckoBlocks, pennants: ckoPennants, hit: ckoHit, brk: ckoBreak, cost: ckoCost, err: () => CKO.err, time: m => { try { setTime(m); } catch (e) {} return TIME.mode; } };
   if (typeof perfRow !== 'function') return; const row = (label, k, key, on, off) => { const b = document.createElement('button'), l = () => b.textContent = label + ': ' + (CKO[k] ? on : off); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CKO[k] = !CKO[k]; try { localStorage.setItem(key, CKO[k] ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('MISC', b); };
   row('CITY KIT HIT REACTIONS', 'react', 'jax.ckoReact', 'ON (shots / melee / blasts: sparks + a jolt)', 'OFF'); row('CITY KIT LAMP FLICKER', 'flick', 'jax.ckoFlick', 'ON (cube lamps stutter now and then)', 'OFF'); }, 0);

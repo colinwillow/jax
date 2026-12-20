@@ -17,10 +17,28 @@ Merged with `mergeGeometries`, not 05za conMerge: conMerge repaints every vertex
   - Pass your own `L` as the last argument to merge a run into your list instead.
 - Debug: `JAX.cko` (place, build, cable, rail, blocks, cost, kinds).
 
+## Group 1b (build 2): ALIVE + BREAKABLE (Colin's add-ons)
+| id | what | interactions | breakable how | draws | tris |
+|---|---|---|---|---|---|
+| cubeLight | the HALF-SIZE (.5 m) glowing cube, pink / cyan / purple, a dark rim, a soft GLOW POOL on the ground under it (its own additive pool) | AUTO: a few flicker. PROXIMITY: brightens as she passes (2.6 m). ACTIVE: a shot POPS it (sparks, a pop, chips): dark, then it flickers back on after 25 s | pops (never destroyed: it is a light) | 2 (all lights of a colour) | 374 |
+| flag | a 4 m pole, a pennant flag in 3 CHAINED segments (live cloth: the flap runs along it, phase-delayed), the sigil, an amber cap light | AUTO: flaps in the wind | 4 hits: the pole breaks and falls as real pieces, the cloth drops | 4 | ~0.4k |
+| wallBanner | a wall bracket + bar, a long torn cloth in 4 chained segments, the sigil | AUTO: sways | 3 hits: the cloth tears off and drops | 5 | ~0.6k |
+| pennant + ckoPennants(a, b, n, { cols, sag }) | a sagging cord (1 draw) + n little triangle flags, each live cloth | AUTO: they swing one after the other down the string | 1 shot tears one off (it drops) | 1 + 1 | ~20 each |
+
+Group 1 pieces are now ALIVE + BREAKABLE too:
+- banner: the cloth is live, 3 chained segments. 6 hits: the pole breaks and falls (09b chunkSpawn), the cloth drops.
+- cubeLamp: the first hit pops it dark. 4 hits break it.
+- techCrate: 8 hits / two blasts break it into pieces and it pays out (05g lootRoll).
+- techCase: 2 hits.
+- What stays solid: the slabs (stone floor: her ground), the rail (a run piece), the moss / vines (no collider).
+
+Breaking uses the game's own systems: 09b chunkSpawn / chunkAdd (pooled, capped at 40, the oldest recycled; they land, settle, sleep, sink), 03 spawnDebris chips, the city cells (ckoBlocks).
+SLEEP: past 70 m from the camera a piece runs nothing (no sway, flicker or poses) unless it was just hit. The lineup shows ~37 awake.
+
 ## Group 1: the beat 1 list
 | id | what | o | collider / tags | draws (all) | tris each |
 |---|---|---|---|---|---|
-| banner | 5.2 m dark pole on a bolted footing, crossbar + cyan neon; TORN magenta cloth (uneven strips, ragged tips, burn holes, the neon triangle SIGIL), faintly self-lit; the cloth SWAYS | col 'pink' / 'cyan' (sigil), seed | .3 x 5.3 x .3, pole | 2 | ~1.0k |
+| banner | 5.2 m dark pole on a bolted footing, crossbar + cyan neon; TORN magenta cloth (uneven strips, ragged tips, burn holes, the neon triangle SIGIL), faintly self-lit; live cloth (3 chained segments) | col 'pink' / 'cyan' (sigil), seed | .3 x 5.3 x .3, pole | 4 | ~1.1k |
 | cubeLamp | post, cap plate, a GLOWING cube in a dark edge frame; flickers, stutters when hit | col 'pink' / 'cyan' | .5 x 1.35 x .5, cover | 1 | 972 |
 | techCrate | 1.3 x .95 x .95 blue-grey case: lit lid seam, orange corners, handles, lit screen, hazard label, feet | col 'cyan' / 'pink' | cover, perch | 1 | ~1.5k |
 | techCase | small hard case: handle, latches, lit status strip, corner guards | col | cover, pickup | 1 | 668 |
