@@ -11,7 +11,7 @@
 // THIS BUILD = STEP 1, THE PARTS SHEET: ?sb=w1bld -- every part on a shelf on a sky deck, its draws / tris on its label and in JAX.w1bld.parts.
 // Next: sub-assemblies (facade bays -> a storey -> a face), then the building types + w1bBlock(rows, opts) for the layout worker.
 // Perf DEBUG: W1 BLD rows. Debug: JAX.w1bld.
-const W1B = { sb: /[?&]sb=w1bld\b/.test(location.search), built: false, err: null, padY: 200, fog: true, mats: null, tex: null, geo: {}, batches: [], parts: [], t: 0 };
+const W1B = { lodFar: 110, lod: true, sb: /[?&]sb=w1bld\b/.test(location.search), built: false, err: null, padY: 200, fog: true, mats: null, tex: null, geo: {}, batches: [], parts: [], t: 0 };
 const W1BKEYS = ['stone', 'metal', 'glow', 'flick', 'neon', 'blink', 'spill'];
 // ---- THE PALETTE (vertex-colour multipliers over the painted textures; glow tints > 1 feed the bloom)
 const W1BC = { st: [1.3, 1.26, 1.36], stD: [.8, .75, .95], stL: [1.5, 1.42, 1.6], stW: [1.15, 1.1, 1.3], gold: [1.5, 1.08, .55], met: [.85, .88, 1], metD: [.48, .5, .6], metL: [1.15, 1.15, 1.25],
@@ -171,7 +171,7 @@ W1BPART.coping = { w: 6, h: .9, d: .8, build(X, o = {}) { const L = o.L || 6, co
 /* NEON STRIP (L, horizontal; o.v = vertical): a dark metal U channel, the tube inside (the 'neon' bucket breathes), brackets every 2 m */
 W1BPART.neon = { w: 6, h: .3, d: .2, build(X, o = {}) { const L = o.L || 6, col = W1BC[o.col || 'pink'], v = !!o.v;
     if (v) { w1bBox(X, 'metal', 0, L / 2, .07, .16, L, .14, W1BC.metD, .02); w1bGlow(X, o.key || 'neon', 0, L / 2, .142, .075, L - .08, W1BT.tube, col, 0, [.1, 0, .9, 1]); for (let y = 1; y < L; y += 2) w1bBox(X, 'metal', 0, y, .08, .24, .06, .16, W1BC.met); }
-    else { w1bBox(X, 'metal', 0, .1, .07, L, .16, .14, W1BC.metD, .02); w1bGlow(X, o.key || 'neon', 0, .1, .142, L - .08, .075, W1BT.tube, col); if (!o.noSpill) w1bSpill(X, 0, .02, .012, L, 1.3, col, 0, .4); for (let x = -L / 2 + 1; x < L / 2; x += 2) w1bBox(X, 'metal', x, .1, .08, .06, .24, .16, W1BC.met); } } };
+    else { if (o.lean) w1bBox(X, 'metal', 0, .1, .07, L, .16, .14, W1BC.metD, 0, 16 | 1 | 2); else w1bBox(X, 'metal', 0, .1, .07, L, .16, .14, W1BC.metD, .02); w1bGlow(X, o.key || 'neon', 0, .1, .142, L - .08, .075, W1BT.tube, col); if (!o.noSpill) w1bSpill(X, 0, .02, .012, L, 1.3, col, 0, .4); if (!o.lean) for (let x = -L / 2 + 1; x < L / 2; x += 2) w1bBox(X, 'metal', x, .1, .08, .06, .24, .16, W1BC.met); } } };
 /* SETBACK LEDGE (the tall building's 10 m step, L x d): a thick bevelled slab, stepped corbels under it, a PINK edge light on the lip (the affordance: land here) */
 W1BPART.ledge = { w: 6, h: .7, d: 2.4, build(X, o = {}) { const L = o.L || 6, d = o.d || 2.4; w1bBox(X, 'stone', 0, -.2, d / 2, L, .4, d, W1BC.stL, .06);
     w1bBox(X, 'stone', 0, -.48, d / 2 - .1, L - .3, .16, d - .2, W1BC.stD, .03); for (let x = -L / 2 + 1; x < L / 2; x += 2) { w1bBox(X, 'stone', x, -.75, .35, .4, .4, .7, W1BC.st, .04); w1bBox(X, 'stone', x, -1.05, .18, .3, .3, .36, W1BC.stD, .03); }
@@ -297,7 +297,11 @@ function w1bTick(dt) { if (!W1B.mats || W1B.still) return; const t = W1B.t += dt
   const md = typeof TIME !== 'undefined' ? TIME.mode : 'DAY', nk = md === 'NIGHT' ? 1 : md === 'DAY' ? 0 : .6; W1B.nk = (W1B.nk === undefined ? nk : W1B.nk + (nk - W1B.nk) * Math.min(1, dt * 2));
   M.stone.emissiveIntensity = .1 + .62 * W1B.nk; M.metal.emissiveIntensity = .08 + .5 * W1B.nk; M.spill.color.setScalar(.35 + .65 * W1B.nk);
   const P = typeof player !== 'undefined' && player ? player.pos : null;
+  const cam = typeof camera !== 'undefined' ? camera.position : null;
   for (const Bt of W1B.batches) { const I = Bt.inst;
+    /* the FAR LOD (a block's dressing): past W1B.lodFar m (from its edge) only the glows stay -- windows, neon, signs read the building; the stone / metal detail,
+       the spill, the beacons and the moving parts go (perf DEBUG: W1 BLD FAR LOD). The cells are the game's shards (their own culling). */
+    if (Bt.ctr && cam) { const far = W1B.lod !== false && cam.distanceTo(Bt.ctr) - Bt.rad > W1B.lodFar; if (far !== Bt.far) { Bt.far = far; for (const m of Bt.meshes) { const k = m.name.slice(4); m.visible = !far || k === 'glow' || k === 'flick' || k === 'neon'; } } if (far) continue; }
     if (I.fan) { I.fan.list.forEach((m0, i) => { W1B_R.makeRotationY(t * (9 + (i % 3) * 2.5) + I.fan.ph[i]); I.fan.im.setMatrixAt(i, W1B_Q.copy(m0).multiply(W1B_R)); }); I.fan.im.instanceMatrix.needsUpdate = true; }
     if (I.dish) { I.dish.list.forEach((m0, i) => { W1B_R.makeRotationY(Math.sin(t * .23 + I.dish.ph[i]) * .9 + I.dish.ph[i]); I.dish.im.setMatrixAt(i, W1B_Q.copy(m0).multiply(W1B_R)); }); I.dish.im.instanceMatrix.needsUpdate = true; }
     if (I.shutter) { I.shutter.list.forEach((s, i) => { const at = new THREE.Vector3().setFromMatrixPosition(s.m); const near = P ? P.distanceTo(at) < 7 : false, cyc = W1B.sb && !Bt.city ? (Math.sin(t * .5 + i) > 0) : near;
@@ -371,18 +375,20 @@ function w1bStoneFam() { if (FAM.w1stone) return FAM.w1stone; const N = 128, cv 
   for (let i = 0; i < 26; i++) { const g = x.createRadialGradient(r() * N, r() * N, 2, r() * N, r() * N, 18 + r() * 40), v = r() < .5 ? '255,250,255' : '70,60,95'; g.addColorStop(0, `rgba(${v},${.08 + r() * .1})`); g.addColorStop(1, `rgba(${v},0)`); x.fillStyle = g; x.fillRect(0, 0, N, N); }
   for (let i = 0; i < 1400; i++) { const v = 90 + r() * 140 | 0; x.fillStyle = `rgba(${v},${v - 8},${v + 18},${.1 + r() * .2})`; x.fillRect(r() * N, r() * N, 1 + (r() * 2 | 0), 1 + (r() * 2 | 0)); }
   for (let i = 0; i < 4; i++) { x.fillStyle = 'rgba(40,30,60,.45)'; const cx = r() < .5 ? r() * 14 : N - r() * 14, cy = r() < .5 ? r() * 14 : N - r() * 14; x.beginPath(); x.moveTo(cx, cy); x.lineTo(cx + (r() - .5) * 22, cy + 5); x.lineTo(cx + 4, cy + (r() - .5) * 22); x.fill(); }
-  { let px = r() * N, py = r() * N, an = r() * 6.3; x.strokeStyle = 'rgba(45,35,65,.55)'; x.lineWidth = 1; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 5; k++) { an += (r() - .5) * 1.4; px += Math.cos(an) * 9; py += Math.sin(an) * 9; x.lineTo(px, py); } x.stroke(); }
-  x.strokeStyle = 'rgba(40,30,60,.35)'; x.lineWidth = 2; x.strokeRect(1, 1, N - 2, N - 2); x.fillStyle = 'rgba(255,245,255,.12)'; x.fillRect(2, 2, N - 4, 3);
+  { let px = r() * N, py = r() * N, an = r() * 6.3; x.strokeStyle = 'rgba(45,35,65,.28)'; x.lineWidth = 1; x.beginPath(); x.moveTo(px, py); for (let k = 0; k < 5; k++) { an += (r() - .5) * 1.4; px += Math.cos(an) * 9; py += Math.sin(an) * 9; x.lineTo(px, py); } x.stroke(); }
+  /* a SOFT edge (the cube worker's fix, his note that the per-cell bevel read busy): a wide low-contrast fall-off, no hard line -- the cells read as one carved mass */
+  for (const [x0, y0, x1, y1, c] of [[0, 0, 0, 1, 'rgba(255,240,255,.10)'], [0, 0, 1, 0, 'rgba(255,240,255,.10)'], [N, 0, N - 1, 0, 'rgba(12,6,24,.15)'], [0, N, 0, N - 1, 'rgba(12,6,24,.15)']]) {
+    const gg = x.createLinearGradient(x0, y0, x0 + (x1 - x0) * 22, y0 + (y1 - y0) * 22); gg.addColorStop(0, c); gg.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gg; x.fillRect(0, 0, N, N); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const mat = new THREE.MeshStandardMaterial({ map: t, roughness: .86, metalness: .03 }); mat.name = 'w1b stone cell'; glowPatch(mat, { cells: 1 }); cellRot(mat);
-  const m = new THREE.InstancedMesh(bevTag(new THREE.BoxGeometry(CELL * .985, CELL * .985, CELL * .985)), mat, 1); m.count = 0; m.userData.by = []; FAM.w1stone = m; try { FAMCOL.w1stone = 0x8a7cb0; } catch (e) {} return m; }
+  const m = new THREE.InstancedMesh(new THREE.BoxGeometry(CELL, CELL, CELL), mat, 1);   /* NO bevTag (the cube's 2336 fix): flat faces + the soft painted edge; same program (an untagged box reads zeros) */ m.count = 0; m.userData.by = []; FAM.w1stone = m; try { FAMCOL.w1stone = 0x8a7cb0; } catch (e) {} return m; }
 W1B.splat = (() => { try { return localStorage.getItem('jax.w1bsplat') === '1'; } catch (e) { return false; } })();
 function w1bSplat() { const F = FAM.w1stone; if (!F) return; try { const u = renderer.properties.get(F.material).uniforms; if (!u || !u.uAc0) return; const v = u.uAc0.value; if (F.userData.acD == null) F.userData.acD = v.x; v.x = W1B.splat ? F.userData.acD : 0; } catch (e) {} }
 /* DRESSING-ONLY variants of the facade parts (the cells are the wall): local frame = the opening's bottom centre on the wall's OUTER plane, +Z out, the wall
    0.5 m deep into -Z */
 W1BPART.win = { build(X, o = {}) { const w = o.w || 2, h = o.h || 1.5, lit = o.lit || 'cyan', key = lit === 'flick' ? 'flick' : 'glow', pt = o.part || 'all';
-    if (pt !== 'glass') { w1bBox(X, 'stone', 0, -.07, .1, w + .34, .14, .34, W1BC.stL, 0, 16); w1bBox(X, 'stone', 0, h + .1, .05, w + .24, .2, .12, W1BC.stD, 0, 16);
-      w1bBox(X, 'metal', 0, h / 2, -.42, .06, h, .06, W1BC.metD, 0, 16); w1bBox(X, 'metal', 0, h * .66, -.42, w, .05, .06, W1BC.metD, 0, 16 | 1 | 2); }
+    if (pt !== 'glass') { w1bBox(X, 'stone', 0, -.07, .1, w + .34, .14, .34, W1BC.stL, 0, 16 | 4);   /* the sill (8 tris); the lintel is the cells' frame tint */
+      w1bT(X, w1bM(0, 0, -.4, 0, 0, 0), () => { w1bPoly(X, 'metal', [new THREE.Vector3(-.03, 0, 0), new THREE.Vector3(.03, 0, 0), new THREE.Vector3(.03, h, 0), new THREE.Vector3(-.03, h, 0)], W1BC.metD); w1bPoly(X, 'metal', [new THREE.Vector3(-w / 2, h * .66 - .025, 0), new THREE.Vector3(w / 2, h * .66 - .025, 0), new THREE.Vector3(w / 2, h * .66 + .025, 0), new THREE.Vector3(-w / 2, h * .66 + .025, 0)], W1BC.metD); }); }
     if (pt === 'frame') { if (o.ac) { const ay = -.62; w1bBox(X, 'metal', .3, ay, .26, .95, .52, .5, W1BC.metL, .04); w1bGlow(X, 'glow', .3, ay, .512, .42, .42, W1BT.fan, W1BC.dim); } return; }
     const gc = lit === 'dark' ? W1BC.dark : lit === 'flick' ? W1BC.cyan : W1BC[lit] || W1BC.cyan, tile = lit === 'dark' ? W1BT.dark : W1BT.win[(o.tile !== undefined ? o.tile : X.rng() * 99 | 0) % W1BT.win.length];
     w1bGlow(X, key, 0, h / 2, -.45, w, h, tile, gc); w1bBox(X, 'stone', 0, h / 2, -.49, w, h, .04, W1BC.stD, 0, 31);
@@ -459,12 +465,9 @@ function w1bHouse(B, b, X) { const sid = nextSid++, r = w1bRng(b.seed || 1), I =
         add(li, lj, lk, col); } }
     if (so.parapet) for (let li = i0; li < i0 + w; li++) for (let lk = k0; lk < k0 + d; lk++) { const ring = li === i0 || li === i0 + w - 1 || lk === k0 || lk === k0 + d - 1; if (ring && !carved(li, j1, lk)) add(li, j1, lk, b.gold ? W1BCOL.gold : W1BCOL.cope); } }
   /* 2b. SEAL the shell (01 bfSeal, the perf worker's SKIP SEALED INSIDES: a sealed struct draws no faces into its inside until its first carve -- ~half
-     the shell's tris). Its openings would let the seal's flood fill in, so they are PLUGGED with cells of this struct for the seal, then the plugs are lifted
-     out quietly (removeCell's own steps minus its unseal: the opening was never a carve) -- their neighbours re-face toward the opening, not the inside */
-  out.sealed = 0; if (typeof bfSeal === 'function' && !b.carve) { const plugs = [];
-    for (const q of open) { const [li, lj, lk] = q.split(',').map(Number), K2 = key(I + li, J + lj, K + lk); if (!cells.has(K2)) { addCell(I + li, J + lj, K + lk, 0x8a7cb0, sid, 'w1stone'); const c = cells.get(K2); if (c) plugs.push(c); } }
-    try { out.sealed = bfSeal(sid, { ground: true }) || 0; } catch (e) { W1B.err = 'seal ' + e.message; }
-    for (const c of plugs) { hideCell(c); cells.delete(c.K); structs.get(c.sid)?.delete(c.K); for (const [a, b2, d] of NB6) { const n = cells.get(key(c.i + a, c.j + b2, c.k + d)); if (n) cellUncover(n); } } }
+     the shell's tris). Its openings would let the seal's flood fill in: they go in as the seal's PLUG (b2338 bfSeal { plug }: solid for the fill only) */
+  out.sealed = 0; if (typeof bfSeal === 'function' && !b.carve) { const plug = new Set(); for (const q of open) { const [li, lj, lk] = q.split(',').map(Number); plug.add(key(I + li, J + lj, K + lk)); }
+    try { out.sealed = bfSeal(sid, { ground: true, plug }) || 0; } catch (e) { W1B.err = 'seal ' + e.message; } }   /* (every opening here is closed by an opaque panel: glass + its room back, a steel door, a closed shop box, a French door) */
   /* 3. the DRESSING, piece by piece (each hung on the cells round it) */
   const kc = (S, f, u, j) => { const [li, lk] = fc(S, f, u); return key(I + li, J + j, K + lk); };
   for (const O of ops) { const { S, f, u0, u1, j0, j1, kind } = O, [x, y, z, ry] = fp(S, f, (u0 + u1) / 2, j0 * CELL), sup = [], nrm = new THREE.Vector3(...NRM[f]);
@@ -481,7 +484,7 @@ function w1bHouse(B, b, X) { const sid = nextSid++, r = w1bRng(b.seed || 1), I =
   const top = shells[shells.length - 1];
   for (let f = 0; f < 4; f++) { const S = top, n = f % 2 ? S[3] : S[2], jr = S[5] - 2; if (f !== st && f !== (st + 2) % 4 && r() < .4) continue;
     for (let u = 1; u + 6 <= n - 1; u += 6) { const [x, y, z, ry] = fp(S, f, u + 3, jr * CELL + .05), sup = []; for (let q = u; q < u + 6; q++) sup.push(kc(S, f, q, jr), kc(S, f, q, jr + 1));
-      w1bPiece(X, 'neon', sup, .3, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => W1BPART.neon.build(X, { L: 2.9, col: glowC })), { n: new THREE.Vector3(...NRM[f]) }); } }
+      w1bPiece(X, 'neon', sup, .3, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => W1BPART.neon.build(X, { L: 2.9, col: glowC, lean: true })), { n: new THREE.Vector3(...NRM[f]) }); } }
   if (b.pod) { const S = shells[0], n = st % 2 ? S[3] : S[2], jr = S[5] - 1; for (let u = 0; u + 6 <= n; u += 6) { const [x, y, z, ry] = fp(S, st, u + 3, (jr + 1) * CELL), sup = []; for (let q = u; q < u + 6; q++) sup.push(kc(S, st, q, jr), kc(S, st, q, jr - 1));
       w1bPiece(X, 'ledge', sup, .3, () => w1bT(X, w1bM(x, y, z, 0, ry, 0), () => { w1bBox(X, 'metal', 0, .03, -.06, 2.9, .06, .1, W1BC.metD); w1bGlow(X, 'glow', 0, .062, -.06, 2.8, .05, W1BT.flat, W1BC.pink, 0); w1bT(X, w1bM(0, .063, -.06, -Math.PI / 2, 0, 0), () => w1bGlow(X, 'glow', 0, 0, 0, 2.8, .05, W1BT.flat, W1BC.pink));
         w1bGlow(X, 'neon', 0, -.25, .004, 2.8, .07, W1BT.tube, W1BC.pink); w1bSpill(X, 0, -.29, .006, 2.8, .9, W1BC.pink, 0, .45); for (const sx of [-1, 1]) { w1bBox(X, 'stone', sx * .9, -.55, .2, .4, .4, .4, W1BC.stL, .04); w1bBox(X, 'stone', sx * .9, -.85, .1, .3, .3, .2, W1BC.stD, .03); } }), { n: new THREE.Vector3(...NRM[st]) }); } }
@@ -545,7 +548,7 @@ function w1bBlockBuild(O, list, o = {}) { try { if (window.gc) window.gc(); } ca
   const X = w1bX(77); X.y0 = B.J0 * CELL; const houses = [], wasRec = recording; recording = false;
   for (const b of list || W1BBLOCK) houses.push(w1bHouse(B, b, X)); const sealed = houses.filter(h => BSEAL && BSEAL.m.has(h.sid)).length;
   const tc = performance.now(); try { cellsDirty(); } catch (e) {}
-  const Bt = w1bBatch(X, 'block'); Bt.city = true; Bt.byKey = {}; for (const m of Bt.meshes) if (!m.isInstancedMesh) Bt.byKey[m.name.slice(4)] = m; X.bt = Bt; scene.add(Bt.root); recording = wasRec; for (const k of W1BKEYS) X.B[k] = null; X.anim = null;   /* the build arrays go (the meshes hold the data; the pieces keep ranges only) */
+  const Bt = w1bBatch(X, 'block'); Bt.city = true; { const R = houses.flatMap(h => h.roofs || []), x0 = Math.min(...R.map(q => q.x0)), x1 = Math.max(...R.map(q => q.x1)), z0 = Math.min(...R.map(q => q.z0)), z1 = Math.max(...R.map(q => q.z1)); Bt.ctr = new THREE.Vector3((x0 + x1) / 2, O.y + 8, (z0 + z1) / 2); Bt.rad = Math.hypot(x1 - x0, z1 - z0) / 2; } Bt.byKey = {}; for (const m of Bt.meshes) if (!m.isInstancedMesh) Bt.byKey[m.name.slice(4)] = m; X.bt = Bt; scene.add(Bt.root); recording = wasRec; for (const k of W1BKEYS) X.B[k] = null; X.anim = null;   /* the build arrays go (the meshes hold the data; the pieces keep ranges only) */
   const t1 = performance.now(); try { if (window.gc) window.gc(); } catch (e) {} const heap1 = performance.memory ? performance.memory.usedJSHeapSize : 0;   /* (heap: precise only with the tool's --expose-gc + precise-memory flags) */
   const blk = { id: o.id || 'blk' + ((W1BD.nB = (W1BD.nB || 0) + 1)), O: O.clone(), B, houses, Bt, X, cells: houses.reduce((s, h) => s + h.n, 0), pieces: W1BD.pieces.filter(p => p.X === X).length, pieceKinds: W1BD.pieces.reduce((a, p) => (a[p.kind] = (a[p.kind] || 0) + 1, a), {}), buildMs: +(t1 - t0).toFixed(1), cellsMs: +(tc - t0).toFixed(1), sealed, heapMB: +((heap1 - heap0) / 1048576).toFixed(1) };
   (W1BD.blocks = W1BD.blocks || []).push(blk); if (!o.api) W1BD.blk = blk; return blk; }
@@ -587,17 +590,24 @@ setTimeout(() => { try { w1bStoneFam(); const M = w1bMats(), X = w1bX(1); w1bBox
     for (const k of ['stone', 'metal', 'glow', 'spill']) { const m = new THREE.Mesh(w1bGeom(X.B[k]), M[k]); m.castShadow = m.receiveShadow = k === 'stone' || k === 'metal'; wg.add(m); }
     const G = w1bAnimGeo(), im = new THREE.InstancedMesh(G.fan, M.metal, 1); im.setMatrixAt(0, new THREE.Matrix4()); im.castShadow = true; wg.add(im);
     const S = w1bStoneFam(), w = new THREE.InstancedMesh(S.geometry, S.material, 1); w.setMatrixAt(0, new THREE.Matrix4()); w.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3).fill(1), 3); w.castShadow = true; wg.add(w);
-    scene.add(wg); W1B.warm = wg; } catch (e) { W1B.err = 'warm ' + e.message; console.warn('w1b warm', e); } }, 0);
+    scene.add(wg); W1B.warm = wg;
+    /* + one warm SHARD (the block-faces variant a building's cells draw with, casting + receiving; the pads worker's find: shardGrow / the first shard compiled IN
+       PLAY otherwise), the cube worker's pattern: World 1 + its sandboxes only, dropped once play has started */
+    if (/[?&]sb=(w1\w*|world1|neon01)\b/.test(location.search) && !/[?&]w1bwarm=0\b/.test(location.search)) { const g = new THREE.Group(); g.name = 'w1b warm shard'; const Sh = shardMake(FAM.w1stone, 4); Sh.count = 1; Sh.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, -4000, 0)); Sh.setColorAt(0, new THREE.Color(1, 1, 1));
+      Sh.visible = true; Sh.frustumCulled = false; Sh.castShadow = Sh.receiveShadow = true; g.add(Sh); scene.add(g); try { accentPatch(FAM.w1stone.material, 'block'); } catch (e) {} try { giSweep(g); kSweep(g); } catch (e) {}
+      setTimeout(function drop() { if (typeof WARMUP !== 'undefined' && (WARMUP.hold || selecting)) { setTimeout(drop, 2000); return; } setTimeout(() => { scene.remove(g); Sh.dispose(); }, 4000); }, 6000); }
+  } catch (e) { W1B.err = 'warm ' + e.message; console.warn('w1b warm', e); } }, 0);
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (W1B.sb && !W1B.built && model && !selecting) w1bSbBuild();
     if (W1B.sb && W1B.fog && scene.fog && !selecting) { scene.fog.near = Math.max(scene.fog.near, 120); scene.fog.far = Math.max(scene.fog.far, 600); }
     if (W1B.home && !selecting) w1bSbTick(dt); if (W1B.batches.length) w1bTick(dt); if (W1BD.fall.length) w1bFallTick(dt); if (W1BD.pieces.length) w1bPoll(); if ((W1B.spT = (W1B.spT || 0) - dt) <= 0) { W1B.spT = 1; w1bSplat(); } } catch (e) { if (!W1B.err) { W1B.err = String(e && e.message || e); console.warn('w1bld', e); } } return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.w1bld = { W1B, W1BPART, W1BC, parts: () => W1B.parts, stat: () => W1B.rows ? W1B.rows.reduce((a, R) => { const q = w1bStat(R.Bt); a.draws += q.draws; a.tris += q.tris; return a; }, { draws: 0, tris: 0 }) : null, rows: () => W1B.rows && W1B.rows.map(R => ({ name: R.name, z: R.z, w: R.w, ...w1bStat(R.Bt) })), showRow: i => W1B.showRow(i), W1BD, block: () => W1BD.blk && Object.assign({}, W1BD.blk, { X: undefined, Bt: undefined, houses: W1BD.blk.houses.map(h => ({ type: h.b.type, cells: h.n })) }), cost: w1bBlockCost, blast: w1bBlast, w1bBlock, ledges: () => W1BD.blk && W1BD.blk.houses.flatMap(h => h.ledges), batch: w1bBatch, x: w1bX };
+setTimeout(() => { if (window.JAX) window.JAX.w1bld = { W1B, W1BPART, W1BC, parts: () => W1B.parts, stat: () => W1B.rows ? W1B.rows.reduce((a, R) => { const q = w1bStat(R.Bt); a.draws += q.draws; a.tris += q.tris; return a; }, { draws: 0, tris: 0 }) : null, rows: () => W1B.rows && W1B.rows.map(R => ({ name: R.name, z: R.z, w: R.w, ...w1bStat(R.Bt) })), showRow: i => W1B.showRow(i), W1BD, block: () => W1BD.blk && Object.assign({}, W1BD.blk, { X: undefined, Bt: undefined, houses: W1BD.blk.houses.map(h => ({ type: h.b.type, cells: h.n })) }), cost: w1bBlockCost, blast: w1bBlast, lod: (on, far) => { if (on !== undefined) W1B.lod = on; if (far) W1B.lodFar = far; return W1B.batches.filter(b => b.far).length; }, w1bBlock, ledges: () => W1BD.blk && W1BD.blk.houses.flatMap(h => h.ledges), batch: w1bBatch, x: w1bX };
   if (!W1B.sb || typeof perfRow !== 'function') return;
   const btn = (lab, fn) => { const b = document.createElement('button'), l = () => b.textContent = typeof lab === 'function' ? lab() : lab; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); l(); }); perfRow('DEBUG', b); return l; };
   btn(() => 'W1 BLD LABELS: ' + (W1B.labels && W1B.labels.visible === false ? 'OFF' : 'ON'), () => { if (W1B.labels) W1B.labels.visible = !W1B.labels.visible; });
   btn(() => 'W1 BLD FOG: ' + (W1B.fog ? 'SPACE (pushed out to 600 m)' : 'GAME (the live fog)'), () => { W1B.fog = !W1B.fog; });
   btn(() => 'W1 BLD MOTION: ' + (W1B.still ? 'FROZEN' : 'ON'), () => { W1B.still = !W1B.still; });
   btn(() => 'W1 BLD WALL SPLATS (the accent sweep on the cell walls): ' + (W1B.splat ? 'ON' : 'OFF'), () => { W1B.splat = !W1B.splat; try { localStorage.setItem('jax.w1bsplat', W1B.splat ? '1' : '0'); } catch (e) {} w1bSplat(); });
+  btn(() => 'W1 BLD FAR LOD (dressing past ' + W1B.lodFar + ' m: glows only): ' + (W1B.lod ? 'ON' : 'OFF'), () => { W1B.lod = !W1B.lod; });
   btn('W1 BLD: GO TO THE BREAKABLE BLOCK', () => { if (!W1B.bc) return; player.pos.set(W1B.bc.x, W1B.bc.y + .2, W1B.bc.z); player.vel.set(0, 0, 0); W1B.home.p.copy(player.pos); });
   btn('W1 BLD: BLAST the block (the mid on the street, its corner)', () => { const B = W1B.bc; if (B) w1bBlast(B.x + .5, B.y + 4, B.z - 5.4, 3.2); });
   const bl = btn(() => { const q = w1bBlockCost(), k = W1BD.blk; return q ? 'W1 BLD BLOCK: ' + q.cells + ' cells · ' + q.draws + ' draws (' + q.shards + ' cell shards + ' + q.dressDraws + ' dressing) · ' + (q.tris / 1000).toFixed(1) + 'k tris (cells ' + (q.cellTris / 1000).toFixed(1) + 'k) · build ' + k.buildMs + ' ms · +' + k.heapMB + ' MB · ' + q.detached + ' pieces off' : 'W1 BLD BLOCK: -'; }, () => {}); setInterval(bl, 1000);
