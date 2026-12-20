@@ -14,11 +14,11 @@
 //   layers and a SWITCH beside it; hit / shoot / slam a band's switch to lock it -- its gap within BANDS.snap of the TARGET meridian (marked by arrows on
 //   both caps) clicks into line (its switch + seam pink), else it stops where it is (amber: hit it again to free it). All in line: a chime, the armoured
 //   glass under the trench opens -- the shaft to the core. Movable: I.moveTo(p). Debug: JAX.w1sr.
-const W1SR = { on: false, R: 6, s: 1, chamber: 3, rc: 2.3, smash: 16, reach: [10, 4], I: null, layers: [], blocks: null, n: 0, groups: [], bands: [[-56, -19], [-19, 19], [19, 56]], dirty: true, stat: {},
+const W1SR = { on: false, R: 6, s: 1, chamber: 3, rc: 1.4, smash: 16, reach: [10, 4], I: null, layers: [], blocks: null, n: 0, groups: [], bands: [[-56, -19], [-19, 19], [19, 56]], dirty: true, stat: {},
   puzzle: (() => { try { return localStorage.getItem('jax.w1spuz') || 'BANDS'; } catch (e) { return 'BANDS'; } })(), core: null };
 const W1SRP = { shell: [.56, .36, .84], shell2: [.46, .3, .72], mantle: [.34, .22, .52], seam: [.4, 2.1, 2.6], glass: [.25, 1.25, 1.55], armour: [.5, 1.6, 2.2] };
 const _w1r1 = new THREE.Vector3(), _w1r2 = new THREE.Vector3(), _w1r3 = new THREE.Vector3(), _w1rq = new THREE.Quaternion(), _w1rm = new THREE.Matrix4(), _w1rs = new THREE.Vector3();
-// the planet's own axes: Y = the pole (the rule axis A), X = the landing; latitude / longitude of a unit direction (radians)
+// the planet's own axes: Y = the pole (the LANDING: she lands on the still north cap), X = the rule axis A; latitude / longitude of a unit direction (radians)
 function w1srLL(d) { const P = W1SR; return [Math.asin(Math.max(-1, Math.min(1, d.dot(P.Y)))), Math.atan2(d.dot(P.Z), d.dot(P.X))]; }
 // the group (band / cap) a latitude belongs to: 0 = the south cap, 1..n = the bands, n + 1 = the north cap
 function w1srGroupOf(lat) { const B = W1SR.bands, deg = lat * 180 / Math.PI; if (deg < B[0][0]) return 0; for (let b = 0; b < B.length; b++) if (deg < B[b][1]) return b + 1; return B.length + 1; }
@@ -34,7 +34,7 @@ function w1srTop0(d) { return W1SR.R; }   /* untouched, the planet is a whole ba
 // a block's world centre (its group turned)
 function w1srWorld(id, out) { const B = W1SR.blocks, g = W1SR.groups[B.grp[id]]; out.fromArray(B.c, id * 3); if (g && g.ang) out.applyAxisAngle(W1SR.Y, g.ang); return out.add(W1SR.I.c); }
 // ---- BUILD the planet on instance I (centre I.c, pole I.A, x I.land)
-function w1srBuild(I) { const R = W1SR.R, s = W1SR.s; I.R = R; W1SR.I = I; W1SR.on = true; W1SR.X = I.land.clone(); W1SR.Y = I.A.clone(); W1SR.Z = new THREE.Vector3().crossVectors(W1SR.X, W1SR.Y);
+function w1srBuild(I) { const R = W1SR.R, s = W1SR.s; I.R = R; W1SR.I = I; W1SR.on = true; W1SR.Y = I.land.clone(); W1SR.X = I.A.clone(); W1SR.Z = new THREE.Vector3().crossVectors(W1SR.X, W1SR.Y);   /* the POLE is the landing: she lands on the still north cap, the bands turn round below her; the return socket (165 deg round) is on the still south cap */
   W1SR.layers = []; let o = 0;
   for (let k = 0; R - k * s - s >= W1SR.chamber - 1e-6; k++) { const rm = R - k * s - s / 2, nr = Math.max(3, Math.round(Math.PI * rm / s)), rows = [];
     for (let i = 0; i < nr; i++) { const lat = -Math.PI / 2 + (i + .5) * Math.PI / nr, M = Math.max(3, Math.round(2 * Math.PI * rm * Math.cos(lat) / s)); rows.push({ lat, M, o }); o += M; }
@@ -86,10 +86,10 @@ function w1srTex() { if (W1SR.tex) return W1SR.tex; const N = 128, cv = document
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return W1SR.tex = t; }
 // THE CORE: the faceted heart in three turning ring cages, light running round them; she stands on the cages (W1SR.rc). Hit 3 times = it BLOWS (the beat)
 function w1srCore(I) { const M = w1spMats(), cg = new THREE.Group(); cg.position.copy(I.c); scene.add(cg);
-  const heart = new THREE.Mesh(w1spFin(new THREE.OctahedronGeometry(.85, 0).scale(1, 1.35, 1), [.4, 1.9, 2.4]), M.glow.clone()); cg.add(heart);
-  const shell = new THREE.Mesh(w1spFin(new THREE.IcosahedronGeometry(1.15, 0), [.5, .5, .58]), M.metal); cg.add(shell); const rings = [];
+  const heart = new THREE.Mesh(w1spFin(new THREE.OctahedronGeometry(.5, 0).scale(1, 1.35, 1), [.4, 1.9, 2.4]), M.glow.clone()); cg.add(heart);
+  const shell = new THREE.Mesh(w1spFin(new THREE.IcosahedronGeometry(.7, 0), [.5, .5, .58]), M.metal); cg.add(shell); const rings = [];
   for (let k = 0; k < 3; k++) { const rg = new THREE.Group(), R2 = W1SR.rc - .1 + k * .04, P = w1spNew();
-    w1spAdd(P, 'metal', new THREE.TorusGeometry(R2, .14, 4, 24), W1SPC.metalD); for (let q = 0; q < 6; q++) { const a = q / 6 * 6.283; w1spAdd(P, 'metal', w1spBox(.32, .32, .38, .05), W1SPC.metal, w1spM(Math.cos(a) * R2, Math.sin(a) * R2, 0, 0, 0, a)); }
+    w1spAdd(P, 'metal', new THREE.TorusGeometry(R2, .1, 4, 24), W1SPC.metalD); for (let q = 0; q < 6; q++) { const a = q / 6 * 6.283; w1spAdd(P, 'metal', w1spBox(.24, .24, .3, .04), W1SPC.metal, w1spM(Math.cos(a) * R2, Math.sin(a) * R2, 0, 0, 0, a)); }
     w1spAdd(P, 'seam', new THREE.TorusGeometry(R2 + .03, .05, 3, 48), W1SPC.cyan); const S = w1spMesh(P); rg.add(S.g); cg.add(rg); rg.rotation.set(k * 1.1, k * .7, k * .4);
     rings.push({ g: rg, ax: new THREE.Vector3(Math.sin(k * 2.1), Math.cos(k * 1.3), Math.sin(k * .7 + 1)).normalize(), w: .35 + k * .22 }); }
   W1SV.core = W1SR.core = { g: cg, heart, shell, rings, taken: false, hp: 3, crack: 0, boomT: -1 }; }
