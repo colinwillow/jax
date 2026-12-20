@@ -20,7 +20,7 @@
 // Runs from 10 update: lchPre (after gravTick: the trigger, the stick read + eaten) and lchPost (after her move: the flight writes her position + velocity,
 // in her LOCAL frame when a gravity body owns her). Perf panel (MOVES): LAUNCH CAM / LINES / ARMS / STEER switches + the last flight's numbers.
 const LCH = { list: [], F: null, g: 18, frame: 0, poseF: -1, err: null, last: null, cw: 0, dt: 1 / 60,
-  sw: { cam: true, lines: true, arms: true, steer: true }, cp: new THREE.Vector3(), cl: new THREE.Vector3(), hasC: false };
+  sw: { cam: true, lines: true, arms: true, steer: true, mel: true }, cp: new THREE.Vector3(), cl: new THREE.Vector3(), hasC: false };
 for (const k of Object.keys(LCH.sw)) try { const v = localStorage.getItem('jax.lch.' + k); if (v === '0') LCH.sw[k] = false; } catch (e) {}
 const _lnchA = new THREE.Vector3(), _lnchB = new THREE.Vector3(), _lnchC = new THREE.Vector3(), _lnchD = new THREE.Vector3(), _lnchE = new THREE.Vector3(), _lnchQ = new THREE.Quaternion(), _lnchQ2 = new THREE.Quaternion(), _lnchM = new THREE.Matrix4();
 const _lnchF = new THREE.Vector3(), _lnchQI = new THREE.Quaternion(), _lnchQ3 = new THREE.Quaternion(), _lnchQ4 = new THREE.Quaternion();
@@ -94,12 +94,18 @@ function lchPre(P, dt) { LCH.frame++; LCH.dt = dt; const F = LCH.F;
   if (LCH.dbgFire) input.firing = true;   /* (debug: JAX.lch.LCH.dbgFire) */
   if (input.firing && P.fireCd <= 0) G.shots = (G.shots || 0) + 1;
   const aim = !!(input.aiming || input.firing || input.tpsAim || input.downShot); G.aimT = aim ? .12 : Math.max(0, (G.aimT || 0) - dt);   /* (let go: back to the flight pose in ~.3 s) */
-  input.move.set(0, 0); input.jump = input.roll = input.swing = input.slide = input.slam = input.fist = false; input.rollQ = 0; input.swingQ = 0; P.jumpBuf = 0;
-  P.aflip = null; P.flipT = 9; P.slam = null; P.slamAfter = 0; P.rollT = 0; P.slideT = 0; P.wr = null; P.wrKick = null; P.wrPrime = null; P.wrLip = null; if (P.mel) P.mel = null; }
+  /* (2346, Colin: 'flick melee mid-launch plays a move that fits flying (flip kick, spin kick) and does NOT kill the trajectory') the FLICK passes through to the
+     game's own AIR melee (09 meleeGo: a side flick = the hurricane SPIN kick, up / down = the FLYING kick), its hit sweep (melSweep) rides her limbs along the arc;
+     its lunge / dive / hang velocity is thrown away (lchPost writes her position + velocity after it), so the flight never stops. No flip spin on top (aflip) */
+  { const H = LCH.dbgHold; if (H) { H.G.pos.copy(H.p); H.G.vel.set(0, 0, 0); if (H.kickD && lchWorldPos(P, _lnchE).distanceTo(H.p) < H.kickD) { LCH.dbgMel = H.side; H.kickD = 0; } } }
+  if (LCH.dbgMel) { input.swing = true; input.swingQ = .25; input.swingDir.set(LCH.dbgMel === 'side' ? 1 : 0, LCH.dbgMel === 'side' ? 0 : 1); LCH.dbgMel = null; }   /* (debug: JAX.lch.LCH.dbgMel = 'side' | 'up') */
+  const mel = LCH.sw.mel && !!input.swing; if (mel) G.kicks = (G.kicks || 0) + 1;
+  input.move.set(0, 0); input.jump = input.roll = input.slide = input.slam = input.fist = false; input.rollQ = 0; P.jumpBuf = 0; if (!mel) { input.swing = false; input.swingQ = 0; }
+  P.aflip = null; P.flipT = 9; P.slam = null; P.slamAfter = 0; P.rollT = 0; P.slideT = 0; P.wr = null; P.wrKick = null; P.wrPrime = null; P.wrLip = null; if (P.mel && !LCH.sw.mel) P.mel = null; }
 // ---- per frame, after her move: the flight writes her
 function lchPost(P, dt) { const F = LCH.F; if (!F) return;
   if (F.ph === 'out') { F.out += dt; F.wk = Math.max(0, F.wk - dt / .4); if (F.wk <= 0 && F.out > .4) { LCH.F = null; lchWind(0); if (model) { model.rotation.set(0, 0, 0); model.position.set(0, 0, 0); } } return; }
-  F.t += dt; F.wk = Math.min(1, F.wk + dt / .22); F.aimK = (F.aimK || 0) + (((F.aimT || 0) > 0 ? 1 : 0) - (F.aimK || 0)) * (1 - Math.exp(-(F.aimT > 0 ? 14 : 11) * dt)); const L = F.L;   /* (aimK: 1 while she shoots, eased back to the flight pose) */
+  F.t += dt; F.wk = Math.min(1, F.wk + dt / .22); F.aimK = (F.aimK || 0) + (((F.aimT || 0) > 0 ? 1 : 0) - (F.aimK || 0)) * (1 - Math.exp(-(F.aimT > 0 ? 14 : 11) * dt)); if (P.mel && P.mel.hitT) { if (F.mRef !== P.mel) { F.mRef = P.mel; F.mN = 0; } const n = P.mel.hitT.size; if (n > F.mN) { F.hits = (F.hits || 0) + n - F.mN; F.mN = n; } } F.melK = (F.melK || 0) + ((P.mel ? 1 : 0) - (F.melK || 0)) * (1 - Math.exp(-(P.mel ? 16 : 9) * dt)); const L = F.L;   /* (melK: 1 while a kick plays) */   /* (aimK: 1 while she shoots, eased back to the flight pose) */
   // the path parameter: the arc runs at linear time (a real throw) and the lift on its eased schedule -- each capped by a GLIDE: going DOWN her speed is held
   // to L.vGlide (the suit), easing to L.vLand over the last 15 % (a landing she can take); the lift's whole climb is held to L.vCap (spec 4: ~45 m/s)
   let rate = F.kind === 'arc' ? 1 / F.T : Math.max(0, (lchS(F, F.t)[0] - F.sp) / dt); lchBezD(F, F.sp, _lnchB); const bl = _lnchB.length() || 1;
@@ -126,18 +132,19 @@ function lchPost(P, dt) { const F = LCH.F; if (!F) return;
     /* (2301, the sphere worker's find) solidAt reads a point in HER frame while a gravity body owns her (05 solidAt: gfW, + local y <= 0 = solid): the world
        points go in through gfL then, or a launch off the cube / sphere read as 'blocked' */
     if (GF.local && typeof gfL === 'function') { gfL(_lnchC, _lnchC); gfL(_lnchD, _lnchD); }
-    try { hit = solidAt(_lnchC) || solidAt(_lnchD); } catch (e) {} }
+    /* (2346) ENEMIES in the flight path never stop it (solidAt counts a golem as solid, for rockets): she flies through them, kicking -- asked with them set aside */
+    const gs = typeof golems !== 'undefined' ? golems.splice(0) : null; try { hit = solidAt(_lnchC) || solidAt(_lnchD); } catch (e) {} finally { if (gs) golems.push(...gs); } }
   F.pW.copy(_lnchA); F.vW.copy(_lnchB); F.vMax = Math.max(F.vMax, _lnchB.length()); F.hMax = Math.max(F.hMax, _lnchA.y);
   if (capt || end || hit) { lchRelease(P, F, capt ? 'captured' : hit && !late ? 'blocked' : 'end'); return; }
   lchPut(P, _lnchA, _lnchB); lchWind(.35 + .65 * Math.min(1, _lnchB.length() / 40)); }
 // her world position + velocity -> her state (her LOCAL frame when a gravity body owns her)
 function lchPut(P, pw, vw) { if (GF.local && typeof gfL === 'function') { gfL(pw, P.pos); P.vel.copy(vw).applyQuaternion(_lnchQ.copy(GF.Qd).invert()); } else { P.pos.copy(pw); P.vel.copy(vw); }
   P.grounded = false; P.air = Math.max(P.air || 0, .6); P.jumps = 2; P.dropPeak = 0; P.jumpT = 9;
-  const h = Math.hypot(P.vel.x, P.vel.z); if (h > .5 && !(LCH.F && LCH.F.aimK > .3)) P.yaw = Math.atan2(P.vel.x, P.vel.z); }   /* (aiming: her facing is the gun code's) */
+  const h = Math.hypot(P.vel.x, P.vel.z); if (h > .5 && !(LCH.F && LCH.F.aimK > .3) && !P.mel) P.yaw = Math.atan2(P.vel.x, P.vel.z); }   /* (aiming: her facing is the gun code's) */
 function lchRelease(P, F, why) { F.ph = 'out'; LCH.lock = LCH.list.find(L => L !== F.L && L.p.distanceTo(F.pW) < L.r + 3) || null; F.why = why; F.out = 0; const v = why === 'blocked' ? _lnchC.copy(F.vW).multiplyScalar(.4) : _lnchC.copy(F.vW);
   lchPut(P, F.pW, v);
   P.dropPeak = 0; try { sfxSet('whoosh', .45, 1.2, 1.4); } catch (e) {}
-  LCH.last = { id: F.L.id, why, T: +F.T.toFixed(2), t: +F.t.toFixed(2), vMax: +F.vMax.toFixed(1), vEnd: +F.vW.length().toFixed(1), top: +F.hMax.toFixed(1), steer: +F.s.length().toFixed(1), spins: F.spins || 0, shots: F.shots || 0, captT: F.captT != null ? +F.captT.toFixed(2) : null, skin: F.L.to.orb != null && GF.orb && typeof orbDist === 'function' ? +orbDist(GF.orb.bodies[F.L.to.orb], F.pW).toFixed(1) : null, at: F.pW.toArray().map(x => +x.toFixed(1)) }; }
+  LCH.last = { id: F.L.id, why, T: +F.T.toFixed(2), t: +F.t.toFixed(2), vMax: +F.vMax.toFixed(1), vEnd: +F.vW.length().toFixed(1), top: +F.hMax.toFixed(1), steer: +F.s.length().toFixed(1), spins: F.spins || 0, shots: F.shots || 0, kicks: F.kicks || 0, hits: F.hits || 0, captT: F.captT != null ? +F.captT.toFixed(2) : null, skin: F.L.to.orb != null && GF.orb && typeof orbDist === 'function' ? +orbDist(GF.orb.bodies[F.L.to.orb], F.pW).toFixed(1) : null, at: F.pW.toArray().map(x => +x.toFixed(1)) }; }
 // ---- AT RENDER (chained onto scene.onBeforeRender, re-chained if something replaced it): her pose, the camera, the speed lines
 function lchHook() { if (scene.onBeforeRender === LCH.hookFn) return; const prev = scene.onBeforeRender;
   LCH.hookFn = function (...a) { try { lchRender(); } catch (e) { if (!LCH.err) { LCH.err = String(e && e.stack || e).slice(0, 300); console.warn('launcher', e); } } if (prev) return prev.apply(this, a); }; scene.onBeforeRender = LCH.hookFn; }
@@ -146,7 +153,7 @@ function lchRender() { const F = LCH.F, dt = Math.min(.1, LCH.dt || 1 / 60);
   lchLines(F); LCH.poseF = LCH.frame; }
 // HER POSE: pitched about her hips so her body lies along the flight, rolled by the spin + bank, arms + legs spread
 const LCHPOSE = { arm: [.92, .3, -.24], fore: [.93, .36, -.06], leg: [.26, -.95, -.18], shin: [.22, -.92, -.32] };
-function lchPose(F) { const P = player, w = F.wk * (1 - .88 * (F.aimK || 0)); if (!model) return;   /* (shooting: she comes up out of the flight pose to aim; let go, straight back) */ const rc = typeof RECS !== 'undefined' ? RECS[charId] : null;
+function lchPose(F) { const P = player, w = F.wk * (1 - .88 * Math.max(F.aimK || 0, F.melK || 0)); if (!model) return;   /* (shooting: she comes up out of the flight pose to aim; let go, straight back) */ const rc = typeof RECS !== 'undefined' ? RECS[charId] : null;
   if (rc && !rc.hipsB) rc.scene.traverse(o => { if (o.isBone && /Hips$/.test(o.name)) rc.hipsB = o; });
   model.rotation.set(0, 0, 0); model.position.set(0, 0, 0); model.updateMatrixWorld(true);
   const pv = _lnchC; if (rc && rc.hipsB) { rc.hipsB.getWorldPosition(pv); model.worldToLocal(pv); pv.multiply(model.scale); } else pv.set(0, .95, 0);
@@ -197,8 +204,11 @@ function lchWind(k) { try { if (!AC) return; let W = LCH.wind; if (!W && k > 0) 
       const src = AC.createBufferSource(), bp = AC.createBiquadFilter(), g = AC.createGain(); src.buffer = b; src.loop = true; bp.type = 'bandpass'; bp.frequency.value = 480; bp.Q.value = .8; g.gain.value = 0; src.connect(bp); bp.connect(g); g.connect(OUT()); src.start(); W = LCH.wind = { src, bp, g }; }
     if (!W) return; const t = AC.currentTime; W.g.gain.setTargetAtTime(k * .26, t, .12); W.bp.frequency.setTargetAtTime(340 + k * 900, t, .2); if (k <= 0) { LCH.wind = null; setTimeout(() => { try { W.src.stop(); W.g.disconnect(); } catch (e) {} }, 900); } } catch (e) {} }
 // ---- the perf panel (PLAYER & MOVES): the switches + the last flight
-setTimeout(() => { if (window.JAX) window.JAX.lch = { LCH, fire: id => { const L = LCH.list.find(q => q.id === id); return L ? !!lchFire(L, player) : false; }, last: () => LCH.last, F: () => LCH.F, plan: (id) => { const L = LCH.list.find(q => q.id === id); if (!L) return null; const F = lchPlan(L, L.p, L.to.p); return { T: F.T, H: F.H }; } };
-  if (typeof perfRow !== 'function') return; const names = { cam: 'LAUNCH CAM: DYNAMIC (behind the flight, FOV rush) / GAME', lines: 'LAUNCH SPEED LINES', arms: 'LAUNCH ARMS OUT (squirrel suit)', steer: 'LAUNCH STEER (stick across the arc)' };
+setTimeout(() => { if (window.JAX) window.JAX.lch = { LCH, fire: id => { const L = LCH.list.find(q => q.id === id); return L ? !!lchFire(L, player) : false; }, last: () => LCH.last, F: () => LCH.F, plan: (id) => { const L = LCH.list.find(q => q.id === id); if (!L) return null; const F = lchPlan(L, L.p, L.to.p); return { T: F.T, H: F.H }; },
+  /* (debug, the melee-in-flight test) a golem HELD on the live flight's path at parameter s (it doesn't fall / walk); kickD: the flick fires when she is that close */
+  dummy: (s, kickD = 6, side = 'side') => { const F = LCH.F; if (!F || typeof addGolem !== 'function') return null; const p = lchBez(F, s, new THREE.Vector3()); addGolem(p.x, p.z); const G = golems[golems.length - 1]; G.pos.copy(p); LCH.dbgHold = { G, p, kickD, side }; return p.toArray(); },
+  hold: () => { const H = LCH.dbgHold; return H ? { alive: H.G.alive, hp: H.G.hp } : null; } };
+  if (typeof perfRow !== 'function') return; const names = { cam: 'LAUNCH CAM: DYNAMIC (behind the flight, FOV rush) / GAME', lines: 'LAUNCH SPEED LINES', arms: 'LAUNCH ARMS OUT (squirrel suit)', steer: 'LAUNCH STEER (stick across the arc)', mel: 'LAUNCH MELEE (flick = flip kick / spin kick mid-flight)' };
   for (const k of Object.keys(LCH.sw)) { const b = document.createElement('button'), l = () => b.textContent = names[k].split(':')[0] + ': ' + (LCH.sw[k] ? 'ON' : 'OFF'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LCH.sw[k] = !LCH.sw[k]; try { localStorage.setItem('jax.lch.' + k, LCH.sw[k] ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }
   const d = document.createElement('div'), l = () => { const q = LCH.last; d.textContent = 'LAUNCHER: ' + LCH.list.length + ' placed' + (q ? ' | last ' + q.id + ': ' + q.why + ' after ' + q.t + ' s (plan ' + q.T + ' s), top ' + q.top + ' m, v max ' + q.vMax + ' / end ' + q.vEnd + ' m/s, steered ' + q.steer + ' m' : '') + (LCH.err ? ' | ERR ' + LCH.err : ''); }; l(); setInterval(l, 1500); perfRow('PLAYER & MOVES', d); }, 0);
