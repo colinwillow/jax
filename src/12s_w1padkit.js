@@ -33,7 +33,10 @@ function w1pkPaint(imgs = {}) { const N = W1PK.N, S = N / W1PK.C, cv = W1PK.cv |
   // light: a lit tube (white core, a painted falloff) -- the glow parts sample it, their vertex colour gives the hue
   cell(W1PKCELL.light, () => { const gr = g.createLinearGradient(0, 0, 0, S); gr.addColorStop(0, 'rgba(255,255,255,.25)'); gr.addColorStop(.35, '#fff'); gr.addColorStop(.5, '#fff'); gr.addColorStop(.65, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,.25)'); g.fillStyle = gr; g.fillRect(0, 0, S, S); strokes(40, ['#ffffff', '#d8d8ff'], 2, 5, .1, .3); });
   // holo screens (painted UI line art, white on black: the additive material + vertex colour make them cyan)
-  const holo = k => () => { g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 2; g.globalAlpha = .55; g.strokeRect(8, 8, S - 16, S - 16); g.globalAlpha = .9;
+  /* (2408, Colin's phone: the screen read as a solid BLACK slab with a dashed outline -- white-on-black for the ADDITIVE material, tinted 0 until she lands) now a
+     PAINTED SCREEN drawn opaque + self-lit (the glow material): a deep navy panel, a soft light from its centre, painted grain, the line art bright on it */
+  const holo = k => () => { { const gr = g.createRadialGradient(S / 2, S * .45, S * .05, S / 2, S / 2, S * .75); gr.addColorStop(0, '#2c4f86'); gr.addColorStop(.55, '#16295a'); gr.addColorStop(1, '#0b1434'); g.fillStyle = gr; g.fillRect(0, 0, S, S); }
+    strokes(90, ['#21407a', '#0f1d45', '#2d5594'], 2, 6, .05, .18); g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 2; g.globalAlpha = .55; g.strokeRect(8, 8, S - 16, S - 16); g.globalAlpha = .9;
     const br = (x, y, sx, sy) => { g.beginPath(); g.moveTo(x + sx * 18, y); g.lineTo(x, y); g.lineTo(x, y + sy * 18); g.stroke(); }; br(14, 14, 1, 1); br(S - 14, 14, -1, 1); br(14, S - 14, 1, -1); br(S - 14, S - 14, -1, -1);
     g.globalAlpha = .7; if (k === 0) { g.beginPath(); for (let x = 30; x < S - 30; x += 6) g.lineTo(x, S * .55 + Math.sin(x * .07) * 22 + R(-6, 6)); g.stroke(); for (let y = 40; y < 90; y += 12) g.fillRect(30, y, R(40, 120), 5); }
     else if (k === 1) { g.beginPath(); g.arc(S / 2, S / 2, S * .28, 0, 7); g.stroke(); g.beginPath(); g.moveTo(S / 2, S * .2); g.lineTo(S * .7, S * .66); g.lineTo(S * .3, S * .66); g.closePath(); g.stroke(); for (let k2 = 0; k2 < 12; k2++) { const a = k2 / 12 * 6.28; g.fillRect(S / 2 + Math.cos(a) * S * .36 - 2, S / 2 + Math.sin(a) * S * .36 - 2, 4, 4); } }
@@ -157,7 +160,7 @@ const W1PKP = {
     P.put('glow', w1pkLathe([[.17, h + .1], [.17, h + .18]], 6), W1PKCELL.light, W1PKC.cyan); return P; },
   // a holo panel: a thin frame + the painted UI screen (additive, flickers by vertex colour)
   holoPanel: (o = {}) => { const P = w1pkPart(), w = o.w || 2.4, h = o.h || 1.5, cell = o.cell ?? W1PKCELL.holoA;
-    const scr = new THREE.PlaneGeometry(w, h); P.put('add', scr, cell, W1PKC.cyan.map(x => x * .55));
+    const scr = new THREE.PlaneGeometry(w, h); P.put('glow', scr, cell, [.78, 1.12, 1.3]);   /* (2408) opaque + self-lit: reads on a phone, day or night */
     for (const [x, y, ww, hh] of [[0, h / 2, w + .1, .05], [0, -h / 2, w + .1, .05], [-w / 2, 0, .05, h], [w / 2, 0, .05, h]]) P.put('glow', new THREE.BoxGeometry(ww, hh, .03).translate(x, y, 0), W1PKCELL.light, W1PKC.cyan.map(x => x * .7));
     return P; },
   // the keel: the finished underside -- a stepped octagonal hull tapering down, ribs, a vent band
@@ -275,7 +278,7 @@ const W1PKASHEET = [['start', ['rimSide', 'cornerHolo', 'thrusterUnit', 'bridgeR
 // the assemblies' motion on the shelf (each its own beat, a 6 s cycle): the holo FLICKERS ON (as when she lands), the rings SPIN UP, the arm SWINGS in,
 // the segments LIGHT one by one, the barrel TILTS + RECOILS, the plumes breathe
 function w1pkAsmTick(S, t) { const u = (t % 6) / 6, M = W1PK.M, add = S.o.meshes.find(m => m.material === M.add), glow = S.o.meshes.find(m => m.material === M.glow);
-  if (S.id === 'cornerHolo' && add) { const k = u < .12 ? (Math.random() < u / .12 ? 1 : .1) : u < .9 ? .85 + .15 * Math.sin(t * 11) : 1 - (u - .9) / .1; w1pkTint(add, k); }
+  if (S.id === 'cornerHolo' && glow) { const k = u < .12 ? (Math.random() < u / .12 ? 1 : .4) : u < .9 ? .85 + .15 * Math.sin(t * 11) : 1 - .6 * (u - .9) / .1; w1pkTint(glow, k); }
   if ((S.id === 'thrusterUnit' || S.id === 'underCluster') && add) w1pkTint(add, .75 + .25 * Math.sin(t * 7) + .08 * Math.sin(t * 23));
   if (S.id === 'launchCore') { const rg = S.o.movers.rings, sp = u < .5 ? u * 2 : 1; rg.g.rotation.y += S.dt * (.3 + 3.2 * sp * sp); for (const m of rg.meshes) w1pkTint(m, .25 + .75 * sp); if (add) w1pkTint(add, .3 + .7 * sp); }
   if (S.id === 'finMount') { const a = u < .4 ? u / .4 : u < .6 ? 1 : u < .9 ? 1 - (u - .6) / .3 : 0, e = a * a * (3 - 2 * a); S.o.movers.arm.g.rotation.x = -.55 + .55 * e; }
@@ -305,7 +308,7 @@ function w1pkLateOk(dt) { if (!W1PK.late) return true; if (typeof PLOAD === 'und
 function w1pkTick(dt) { W1PK.t += dt; const t = W1PK.t; for (const S of W1PK.asm) { S.dt = dt; w1pkAsmTick(S, t); }
   for (const S of W1PK.shelf) { if (S.id === 'beamRing') S.g.rotation.y += dt * (1.2 + Math.sin(t * .5) * .8);
     if (S.id === 'lchBarrel') { const u = (t % 3) / 3, k = u < .08 ? u / .08 : u < .3 ? 1 - (u - .08) / .22 : 0; S.g.position.y = W1PK.O.y - .5 * k; }
-    for (const m of S.meshes) { if (m.material !== W1PK.M.add && !(S.id === 'segment' && m.material === W1PK.M.glow)) continue; const ca = m.geometry.attributes.color; if (!m.userData.c0) m.userData.c0 = ca.array.slice();
+    for (const m of S.meshes) { if (m.material !== W1PK.M.add && !((S.id === 'segment' || S.id === 'holoPanel') && m.material === W1PK.M.glow)) continue; const ca = m.geometry.attributes.color; if (!m.userData.c0) m.userData.c0 = ca.array.slice();
       const c0 = m.userData.c0; let k = 1; if (S.id === 'holoPanel') { const ph = (t % 4); k = ph < .6 ? (Math.random() < ph / .6 ? 1 : .15) : .85 + .15 * Math.sin(t * 9); } else if (S.id === 'plume' || S.id === 'ringBeam') k = .8 + .2 * Math.sin(t * 6 + S.x); else if (S.id === 'segment') k = (t % 4) < 2 ? 1 : 0;
       if (S.id === 'segment') { for (let i = 0; i < ca.count; i++) ca.setXYZ(i, ...(k ? W1PKC.pink : W1PKC.dead)); } else for (let i = 0; i < ca.array.length; i++) ca.array[i] = c0[i] * k; ca.needsUpdate = true; } } }
 update = (up => function (dt) { const r = up.apply(this, arguments); try { W1PK.fxU.uT.value = (W1PK.fxU.uT.value + Math.min(.1, dt || 0)) % 1000; } catch (e) {} try { if (W1PK.on && !W1PK.built && model && !selecting && w1pkLateOk(dt)) w1pkSheet(); if (W1PK.built && !selecting) { w1pkTick(dt); if (scene.fog) { scene.fog.near = Math.max(scene.fog.near, 120); scene.fog.far = Math.max(scene.fog.far, 600); } } }
@@ -327,7 +330,7 @@ function w1pkStartAsm(row) { const A = w1pkAsm(), T = W1PKSP, oct = k => k * Mat
       const r0 = { body: A.mark('_', 'body'), glow: A.mark('_', 'glow') }; A.add('rimBlock', { w: w - .08, h, d }, w1pkTRS(px, dy, pz, a));
       A.units.push({ ranges: { body: [r0.body, A.mark('_', 'body')], glow: [r0.glow, A.mark('_', 'glow')] }, c: [px, dy + (-h + .55 + .87) / 2, pz], h: [(w - .08) / 2, (h + .32) / 2, d * 1.08 / 2], yaw: a, top: dy + .87 }); x += w; j++; } }
   const holoR = {}; for (let k = 0; k < 8; k++) { const a = oct(k) + Math.PI / 8, x = Math.sin(a) * T.cornerR, z = Math.cos(a) * T.cornerR;
-    if (T.holo.includes(k)) { const n0 = A.mark('_', 'add'); A.stat.merge(W1PKA.cornerHolo({ h: 2.6 + (k % 3) * .7, w: 3.8 + (k % 2) * 1.0, ph: 2.3 + (k % 2) * .6, cell: [W1PKCELL.holoA, W1PKCELL.holoB, W1PKCELL.holoC][k % 3] }).stat, w1pkTRS(x, 0, z, a + Math.PI)); holoR[k] = [n0, A.mark('_', 'add')]; }
+    if (T.holo.includes(k)) { const n0 = A.mark('_', 'glow'); A.stat.merge(W1PKA.cornerHolo({ h: 2.6 + (k % 3) * .7, w: 3.8 + (k % 2) * 1.0, ph: 2.3 + (k % 2) * .6, cell: [W1PKCELL.holoA, W1PKCELL.holoB, W1PKCELL.holoC][k % 3] }).stat, w1pkTRS(x, 0, z, a + Math.PI)); holoR[k] = [n0, A.mark('_', 'glow')]; }
     else A.add('rimCorner', {}, w1pkTRS(x, 0, z, a)); }
   A.add('keel', { R: T.ap - 1.4 });
   const thrA = A.mark('_', 'add'); A.nozzles = []; for (const a of T.thr) { const r = T.ap * .62, m = w1pkTRS(Math.sin(a) * r, -3.0, Math.cos(a) * r, a, -.32); A.stat.merge(W1PKA.thrusterUnit({ L: 11, n: 10 }).stat, m); A.nozzles.push([new THREE.Vector3(0, -1.95, 0).applyMatrix4(m), new THREE.Vector3(0, -1, 0).transformDirection(m)]); } const thrR = [thrA, A.mark('_', 'add')];   /* (angled out, the reference's beams) */
@@ -349,14 +352,14 @@ function w1pkStart(row, X, I) { const c = X.p(row.at), q = X.q.clone().multiply(
   const S = { id: I.sec + ':start', c, g, cols, meshes: meshes.concat(lod), near, far, A, kit: true, on: 0, landT: -9, t: 0, holoK: A.ranges.holo, wasAir: false, tickN: 0,
     dropIn: (alt = 60) => typeof conSkyDive === 'function' ? conSkyDive({ x: c.x, z: c.z, alt }) : (player.pos.set(c.x, c.y + .2, c.z), player.vel.set(0, 0, 0), false),
     cost: () => ({ near: w1pkCost(meshes), far: w1pkCost(lod) }) };
-  if (add) w1pkTint(add, 0, A.ranges.thr[1]);   /* the holos start dark (she has not landed); the thruster light stays */
+  if (glow) Object.values(A.ranges.holo).forEach(([a, b]) => w1pkTint(glow, .4, a, b));   /* (2408) the holos start IDLE (dim, readable), never black */
   S.tick = dt => { S.t += dt; const P = player, W = typeof lchWorldPos === 'function' ? lchWorldPos(P, _w1pkV) : P.pos, dx = W.x - c.x, dz = W.z - c.z, d = Math.hypot(dx, dz), on = d < W1PKSP.ap + .5 && Math.abs(W.y - c.y) < 2;
     if (on && P.grounded && S.wasAir) { S.landT = S.t; } S.wasAir = !P.grounded; S.on = on ? Math.min(1, S.on + dt / 4) : d > 60 ? Math.max(0, S.on - dt / 3) : S.on;
     const cd = camera.position.distanceTo(c), farOn = cd > W1PK.lodD; near.visible = !farOn; far.visible = farOn; if (farOn || (++S.tickN % 2)) return;   /* (the vertex tints at half rate) */
     const lt = S.t - S.landT; if (lt < 6 && S.on < .05) S.on = .05; const want = lt < 6 ? 1 : S.on;   /* a landing wakes them at once */
-    if (add) { Object.entries(S.holoK).forEach(([k, [a, b]], i) => { const st = i * .22, u = lt - st, k2 = lt < 6 ? (u < 0 ? 0 : u < .5 ? (Math.random() < u / .5 ? 1 : .08) : .82 + .18 * Math.sin(S.t * 9 + i)) : want * (.82 + .18 * Math.sin(S.t * 7 + i)); w1pkTint(add, k2, a, b); });
-      const [ta, tb] = A.ranges.thr, boost = lt < 3.5 ? 1.5 * (1 - lt / 3.5) : 0; S.thr = .62 + boost; w1pkTint(add, S.thr * (.92 + .08 * Math.sin(S.t * 5.5)), ta, tb); }
-    if (glow) w1pkTint(glow, .85 + .15 * Math.sin(S.t * 1.6) + (lt < 1.2 ? .8 * (1 - lt / 1.2) : 0)); w1pkEmbers(S, g, A.nozzles, dt * 2, (S.thr || .62) - .5); };   /* the neon breathes; it flares on her landing */
+    if (add) { const [ta, tb] = A.ranges.thr, boost = lt < 3.5 ? 1.5 * (1 - lt / 3.5) : 0; S.thr = .62 + boost; w1pkTint(add, S.thr * (.92 + .08 * Math.sin(S.t * 5.5)), ta, tb); }
+    if (glow) { w1pkTint(glow, .85 + .15 * Math.sin(S.t * 1.6) + (lt < 1.2 ? .8 * (1 - lt / 1.2) : 0));
+      Object.entries(S.holoK).forEach(([k, [a, b]], i) => { const st = i * .22, u = lt - st, k2 = lt < 6 ? (u < 0 ? .4 : u < .5 ? (Math.random() < u / .5 ? 1 : .4) : .85 + .15 * Math.sin(S.t * 9 + i)) : Math.max(.4, want * (.85 + .15 * Math.sin(S.t * 7 + i))); w1pkTint(glow, k2, a, b); }); }   /* (2408: the holo flicker-on, on the glow ranges, idle .4) */ w1pkEmbers(S, g, A.nozzles, dt * 2, (S.thr || .62) - .5); };   /* the neon breathes; it flares on her landing */
   try { warmObj(g); } catch (e) {} return S; }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'W1 START PAD: ' + (W1PK.kitOn ? 'KIT (the finished pad)' : 'BLOCKOUT (2285)') + ' -- next build of the sector'; l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); W1PK.kitOn = !W1PK.kitOn; try { localStorage.setItem('jax.w1pkStart', W1PK.kitOn ? 'KIT' : 'BLOCKOUT'); } catch (er) {} l(); }); perfRow('LOOK', b); }, 0);
