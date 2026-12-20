@@ -151,5 +151,6 @@
 12s_w1core
 12s_w1props
 12s_w1bld
+12s_w1street
 12t_budget
 12s_w1padkit

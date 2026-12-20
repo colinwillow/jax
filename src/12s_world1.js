@@ -10,7 +10,7 @@
 // -> w1Floor: off its floors = the void), ambient spawns are off (04 quietAt -> W1.on). A fall into the void = back on the start pad. The SPACE LOOK:
 // the ground plane hidden, a dark nebula background, the fog pushed out (W1.fogFar) so the slab reads; blocks beyond W1.cull m from the camera hidden.
 // Boxes are a BLOCKOUT only. Perf MISC: WORLD 1 rows. Debug: JAX.w1 (W1, inst, table, beat log).
-var W1 = { on: neon01 || /[?&]sb=world1\b/.test(location.search), O: [0, 0, 1600], rot: 0, inst: null, placed: false, err: null, fall: -15,   /* (above the game's own fall rescue at y -20, 10: that one sends her to the city spawn) */
+var W1 = { on: neon01 || /[?&]sb=(world1|w1street)\b/.test(location.search), kit: /[?&]sb=w1street\b/.test(location.search) /* a KIT sheet sandbox (12s_w1street): the void + the space look, no sector */, O: [0, 0, 1600], rot: 0, inst: null, placed: false, err: null, fall: -15,   /* (above the game's own fall rescue at y -20, 10: that one sends her to the city spawn) */
   story: neon01 || (() => { try { return localStorage.getItem('jax.w1story') !== 'OFF'; } catch (e) { return true; } })(),
   look: neon01 || (() => { try { return localStorage.getItem('jax.w1look') !== 'OFF'; } catch (e) { return true; } })(),
   cullOn: (() => { try { return localStorage.getItem('jax.w1cull') !== 'OFF'; } catch (e) { return true; } })(), cull: 340, fogNear: 140, fogFar: 560, beats: [], n: 0 };
@@ -152,6 +152,7 @@ function w1Look() { if (!W1.look) return; try { ground.visible = false; } catch 
   if (!W1.bg) W1.bg = new THREE.Color(0x0c0818); scene.background = W1.bg;   /* (in the tick, not at render: the hero's own pass keeps its clear background) */
   try { for (const g of mtnL) g.visible = false; } catch (e) {} }   /* the city's skyline / mountain rings: a floating slab has no horizon */
 function w1SecTick(P, dt) { if (!W1.on || !P) return; try {
+    if (W1.kit) { w1Look(); return; }
     if (!W1.inst) { W1.inst = secBuild(W1T, { id: 's01', origin: W1.O, rot: W1.rot, story: W1.story }); w1Pieces(W1.inst); if (neon01) neonConnect(W1.inst); }
     try { const Pd = W1.inst.P && W1.inst.P.pads; if (Pd && Pd.tick) Pd.tick(dt); } catch (e) {}
     if (!W1.placed && !selecting && model) { W1.placed = true; w1Place(P, true); }

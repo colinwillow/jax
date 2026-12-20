@@ -1,0 +1,237 @@
+{
+ "errors": [],
+ "sheet": [
+  {
+   "id": "road",
+   "x": 0,
+   "draws": 1,
+   "tris": 28,
+   "size": [
+    8,
+    0.12,
+    8
+   ],
+   "anim": []
+  },
+  {
+   "id": "laneDash",
+   "x": 14,
+   "draws": 1,
+   "tris": 12,
+   "size": [
+    0.15,
+    0.01,
+    3
+   ],
+   "anim": []
+  },
+  {
+   "id": "laneNeon",
+   "x": 24,
+   "draws": 2,
+   "tris": 40,
+   "size": [
+    0.34,
+    0.05,
+    8
+   ],
+   "anim": [
+    "chase"
+   ]
+  },
+  {
+   "id": "crossBar",
+   "x": 34,
+   "draws": 1,
+   "tris": 12,
+   "size": [
+    0.6,
+    0.012,
+    3
+   ],
+   "anim": []
+  },
+  {
+   "id": "paver",
+   "x": 44,
+   "draws": 1,
+   "tris": 28,
+   "size": [
+    2,
+    0.2,
+    2
+   ],
+   "anim": []
+  },
+  {
+   "id": "kerb",
+   "x": 54,
+   "draws": 2,
+   "tris": 52,
+   "size": [
+    0.35,
+    0.32,
+    2
+   ],
+   "anim": []
+  },
+  {
+   "id": "kerbCorner",
+   "x": 64,
+   "draws": 1,
+   "tris": 168,
+   "size": [
+    3.4,
+    0.32,
+    3.4
+   ],
+   "anim": []
+  },
+  {
+   "id": "grate",
+   "x": 74,
+   "draws": 1,
+   "tris": 224,
+   "size": [
+    1,
+    0.06,
+    0.5
+   ],
+   "anim": []
+  },
+  {
+   "id": "manhole",
+   "x": 84,
+   "draws": 2,
+   "tris": 204,
+   "size": [
+    1.1,
+    0.05,
+    1.1
+   ],
+   "anim": []
+  },
+  {
+   "id": "edgeBlock",
+   "x": 94,
+   "draws": 3,
+   "tris": 152,
+   "size": [
+    4,
+    3,
+    1.2
+   ],
+   "anim": [
+    "chase"
+   ]
+  },
+  {
+   "id": "edgeCap",
+   "x": 104,
+   "draws": 1,
+   "tris": 28,
+   "size": [
+    4,
+    0.25,
+    0.7
+   ],
+   "anim": []
+  },
+  {
+   "id": "underTier",
+   "x": 114,
+   "draws": 2,
+   "tris": 112,
+   "size": [
+    8,
+    6.2,
+    8
+   ],
+   "anim": []
+  },
+  {
+   "id": "strut",
+   "x": 128,
+   "draws": 1,
+   "tris": 168,
+   "size": [
+    0.9,
+    3.3878548403702125,
+    4.95201368945807
+   ],
+   "anim": []
+  },
+  {
+   "id": "underLight",
+   "x": 138,
+   "draws": 2,
+   "tris": 64,
+   "size": [
+    1.4,
+    0.34,
+    0.8
+   ],
+   "anim": [
+    "breathe"
+   ]
+  },
+  {
+   "id": "thruster",
+   "x": 148,
+   "draws": 3,
+   "tris": 564,
+   "size": [
+    1.8,
+    6,
+    1.8
+   ],
+   "anim": [
+    "plume"
+   ]
+  }
+ ],
+ "programs0": 470,
+ "views": {
+  "shelf_day": {
+   "draws": 93,
+   "tris": 193522
+  },
+  "streetA_day": {
+   "draws": 98,
+   "tris": 217936
+  },
+  "streetB_day": {
+   "draws": 76,
+   "tris": 193258
+  },
+  "edge_day": {
+   "draws": 88,
+   "tris": 193014
+  },
+  "under_day": {
+   "draws": 81,
+   "tris": 193194
+  },
+  "shelf_night": {
+   "draws": 106,
+   "tris": 210334
+  },
+  "streetA_night": {
+   "draws": 104,
+   "tris": 207194
+  },
+  "streetB_night": {
+   "draws": 94,
+   "tris": 232444
+  },
+  "edge_night": {
+   "draws": 92,
+   "tris": 206970
+  },
+  "under_night": {
+   "draws": 99,
+   "tris": 206778
+  }
+ },
+ "parts": {}
+}
