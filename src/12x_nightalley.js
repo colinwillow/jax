@@ -111,6 +111,7 @@ function naAlleyMat() { return new THREE.ShaderMaterial({ uniforms: NAU, fog: fa
   vertexShader: `attribute vec3 color; attribute float aK; attribute vec2 aU, aS; varying vec3 vC, vN, vW; varying float vK; varying vec2 vU, vS;
     void main() { vC = color; vN = normal; vK = aK; vU = aU; vS = aS; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: NAGL + `
+    uniform sampler2D uAtlas;
     varying vec3 vC, vN, vW; varying float vK; varying vec2 vU, vS;
     void main() { vec3 N = normalize(vN), V = normalize(cameraPosition - vW), light = vec3(.012, .016, .024);   /* near-black ambient: Caravaggio */
       bool wet = vK > .5 && (vK < 1.5 || vK > 2.5), sky = vK > 1.5 && vK < 2.5; float pud = 0.;
@@ -141,7 +142,11 @@ function naAlleyMat() { return new THREE.ShaderMaterial({ uniforms: NAU, fog: fa
           refl += uLc[i] * L.w * s * mix(brk, 1., pud * .5) * (1. + rip * 2.); }
         for (int j = 0; j < ${NAN}; j++) { if (float(j) >= uNcap) break; vec4 S = uNp[j]; if (S.w < .01) continue; vec3 Lm = vec3(S.x, 2. * uGY - S.y, S.z), d = normalize(Lm - vW), df = R - d; float eh = dot(df, uCR), ev = dot(df, up);
           refl += uNc[j] * S.w * exp(-eh * eh * kh * .5) * exp(-ev * ev * kv * .6) * smoothstep(.55, .9, dot(R, d)) * (.4 + .8 * naNoise(vW.xz * vec2(2., 6.) - uT * .9)); }
-        c += refl * mix(.35, .9, pud); }
+        c += refl * mix(.35, .9, pud);
+        { vec3 rr = R; rr.xz += (vec2(naNoise(vW.xz * 3.1 + vec2(0., uT * .7)), naNoise(vW.xz * 3.1 + vec2(5.2, -uT * .6))) - .5) * mix(.16, .035, pud) * (1. + rip * 4.);   /* (M11b) the BILLBOARD in the wet floor: the view ray off the ground meets the board's plane, its art is read back from the atlas (one tap, no mirror pass), broken + rippled */
+          float tz = (39.9 - vW.z) / max(rr.z, 1e-3); vec3 hp = vW + rr * tz; vec2 bu = vec2(.5 - hp.x / 23., (hp.y - uGY - 7.9) / 12.94 + .5); float xm = vW.x + rr.x * (21. - vW.z) / max(rr.z, 1e-3);
+          if (rr.z > .02 && bu.x > 0. && bu.x < 1. && bu.y > 0. && bu.y < 1. && (vW.z > 21. || abs(xm) < 5.)) { float sm = mix(.06, .02, pud); vec3 bc = (texture2D(uAtlas, vec2(bu.x, .2353 + clamp(bu.y, .0, 1.) * .5294)).rgb + texture2D(uAtlas, vec2(bu.x, .2353 + clamp(bu.y + sm, 0., 1.) * .5294)).rgb + texture2D(uAtlas, vec2(bu.x, .2353 + clamp(bu.y - sm, 0., 1.) * .5294)).rgb) / 3.;   /* a vertical SMEAR (the wet floor's long streaks) */
+            float brk = smoothstep(.3, .75, naNoise(vW.xz * vec2(1.2, 4.5) + vec2(0., uT * 1.3))); c += bc * mix(.1 + .25 * brk, .7, pud) * smoothstep(60., 25., tz); } } }
       float fd = length(cameraPosition - vW); c = mix(c, uFogC, 1. - exp(-fd * uFogD));
       vec3 rd = -V; for (int i = 0; i < ${NAL}; i++) { vec4 L = uLp[i]; if (L.w < .01) continue; vec3 Lo = L.xyz - cameraPosition; float t0 = dot(Lo, rd), h = sqrt(max(dot(Lo, Lo) - t0 * t0, .09));
         c += uLc[i] * L.w * ((atan((fd - t0) / h) - atan(-t0 / h)) / h) * .007; }   /* the lamp HALO in the mist: closed form along the view ray (Typhoon post.js, MIT) */
