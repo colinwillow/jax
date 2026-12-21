@@ -13,7 +13,7 @@ const leanRefs = (...f) => { const L = []; for (const g of f) { try { const v = 
 const leanFlag = (id, get, set, off) => ({ hold() { if (!(id in LNB.keep)) LNB.keep[id] = get(); set(off); }, give() { if (id in LNB.keep) { set(LNB.keep[id]); delete LNB.keep[id]; } } });
 /* a GATED property (shadows, post): from load, any write by anyone (the perf panel's apply, HOT SHADOWS...) is stored as the WANTED value; while LEAN holds
    the frill the property reads `off`, when added it reads the wanted value. So nothing compiles a variant LEAN doesn't draw with, and his setting survives. */
-const leanGate = (id, obj, prop, off, onFlip) => { let want = obj[prop]; const G = { held: true };
+const leanGate = (id, obj, prop, off, onFlip, startHeld = true) => { let want = obj[prop]; const G = { held: startHeld };
   try { Object.defineProperty(obj, prop, { configurable: true, enumerable: true, get: () => G.held ? off : want, set: v => { const a = G.held ? off : want; want = v; if (!G.held && a !== v && onFlip) onFlip(); } }); } catch (e) { LNB.err = 'gate ' + id + ': ' + e.message; }
   return { gate: G, want: () => want, hold() { if (G.held) return; G.held = true; if (want !== off && onFlip) onFlip(); }, give() { if (!G.held) return; G.held = false; if (want !== off && onFlip) onFlip(); } }; };
 const leanMatsDirty = () => { try { scene.traverse(o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }); } catch (e) {} };
@@ -21,8 +21,8 @@ const LEANF = [
   /* POST: the look's render target stays (KL.on: one program set -- KL.on false drew straight to the screen and compiled a second, tone-mapped set: 414 vs 305
      programs), its extra passes go: the ink mask pass (KL.inkfx.on), FXAA (KL.aa). NOT the hero hi-res pass: its 'off' (10 HIRES) also moves her back to
      layer 0 -- gating KL.hiK alone drew her nowhere (b2460 headless) */
-  { id: 'post', name: 'POST EXTRAS (ink mask pass, FXAA)', ...(LNB.on ? (() => { const G = [leanGate('post.ink', KL.inkfx, 'on', false), leanGate('post.aa', KL, 'aa', 'OFF')];
-    return { hold() { for (const g of G) g.hold(); }, give() { for (const g of G) g.give(); } }; })() : {}) },
+  { id: 'post', name: 'POST EXTRAS (ink mask pass, FXAA)', ...((() => { const G = [leanGate('post.ink', KL.inkfx, 'on', false, null, LNB.on), leanGate('post.aa', KL, 'aa', 'OFF', null, LNB.on)];   /* always gated (inert until held): the BLOCKOUT VIEW's FX OFF holds them live (12y_blockout) */
+    return { hold() { for (const g of G) g.hold(); }, give() { for (const g of G) g.give(); } }; })()) },
   { id: 'shadows', name: 'SHADOWS', ...(LNB.on ? leanGate('shadows', renderer.shadowMap, 'enabled', false, leanMatsDirty) : {}) },
   { id: 'shafts', name: 'SUN SHAFTS', hide: () => [...leanRefs(() => rays), ...leanTop(/^sun shafts/)] },   /* the perf worker's merged mesh (2462+) by its name, the old cards by ref */
   { id: 'clouds', name: 'CLOUDS, SKY LIFE, SKY TRAFFIC, SKY SHIPS, FREIGHTER', hide: () => [...leanRefs(() => cldMesh, () => SKT.mesh, () => SKYLIFE.g), ...leanTop(/^(sky freighter|skylife|sky ship|arena sky ship)/)], ...leanFlag('clouds', () => SKYLIFE.on, v => { SKYLIFE.on = v; }, false) },
@@ -37,14 +37,15 @@ const LEANF = [
   { id: 'fog', name: 'FOG EXTRAS (atmos fog)', ...leanFlag('fog', () => AFOG.mode, v => { AFOG.mode = v; }, 'OFF') },
 ];
 try { const s = JSON.parse(localStorage.getItem('jax.leanbase.add') || '{}'); for (const F of LEANF) LNB.add[F.id] = !!s[F.id]; } catch (e) {}
-const leanHeld = F => LNB.on && !LNB.add[F.id];
+const leanHeld = F => (LNB.on && !LNB.add[F.id]) || (typeof BLK !== 'undefined' && !!BLK && BLK.holds(F.id));   /* (12y_blockout) the BLOCKOUT VIEW holds rows too */
+const leanAct = () => LNB.on || (typeof BLK !== 'undefined' && !!BLK && BLK.on);
 function leanSave() { try { localStorage.setItem('jax.leanbase.add', JSON.stringify(LNB.add)); } catch (e) {} }
 /* the flags: held / given each sweep (cheap), the hide lists rebuilt every 1 s (new objects join) */
-function leanSweep() { if (!LNB.on && !LNB.applied) return; LNB.applied = LNB.on;
+function leanSweep() { const act = leanAct(); if (!act && !LNB.applied) return; LNB.applied = act;
   for (const F of LEANF) { if (!F.hold) continue; try { if (leanHeld(F)) F.hold(); else F.give(); } catch (e) { if (!LNB.err) LNB.err = F.id + ': ' + e.message; } }
-  LNB.list = []; if (LNB.on) for (const F of LEANF) if (F.hide && leanHeld(F)) try { for (const o of F.hide()) LNB.list.push(o); } catch (e) { if (!LNB.err) LNB.err = F.id + ': ' + e.message; } }
+  LNB.list = []; if (act) for (const F of LEANF) if (F.hide && leanHeld(F)) try { for (const o of F.hide()) LNB.list.push(o); } catch (e) { if (!LNB.err) LNB.err = F.id + ': ' + e.message; } }
 /* AT RENDER: the held frills' objects skipped (their own visibility put back after), the post passes off */
-lookRender = (lr => function (sc, dt) { if (!LNB.on || sc !== scene) return lr.apply(this, arguments); const L = LNB.list, V = []; for (let i = 0; i < L.length; i++) { V.push(L[i].visible); L[i].visible = false; } LNB.hid = L.length;
+lookRender = (lr => function (sc, dt) { if (!LNB.applied || sc !== scene) return lr.apply(this, arguments); const L = LNB.list, V = []; for (let i = 0; i < L.length; i++) { V.push(L[i].visible); L[i].visible = false; } LNB.hid = L.length;
   try { return lr.apply(this, arguments); } finally { for (let i = 0; i < L.length; i++) L[i].visible = V[i]; } })(lookRender);
 update = (up => function (dt) { const r = up.apply(this, arguments); try { LNB.t -= dt; if (LNB.t <= 0) { LNB.t = 1; leanSweep(); } } catch (e) { if (!LNB.err) { LNB.err = String(e && e.message || e); console.warn('lean', e); } } return r; })(update);
 /* AT LOAD, before the loader's warm-up: the held flags (post, shadows, ...) are set now, so the warm compiles the LEAN variants -- set after it, every material

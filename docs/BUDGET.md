@@ -264,3 +264,26 @@ She stands at ONE spot 120 m down cityperf's route (a 10 s chunk settle, then no
 \* Spot-dependent. Next pass: a second spot at the spawn / courtyard.
 
 **What LEAN still costs is the city's STRUCTURE**: 139 draws at this spot, ~150-160 on the route. The structure is the next budget line (streetGrid ~28 draws, shards ~38: one material per street / shard family -> merge).
+
+## BLOCKOUT / LOGIC VIEW (Colin, Dec 21: "switches to turn the heavy stuff off ... so we can walk through logics and blockouts live")
+
+**Perf > BLOCKOUT VIEW** (its own section, `src/12y_blockout.js`): one MASTER and five live switches, saved (`jax.blk`), no reload. It is not a parallel system: it holds LEAN's rows (a LEAN row is held when LEAN holds it OR the blockout asks), flips NO ROBOTS (`NOROB.on`) live, and shows the BUDGET chip.
+
+| switch | what it holds |
+|---|---|
+| ENEMIES OFF | `NOROB.on` (no spawns), the ambient spawners quiet, live enemies killed (again every 1 s: the octo's homes skip NOROB), hives / gawkers / hub NPCs / bot players not drawn, hub NPCs off |
+| FX OFF | LEAN's post extras, fx extras, weather, sky life + clouds, sun shafts; plus the particle pools (puffs, sparks, flame, debris) and decals |
+| DRESSING OFF | LEAN's city kit + courtyard, landing dressing, ground scatter; plus signs, neon, lamps, banners, plants, cables, vines, posters. The structure stays. |
+| FLAT MATERIALS | clay by type: **walkable** grey, **wall** dark grey, **breakable** tan, **water** blue, **hole** red, **pad** green. Swapped only around the render (each mesh's own material put back), so nothing leaks when a chunk frees its meshes. Her, the sky and custom-shader meshes keep their own look. First switch-on compiles ~10 programs. |
+| LOGIC OVERLAY | one line draw on top: manhole holes (red), tunnel air boxes (cyan), each run's hole-to-hole link (white), encounter areas (orange), spawns (magenta), pads + a line to where they send her (green), exits (yellow) |
+
+**For any system with logic to show** (the sewers, World 1, sandboxes): `LOGIC.provide('name', () => [tags])`, or `userData.logic = 'pad' | 'exit' | 'hole' | 'spawn'` (+ `userData.logicTo`) on a top-level object. Tag shapes are in the file's header. Built in: the 01b underground (`UG.holes` / `UG.air`), `ENC.list`, `SL.pads`, the city spawn.
+
+Measured (b2468 + this part, headless iPhone 13 LOW, she stands still; `node tools/blkshot.mjs <label> [--sb=sewer]`):
+
+| | city normal | city blockout | + flat | + overlay | sewer normal | sewer blockout + flat + overlay |
+|---|---|---|---|---|---|---|
+| draws | 207 | 202 | 199 | 191 | 193 | 149 |
+| ktris | 368 | 254 | 252 | 223 | 299 | 221 |
+
+In the city at the spawn, the blockout cuts tris more than draws: most remaining draws are structure. **`?sb=tunnel` builds no holes today** (UG.holes 0 there; the sewer sandbox has them), so its overlay shows only the spawn.
