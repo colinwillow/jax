@@ -92,7 +92,7 @@ function naAlleyMat() { return new THREE.ShaderMaterial({ uniforms: NAU, fog: fa
       for (int j = 0; j < ${NAN}; j++) { if (float(j) >= uNcap) break; vec4 S = uNp[j]; vec3 d = S.xyz - vW; float dd = length(d), f = S.w * clamp(1. - dd / uNr[j], 0., 1.); light += uNc[j] * f * f * (max(dot(N, d / max(dd, .001)), 0.) * .7 + .3); }
       float lum = dot(light, vec3(.3, .59, .11)), band = lum < .05 ? lum * .6 : lum < .32 ? .16 + (lum - .05) * .2 : .3 + (lum - .32) * .9;   /* the TOON ramp: 3 bands, the darks stay dark */
       vec3 tint = light / max(lum, 1e-3), base = vC * (wet ? mix(.55, .25, pud) : 1.);
-      vec3 c = base * tint * band * 3.2;
+      vec3 c = base * tint * band * 3.2; c /= 1. + max(0., dot(c, vec3(.3, .59, .11)) - .62) * 1.4;   /* (M10) TOON: a soft shoulder on the highlights (no pale blow-out by the warm lamp) */
       // INK: face borders + panel lines (the illustrated read), only where there is light to see them by
       vec2 fw = fwidth(vU) + 1e-4, eb = smoothstep(fw * 1.2, fw * 2.4, min(vU, vS - vU));   /* both edges of every face */ float ink = 1. - min(eb.x, eb.y);
       if (!wet && abs(N.y) < .5) { float py = abs(fract(vW.y / 1.6) - .5), fy = fwidth(vW.y / 1.6); ink = max(ink, (1. - smoothstep(fy * .6, fy * 1.6, .5 - py)) * .55);
@@ -150,7 +150,7 @@ function naRainBuild() { const nC = 140, nD = 900, n = NAL * nC + nD, g = new TH
     vertexShader: NAGL + `attribute vec4 aR; varying float vA; varying vec2 vUv; varying vec3 vCol;
       void main() { vec3 p; float len, wid; vUv = uv; vec3 col = vec3(0.); float a = 0.;
         if (aR.x >= -.5) { vec4 L = vec4(0.); vec3 lc = vec3(0.); for (int i = 0; i < ${NAL}; i++) if (abs(float(i) - aR.x) < .5) { L = uLp[i]; lc = uLc[i]; }
-          float H = L.y - uGY, f = fract(aR.w - uT * (7.5 / max(H, 1.))), y = L.y - f * H, rr = mix(.25, 3.2, f); p = vec3(L.x + aR.y * rr, y, L.z + aR.z * rr); len = .55; wid = .012;
+          float H = L.y - uGY, f = fract(aR.w - uT * (7.5 / max(H, 1.))), y = L.y - f * H, rr = mix(.25, 3.2, f); p = vec3(L.x + aR.y * rr, y, L.z + aR.z * rr); len = .85; wid = .018;
           a = L.w * (1. - f * .7) * (1. - length(aR.yz) * .6); col = lc; }   /* inside its lamp's cone, dying with it */
         else { vec3 box = vec3(16., 12., 16.); vec3 s = vec3(aR.y, aR.z, aR.w) * box; s.y -= uT * 6.5; p = mod(s - cameraPosition + box * .5, box) - box * .5 + cameraPosition; p.y = max(p.y, uGY); len = .35; wid = .008;
           vec3 view = normalize(p - cameraPosition); for (int i = 0; i < ${NAL}; i++) { vec3 toL; vec3 e = naLamp(i, p, toL); float c = dot(view, toL); col += e * (naHG(c, .85) * 1.6 + .04); }   /* the DRIZZLE: lit only where a lamp reaches (forward scatter) */
@@ -158,7 +158,7 @@ function naRainBuild() { const nC = 140, nD = 900, n = NAL * nC + nD, g = new TH
         vec3 V = normalize(cameraPosition - p), side = normalize(cross(vec3(0., 1., 0.), V)); float dist = length(cameraPosition - p);
         vec3 w = p + side * (position.x * max(wid, dist * .0016)) + vec3(.03, -1., 0.) * position.y * len * -1.; vA = a * clamp(wid / max(wid, dist * .0016), .15, 1.) * exp(-dist * .045) * smoothstep(1.2, 3.8, dist);   /* no giant streaks across the lens */ vCol = col;
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
-    fragmentShader: `varying float vA; varying vec2 vUv; varying vec3 vCol; void main() { float e = (1. - pow(abs(vUv.x - .5) * 2., 2.)) * smoothstep(0., .3, vUv.y) * smoothstep(1., .7, vUv.y); gl_FragColor = vec4(vCol * vA * e * .8, 1.); }` }));
+    fragmentShader: `varying float vA; varying vec2 vUv; varying vec3 vCol; void main() { float e = (1. - pow(abs(vUv.x - .5) * 2., 2.)) * smoothstep(0., .3, vUv.y) * smoothstep(1., .7, vUv.y); gl_FragColor = vec4(vCol * vA * e * 1.05, 1.); }` }));
   m.name = 'alley rain'; NA.rain = g; m.frustumCulled = false; m.renderOrder = 5; scene.add(m); NA.meshes.push(m); }
 // ---------------------------------------------------------------- NEON SIGNS: one canvas atlas (4 slots), one draw. SHAREABLE: naScreenDraw(slot, fn(ctx, w, h))
 function naAtlas() { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 1088; NA.atlas = cv; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; NAU.uAtlas.value = t; return t; }
