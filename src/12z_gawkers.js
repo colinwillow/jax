@@ -46,7 +46,7 @@ function gwkMat() { const m = new THREE.MeshStandardMaterial({ vertexColors: tru
         vec3 o = isN ? vec3(0.) : vec3(0.);
         if (abs(P - 5.) < .5 || abs(P - 6.) < .5) { float s = (P < 5.5 ? 1. : -1.) * sin(t * 6.) * .5 * walk; p = gRX(p, isN ? o : vec3(0., .78, 0.), s); }
         if (abs(P - 3.) < .5 || abs(P - 4.) < .5) { float sd = P < 3.5 ? 1. : -1.; p = gRZ(p, isN ? o : vec3(sd * .52, 1.42, 0.), sd * (.22 + .04 * sin(t * 1.3)));
-          p = gRX(p, isN ? o : vec3(sd * .52, 1.42, 0.), -sd * sin(t * 6.) * .4 * walk + .1 * sin(t * 1.1 + sd) * (1. - walk)); }
+          p = gRX(p, isN ? o : vec3(sd * .52, 1.42, 0.), -sd * sin(t * 6.) * .4 * walk + .1 * sin(t * 1.1 + sd) * (1. - walk) - (P > 3.5 ? max(0., -look) * 1.25 : 0.)); }   /* (phone) the right arm up, the phone at the face */
         if (P > .5 && P < 2.5 || abs(P - 7.) < .5) { vec3 nk = isN ? o : vec3(0., 1.58, 0.);
           if (abs(P - 2.) < .5 || abs(P - 7.) < .5) p = gRX(p, isN ? o : vec3(0., 1.71, .1), .32 + .1 * sin(t * .8));   /* the jaw hangs open */
           if (abs(P - 7.) < .5 && !isN) { float st = 1. + .45 * (.5 + .5 * sin(t * .9)); p.y = 1.67 - (1.67 - p.y) * st; }   /* the drool stretches */
@@ -57,7 +57,7 @@ function gwkMat() { const m = new THREE.MeshStandardMaterial({ vertexColors: tru
         p = gRX(p, o, aI1.y * aI1.z * .42); p = gRZ(p, o, -aI1.x * aI1.z * .42);
         return p; }
 ` + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n objectNormal = gPose(objectNormal, true);')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = gPose(transformed, false); vGlow = aI1.w * smoothstep(1.15, 1.75, position.y) * max(0., normal.z * .8 + .2);');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = gPose(transformed, false); vGlow = aI1.w * smoothstep(.85, 1.7, position.y) * max(0., normal.z * .6 - normal.y * .45 + .2);   /* lit from the screen, from below */');
     sh.fragmentShader = 'uniform vec3 uGlowC; varying float vGlow;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uGlowC * vGlow * .55 * diffuseColor.rgb;   /* the screen light on their faces */'); };
   m.customProgramCacheKey = () => 'gwk1'; return m; }
 function gwkMesh(type) { if (GWK.mesh[type]) return GWK.mesh[type]; const g = GWK.geo && GWK.geo[type] || gwkBody(type === 1), N = GWK.cap;
@@ -88,14 +88,14 @@ function gwkBreak(S, at) { if (!S.alive) return; S.alive = false; S.brokeT = clo
 function gwkRepair(S) { if (S.alive) return; S.alive = true; S.sm.map = gwkScreenTex(S.k); S.sm.color.setRGB(1.6, 1.6, 1.6); S.sm.needsUpdate = true; S.beam.visible = true; }
 /* ---- a gawker */
 function gwkAdd(x, z, S, type) { const M = gwkMesh(type), i = M.userData.n; if (i >= GWK.cap) return null; M.userData.n++; M.count = M.userData.n;
-  const G = { type, i, x, z, y: groundUnder(x, z, player.pos.y + 20), yaw: 0, st: 'idle', t: 0, S, slot: null, ph: Math.random(), look: 1, around: 0, walk: 0, stx: 0, stz: 0, sta: 0, glow: S ? 1 : 0, moanT: 0, vx: 0, vz: 0, dirty: true };
+  const G = { type, i, x, z, y: groundUnder(x, z, player.pos.y + 20), yaw: 0, st: 'idle', t: 0, S, slot: null, ph: Math.random(), phone: Math.random() < .25, look: 1, around: 0, walk: 0, stx: 0, stz: 0, sta: 0, glow: S ? 1 : 0, moanT: 0, vx: 0, vz: 0, dirty: true };
   if (S) G.slot = gwkSlot(S); GWK.list.push(G); return G; }
-function gwkSlot(S) { const n = GWK.list.filter(G => G.S === S).length, a = S.yaw + rand(-.9, .9) * (1 + n * .05), r = rand(1.8, 3.2) + n * .08; return [S.x + Math.sin(a) * r, S.z + Math.cos(a) * r]; }
+function gwkSlot(S) { const n = GWK.list.filter(G => G.S === S).length, a = S.yaw + rand(-.75, .75) * (1 + n * .04), r = rand(1.3, 2.3) + n * .05;   /* (his mood ref) packed shoulder to shoulder under it */ return [S.x + Math.sin(a) * r, S.z + Math.cos(a) * r]; }
 function gwkHuddle(S, n) { for (let q = 0; q < n; q++) { const sl = gwkSlot(S), G = gwkAdd(sl[0], sl[1], S, Math.random() < .4 ? 1 : 0); if (G) { G.slot = sl; G.x = sl[0]; G.z = sl[1]; } } }
 function gwkNextScreen(G) { let best = null, bd = 1e9; for (const S of GWK.screens) { if (!S.alive) continue; const n = GWK.list.filter(o => o.S === S).length; const d = Math.hypot(S.x - G.x, S.z - G.z) + n * 1.5; if (d < bd) { bd = d; best = S; } } return best; }
 function gwkHit(G, dir, k = 1) { const L = Math.hypot(dir.x, dir.z) || 1; G.stx = dir.x / L; G.stz = dir.z / L; G.sta = Math.min(1.2, G.sta + .8 * k); G.vx += G.stx * .9 * k; G.vz += G.stz * .9 * k; G.dirty = true;
   if (clock - G.moanT > .8 && clock - GWK.moanT > .14) { G.moanT = GWK.moanT = clock; gwkMoan(G); } }
-function gwkMoan(G) { try { const k = GWK.moanKey; if (k) { sfxSet(k, .55, .85, 1.1); return; } sfxSet('body', .5, .32 + Math.random() * .08, .4); setTimeout(() => { try { sfxSet('rumble', .25, .55, .7); } catch (e) {} }, 60); } catch (e) {} }   /* (a stand-in: the sound worker's moan replaces it -- GWK.moanKey) */
+function gwkMoan(G) { try { if (sfxSet(GWK.moanKey || 'gwk_moan', .75, .85, 1.05, new THREE.Vector3(G.x, G.y + 1.6, G.z)) !== false) return;   /* (2477) the sound worker's moan (2471: 4 variants, its own falloff + voice cap) */ sfxSet('body', .5, .32 + Math.random() * .08, .4); setTimeout(() => { try { sfxSet('rumble', .25, .55, .7); } catch (e) {} }, 60); } catch (e) {} }   /* (a stand-in: the sound worker's moan replaces it -- GWK.moanKey) */
 /* ---- the tick: walkers move every frame; the rest think at GWK.hz, sleep when far */
 const _gkM = new THREE.Matrix4(), _gkQ = new THREE.Quaternion(), _gkP = new THREE.Vector3(), _gkS = new THREE.Vector3(1, 1, 1), _gkY = new THREE.Vector3(0, 1, 0);
 function gwkTick(dt) { const t0 = performance.now(), P = player, cp = camera.position; GWK.uT.value += dt; GWK.acc += dt; const think = GWK.acc >= 1 / GWK.hz; const tdt = GWK.acc; if (think) GWK.acc = 0;
@@ -104,8 +104,9 @@ function gwkTick(dt) { const t0 = performance.now(), P = player, cp = camera.pos
     if (think) { G.t -= tdt;
       if (G.st === 'confused' && G.t <= 0) { const S = gwkNextScreen(G); if (S) { G.S = S; G.slot = gwkSlot(S); G.st = 'walk'; } else { G.st = 'phone'; } }
       if (G.st === 'phone' && Math.random() < .05) { const S = gwkNextScreen(G); if (S) { G.S = S; G.slot = gwkSlot(S); G.st = 'walk'; } }
-      const tl = G.st === 'idle' ? 1 : G.st === 'confused' ? .15 : G.st === 'phone' ? -.7 : .1, ta = G.st === 'confused' ? 1 : 0, tw = G.st === 'walk' ? 1 : 0, tg = G.S && G.S.alive && G.st === 'idle' ? 1 : 0;
+      const tl = G.st === 'idle' ? (G.phone ? -.75 : 1) : G.st === 'confused' ? .15 : G.st === 'phone' ? -.7 : .1, ta = G.st === 'confused' ? 1 : 0, tw = G.st === 'walk' ? 1 : 0, tg = G.S && G.S.alive && G.st === 'idle' ? 1 : 0;
       const k = 1 - Math.exp(-4 * tdt); G.look += (tl - G.look) * k; G.around += (ta - G.around) * k; G.walk += (tw - G.walk) * Math.min(1, 6 * tdt); G.glow += (tg - G.glow) * k; G.dirty = true;
+      if (G.st === 'idle') for (const o of GWK.list) { if (o === G || o.S !== G.S) continue; const dx = G.x - o.x, dz = G.z - o.z, d = Math.hypot(dx, dz); if (d < .82 && d > 1e-3) { const k2 = (.82 - d) * .5; G.x += dx / d * k2; G.z += dz / d * k2; G.dirty = true; } }   /* bodies don't overlap */
       if (G.S && G.st === 'idle') { const ty = Math.atan2(G.S.x - G.x, G.S.z - G.z); let d = ty - G.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); G.yaw += d * Math.min(1, 2 * tdt); } }
     if (G.st === 'walk' && G.slot) { const dx = G.slot[0] - G.x, dz = G.slot[1] - G.z, d = Math.hypot(dx, dz); if (d < .25) { G.st = 'idle'; } else { const sp = Math.min(.75, d * 2); G.x += dx / d * sp * dt; G.z += dz / d * sp * dt; const ty = Math.atan2(dx, dz); let dy = ty - G.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); G.yaw += dy * Math.min(1, 3 * dt); } G.dirty = true; }
     if (G.sta > 0 || G.vx || G.vz) { G.sta = Math.max(0, G.sta - dt * 1.6); G.x += G.vx * dt; G.z += G.vz * dt; G.vx *= Math.exp(-4 * dt); G.vz *= Math.exp(-4 * dt); if (Math.abs(G.vx) + Math.abs(G.vz) < .01) G.vx = G.vz = 0; G.dirty = true; }
