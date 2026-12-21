@@ -139,7 +139,7 @@ function narTick(dt) { if (!NA.built || !NAR.mesh) return; const want = NAR.look
   const V = camera.matrixWorldInverse, v = new THREE.Vector3(), cp = camera.position; NARU.uLdv.value.set(0, -1, 0).transformDirection(V);
   let lum = .02; for (const L of NA.lamps) { const U = NARU.uLv.value[L.i]; v.set(L.x, L.y, L.z).applyMatrix4(V); U.set(v.x, v.y, v.z, L.k); const cd = L.y - NA.y < 4.5 ? NAR.cdWall : NAR.cdPole;
     NARU.uLcd.value[L.i].set(L.col[0] * cd, L.col[1] * cd, L.col[2] * cd); const d2 = Math.max(2, (cp.x - L.x) ** 2 + (cp.y - (NA.y + 1)) ** 2 + (cp.z - L.z) ** 2); lum += L.k * cd / d2 * .07; }
-  for (const S of NA.neons) { const U = NARU.uNv.value[S.i], P = NAU.uNp.value[S.i]; v.set(P.x, P.y, P.z).applyMatrix4(V); U.set(v.x, v.y, v.z, P.w); const cd = S.slot === 4 ? NAR.cdBill : NAR.cdNeon;
+  for (const S of NA.neons) { if (S.i < 0) continue; const U = NARU.uNv.value[S.i], P = NAU.uNp.value[S.i]; v.set(P.x, P.y, P.z).applyMatrix4(V); U.set(v.x, v.y, v.z, P.w); const cd = S.slot === 4 ? NAR.cdBill : NAR.cdNeon;
     NARU.uNcd.value[S.i].set(S.rgb[0] * cd, S.rgb[1] * cd, S.rgb[2] * cd); const d2 = Math.max(3, (cp.x - P.x) ** 2 + (cp.z - P.z) ** 2); lum += P.w * cd / d2 * .06; }
   const target = Math.min(1.6, Math.max(.12, .9 / lum)), up = target < NAR.exp; NAR.exp += (target - NAR.exp) * (1 - Math.exp(-dt * (up ? 2.2 : .7)));   /* the EYE: quick into light, slow into the dark */
   NARU.uExp.value = NAR.exp; NARU.uShOn.value = NAR.shadows ? 1 : 0; if (NAR.shadows) try { narShadowTick(); } catch (e) { NAR.err = 'shadow: ' + e.message; }
