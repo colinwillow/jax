@@ -247,7 +247,9 @@ function rdRoadside() { const body = [], glow = [], C = { wall: 0x3a3840, wallT:
   const strip = (r, i, sd, u0, u1, y0, y1, hex, L) => { const b = (i + 1) % r.n, P = (s, u, y) => [r.X[s] - r.TZ[s] * u, r.Y[s] + u * r.G[s] + y, r.Z[s] + r.TX[s] * u];   /* a quad between two samples from (u0, y0) to (u1, y1) */
     const A = P(i, sd * u0, y0), B = P(i, sd * u1, y1), Cc = P(b, sd * u1, y1), D = P(b, sd * u0, y0); if (sd > 0) quad(L, A, B, Cc, D, hex); else quad(L, A, D, Cc, B, hex); };
   const strip2 = (r, i, sd, p0, p1, hex, L) => strip(r, i, sd, p0[0], p1[0], p0[1], p1[1], hex, L);
+  const night = [];
   for (const r of RD.roads) for (let i = 0; i < r.segs; i++) { const kE = r.W[i] + RDK.kw; if (r.GP[i]) continue;
+    if (!r.DT[i] && !r.grey) for (const sd of [-1, 1]) { if (r.NK[i] & (sd < 0 ? 1 : 2)) continue; strip(r, i, sd, kE - .02, kE + .1, .03, .03, i % 6 < 3 ? 0xff3aa0 : 0xff8ad0, night); }   /* NIGHT NEON: a pink line at each kerb's foot */
     if (r.GP[(i + 1) % r.n] || (i > 0 && r.GP[i - 1])) { const yaw = Math.atan2(r.TX[i], r.TZ[i]); glow.push(bkBox(2 * r.W[i] + .4, .14, .55, r.X[i], r.Y[i] + .05, r.Z[i], 0xffb020, 0, yaw, 0)); }   /* the JUMP LIP's orange bar */
     for (const sd of [-1, 1]) { const bit = sd < 0 ? 1 : 2;
       if (r.WL[i] & bit) { const u0 = kE + .02, u1 = kE + .78, ft = r.BR[i] ? -1.5 : -.68;   /* the RIM WALL: a low rounded concrete wall on the slab's edge (its rounded top, both faces) */
@@ -278,7 +280,7 @@ function rdRoadside() { const body = [], glow = [], C = { wall: 0x3a3840, wallT:
     const cy = r.Y[i] + 6.9; body.push(bkBox(2 * e, .9, .8, r.X[i], cy, r.Z[i], C.board, 0, yaw, 0)); glow.push(bkBox(2 * e - .6, .12, .82, r.X[i], cy - .2, r.Z[i], PK, 0, yaw, 0));
     for (let k = -4; k <= 4; k++) glow.push(bkBox(.36, .36, .1, r.X[i] + nx * k * 1.1, cy + .15, r.Z[i] + nz * k * 1.1 - 0, k % 2 ? 0xf4eeff : PK, 0, yaw, 0)); }
   for (const g of body.concat(glow)) { g.deleteAttribute('uv'); if (g.index) { const q = g.toNonIndexed(); g.copy(q); q.dispose(); } }
-  return { body, glow }; }
+  return { body, glow, night }; }
 
 // ---- PASS 1 OF THE LOOK (Colin's video): PAINT + WET + TREES + WATER
 //   MARKINGS: one canvas atlas (SLOW, a wrench, chevrons, give-way bars, an arrow, chalk scribbles, skid arcs, a chequer) on decals DRAPED over the road's real
@@ -362,16 +364,17 @@ const rdHash2 = (x, z) => { const v = Math.sin(x * 127.1 + z * 311.7) * 43758.54
 function rdNoise(x, z) { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, s = t => t * t * (3 - 2 * t), a = rdHash2(i, j), b = rdHash2(i + 1, j), c = rdHash2(i, j + 1), d = rdHash2(i + 1, j + 1);
   return a + (b - a) * s(u) + (c - a) * s(v) + (a - b - c + d) * s(u) * s(v); }
 function rdWetness(x, z) { const n = rdNoise(x * .045 + 3.1, z * .045 - 1.7) * .65 + rdNoise(x * .13, z * .13) * .35; return Math.max(0, Math.min(1, (n - .46) / .1)); }   /* ~half the road wet, soft edges */
-function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1; RDM.U = { tMir: { value: null }, mirMat: { value: RDM.mat }, mirOn: { value: 0 } };
+function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1; RDM.U = { tMir: { value: null }, mirMat: { value: RDM.mat }, mirOn: { value: 0 }, mirLift: { value: .06 } };
   mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, RDM.U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aWet; varying float vWet; varying vec4 vMirUv; uniform mat4 mirMat;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\nvWet = aWet; vMirUv = mirMat * (modelMatrix * vec4(transformed, 1.0));');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tMir; uniform float mirOn; varying float vWet; varying vec4 vMirUv;')
-      .replace('#include <opaque_fragment>', `if (mirOn > .5 && vWet > .01) { vec2 mu = vMirUv.xy / vMirUv.w; vec3 m = texture2D(tMir, mu).rgb; float lm = dot(m, vec3(.299, .587, .114)); m = mix(vec3(lm), m, .22); m = m * 1.05 + .06;   /* silver: his overcast sky, not our violet one */
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tMir; uniform float mirOn; uniform float mirLift; varying float vWet; varying vec4 vMirUv;')
+      .replace('#include <opaque_fragment>', `if (mirOn > .5 && vWet > .01) { vec2 mu = vMirUv.xy / vMirUv.w; vec3 m = texture2D(tMir, mu).rgb; float lm = dot(m, vec3(.299, .587, .114)); m = mix(vec3(lm), m, .22); m = m * (1.05 - mirLift * 4.) + mirLift;   /* silver: his overcast sky, not our violet one */
           outgoingLight = mix(outgoingLight, m, vWet * .86); }   /* (12z_roads) the wet mirror */
         #include <opaque_fragment>`); };
   mat.customProgramCacheKey = () => 'rdmir1'; mat.needsUpdate = true; return mat; }
-function rdMirTick() { if (!RDM.U) return; const on = RDM.on && RD.on && RD.built && !selecting; RDM.U.mirOn.value = on ? 1 : 0; if (!on) return;
+function rdMirTick() { if (!RDM.U) return; const nf = typeof TIME !== 'undefined' ? TIME.f : 0, on = RDM.on && RD.on && RD.built && !selecting; RDM.U.mirOn.value = on ? 1 : 0; RDM.U.mirLift.value = .06 * (1 - nf);
+  if (RDP.nightMat) { const k = Math.max(0, (nf - .25) / .75); RDP.nightMat.color.setScalar(k * 1.6); if (RD.nightMesh) RD.nightMesh.visible = k > .02; }   /* the NIGHT NEON fades in after dusk */ if (!on) return;
   const R = typeof renderer !== 'undefined' ? renderer : null; if (!R) return;
   if (!RDM.rt) { RDM.rt = new THREE.WebGLRenderTarget(256, 128, { type: THREE.HalfFloatType }); RDM.cam = new THREE.PerspectiveCamera(); RDM.cam.layers.set(9); RDM.U.tMir.value = RDM.rt.texture; }
   const w = Math.max(64, Math.round(R.domElement.width / 3)), h = Math.max(32, Math.round(R.domElement.height / 3)); if (RDM.rt.width !== w || RDM.rt.height !== h) RDM.rt.setSize(w, h);
@@ -447,7 +450,7 @@ function rdLoopAt(O, west, h0) { RD.O = O; RD.roads.length = 0; RD.hash = null; 
       if (west) { if (A.X[i] < bx) { bx = A.X[i]; bi = i; bs = sd; } } else if (i > A.n * .66 && i < A.n * .95 && bi < 0) { bi = i; bs = sd; } } }
   return { A, bi, bs }; }
 function rdBuild(mode = 'sb') { RD.built = true; RD.mode = mode; const t0 = performance.now(), P = player;
-  if (mode === 'sb') { ENEMY.on = false; try { enemyHide(); } catch (e) {} if (RD.night !== true) TIME.mode = 'DAY'; }   /* (Colin's video is a day scene: DAY this session, not saved; perf: ROAD KIT TIME) */   /* (her own time of day: the game's DREAM night by default) */
+  if (mode === 'sb') { ENEMY.on = false; try { enemyHide(); } catch (e) {} TIME.mode = RD.night === true ? 'NIGHT' : 'DAY'; }   /* (Colin's video is a day scene: DAY this session, not saved; perf: ROAD KIT TIME) */   /* (her own time of day: the game's DREAM night by default) */
   let L0 = null; if (mode === 'drive') { const L = DRV.lot; L0 = L; RD.flushW = L.C.x + L.S / 2; RD.lotY = L.Y;
     /* a first lay at a guess; then the whole track moved 25 m clear of the lot's east edge, its spur (a straight, level, west-facing bit whose way west is clear
        of the loop) run west to the lot's east wall gap (its centre z) at the lot's floor height */
@@ -475,7 +478,9 @@ function rdBuild(mode = 'sb') { RD.built = true; RD.mode = mode; const t0 = perf
   rdMirMat(RD.roadMat); const road = new THREE.Mesh(rgeo, RD.roadMat);
   const sgeo = mergeGeometries(side.body); rdWarm(sgeo.attributes.color.array); const rside = new THREE.Mesh(sgeo, RD.mat); rside.name = 'road roadside + trees'; rside.castShadow = true; rside.receiveShadow = true; rside.layers.enable(9); G.add(rside); road.receiveShadow = true; road.castShadow = true; road.name = 'road ribbon + roadside + trees';
   for (const g of glowL) if (g.attributes.normal) g.deleteAttribute('normal');   /* (the glow material is unlit: no normals) */
-  const neon = new THREE.Mesh(mergeGeometries(glowL), BKM.glow); neon.name = 'road neon'; neon.layers.enable(9); bodyL.concat(side.body, glowL).forEach(g => g.dispose()); G.add(road, neon, tm);
+  const neon = new THREE.Mesh(mergeGeometries(glowL), BKM.glow); neon.name = 'road neon'; neon.layers.enable(9);
+  if (side.night.length) { for (const g of side.night) if (g.attributes.normal) g.deleteAttribute('normal'); RDP.nightMat = RDP.nightMat || new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, color: 0 });
+    const nm = new THREE.Mesh(mergeGeometries(side.night), RDP.nightMat); nm.name = 'road night neon'; nm.renderOrder = 2; nm.layers.enable(9); nm.visible = false; RD.nightMesh = nm; G.add(nm); side.night.forEach(g => g.dispose()); } bodyL.concat(side.body, glowL).forEach(g => g.dispose()); G.add(road, neon, tm);
   RDP.mat = RDP.mat || new THREE.MeshStandardMaterial({ map: rdAtlas(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, roughness: .55, metalness: 0 });
   const pl = rdPaint(); if (pl.length) { const pm = new THREE.Mesh(mergeGeometries(pl), RDP.mat); pm.name = 'road paint'; pm.renderOrder = 1; pm.receiveShadow = true; G.add(pm); pl.forEach(g => g.dispose()); }
   RDP.wet.length = 0;   /* (the white wet splats retired: the wet MIRROR sheets) */
