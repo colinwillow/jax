@@ -1616,18 +1616,19 @@ const GPRIDE = { yHold: .4 };   /* (2086) Y held = get off any ride */
    (RB's old verb, the same: hold = charge the throw, release = throw, tap = quick throw; in the air tap = drop, hold = drop aim), L3: TAP = the dodge (on release),
    HELD (> GPL.l3Tap s) = the SPRINT (LB's old verb). OLD = RB grenade, LB sprint, L3 dodge on press */
 const GPL = { gears: (() => { try { return localStorage.getItem('jax.padlayout') !== 'OLD'; } catch (e) { return true; } })(), l3Tap: .22 };
-const gpNadeB = () => GPL.gears ? 4 : 5;
+const gpNadeB = () => GPL.gears ? (typeof drvRiding === 'function' && drvRiding() ? -1 : 4) : 5;   /* (2473 vehicles) GEARS: riding, LB is the HANDBRAKE (12z) -- no grenade on it (-1 = no button) */
 /* (Colin, Dec 16) FACE BUTTONS: B SWAP (default) = B next weapon, X melee, Y weapon melee tap / pickup hold; OLD = B melee, X weapon melee / pickup, Y next weapon */
 const GPF = { bswap: (() => { try { return localStorage.getItem('jax.padface') !== 'OLD'; } catch (e) { return true; } })() };
 const gpFB = () => GPF.bswap ? { melee: 2, swap: 3, x: 1 } : { melee: 1, swap: 3, x: 2 };   /* (Colin, Dec 16 v2) Y swap, B weapon melee / pickup, X melee */
 const GPMAP_OLD = { A: 'jump (held in the air: jetpack)', B: 'melee (air: air attack; stick DOWN + B: slam)', X: 'TAP weapon melee (saber slash) / HOLD pick up + interact (guns, bike, jet)', Y: 'next weapon',
-  LB: 'sprint (held)', RB: 'grenade: HOLD = charge the throw (the arc grows), release = throw; tap = quick throw; air: tap = drop, hold = drop aim', LT: 'aim (ADS; air: scope)', RT: 'fire',
+  LB: 'sprint (held); riding: LB = handbrake (drift)', RB: 'grenade: HOLD = charge the throw (the arc grows), release = throw; tap = quick throw; air: tap = drop, hold = drop aim', LT: 'aim (ADS; air: scope)', RT: 'fire',
   L3: 'dodge roll', R3: 'slide / HOLD rising-rocket charge (air: aim FORWARD / DOWN / UP; scope: zoom 2)', 'D-pad L/R': '(free: the bottom HUD buttons, next)', 'D-pad DOWN': 'holster', 'D-pad UP': 'goggles (riding: drive-by)', START: 'menu', RIDING: 'Y HOLD .4 s = get off (bike + jet)', 'JET BIKE': 'L stick fly + strafe | R stick X turn, Y aim up / down | RT guns | LT aim (slow, camera in) | A hold rise | B hold descend | LB / RB barrel roll | X bombs | Y hold get off' };
-const GPMAP_GEARS = Object.assign({}, GPMAP_OLD, { RB: 'RELOAD (mid-reload: the active-reload tap)', LB: 'grenade: HOLD = charge the throw, release = throw; tap = quick throw; air: tap = drop, hold = drop aim', L3: 'HOLD sprint (on skates: BOOST); TAP: dodge roll' });
+const GPMAP_GEARS = Object.assign({}, GPMAP_OLD, { RB: 'RELOAD (mid-reload: the active-reload tap)', LB: 'grenade: HOLD = charge the throw, release = throw; tap = quick throw; air: tap = drop, hold = drop aim; riding: LB = handbrake (drift)', L3: 'HOLD sprint (on skates: BOOST); TAP: dodge roll' });
 const GPMAP_BSWAP = { B: 'TAP weapon melee (saber slash) / HOLD pick up + interact', X: 'melee (air: air attack; stick DOWN + X: slam)', Y: 'next weapon (never grenades); riding: HOLD .4 s = get off' };
 const gpMapNow = () => Object.assign({}, GPL.gears ? GPMAP_GEARS : GPMAP_OLD, GPF.bswap ? GPMAP_BSWAP : {});
 const GPMAP = gpMapNow();
 function gpRB(g) { const now = performance.now();
+  if (GPL.gears && typeof drvRiding === 'function' && drvRiding()) { if (GP.rbT) { GP.rbT = 0; GP.qn = false; if (GP.rbSling && typeof gb !== 'undefined' && gb && gb.pad) gb = null; GP.rbSling = false; QN.held = false; } return; }   /* riding: a grenade hold on LB is dropped, never thrown (LB = the handbrake) */
   const NB = gpNadeB(); if (g.hit(NB)) { GP.rbT = now; QN.held = true; GP.qn = true; return; }
   if (GP.rbT && g.held(NB)) { const h = (now - GP.rbT) / 1000; if (h >= GPRB.tap && !GP.rbSling && player.grounded && typeof gb !== 'undefined' && !gb && typeof ssRange === 'function') {
       gb = { id: 'pad', pad: true, t0: now, cx: 0, cy: 0, kx: 0, ky: 0, stick: true, out: true, sling: true, decided: true }; GP.rbSling = true; GREN.d = GREN.min; }
