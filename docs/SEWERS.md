@@ -67,6 +67,15 @@ Rhythm: CALM, TRAVERSE, CALM, FIGHT, then up. There are never two fights in a ro
 - **Targets per frame underground:** ≤ 8 draws for the sewer, ≤ 60k tris, 0 programs compiled in play. Checked with `tools/cityperf.mjs` and a sewer route.
 - **Switches** (perf panel): WORLD > SEWERS > NETWORK / GRIND PIPE / ROOTS / LIGHTS OUT / WATER / BURROW. LOOK keeps SEWER LAMPS / DARK / CAM. The story city stays unchanged until SEWERS: CITY is switched on.
 
+## Logic tags (for the budget worker's BLOCKOUT / LOGIC VIEW)
+Every sewer piece registers one row in a shared table so the logic overlay can draw how the sewers and the street meet. Proposed to the budget worker (Dec 21); the format is final once it agrees:
+- `logicTag(id, kind, at, links = [], meta = {})`, with rows kept in `LOGIC.rows` (a Map). `LOGIC.ver++` on every change so the overlay rebuilds only then.
+- `kind`: `entry` (a manhole / drain in), `exit` (a pad / hole up), `tunnel`, `junction`, `valve`, `gate`, `root`, `burrow`, `outlet`.
+- `at`: `[x, y, z]` for a point, or `{ min: [x, y, z], max: [x, y, z] }` for a box (tunnels, chambers).
+- `links`: the ids it connects to. An entry links to the tunnel it drops into. An exit links to the street point it lands on (`street:x,z`). A root links to its hive's id.
+- `meta`: e.g. `{ state: 'open' | 'shut' | 'dead', layer: 'sewer' }`.
+- Rows are added and removed with their section as it streams.
+
 ## Order of builds (one slice ≈ 10 s of play, refined until he signs off)
 1. **KIT.** Cut 01c into kit pieces placed from a list. `?sb=sewer` looks the same at the same 6 draws. Frames before and after.
 2. **THE TELL + DROP (beats 1–2).** The warm glowing grate, steam, the fall cam, the splash, the sound cut.
