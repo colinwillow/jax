@@ -26,5 +26,7 @@ await cam([e - 40, Y + 9, cz - 10], [e + 30, Y, cz], 62); await shot('a_lot_to_t
 await cam([e - 120, Y + 130, cz - 160], [e + 90, Y, cz], 62); await shot('b_aerial', 2000);
 await cam([e + 4, Y + 2.2, cz + 3], [e + 60, Y + 1, cz], 62); await shot('c_spur', 1500);
 await cam([e - 26, Y + 3, cz - 4], [e + 15, Y + .5, cz], 62); await shot('d_wall_gap', 1500);
+await cam([e - 30, Y + 2.2, cz], [e + 40, Y + 1.5, cz], 62); await shot('f_from_start', 1500);
+await cam([e - 70, Y + 2.5, cz - 60], [e + 10, Y + 3, cz], 62); await shot('g_from_lot', 1500);
 const H = K.home; await cam([e + H[0] - 14, Y + 4, cz + H[1] - 10], [e + H[0] + 8, Y + .5, cz + H[1] + 4], 60); await shot('e_grid', 1500);
 await browser.close(); srv.kill(); console.log('end');
