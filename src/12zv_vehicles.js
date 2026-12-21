@@ -17,13 +17,13 @@
 const VEHD = {
   /* (pass 2, his refs: soft + long travel, the wheels hang well below the body in the air, a big bounce that settles in a few wobbles) */
   buggy: { name: 'BUGGY', base: 1.15, track: .98, wR: .5, tyreW: .46, mountY: .15, rest: .62, travel: 1.05, k: 30, c: 2.6, cR: 4.2, kick: 5.5, mass: 1.25, Ip: 1.7, Ir: 1.9, angD: 1.5, g: 24,
-    top: 25, rev: 9, acc: 17, brake: 26, coast: 2.6, turn: 1.9, grip: 7, airGrip: .2, rollTurn: .006, pitchAcc: .03, boostTop: 1.4, boostAcc: 2.3, boostDrain: .45, boostFill: .25, hopV: 6, tapT: .22,
-    /* its own tyre / drift / boost / air values (12z drvQ: else the shared DRV ones) */ latG: 1.1, driftAng: .7, driftK: 7, driftGrip: .82, hbGrip: .4, hbYaw: .9, steerRate: 8, steerMax: .58,
+    top: 33, rev: 9, acc: 19, accLow: .3,   /* (2530) top 25 -> 33 on the accel curve (12z drvAccK): it keeps pulling */ brake: 26, coast: 2.6, turn: 1.9, grip: 7, airGrip: .2, rollTurn: .016, pitchAcc: .03, boostTop: 1.4, boostAcc: 2.3, boostDrain: .45, boostFill: .25, hopV: 10, tapT: .22,   /* (2530) a real hop: ~0.75 m -> ~2 m, after a spring preload */
+    /* its own tyre / drift / boost / air values (12z drvQ: else the shared DRV ones) */ latG: 1.55, driftAng: .7,   /* (2530, 'springy but HUGGING') 1.1 -> 1.55 */ driftK: 7, driftGrip: .82, hbGrip: .4, hbYaw: .9, steerRate: 8, steerMax: .58,
     boostKick: 2.2, boostPunch: 3, boostFov: 8, boostCam: 1.6, airLevel: 1.6, airPitch: 3, airRoll: 2.4, squash: .16, shakeK: 0,
     camD: 6.5, camH: 3, camLook: 3.5, camSpd: .07, seat: [0, -.02, -.2], ped: [[.14, -.2, .72], [-.14, -.2, .72]], sw: [0, .42, .44], swR: .17, probes: [[.62, 1.55], [-.62, 1.55], [.62, -1.4], [-.62, -1.4], [0, 1.7], [0, -1.5], [.66, 0], [-.66, 0]],
     model: () => vehBuggyModel(),
     tune: [['SPRING (k)', 'k', 2, 10, 120], ['DAMPING (compression)', 'c', .25, .5, 20], ['REBOUND', 'cR', .5, .5, 30], ['SPRING TRAVEL (m)', 'travel', .05, .2, 1.4], ['RIDE HEIGHT (rest, m)', 'rest', .02, .2, .9],
-      ['MASS', 'mass', .05, .4, 4], ['PITCH INERTIA', 'Ip', .1, .5, 6], ['ROLL INERTIA', 'Ir', .1, .5, 6], ['TOP SPEED (m/s)', 'top', 1, 8, 50], ['ACCEL', 'acc', 1, 4, 40], ['TURN RATE', 'turn', .05, .5, 4],
+      ['MASS', 'mass', .05, .4, 4], ['PITCH INERTIA', 'Ip', .1, .5, 6], ['ROLL INERTIA', 'Ir', .1, .5, 6], ['TOP SPEED (m/s)', 'top', 1, 8, 60], ['ACCEL KEPT AT TOP', 'accLow', .05, 0, 1], ['ACCEL', 'acc', 1, 4, 40], ['TURN RATE', 'turn', .05, .5, 4],
       ['TYRE GRIP (low speed)', 'grip', .25, 1, 20], ['ROLL IN TURNS', 'rollTurn', .0005, 0, .02], ['PITCH ON THROTTLE', 'pitchAcc', .002, 0, .08], ['BOOST (top x)', 'boostTop', .05, 1, 2.5], ['BOOST DRAIN / s', 'boostDrain', .05, .05, 2], ['HOP', 'hopV', .25, 0, 14],
       ['CAM DISTANCE', 'camD', .25, 4, 20], ['CAM HEIGHT', 'camH', .2, 1, 12],
       ['TYRE GRIP (g, sideways)', 'latG', .05, .3, 3], ['DRIFT ANGLE', 'driftAng', .05, .1, 1.3], ['DRIFT ANGLE HOLD', 'driftK', .25, 0, 14], ['DRIFT GRIP x', 'driftGrip', .02, .3, 1.5], ['HANDBRAKE GRIP x', 'hbGrip', .02, .05, 1], ['HANDBRAKE YAW', 'hbYaw', .1, 0, 5],
@@ -31,8 +31,8 @@ const VEHD = {
       ['AIR SELF-LEVEL', 'airLevel', .1, 0, 8], ['AIR PITCH (stick)', 'airPitch', .25, 0, 8], ['AIR ROLL (stick)', 'airRoll', .25, 0, 8], ['TYRE SQUASH', 'squash', .02, 0, .4], ['SCREEN SHAKE x (0 = none)', 'shakeK', .1, 0, 2]] } };
 const VEH = { list: [], byId: {}, err: 0, on: /[?&]sb=(drive|roads)\b/.test(location.search), pr: null, prf: null, prt: null, flameM: null };
 const _vhA = new THREE.Vector3(), _vhB = new THREE.Vector3(), _vhC = new THREE.Vector3(), _vhD = new THREE.Vector3(), _vhE = new THREE.Euler(0, 0, 0, 'YXZ'), _vhU = new THREE.Vector3(0, 1, 0), _vhQ = new THREE.Quaternion();
-function vehTuneLoad(id) { const D = VEHD[id], o = {}; for (const k in D) if (typeof D[k] === 'number') o[k] = D[k]; try { const s = JSON.parse(localStorage.getItem('jax.veh.' + id) || '{}'); for (const k in s) if (typeof o[k] === 'number' && typeof s[k] === 'number') o[k] = s[k]; } catch (e) {} return o; }
-function vehTuneSave(V) { try { const D = VEHD[V.id], o = {}; for (const [, k] of D.tune) o[k] = V[k]; localStorage.setItem('jax.veh.' + V.id, JSON.stringify(o)); } catch (e) {} }
+function vehTuneLoad(id) { const D = VEHD[id], o = {}; for (const k in D) if (typeof D[k] === 'number') o[k] = D[k]; try { const s = JSON.parse(localStorage.getItem('jax.veh2.' + id) || '{}'); for (const k in s) if (typeof o[k] === 'number' && typeof s[k] === 'number') o[k] = s[k]; } catch (e) {} return o; }
+function vehTuneSave(V) { try { const D = VEHD[V.id], o = {}; for (const [, k] of D.tune) o[k] = V[k]; localStorage.setItem('jax.veh2.' + V.id, JSON.stringify(o)); } catch (e) {} }
 
 // ---- THE BUGGY MODEL (+z forward, +x her left, y up; the origin = the body's reference, the wheel mounts at mountY)
 const VBC = { DK: 0x221c2c, CH: 0x2e2838, PL: 0x3a3248, WH: 0xe6e0ee, PK: 0xff3aa0, PKD: 0xc02c78, CY: 0x22f0ff, TY: 0x2a2430, RIM: 0x4a2a4e, OR: 0xffb04a };
@@ -99,9 +99,10 @@ function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 12
       else W.s = Math.min(droop, W.s + 3.5 * h);   /* in the air the wheel droops on its spring, right down */
       W.lenPrev = len; }
     V.vel.y += (fy / V.mass - V.g) * h; if (V.vel.y > 16) V.vel.y = 16; if (hits && !(V.hopT > 0) && V.vel.y > V.kick) V.vel.y = V.kick; if (V.hopT > 0) V.hopT -= h;
+    if (V.hopLoad > 0) { V.hopLoad -= h; V.vel.y = Math.min(V.vel.y, -(typeof DRV !== 'undefined' ? DRV.hopSink : 3)); if (V.hopLoad <= 0) { V.vel.y = Math.max(V.vel.y, V.hopV); V.hopT = .4; V.pv -= .3; try { sfxSet('land', .35, 1.25, 1.45); } catch (e) {} } }   /* (2530) THE HOP: the springs load, then fire */
     V.pv += (tp / (V.Ip * V.mass) - V.pv * V.angD) * h; V.rv += (-tr / (V.Ir * V.mass) - V.rv * V.angD) * h;
     const f = _vhB.set(Math.sin(V.yaw), 0, Math.cos(V.yaw)), r = _vhC.set(Math.cos(V.yaw), 0, -Math.sin(V.yaw)); let vf = V.vel.x * f.x + V.vel.z * f.z, vl = V.vel.x * r.x + V.vel.z * r.z; const g = hits / 4;
-    if (hits) { const thr = I.thr, bo = V.boosting; if (thr > .05 || bo) vf += (vf < -.5 ? V.brake : V.acc * (bo ? V.boostAcc : 1)) * Math.max(thr, bo ? 1 : 0) * h * g; else if (thr < -.05) vf += (vf > .5 ? -V.brake : -V.acc * .7) * -thr * h * g; else vf -= Math.sign(vf) * Math.min(Math.abs(vf), V.coast * h * g);
+    if (hits) { const thr = I.thr, bo = V.boosting; if (thr > .05 || bo) vf += (vf < -.5 ? V.brake : V.acc * (bo ? V.boostAcc : 1) * (typeof drvAccK === 'function' ? drvAccK(V, vf) : 1)) * Math.max(thr, bo ? 1 : 0) * h * g; else if (thr < -.05) vf += (vf > .5 ? -V.brake : -V.acc * .7) * -thr * h * g; else vf -= Math.sign(vf) * Math.min(Math.abs(vf), V.coast * h * g);
       vf = clamp(vf, -V.rev, V.top * (bo ? V.boostTop : 1)); if (typeof drvTk === 'function' && drvTk(V, vf, vl, g, h, I)) { vl = V._vl; vf = V._vf; } else vl *= Math.exp(-V.grip * g * h);
       const yrT = I.steer * V.turn * clamp(vf / 6, -1, 1) * (1 - .35 * clamp(Math.abs(vf) / V.top, 0, 1)) + (V._yrA || 0); V.yr += (yrT - V.yr) * Math.min(1, 7 * g * h);
       V.rv += -V.yr * vf * V.rollTurn * g * 60 * h; V.pv += (vf - (V.vfPrev ?? vf)) / Math.max(h, 1e-4) * V.pitchAcc * g * 60 * h * .05; }
@@ -128,7 +129,7 @@ function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 12
 function vehJumpBtn(V, dt, edge) { const held = !!keys.Space || (typeof hoverHeldNow === 'function' && hoverHeldNow()) || (typeof padA !== 'undefined' && !!padA.held);
   if (edge) { V.jT = 0; V.jArm = true; }
   if (V.jArm && held) { V.jT += dt; if (V.jT >= V.tapT && !V.boosting && V.bst > .2) { V.boosting = true; vehKick(V); } }
-  if (V.jArm && !held) { V.jArm = false; if (V.jT < V.tapT && V.wheels.filter(w => w.hit).length >= 3) { V.vel.y = Math.max(V.vel.y, V.hopV); V.hopT = .35; V.pv -= .3; V.stats.hops++; try { sfxSet('land', .3, 1.3, 1.5); } catch (e) {} } }
+  if (V.jArm && !held) { V.jArm = false; if (V.jT < V.tapT && V.wheels.filter(w => w.hit).length >= 3) { V.stats.hops++; const pre = typeof DRV !== 'undefined' ? DRV.hopPre : 0; if (pre > 0) V.hopLoad = pre; else { V.vel.y = Math.max(V.vel.y, V.hopV); V.hopT = .35; V.pv -= .3; try { sfxSet('land', .3, 1.3, 1.5); } catch (e) {} } } }
   if (V.boosting && (!held || V.bst <= 0)) V.boosting = false;
   V.bst = clamp(V.bst + (V.boosting ? -V.boostDrain : V.boostFill) * dt, 0, 1);
   for (const f of V.flames) { f.visible = V.boosting; if (V.boosting) f.scale.set(1, .7 + .6 * Math.random(), 1); }
@@ -151,8 +152,8 @@ function vehHold(V, P, dt) { const R = pads.R, keyH = !!(keys.KeyG || LOAD.padHo
   V.near = !V.ride && !other && !P.kd && !GF.local && P.grounded && Math.hypot(V.pos.x - P.pos.x, V.pos.z - P.pos.z) < 3.2 && Math.abs(V.pos.y - P.pos.y) < 2.5;
   V.offT = Math.max(0, V.offT - dt);
   if ((V.near || V.ride) && held && !(V.offT > 0)) { V.hold += dt; if (V.hold >= .4) { V.hold = 0; V.armT = R.id !== null ? R.t0 : performance.now(); V.keyLock = keyH; if (V.ride) vehOff(V, P); else vehOn(V, P); } } else V.hold = Math.max(0, V.hold - dt * 4); }
-function vehOn(V, P) { if (V.ride) return; V.ride = true; V.near = false; V.camSnap = true; V.camYaw = V.yaw; V.hol0 = HOL.on; HOL.on = true; try { sfxSet('clang', .3, .8, .9); } catch (e) {} if (typeof rideTapReset === 'function') rideTapReset(); }
-function vehOff(V, P) { if (!V.ride) return; V.ride = false; V.offT = .8; V.boosting = false; for (const f of V.flames) f.visible = false; HOL.on = V.hol0; vehFrame(V); const side = vehLocal(V, 1.9, .3, -.1, new THREE.Vector3());
+function vehOn(V, P) { if (V.ride) return; try { if (typeof camEaseStart === 'function') camEaseStart(camera, 'veh'); } catch (e) {} V.ride = true;   /* (2530) the camera EASES in + out (05l) */ V.near = false; V.camSnap = true; V.camYaw = V.yaw; V.hol0 = HOL.on; HOL.on = true; try { sfxSet('clang', .3, .8, .9); } catch (e) {} if (typeof rideTapReset === 'function') rideTapReset(); }
+function vehOff(V, P) { if (!V.ride) return; try { if (typeof camEaseStart === 'function') camEaseStart(camera, 'veh'); } catch (e) {} V.ride = false; V.offT = .8; V.boosting = false; for (const f of V.flames) f.visible = false; HOL.on = V.hol0; vehFrame(V); const side = vehLocal(V, 1.9, .3, -.1, new THREE.Vector3());
   P.pos.set(side.x, Math.max(side.y, floorBelow(side.x, side.z, side.y + 1)) + .05, side.z); P.vel.copy(V.vel).multiplyScalar(.4); P.vel.y = Math.max(P.vel.y, 4.5); P.grounded = false; P.air = .01; P.yaw = V.yaw; camYaw = V.yaw;
   try { if (typeof resetOnFoot === 'function') resetOnFoot(P, V.yaw); } catch (e) {} if (model) { model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); } if (V.fovK) V.fovK = 0; try { sfxSet('whoosh', .35, .9, 1); } catch (e) {} }
 function vehPrompt() { if (typeof bkP === 'undefined') return; if (!VEH.pr) { VEH.pr = bkP.cloneNode(true); VEH.pr.id = 'vehprompt'; VEH.pr.style.display = 'none'; document.body.appendChild(VEH.pr); VEH.prf = VEH.pr.querySelector('.hf'); VEH.prt = VEH.pr.querySelector('.t'); }
@@ -180,7 +181,12 @@ function vehCam(V, cam, dt) { V.camYaw += Math.atan2(Math.sin(V.yaw - V.camYaw),
   if (K && V.fovK > .001) { if (!V.fov0) V.fov0 = cam.fov; cam.fov = V.fov0 + (typeof V.boostFov === 'number' ? V.boostFov : K.boostFov) * V.fovK; cam.updateProjectionMatrix(); } else if (V.fov0) { cam.fov = V.fov0; V.fov0 = 0; cam.updateProjectionMatrix(); } }
 
 // ---- THE FRAME HOOKS: before her movement (chained onto 05mt truckPre: the ride eats the sticks), after the frame (onto truckPost: her seat + the cam)
-function vehPre(P, dt) { if (selecting || GF.local) return;
+/* (2530, Colin: 'a SLIDE TACKLE into a car should auto-enter it') her slide into the truck / a VEH vehicle (its footprint + a margin, slow, AHEAD of her slide: 05l rideSlideAhead) gets her in */
+function vehSlideIn(P) { if (typeof DRV === 'undefined' || !DRV.slideIn || !(P.slideT > 0) || P.kd || GF.local) return; if ((typeof TRK !== 'undefined' && TRK.ride) || (typeof BIKE !== 'undefined' && BIKE.ride) || VEH.list.some(V => V.ride)) return;
+  const C = []; if (typeof TRK !== 'undefined' && TRK.on && TRK.root && TRK.root.visible && !TRK.board && !(TRK.offT > 0)) C.push({ T: TRK, base: TRK.base + 1.2, half: TRK.track + .6, on: () => tkOn(P) }); for (const V of VEH.list) if (V.root && V.root.visible && !(V.offT > 0)) C.push({ T: V, base: V.base + .9, half: V.track + .5, on: () => vehOn(V, P) });
+  for (const c of C) { const T = c.T, sp = Math.hypot(T.vel.x, T.vel.z); if (sp > 4 || Math.abs(T.pos.y - P.pos.y) > 2.2) continue; const fx = Math.sin(T.yaw), fz = Math.cos(T.yaw), rx = P.pos.x - T.pos.x, rz = P.pos.z - T.pos.z, u = rx * fx + rz * fz, v = rx * fz - rz * fx;
+    if (Math.abs(u) > c.base + .6 || Math.abs(v) > c.half + .6) continue; if (typeof rideSlideAhead === 'function' && !rideSlideAhead(P, T.pos.x, T.pos.z)) continue; VEH.slideIns = (VEH.slideIns || 0) + 1; c.on(); return; } }
+function vehPre(P, dt) { if (selecting || GF.local) return; try { vehSlideIn(P); } catch (e) {}
   for (const V of VEH.list) { if (!V.root || !V.root.visible) continue;
     if (V.ride) vehJumpBtn(V, dt, !!input.jump);
     if (V.ride && typeof rideJumpTap === 'function' && rideJumpTap()) { vehOff(V, P); input.jump = false; }
@@ -189,7 +195,7 @@ function vehPre(P, dt) { if (selecting || GF.local) return;
     if (V.ride) { vehLocal(V, V.seatL.x, V.seatL.y + .4, V.seatL.z, _vhA); P.pos.copy(_vhA); P.vel.set(0, 0, 0); P.yaw = V.yaw; P.grounded = true; P.air = 0; P.jumps = 0; P.rollT = 0; P.slideT = 0; } } }
 function vehPost(cam, P, dt) { if (selecting) return; vehPrompt(); for (const V of VEH.list) { if (!V.root || !V.root.visible) continue; vehWheelTurn(V, dt); if (!V.ride) continue; vehPose(V); if (typeof DBG !== 'undefined' && DBG.camHook) continue; vehCam(V, cam, dt); } }
 if (typeof truckPre === 'function') truckPre = (f => function (P, dt) { const r = f.apply(this, arguments); try { vehPre(P, dt); } catch (e) { if (VEH.err++ < 3) console.warn('vehicles', e); } return r; })(truckPre);
-if (typeof truckPost === 'function') truckPost = (f => function (cam, P, dt) { const r = f.apply(this, arguments); try { vehPost(cam, P, dt); } catch (e) { if (VEH.err++ < 6) console.warn('vehicles post', e); } return r; })(truckPost);
+if (typeof truckPost === 'function') truckPost = (f => function (cam, P, dt) { const r = f.apply(this, arguments); try { vehPost(cam, P, dt); if (typeof camEaseApply === 'function' && !(typeof DBG !== 'undefined' && DBG.camHook)) { camEaseApply(cam, dt, 'truck'); camEaseApply(cam, dt, 'veh'); } } catch (e) { if (VEH.err++ < 6) console.warn('vehicles post', e); } return r; })(truckPost);
 if (typeof rideExitReg === 'function') rideExitReg('vehicles', () => VEH.list.some(V => V.ride), () => { for (const V of VEH.list) if (V.ride) vehOff(V, player); });
 /* the drive lot parks it next to the truck (12z drvParkAll calls this) */
 function vehParkLot(L) { if (!VEH.on) return; try { const q = typeof DRVPARK !== 'undefined' ? DRVPARK.buggy : [-4, -86]; vehSpawn('buggy', new THREE.Vector3(L.C.x + q[0], L.Y, L.C.z + q[1]), (typeof DRVPARK !== 'undefined' && DRVPARK.yaw) || 0);   /* (12z_roads 2532: facing the track gap when it is on) */ } catch (e) { console.warn('buggy park', e); } }
@@ -199,4 +205,4 @@ setTimeout(() => { if (window.JAX) window.JAX.veh = { VEH, VEHD, spawn: (id = 'b
   for (const id in VEHD) { if (id.startsWith('_')) continue; const D = VEHD[id];
     { const b = document.createElement('button'); b.textContent = D.name + ': SPAWN IN FRONT OF HER'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const P = player; vehSpawn(id, P.pos.clone().add(new THREE.Vector3(Math.sin(P.yaw) * 5, 0, Math.cos(P.yaw) * 5)), P.yaw); }); perfRow('VEHICLES', b); }
     const cur = () => VEH.byId[id] || vehTuneLoad(id);
-    for (const [lbl, k, st, lo, hi] of D.tune) perfStep(D.name + ' ' + lbl, () => cur()[k], v => { const V = VEH.byId[id]; if (V) { V[k] = v; vehTuneSave(V); } else { try { const s = JSON.parse(localStorage.getItem('jax.veh.' + id) || '{}'); s[k] = v; localStorage.setItem('jax.veh.' + id, JSON.stringify(s)); } catch (e) {} } }, st, lo, hi, v => (+v).toFixed(st < .01 ? 4 : st < .1 ? 2 : 1), 'VEHICLES'); } }, 0);
+    for (const [lbl, k, st, lo, hi] of D.tune) perfStep(D.name + ' ' + lbl, () => cur()[k], v => { const V = VEH.byId[id]; if (V) { V[k] = v; vehTuneSave(V); } else { try { const s = JSON.parse(localStorage.getItem('jax.veh2.' + id) || '{}'); s[k] = v; localStorage.setItem('jax.veh2.' + id, JSON.stringify(s)); } catch (e) {} } }, st, lo, hi, v => (+v).toFixed(st < .01 ? 4 : st < .1 ? 2 : 1), 'VEHICLES'); } }, 0);

@@ -14,12 +14,12 @@
 var DRV = { sb: /[?&]sb=drive\b/.test(location.search), built: false, lot: null, hb: false, hbTouch: false, hbBtn: null, patches: [], cones: [], skid: null, skN: 0, skHead: 0, err: 0,
   on: (() => { try { return localStorage.getItem('jax.drvfun') !== 'OFF'; } catch (e) { return true; } })(),
   hbOn: (() => { try { return localStorage.getItem('jax.drvhb') !== 'OFF'; } catch (e) { return true; } })(),
-  /* tuning */ latG: 1.05, hbGrip: .45, hbYaw: .75, align: 3, powerYaw: .65, scrub: .7, driftHold: (() => { try { return localStorage.getItem('jax.drvhold') !== 'OFF'; } catch (e) { return true; } })(),
-  driftAng: .6, driftK: 7, driftIn: .28, driftGrip: .85, driftScrub: .35, driftLet: .35, steerRate: 7, steerFall: .5, steerMax: .55, swTurn: 2.4, boostKick: 3.5, boostPunch: 3.5, shakeK: 0, boostCam: 1.6, squash: .12, airRoll: 2, airLevel: 2.2, airPitch: 2.5, selfRight: 6, boostFov: 10, boostFx: 1, wetG: .5, dirtG: .66, bikeWet: .5, bikeDirt: .7, skidV: 2.2, smoke: 1, spray: 1, slideRoll: .5,
+  /* tuning */ latG: 1.45, hbGrip: .45, hbYaw: .75, align: 3, powerYaw: .65, scrub: .7, driftHold: (() => { try { return localStorage.getItem('jax.drvhold') !== 'OFF'; } catch (e) { return true; } })(),
+  driftAng: .6, driftK: 7, driftIn: .5, driftGrip: .85, driftScrub: .35, driftLet: .35, steerRate: 7, steerFall: .5, steerMax: .55, swTurn: 2.4, boostKick: 3.5, boostPunch: 3.5, shakeK: 0, stickHB: .7, stickOn: true, accLow: .3, accCurve: true, hopPre: .12, hopSink: 3.2, slideIn: true, boostCam: 1.6, squash: .12, airRoll: 2, airLevel: 2.2, airPitch: 2.5, selfRight: 6, boostFov: 10, boostFx: 1, wetG: .5, dirtG: .66, bikeWet: .5, bikeDirt: .7, skidV: 2.2, smoke: 1, spray: 1, slideRoll: .5,
   stats: { slides: 0, maxSlip: 0, skids: 0, splashes: 0, conesHit: 0, drifts: 0, longest: 0, boosts: 0, jumps: 0, maxAir: 0 }, last: {} };
-const DRVK = ['latG', 'hbGrip', 'hbYaw', 'align', 'powerYaw', 'scrub', 'wetG', 'dirtG', 'bikeWet', 'bikeDirt', 'skidV', 'smoke', 'spray', 'slideRoll', 'driftAng', 'driftK', 'driftIn', 'driftGrip', 'driftScrub', 'driftLet', 'steerRate', 'steerFall', 'steerMax', 'swTurn', 'boostKick', 'boostPunch', 'boostFov', 'boostFx', 'airLevel', 'airPitch', 'selfRight', 'shakeK', 'boostCam', 'squash', 'airRoll'];
-try { const s = JSON.parse(localStorage.getItem('jax.drive') || '{}'); for (const k of DRVK) if (typeof s[k] === 'number') DRV[k] = s[k]; } catch (e) {}
-function drvSave() { try { const o = {}; for (const k of DRVK) o[k] = DRV[k]; localStorage.setItem('jax.drive', JSON.stringify(o)); } catch (e) {} }
+const DRVK = ['latG', 'hbGrip', 'hbYaw', 'align', 'powerYaw', 'scrub', 'wetG', 'dirtG', 'bikeWet', 'bikeDirt', 'skidV', 'smoke', 'spray', 'slideRoll', 'driftAng', 'driftK', 'driftIn', 'driftGrip', 'driftScrub', 'driftLet', 'steerRate', 'steerFall', 'steerMax', 'swTurn', 'boostKick', 'boostPunch', 'boostFov', 'boostFx', 'airLevel', 'airPitch', 'selfRight', 'shakeK', 'boostCam', 'squash', 'airRoll', 'stickHB', 'accLow', 'hopPre', 'hopSink'];
+try { const s = JSON.parse(localStorage.getItem('jax.drive2') || '{}'); for (const k of DRVK) if (typeof s[k] === 'number') DRV[k] = s[k]; } catch (e) {}
+function drvSave() { try { const o = {}; for (const k of DRVK) o[k] = DRV[k]; localStorage.setItem('jax.drive2', JSON.stringify(o));   /* (2530) a new key: the old one pinned every value to its pre-2530 default */ } catch (e) {} }
 /* the vehicles live in the lot too (05mt TRK.on / 05m BIKE.city are set from the URL at their own load: drive is added there) */
 
 // ---- SURFACES: patches {t: 'wet' | 'dirt', x, z, rx, rz (an ellipse) | w, d (a box), y}; the last one listed wins (a mud puddle inside the dirt is wet)
@@ -31,10 +31,10 @@ function drvGripK(s, bike) { return s === 'wet' ? (bike ? DRV.bikeWet : DRV.wetG
 /* (pass 2) a vehicle's own value when its table has one (12zv VEHD), else the shared DRV value */
 function drvQ(T, k) { const v = T[k]; return typeof v === 'number' ? v : DRV[k]; }
 function drvTk(T, vf, vl, g, h, I) { if (!DRV.on) { T._yrA = 0; T.drift = false; return false; }
-  const S = drvSurf(T.pos.x, T.pos.z), sg = drvGripK(S, false), hb = DRV.hbOn && DRV.hb && T.ride && Math.abs(vf) > 3, thrOn = I.thr > .2, as = Math.abs(I.steer);
+  const S = drvSurf(T.pos.x, T.pos.z), sg = drvGripK(S, false), hb = DRV.hbOn && DRV.hb && T.ride && Math.abs(vf) > 3, hbA = hb ? clamp(DRV.hbAmt ?? 1, 0, 1) : 0, thrOn = I.thr > .2, as = Math.abs(I.steer);   /* (2530) hbA: how hard (the right stick pulled down = a LIGHT handbrake, by how far) */
   /* (pass 1) THE DRIFT, held: in it the grip is a little lower (drvQ(T, 'driftGrip'), x the steer: more lock = a tighter arc) and the yaw is STEERED to a slide angle (drvQ(T, 'driftAng') x
      the steer) instead of self-aligning -- so a drift lasts as long as the throttle + the steer hold it; steer the other way / let the throttle go / centre the stick = it catches */
-  let capK = hb ? drvQ(T, 'hbGrip') : 1; if (T.drift) capK *= drvQ(T, 'driftGrip') * (.8 + .3 * as);
+  let capK = hb ? 1 - (1 - drvQ(T, 'hbGrip')) * hbA : 1; if (T.drift) capK *= drvQ(T, 'driftGrip') * (.8 + .3 * as);
   const want = vl * (1 - Math.exp(-T.grip * g * h)), cap = drvQ(T, 'latG') * 9.8 * sg * g * capK * h, dv = clamp(want, -cap, cap);
   vl -= dv; const beta = Math.atan2(vl, Math.abs(vf) + .5), ab = Math.abs(beta), sliding = Math.abs(want) > cap * .98 && Math.abs(vl) > .8;
   if (DRV.driftHold && !T.drift && g > .5 && vf > 7 && as > .3 && (hb || (sliding && ab > drvQ(T, 'driftIn') && thrOn))) { T.drift = true; T.driftDir = Math.sign(I.steer); T.driftT = 0; T.driftOff = 0; DRV.stats.drifts++; }
@@ -44,8 +44,8 @@ function drvTk(T, vf, vl, g, h, I) { if (!DRV.on) { T._yrA = 0; T.drift = false;
   if (T.drift) { const bT = -T.driftDir * drvQ(T, 'driftAng') * (.55 + .45 * clamp(I.steer * T.driftDir, 0, 1)); yA = drvQ(T, 'driftK') * (beta - bT) * fwd - I.steer * T.turn * clamp(vf / 7, -1, 1) * .6; }   /* (the steer's own yaw mostly handed to the angle hold) */
   else { yA = drvQ(T, 'align') * beta * fwd * (sliding ? .55 : 1);   /* self-align toward the velocity (vl < 0 = moving to her right of the nose -> the nose turns right) */
     if (sliding && I.thr > .1 && I.steer * beta < 0) yA += I.steer * drvQ(T, 'powerYaw') * I.thr * clamp(ab / .25, 0, 1);   /* steering INTO the slide with the throttle on: the tail stays out */
-    if (hb) yA += I.steer * drvQ(T, 'hbYaw') * clamp(Math.abs(vf) / 8, 0, 1); }
-  vf *= Math.exp(-drvQ(T, 'scrub') * ab * h * (hb ? 1.6 : T.drift ? drvQ(T, 'driftScrub') : 1)); if (hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 3 * h);
+    if (hb) yA += I.steer * drvQ(T, 'hbYaw') * hbA * clamp(Math.abs(vf) / 8, 0, 1); }
+  vf *= Math.exp(-drvQ(T, 'scrub') * ab * h * (hb ? 1 + .6 * hbA : T.drift ? drvQ(T, 'driftScrub') : 1)); if (hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 3 * hbA * h);
   if (sliding) T.rv += -Math.sign(vl) * drvQ(T, 'slideRoll') * Math.min(1, ab * 3) * h * 6;   /* the body leans on its outside springs */
   T._vl = vl; T._vf = vf; T._yrA = yA; T.slipV = Math.abs(vl); T.slipA = ab; T.beta = beta; T.sliding = sliding || T.drift; T.hbOn = hb; T.surf = S;
   if (sliding && !T._wasSl) DRV.stats.slides++; T._wasSl = sliding; DRV.stats.maxSlip = Math.max(DRV.stats.maxSlip, ab); return true; }
@@ -65,8 +65,14 @@ function drvHB(B) { return DRV.on && DRV.hbOn && DRV.hb && !!B.ride; }
 
 // ---- THE HANDBRAKE INPUT: Shift, the pad's LB while riding, the DRIFT hex on touch
 function drvRiding() { return (typeof TRK !== 'undefined' && TRK.ride) || (typeof BIKE !== 'undefined' && BIKE.ride) || (typeof VEH !== 'undefined' && VEH.list.some(V => V.ride)); }
-function drvInput() { let pad = false; if (drvRiding()) { try { const gp = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(g => g && g.connected); pad = !!(gp && gp.buttons[4] && gp.buttons[4].pressed); } catch (e) {} }
-  DRV.hb = !!(keys.ShiftLeft || keys.ShiftRight || pad || DRV.hbTouch); DRV.padHB = pad; }
+function drvInput() { let pad = false, ry = 0; const carRide = (typeof TRK !== 'undefined' && TRK.ride) || (typeof VEH !== 'undefined' && VEH.list.some(V => V.ride));
+  if (drvRiding()) { try { const gp = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(g => g && g.connected); pad = !!(gp && gp.buttons[4] && gp.buttons[4].pressed); if (gp && gp.axes.length > 3) ry = gp.axes[3]; } catch (e) {} }
+  /* (2530, Colin: 'RIGHT STICK HOLD DOWN = a light HANDBRAKE') the truck / the buggy (the bike keeps its right-pad rocket): the pad's right stick or the right thumb dragged down; by how far, x DRV.stickHB */
+  if (carRide && DRV.stickOn && typeof pads !== 'undefined' && pads.R.id !== null) ry = Math.max(ry, pads.R.y || 0); if (DRV.dbgStick) ry = Math.max(ry, DRV.dbgStick);
+  DRV.hbStick = carRide && DRV.stickOn ? clamp((ry - .35) / .45, 0, 1) : 0; const full = !!(keys.ShiftLeft || keys.ShiftRight || pad || DRV.hbTouch);
+  DRV.hbAmt = full ? 1 : DRV.hbStick * DRV.stickHB; DRV.hb = DRV.hbAmt > .04; DRV.padHB = pad; }
+/* (2530, Colin: 'SPEED BUILDS with momentum') the drive force falls off with speed but never to nothing: x (1 - (1 - accLow) (v / top)^1.6) -- a gentle curve that keeps pulling to a higher top */
+function drvAccK(T, vf) { if (!DRV.on || !DRV.accCurve) return 1; const lo = typeof T.accLow === 'number' ? T.accLow : DRV.accLow, u = clamp(Math.abs(vf) / Math.max(1, T.top), 0, 1); return 1 - (1 - lo) * Math.pow(u, 1.6); }
 function drvBtn() { if (DRV.hbBtn) return DRV.hbBtn; const b = document.createElement('div'); b.id = 'drvDrift';
   b.innerHTML = '<svg viewBox="0 0 64 72" width="64" height="72" style="position:absolute;left:0;top:0;overflow:visible"><polygon points="32,2 61,18 61,54 32,70 3,54 3,18" fill="rgba(12,10,28,.58)" stroke="rgba(54,244,255,.9)" stroke-width="1.8"/>'
     + '<polyline points="3,27 3,18 11.5,13.3" fill="none" stroke="#ff2fc4" stroke-width="2.4" stroke-linecap="round"/><polyline points="61,45 61,54 52.5,58.7" fill="none" stroke="#ff2fc4" stroke-width="2.4" stroke-linecap="round"/>'
@@ -259,7 +265,7 @@ update = (up => function (dt) { const r = up.apply(this, arguments);
   try { if (DRV.sb && !DRV.built && model && !selecting && !document.getElementById('load')) drvBuild(); drvInput(); drvBtnTick(); if (DRV.sb) { drvParkTick(); drvChip(Math.min(dt, .1)); } if (!selecting) { drvVehTick(Math.min(dt, .05)); drvConeTick(Math.min(dt, .05)); drvWheelTick(Math.min(dt, .05)); drvBoostTick(Math.min(dt, .05)); if (DRV.lot) drvKeep(); } }
   catch (e) { if (DRV.err++ < 3) console.warn('drive', e); } return r; })(update);
 
-setTimeout(() => { if (window.JAX) window.JAX.drive = { DRV, surf: drvSurf, reset: drvReset, park: drvParkAll, hb: v => { DRV.hbTouch = !!v; } };
+setTimeout(() => { if (window.JAX) window.JAX.drive = { DRV, surf: drvSurf, reset: drvReset, park: drvParkAll, hb: v => { DRV.hbTouch = !!v; }, stick: v => { DRV.dbgStick = +v || 0; } };
   if (typeof perfRow !== 'function') return;
   { const b = document.createElement('button'), lb = () => b.textContent = 'DRIVE: ' + (DRV.on ? 'FUN ON (tyres let go past ' + DRV.latG.toFixed(2) + ' g: slides + catches, wet / dirt grip, skids, splashes)' : 'FUN OFF (the old grip)'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DRV.on = !DRV.on; try { localStorage.setItem('jax.drvfun', DRV.on ? 'ON' : 'OFF'); } catch (er) {} lb(); }); perfRow('VEHICLES', b); }
@@ -267,12 +273,14 @@ setTimeout(() => { if (window.JAX) window.JAX.drive = { DRV, surf: drvSurf, rese
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DRV.hbOn = !DRV.hbOn; try { localStorage.setItem('jax.drvhb', DRV.hbOn ? 'ON' : 'OFF'); } catch (er) {} lb(); }); perfRow('VEHICLES', b); }
   { const b = document.createElement('button'), lb = () => b.textContent = 'DRIFT HOLD: ' + (DRV.driftHold ? 'ON (a slide / handbrake + throttle + steer = a held drift at DRIFT ANGLE; steer out / lift = catch)' : 'OFF (slides only)'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DRV.driftHold = !DRV.driftHold; try { localStorage.setItem('jax.drvhold', DRV.driftHold ? 'ON' : 'OFF'); } catch (er) {} lb(); }); perfRow('VEHICLES', b); }
+  for (const [k, lab] of [['stickOn', 'RIGHT STICK DOWN = HANDBRAKE (truck + buggy)'], ['accCurve', 'ACCEL CURVE (speed builds, a higher top)'], ['slideIn', 'SLIDE TACKLE INTO A CAR = GET IN']]) { const b = document.createElement('button'), lb = () => b.textContent = lab + ': ' + (DRV[k] ? 'ON' : 'OFF'); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DRV[k] = !DRV[k]; lb(); }); perfRow('VEHICLES', b); }
   { const b = document.createElement('button'); b.textContent = 'DRIVE LOT: RESET (cones up, skids cleared, vehicles to the start)'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); drvReset(); }); perfRow('VEHICLES', b); }
   const f2 = v => v.toFixed(2);
   for (const [lbl, k, st, lo, hi] of [['DRIVE TYRE GRIP (g)', 'latG', .05, .3, 3], ['DRIVE HANDBRAKE GRIP x', 'hbGrip', .02, .05, 1], ['DRIVE HANDBRAKE YAW', 'hbYaw', .1, 0, 5], ['DRIVE SELF-ALIGN', 'align', .1, 0, 8],
     ['DRIVE POWER-SLIDE YAW', 'powerYaw', .1, 0, 4], ['DRIVE SLIDE SCRUB', 'scrub', .05, 0, 3], ['DRIVE SLIDE BODY ROLL', 'slideRoll', .05, 0, 2], ['DRIVE WET GRIP x (truck)', 'wetG', .02, .1, 1], ['DRIVE DIRT GRIP x (truck)', 'dirtG', .02, .1, 1],
     ['DRIFT ANGLE (rad)', 'driftAng', .05, .1, 1.3], ['DRIFT ANGLE HOLD', 'driftK', .25, 0, 12], ['DRIFT FROM (slip rad)', 'driftIn', .02, .05, 1], ['DRIFT GRIP x', 'driftGrip', .02, .3, 1.5], ['DRIFT SCRUB x', 'driftScrub', .05, 0, 2], ['DRIFT LET-GO (s)', 'driftLet', .05, .05, 1.5],
     ['STEER SPEED', 'steerRate', .5, 1, 30], ['STEER SLOWER AT SPEED', 'steerFall', .05, 0, .9], ['STEER LOCK (rad)', 'steerMax', .02, .2, .9], ['STEERING WHEEL TURN (rad)', 'swTurn', .1, 0, 4],
-    ['BOOST KICK (nose up)', 'boostKick', .05, 0, 3], ['BOOST SHOVE (m/s)', 'boostPunch', .25, 0, 10], ['BOOST FOV PUNCH (deg)', 'boostFov', .5, 0, 25], ['BOOST FLAMES x', 'boostFx', .1, 0, 3], ['AIR SELF-LEVEL', 'airLevel', .1, 0, 8], ['AIR PITCH (stick)', 'airPitch', .25, 0, 8], ['SELF-RIGHT (stuck)', 'selfRight', .5, 0, 20], ['AIR ROLL (stick, truck)', 'airRoll', .25, 0, 8], ['TYRE SQUASH (truck)', 'squash', .02, 0, .4], ['BOOST CAM PUSH (truck, m)', 'boostCam', .1, 0, 6], ['SCREEN SHAKE x (truck, 0 = none)', 'shakeK', .1, 0, 2],
+    ['BOOST KICK (nose up)', 'boostKick', .05, 0, 3], ['BOOST SHOVE (m/s)', 'boostPunch', .25, 0, 10], ['BOOST FOV PUNCH (deg)', 'boostFov', .5, 0, 25], ['BOOST FLAMES x', 'boostFx', .1, 0, 3], ['AIR SELF-LEVEL', 'airLevel', .1, 0, 8], ['AIR PITCH (stick)', 'airPitch', .25, 0, 8], ['SELF-RIGHT (stuck)', 'selfRight', .5, 0, 20], ['AIR ROLL (stick, truck)', 'airRoll', .25, 0, 8], ['RIGHT-STICK HANDBRAKE x (light)', 'stickHB', .05, 0, 1], ['ACCEL KEPT AT TOP SPEED', 'accLow', .05, 0, 1], ['HOP PRELOAD (s)', 'hopPre', .02, 0, .4], ['HOP PRELOAD SINK (m/s)', 'hopSink', .25, 0, 8], ['TYRE SQUASH (truck)', 'squash', .02, 0, .4], ['BOOST CAM PUSH (truck, m)', 'boostCam', .1, 0, 6], ['SCREEN SHAKE x (truck, 0 = none)', 'shakeK', .1, 0, 2],
     ['DRIVE WET GRIP x (bike)', 'bikeWet', .02, .1, 1], ['DRIVE DIRT GRIP x (bike)', 'bikeDirt', .02, .1, 1], ['DRIVE SKID FROM (m/s sideways)', 'skidV', .1, .3, 8], ['DRIVE TYRE SMOKE x', 'smoke', .1, 0, 3], ['DRIVE SPRAY x', 'spray', .1, 0, 3]])
     perfStep(lbl, () => DRV[k], v => { DRV[k] = v; drvSave(); }, st, lo, hi, f2, 'VEHICLES'); }, 0);

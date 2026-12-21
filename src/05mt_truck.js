@@ -13,8 +13,8 @@
 const TRK = { on: !/[?&]sb=/.test(location.search) || /[?&]sb=(citygrid|drive)\b/.test(location.search), root: null, ride: false, built: false, err: 0,
   pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, yr: 0, pitch: 0, pv: 0, roll: 0, rv: 0, hold: 0, near: false, offT: 0, speed: 0, camP: new THREE.Vector3(), camYaw: 0, camSnap: true,
   wheels: [], air: 0, landT: 0, smashes: 0, shoves: 0, shots: 0, gunT: 0, flipT: 0,
-  /* tuning */ top: 24, rev: 9, acc: 13, brake: 24, coast: 2.2, turn: 1.25, grip: 7, airGrip: .2, k: 50, c: 5.5, cR: 9, kick: 4, tyreK: .85, travel: 1.1,   /* (2513) softer + longer + less damped (was 62 / 8 / 14, travel .9): a bounce that settles in a few wobbles */ rest: .88, wR: .86, track: 1.75, base: 2.35, mountY: .05,
-  Ip: 3.2, Ir: 4.2, angD: 1.7, rollTurn: .003, pitchAcc: .018, g: 24, smashV: 7, mass: 2 };
+  /* tuning */ top: 30, rev: 9, acc: 15,   /* (2530, Colin: 'speed builds with momentum') top 24 -> 30 on 12z's accel curve (drvAccK) */ brake: 24, coast: 2.2, turn: 1.25, grip: 7, airGrip: .2, k: 38, c: 3.8, cR: 6, kick: 4.5, tyreK: .85, travel: 1.15,   /* (2530, Colin: 'the bigger car is still TOO STIFF') 50 / 5.5 / 9 -> 38 / 3.8 / 6 */   /* (2513) softer + longer + less damped (was 62 / 8 / 14, travel .9): a bounce that settles in a few wobbles */ rest: .95, wR: .86, track: 1.75, base: 2.35, mountY: .05,
+  Ip: 2.4, Ir: 3.0, angD: 1.4, rollTurn: .02, pitchAcc: .03,   /* (2530) more body roll + pitch */ g: 24, smashV: 7, mass: 2 };
 const _tkA = new THREE.Vector3(), _tkB = new THREE.Vector3(), _tkC = new THREE.Vector3(), _tkQ = new THREE.Quaternion(), _tkE = new THREE.Euler(0, 0, 0, 'YXZ'), _tkF = new THREE.Vector3(), _tkR = new THREE.Vector3(), _tkU = new THREE.Vector3();
 const TKC = { PLUM: 0x6e3c78, PLUM2: 0x48294f, DK: 0x22182a, OCH: 0xe09a35, ORG: 0xe8742c, PINK: 0xff3aa0, TYRE: 0x4a3a50, CY: 0x22f0ff, STEEL: 0x6a6478 };
 /* (2124, his CONCEPT SHEET images/reference/offroad/offroad_4x4_concept.png) an open BUGGY on a pink tube ROLL CAGE, a cyan LED light bar on top; chunky bevelled plum
@@ -151,11 +151,13 @@ function tkPhys(dt, I) { const T = TRK, n = Math.min(6, Math.max(1, Math.ceil(dt
       else W.s = Math.min(T.rest + T.travel * .5, W.s + 3 * h);   /* the wheel droops out */
       W.lenPrev = len; }
     /* the body: gravity + the springs (along world up: a small-angle body) */
-    T.vel.y += (fy / T.mass - T.g) * h; if (T.vel.y > 16) T.vel.y = 16; if (hits && !(T.hopT > 0) && T.vel.y > T.kick) T.vel.y = T.kick; if (T.hopT > 0) T.hopT -= h;   /* (2263, Colin: 'it pops into the air over every bump') the springs' upward kick capped at T.kick m/s (a HOP is let through) */
+    T.vel.y += (fy / T.mass - T.g) * h; if (T.vel.y > 16) T.vel.y = 16; if (hits && !(T.hopT > 0) && T.vel.y > T.kick) T.vel.y = T.kick; if (T.hopT > 0) T.hopT -= h;
+    if (T.hopLoad > 0) { T.hopLoad -= h; T.vel.y = Math.min(T.vel.y, -(typeof DRV !== 'undefined' ? DRV.hopSink : 3)); if (T.hopLoad <= 0) { T.vel.y = Math.max(T.vel.y, TKB.hopV); T.hopT = .4; T.pv -= .25; try { sfxSet('land', .35, 1.2, 1.4); } catch (e) {} } }   /* (2530) THE HOP: the springs load (the body pushed down), then fire */
+    /* (2263, Colin: 'it pops into the air over every bump') the springs' upward kick capped at T.kick m/s (a HOP is let through) */
     T.pv += (tp / (T.Ip * T.mass) - T.pv * T.angD) * h; T.rv += (-tr / (T.Ir * T.mass) - T.rv * T.angD) * h;   /* front harder = nose UP; left (lx < 0) harder = roll right */
     /* drive (wheels on the ground only) */
     const f = _tkB.set(Math.sin(T.yaw), 0, Math.cos(T.yaw)), r = _tkC.set(Math.cos(T.yaw), 0, -Math.sin(T.yaw)); let vf = T.vel.x * f.x + T.vel.z * f.z, vl = T.vel.x * r.x + T.vel.z * r.z; const g = hits / 4;
-    if (hits) { const thr = I.thr; if (thr > .05 || T.boosting) vf += (vf < -.5 ? T.brake : T.acc * (T.boosting ? TKB.acc : 1)) * Math.max(thr, T.boosting ? 1 : 0) * h * g; else if (thr < -.05) vf += (vf > .5 ? -T.brake : -T.acc * .7) * -thr * h * g; else vf -= Math.sign(vf) * Math.min(Math.abs(vf), T.coast * h * g);
+    if (hits) { const thr = I.thr; if (thr > .05 || T.boosting) vf += (vf < -.5 ? T.brake : T.acc * (T.boosting ? TKB.acc : 1) * (typeof drvAccK === 'function' ? drvAccK(T, vf) : 1)) * Math.max(thr, T.boosting ? 1 : 0) * h * g; else if (thr < -.05) vf += (vf > .5 ? -T.brake : -T.acc * .7) * -thr * h * g; else vf -= Math.sign(vf) * Math.min(Math.abs(vf), T.coast * h * g);
       vf = clamp(vf, -T.rev, T.top * (T.boosting ? TKB.top : 1)); if (typeof drvTk === 'function' && drvTk(T, vf, vl, g, h, I)) { vl = T._vl; vf = T._vf; } else vl *= Math.exp(-T.grip * g * h);   /* (2471) 12z FUN DRIVE: the grip capped (slides + catches), wet / dirt, the handbrake */
       const yrT = I.steer * T.turn * clamp(vf / 7, -1, 1) * (1 - .35 * clamp(Math.abs(vf) / T.top, 0, 1)) + (T._yrA || 0); T.yr += (yrT - T.yr) * Math.min(1, 6 * g * h);
       T.rv += -T.yr * vf * T.rollTurn * g * 60 * h; T.pv += (vf - (T.vfPrev ?? vf)) / Math.max(h, 1e-4) * T.pitchAcc * g * 60 * h * .05; }   /* the body rolls OUT of the turn; squats under throttle, dives on the brake */
@@ -185,7 +187,7 @@ function tkShove(dt) { const T = TRK, sp = Math.hypot(T.vel.x, T.vel.z); if (sp 
     const nx = dx / (d || 1), nz = dz / (d || 1), push = new THREE.Vector3(nx * sp * .8 + T.vel.x * .5, Math.min(9, sp * .4), nz * sp * .8 + T.vel.z * .5); if (G.vel) { G.vel.x += push.x; G.vel.y = Math.max(G.vel.y || 0, push.y); G.vel.z += push.z; G.grounded = false; }
     try { hurtGolem(G, sp * .25, push.clone().normalize(), G.pos.clone()); } catch (e) {} T.shoves++; try { sfxSet('imp_metal', .6, .7, .85); shake = Math.max(shake, (.1) * (typeof DRV !== 'undefined' ? DRV.shakeK : 1)); } catch (e) {} } }
 /* guns: her fire input, from the roof gun, down the camera */
-function tkGuns(dt) { const T = TRK; T.gunT -= dt; if (!T.ride || !input.firing) return; if (T.gunT > 0) return; T.gunT = .11; const from = T.gun.getWorldPosition(new THREE.Vector3()); from.y += .1; const d = camera.getWorldDirection(new THREE.Vector3());
+function tkGuns(dt) { const T = TRK; T.gunT -= dt; if (!T.ride || !input.firing || (typeof DRV !== 'undefined' && DRV.hbStick > .05)) return;   /* (2530) the right stick pulled down is the handbrake, not the gun */ if (T.gunT > 0) return; T.gunT = .11; const from = T.gun.getWorldPosition(new THREE.Vector3()); from.y += .1; const d = camera.getWorldDirection(new THREE.Vector3());
   try { fireBullet(from.addScaledVector(d, 1.1), d, GUNS.rifle || GUNS.pistol); T.shots++; } catch (e) {} }
 /* getting in / out */
 function tkHold(P, dt) { const T = TRK, R = pads.R, keyH = !!(keys.KeyG || LOAD.padHold); if (T.keyLock && !keyH) T.keyLock = false;
@@ -193,8 +195,8 @@ function tkHold(P, dt) { const T = TRK, R = pads.R, keyH = !!(keys.KeyG || LOAD.
   T.near = !T.ride && !P.kd && !GF.local && P.grounded && Math.hypot(T.pos.x - P.pos.x, T.pos.z - P.pos.z) < 4.2 && Math.abs(T.pos.y - P.pos.y) < 3;
   T.offT = Math.max(0, T.offT - dt);
   if ((T.near || T.ride) && held && !(T.offT > 0)) { T.hold += dt; if (T.hold >= .4) { T.hold = 0; T.armT = R.id !== null ? R.t0 : performance.now(); T.keyLock = keyH; if (T.ride) tkOff(P, false); else tkOn(P); } } else T.hold = Math.max(0, T.hold - dt * 4); }
-function tkOn(P) { const T = TRK; if (T.ride) return; T.ride = true; T.board = TKG.on ? { t: 0, from: P.pos.clone(), yaw0: P.yaw } : null; T.near = false; T.camSnap = true; T.camYaw = T.yaw; T.hol0 = HOL.on; HOL.on = true; try { sfxSet('clang', .35, .6, .7); } catch (e) {} if (typeof rideTapReset === 'function') rideTapReset(); }
-function tkOff(P, crash) { const T = TRK; if (!T.ride) return; T.ride = false; T.offT = .8; HOL.on = T.hol0; tkFrame(); const side = tkLocal(-2.3, .6, 0, new THREE.Vector3()); T.board = null;
+function tkOn(P) { const T = TRK; if (T.ride) return; try { if (typeof camEaseStart === 'function') camEaseStart(camera, 'truck'); } catch (e) {} T.ride = true;   /* (2530) the camera EASES in (05l), out in tkOff */ T.board = TKG.on ? { t: 0, from: P.pos.clone(), yaw0: P.yaw } : null; T.near = false; T.camSnap = true; T.camYaw = T.yaw; T.hol0 = HOL.on; HOL.on = true; try { sfxSet('clang', .35, .6, .7); } catch (e) {} if (typeof rideTapReset === 'function') rideTapReset(); }
+function tkOff(P, crash) { const T = TRK; if (!T.ride) return; try { if (typeof camEaseStart === 'function') camEaseStart(camera, 'truck'); } catch (e) {} T.ride = false; T.offT = .8; HOL.on = T.hol0; tkFrame(); const side = tkLocal(-2.3, .6, 0, new THREE.Vector3()); T.board = null;
   if (TKG.on && !crash) { const st = tkLocal(.45, .75, -.1, new THREE.Vector3()), out = tkLocal(1, 0, 0, new THREE.Vector3()).sub(T.pos).setY(0).normalize(); P.pos.copy(st); P.vel.copy(T.vel).multiplyScalar(.5).addScaledVector(out, TKG.outV); P.vel.y = Math.max(P.vel.y, TKG.outUp); }   /* (2264) she JUMPS OUT over her side (the driver's, +x) from the seat */
   else { P.pos.set(side.x, Math.max(side.y, floorBelow(side.x, side.z, side.y + 1)) + .05, side.z); P.vel.copy(T.vel).multiplyScalar(.4); P.vel.y = Math.max(P.vel.y, 5); } P.grounded = false; P.air = .01; P.yaw = T.yaw; camYaw = T.yaw;
   try { if (typeof resetOnFoot === 'function') resetOnFoot(P, T.yaw); } catch (e) {} if (model) { model.position.set(0, 0, 0); model.rotation.set(0, 0, 0); } try { sfxSet('whoosh', .4, .8, .9); } catch (e) {} }
@@ -225,7 +227,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 /* (2262, Colin) TRUCK BOOST + HOP on the jump button: a TAP (released under TKB.tapT s) = a HOP (the springs load, then up ~1 m: kerbs, rubble, fun); HELD = BOOST
    (x TKB.top top speed, x TKB.acc drive) while its meter lasts (TKB.drain / s, refills TKB.fill / s, re-arms at .2), the LED bar + underglow flare, the tail flames, a
    whoosh; the double tap still gets her out (05l). Perf: TRUCK HOP ON / OFF, TRUCK BOOST power. */
-var TKB = { top: 1.45, acc: 2.2, drain: .4, fill: .22, tapT: .22, hop: (() => { try { return localStorage.getItem('jax.tkhop') !== 'OFF'; } catch (e) { return true; } })(), hopV: 6.5, hops: 0, boosts: 0 };
+var TKB = { top: 1.45, acc: 2.2, drain: .4, fill: .22, tapT: .22, hop: (() => { try { return localStorage.getItem('jax.tkhop') !== 'OFF'; } catch (e) { return true; } })(), hopV: 10.5,   /* (2530, Colin: 'it barely leaves the ground') 6.5 -> 10.5: ~0.9 m -> ~2.3 m */ hops: 0, boosts: 0 };
 function tkJumpBtn(dt, edge) { const T = TRK, held = !!keys.Space || (typeof hoverHeldNow === 'function' && hoverHeldNow()) || (typeof padA !== 'undefined' && !!padA.held); T.bst = T.bst ?? 1;
   if (edge) { T.jT = 0; T.jArm = true; }
   if (T.jArm && held) { T.jT += dt; if (T.jT >= TKB.tapT && !T.boosting && T.bst > .2) { T.boosting = true; TKB.boosts++; try { sfxSet('whoosh', .55, .7, .85); } catch (e) {} } }
@@ -233,7 +235,8 @@ function tkJumpBtn(dt, edge) { const T = TRK, held = !!keys.Space || (typeof hov
   if (T.boosting && (!held || T.bst <= 0)) T.boosting = false;
   T.bst = clamp(T.bst + (T.boosting ? -TKB.drain : TKB.fill) * dt, 0, 1);
   const k = T.boosting ? 1 + .6 * Math.sin(performance.now() * .03) : 0; if (T.ledM) T.ledM.color.setRGB(.13 * (1 + k * 2.5), .94 * (1 + k * 1.6), 1 * (1 + k * 1.6)); for (const f of T.flames || []) { f.visible = !!T.boosting; if (T.boosting) f.scale.set(1, .8 + .5 * Math.random(), 1); } }
-function tkHop() { const T = TRK; const on = T.wheels.filter(w => w.hit).length; if (on < 3) return; T.vel.y = Math.max(T.vel.y, TKB.hopV); T.hopT = .35; T.pv -= .25; TKB.hops++; try { sfxSet('land', .3, 1.3, 1.5); } catch (e) {} }
+function tkHop() { const T = TRK; const on = T.wheels.filter(w => w.hit).length; if (on < 3) return; TKB.hops++; const pre = typeof DRV !== 'undefined' ? DRV.hopPre : 0; if (pre > 0) { T.hopLoad = pre; return; }   /* (2530) a preload first (the springs squash, then fire: tkPhys) */
+  T.vel.y = Math.max(T.vel.y, TKB.hopV); T.hopT = .35; T.pv -= .25; try { sfxSet('land', .3, 1.3, 1.5); } catch (e) {} }
 setTimeout(() => { if (window.JAX) window.JAX.TKB = TKB; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'TRUCK HOP: ' + (TKB.hop ? 'ON (tap jump = hop, hold = boost)' : 'OFF (hold jump = boost)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TKB.hop = !TKB.hop; try { localStorage.setItem('jax.tkhop', TKB.hop ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') perfStep('TRUCK BOOST (top speed x)', () => TKB.top, v => { TKB.top = Math.round(v * 100) / 100; }, .05, 1, 2.2, v => (+v).toFixed(2) + 'x'); }, 0);
