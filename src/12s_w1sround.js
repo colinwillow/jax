@@ -16,7 +16,7 @@
 //   glass under the trench opens -- the shaft to the core. Movable: I.moveTo(p). Debug: JAX.w1sr.
 const W1SR = { on: false, R: 6, s: 1, chamber: 3, rc: 1.4, smash: 16, reach: [10, 4], I: null, layers: [], blocks: null, n: 0, groups: [], bands: [[-56, -19], [-19, 19], [19, 56]], dirty: true, stat: {},
   puzzle: (() => { try { return localStorage.getItem('jax.w1spuz2') || 'COLOUR'; } catch (e) { return 'COLOUR'; } })(), core: null };
-const W1SRP = { skin: [.96, .93, 1], gap: [1.7, 2.5, 2.7], shell: [.56, .36, .84], shell2: [.46, .3, .72], mantle: [.34, .22, .52], seam: [.4, 2.1, 2.6], glass: [.25, 1.25, 1.55], armour: [.5, 1.6, 2.2] };
+const W1SRP = { skin: [.78, .76, .84], gap: [1.7, 2.5, 2.7], shell: [.56, .36, .84], shell2: [.46, .3, .72], mantle: [.34, .22, .52], seam: [.4, 2.1, 2.6], glass: [.25, 1.25, 1.55], armour: [.5, 1.6, 2.2] };
 const _w1r1 = new THREE.Vector3(), _w1r2 = new THREE.Vector3(), _w1r3 = new THREE.Vector3(), _w1rq = new THREE.Quaternion(), _w1rm = new THREE.Matrix4(), _w1rs = new THREE.Vector3();
 // the planet's own axes: Y = the pole (the LANDING: she lands on the still north cap), X = the rule axis A; latitude / longitude of a unit direction (radians)
 function w1srLL(d) { const P = W1SR; return [Math.asin(Math.max(-1, Math.min(1, d.dot(P.Y)))), Math.atan2(d.dot(P.Z), d.dot(P.X))]; }
@@ -155,14 +155,14 @@ const W1SPZ = {
   // the end); a section hit on another colour: 'nope', it keeps cycling. All 8 on the target: a click + chimes, the sections part, an iris opens at the pole down
   // to the core (the core pay-off as before). Time up: every lock lets go, the ring goes blank.
   COLOUR: { nGroups: 8, ownMats: true, solidAll: true, solved: false, time: 30, period: 1, pop: 1.03,
-    pal: [[1, .5, .78], [.45, .92, 1], [1, .74, .32], [.55, 1, .6]],
+    pal: [[1, .3, .66], [.18, .8, 1], [1, .6, .14], [.36, .95, .36]],
     groupOf(lat, lon) { const u = ((lon % 6.2832) + 6.2832) % 6.2832; return (lat >= 0 ? 0 : 4) + Math.min(3, Math.floor(u / (Math.PI / 2))); },
     build(P) { const Z = this, B = P.blocks; Z.P = P; Z.solved = false; Z.t = 0; Z.target = -1; Z.left = 0; Z.tickT = 0; Z.openT = -1; Z.nopeN = 0; Z.locks = 0;
       Z.secs = P.groups.map(G => ({ G, ph: (G.i * 1.37) % Z.pal.length, locked: false, col: -1, cd: 0, popK: Z.pop, nope: 0, mid: new THREE.Vector3() }));
       for (const S of Z.secs) { for (const id of S.G.ids) if (B.layer[id] === 0) S.mid.add(_w1r1.fromArray(B.c, id * 3)); S.mid.normalize(); }
       // the SKIN: every outer block white-ish (the section's colour is its material's), the blocks along the section borders darker -- the grooves
       for (let id = 0; id < B.n; id++) { if (B.layer[id] !== 0) continue; B.style[id] = 7; const Ly = P.layers[0], lat = Ly.rows[B.row[id]].lat, cl = Math.cos(lat), a = B.lon[id] % (Math.PI / 2);
-        const dl = Math.min(a, Math.PI / 2 - a) * Ly.rm * cl, dz = Math.abs(lat) * Ly.rm; if ((cl > .3 && dl < B.sc[id * 3] * .55) || dz < B.sc[id * 3 + 2] * .55) B.tint[id] *= .42; }
+        const dl = Math.min(a, Math.PI / 2 - a) * Ly.rm * cl, dz = Math.abs(lat) * Ly.rm; if ((cl > .3 && dl < B.sc[id * 3] * .55) || dz < B.sc[id * 3 + 2] * .55) B.tint[id] *= .32; }
       // THE TARGET RING round the equator (blank until the first lock, then the target colour; it pulses with the clock)
       const T = w1spNew(); w1spAdd(T, 'glow', new THREE.TorusGeometry(P.R + .12, .09, 4, 64).rotateX(Math.PI / 2), [1, 1, 1]); const RM = w1spMesh(T); const rm = RM.g.children.find(c => c.isMesh);
       Z.ringMat = rm.material.clone(); rm.material = Z.ringMat; RM.g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), P.Y); P.g.add(RM.g); Z.ring = RM.g; Z.ringMat.color.setRGB(.35, .35, .4);
@@ -172,7 +172,7 @@ const W1SPZ = {
     tick(dt, P) { const Z = this; Z.t += dt; const C = new THREE.Color(), E = new THREE.Color();
       for (const S of Z.secs) { S.cd = Math.max(0, S.cd - dt); S.nope = Math.max(0, S.nope - dt * 3); const M = S.G.mS; if (!M) continue;
         let c; if (S.locked) c = Z.pal[S.col]; else { const x = Z.t / Z.period + S.ph, i = Math.floor(x) % Z.pal.length, f = x - Math.floor(x), j = (i + 1) % Z.pal.length, k = Math.max(0, (f - .82) / .18); c = Z.pal[i].map((v, q) => v + (Z.pal[j][q] - v) * k); }
-        C.setRGB(c[0], c[1], c[2]); M.color.copy(C); E.copy(C).multiplyScalar(S.locked ? .55 + (Z.solved ? .35 * Math.sin(clock * 6 + S.G.i) : 0) : .2); if (S.nope > 0) E.lerp(new THREE.Color(.9, .1, .15), S.nope); M.emissive.copy(E);
+        C.setRGB(c[0], c[1], c[2]); M.color.copy(C); E.copy(C).multiplyScalar(S.locked ? .62 + (Z.solved ? .35 * Math.sin(clock * 6 + S.G.i) : 0) : .12); if (S.nope > 0) E.lerp(new THREE.Color(.9, .1, .15), S.nope); M.emissive.copy(E);
         const want = S.locked ? 1 : Z.pop; S.popK += (want - S.popK) * (1 - Math.exp(-14 * dt)); let s = S.popK;
         if (Z.openT >= 0) { const k = Math.min(1, Z.openT / .5), back = Math.max(0, (Z.openT - 1.6) / 1.2), out = Math.sin(Math.min(1, k) * Math.PI / 2) * (1 - Math.min(1, back)); S.G.g.position.copy(S.mid).multiplyScalar(.55 * out); }   /* THE SPHERE OPENS: the sections part */
         S.G.g.scale.setScalar(s); }
