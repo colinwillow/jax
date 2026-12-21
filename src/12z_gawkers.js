@@ -9,7 +9,8 @@
 // a huddle past GWK.far or off-screen sleeps. The body is a STAND-IN from primitives (vertex colours: skin, stained tank top, shorts, sneakers);
 // his Tripo model drops in through gwkUseModel(url) (its vertices get their part by height / side, the same shader rig). Sandbox ?sb=gawkers (one
 // corner at night: 4 screens, a huddle of 4-8 each). Perf DEBUG: GAWKERS: ADD A HUDDLE, SCREENS: REPAIR ALL, the chip shows count + ms. Debug: JAX.gwk.
-const GWK = { sb: /[?&]sb=gawkers\b/.test(location.search), na: /[?&]sb=nightalley\b/.test(location.search), log: [], cap: 160, hz: 10, far: 70, list: [], screens: [], mesh: [], built: false, ms: 0, acc: 0, moanT: 0, uT: { value: 0 }, glowC: { value: new THREE.Color(.35, 1.4, 2.0) } };
+const GWK = { model: (() => { try { return localStorage.getItem('jax.gwkModel') === 'REAL' ? 'REAL' : 'BOX'; } catch (e) { return 'BOX'; } })(), path: [null, null], lookHer: (() => { try { return localStorage.getItem('jax.gwkLook') === 'HER'; } catch (e) { return false; } })(),
+  sb: /[?&]sb=gawkers\b/.test(location.search), na: /[?&]sb=nightalley\b/.test(location.search), log: [], cap: 160, hz: 10, far: 70, list: [], screens: [], mesh: [], built: false, ms: 0, acc: 0, moanT: 0, uT: { value: 0 }, glowC: { value: new THREE.Color(.35, 1.4, 2.0) } };
 if (GWK.sb) try { TIME.mode = 'NIGHT'; } catch (e) {}   /* (the corner is a night scene; not saved) */
 /* ---- the stand-in body: primitives merged, every vertex tagged with its part (aP) + a vertex colour */
 function gwkBody(woman) { const parts = [], C = (h) => new THREE.Color(h);
@@ -37,22 +38,26 @@ function gwkBody(woman) { const parts = [], C = (h) => new THREE.Color(h);
   put(T(new THREE.CylinderGeometry(.012, .02, .22, 5), .02, 1.56, .22), 7, C(0xd8e8f0));                                                /* the DROOL */
   const g = mergeGeometries(parts, false); g.computeVertexNormals(); return g; }
 /* the shader RIG: each part pivots at its joint; the clips blend from the instance data (aI0: phase, around, look, walk; aI1: stag x, stag z, stag amt, glow) */
-function gwkMat() { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: 0 });
-  m.onBeforeCompile = sh => { sh.uniforms.uGT = GWK.uT; sh.uniforms.uGlowC = GWK.glowC;
-    sh.vertexShader = `attribute float aP; attribute float aK; attribute vec4 aI0; attribute vec4 aI1; attribute vec4 aI2; uniform float uGT; varying float vGlow;
+/* (2511) the PIVOTS are per body (uniforms): the box stand-in's, or measured off a rigged model's bones (gwkUseModel) -- neck (y), jaw (y, z), drool (y), shoulder (x, y), hip (x, y) */
+const GWKPIV0 = { neck: 1.58, jawY: 1.71, jawZ: .1, drool: 1.67, shX: .52, shY: 1.42, hipX: .2, hipY: .78 };
+function gwkMat(type = 0, opt = {}) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: 0, map: opt.map || null }), pv = Object.assign({}, GWKPIV0, opt.piv || {});
+  const U = { uGN: { value: new THREE.Vector4(pv.neck, pv.jawY, pv.jawZ, pv.drool) }, uGS: { value: new THREE.Vector4(pv.shX, pv.shY, pv.hipX, pv.hipY) } }; m.userData.gwkU = U;
+  m.onBeforeCompile = sh => { sh.uniforms.uGT = GWK.uT; sh.uniforms.uGlowC = GWK.glowC; Object.assign(sh.uniforms, U);
+    sh.vertexShader = `attribute float aP; attribute float aK; attribute vec4 aI0; attribute vec4 aI1; attribute vec4 aI2; uniform float uGT; uniform vec4 uGN; uniform vec4 uGS; varying float vGlow;
       vec3 gPal(float h) { return .55 + .45 * cos(6.2832 * (h + vec3(0., .33, .67))); }
       vec3 gRX(vec3 p, vec3 o, float a) { p -= o; float c = cos(a), s = sin(a); return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c) + o; }
       vec3 gRZ(vec3 p, vec3 o, float a) { p -= o; float c = cos(a), s = sin(a); return vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z) + o; }
       vec3 gRY(vec3 p, vec3 o, float a) { p -= o; float c = cos(a), s = sin(a); return vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c) + o; }
       vec3 gPose(vec3 p, bool isN) { vec3 Z = isN ? vec3(0.) : vec3(0.); float t = uGT + aI0.x * 17., around = aI0.y, look = aI0.z, walk = aI0.w, P = aP;
         vec3 o = isN ? vec3(0.) : vec3(0.);
-        if (abs(P - 5.) < .5 || abs(P - 6.) < .5) { float s = (P < 5.5 ? 1. : -1.) * sin(t * 6.) * .5 * walk; p = gRX(p, isN ? o : vec3(0., .78, 0.), s); }
-        if (abs(P - 3.) < .5 || abs(P - 4.) < .5) { float sd = P < 3.5 ? 1. : -1.; p = gRZ(p, isN ? o : vec3(sd * .52, 1.42, 0.), sd * (.22 + .04 * sin(t * 1.3)));
-          p = gRX(p, isN ? o : vec3(sd * .52, 1.42, 0.), -sd * sin(t * 6.) * .4 * walk + .1 * sin(t * 1.1 + sd) * (1. - walk) - (P > 3.5 ? max(0., -look) * 1.25 : 0.)); }   /* (phone) the right arm up, the phone at the face */
-        if (P > .5 && P < 2.5 || abs(P - 7.) < .5) { vec3 nk = isN ? o : vec3(0., 1.58, 0.);
-          if (abs(P - 2.) < .5 || abs(P - 7.) < .5) p = gRX(p, isN ? o : vec3(0., 1.71, .1), .32 + .1 * sin(t * .8));   /* the jaw hangs open */
-          if (abs(P - 7.) < .5 && !isN) { float st = 1. + .45 * (.5 + .5 * sin(t * .9)); p.y = 1.67 - (1.67 - p.y) * st; }   /* the drool stretches */
+        if (abs(P - 5.) < .5 || abs(P - 6.) < .5) { float s = (P < 5.5 ? 1. : -1.) * sin(t * 6.) * .5 * walk; p = gRX(p, isN ? o : vec3(0., uGS.w, 0.), s); }
+        if (abs(P - 3.) < .5 || abs(P - 4.) < .5) { float sd = P < 3.5 ? 1. : -1.; p = gRZ(p, isN ? o : vec3(sd * uGS.x, uGS.y, 0.), sd * (.22 + .04 * sin(t * 1.3)));
+          p = gRX(p, isN ? o : vec3(sd * uGS.x, uGS.y, 0.), -sd * sin(t * 6.) * .4 * walk + .1 * sin(t * 1.1 + sd) * (1. - walk) - (P > 3.5 ? max(0., -look) * 1.25 : 0.)); }   /* (phone) the right arm up, the phone at the face */
+        if (P > .5 && P < 2.5 || abs(P - 7.) < .5) { vec3 nk = isN ? o : vec3(0., uGN.x, 0.);
+          if (abs(P - 2.) < .5 || abs(P - 7.) < .5) p = gRX(p, isN ? o : vec3(0., uGN.y, uGN.z), .32 + .1 * sin(t * .8));   /* the jaw hangs open */
+          if (abs(P - 7.) < .5 && !isN) { float st = 1. + .45 * (.5 + .5 * sin(t * .9)); p.y = uGN.w - (uGN.w - p.y) * st; }   /* the drool stretches */
           p = gRX(p, nk, -look * .62); p = gRY(p, nk, around * sin(t * 1.7) * .9); }
+        if (P < .5 && !isN && p.y > uGS.w) { float br = 1. + .018 * sin(t * 1.6); p.x *= br; p.z *= br; }   /* the BREATHING idle (chest + belly) */
         /* whole body: the dopey SWAY, the walk bob, the hit STAGGER (a lean away from the hit, about the feet) */
         p = gRZ(p, o, sin(t * 1.05) * .05 * (1. - walk)); p = gRX(p, o, sin(t * .8 + 1.3) * .03 * (1. - walk));
         if (!isN) p.y += abs(sin(t * 6.)) * .05 * walk;
@@ -62,10 +67,10 @@ function gwkMat() { const m = new THREE.MeshStandardMaterial({ vertexColors: tru
       .replace('#include <color_vertex>', '#include <color_vertex>\n if (abs(aK - 1.) < .5 && aI2.z > .02) vColor.rgb = mix(vColor.rgb, gPal(aI2.z) * (.6 + .4 * vColor.g), .7); if (abs(aK - 2.) < .5) vColor.rgb *= aI2.w;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n if (abs(aK - 4.) < .5 && aI2.x < .5) transformed = vec3(0., 1.72, 0.); if (abs(aK - 3.) < .5 && aI2.y > .5) transformed.y *= .3;   /* the CAP or not, SANDALS (the sneaker sole only) */\n transformed = gPose(transformed, false); vGlow = aI1.w * smoothstep(.85, 1.7, position.y) * max(0., normal.z * .6 - normal.y * .45 + .2);   /* lit from the screen, from below */');
     sh.fragmentShader = 'uniform vec3 uGlowC; varying float vGlow;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uGlowC * vGlow * .55 * diffuseColor.rgb;   /* the screen light on their faces */'); };
-  m.customProgramCacheKey = () => 'gwk2'; return m; }
+  m.customProgramCacheKey = () => 'gwk3' + (opt.map ? 'm' : ''); return m; }
 function gwkMesh(type) { if (GWK.mesh[type]) return GWK.mesh[type]; const g = GWK.geo && GWK.geo[type] || gwkBody(type === 1), N = GWK.cap;
   const a0 = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), a1 = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); a0.setUsage(THREE.DynamicDrawUsage); a1.setUsage(THREE.DynamicDrawUsage);
-  const a2 = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); g.setAttribute('aI0', a0); g.setAttribute('aI1', a1); g.setAttribute('aI2', a2); const m = new THREE.InstancedMesh(g, gwkMat(), N); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const a2 = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); g.setAttribute('aI0', a0); g.setAttribute('aI1', a1); g.setAttribute('aI2', a2); const m = new THREE.InstancedMesh(g, gwkMat(type, GWK.opt && GWK.opt[type] || {}), N); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   m.name = 'gawkers ' + (type ? 'W' : 'M'); scene.add(m); m.userData.n = 0; return GWK.mesh[type] = m; }
 /* ---- the SCREENS: a floating holo billboard (a frame + an animated canvas face) */
 function gwkScreenTex(k) { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 160; const x = cv.getContext('2d'), hue = [190, 320, 45, 150][k % 4];
@@ -125,7 +130,7 @@ function gwkTick(dt) { const t0 = performance.now(), P = player, cp = camera.pos
       const tl = G.st === 'idle' ? (G.phone ? -.75 : 1) : G.st === 'confused' ? .15 : G.st === 'phone' ? -.7 : .1, ta = G.st === 'confused' ? 1 : 0, tw = G.st === 'walk' ? 1 : 0, tg = G.S && G.S.alive && G.st === 'idle' ? 1 : 0;
       const k = 1 - Math.exp(-4 * tdt); G.look += (tl - G.look) * k; G.around += (ta - G.around) * k; G.walk += (tw - G.walk) * Math.min(1, 6 * tdt); G.glow += (tg - G.glow) * k; G.dirty = true;
       if (G.st === 'idle') for (const o of GWK.list) { if (o === G || o.S !== G.S) continue; const dx = G.x - o.x, dz = G.z - o.z, d = Math.hypot(dx, dz); if (d < .82 && d > 1e-3) { const k2 = (.82 - d) * .5; G.x += dx / d * k2; G.z += dz / d * k2; G.dirty = true; } }   /* bodies don't overlap */
-      if (G.S && G.st === 'idle') { const ty = Math.atan2(G.S.x - G.x, G.S.z - G.z); let d = ty - G.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); G.yaw += d * Math.min(1, 2 * tdt); } }
+      if (G.S && G.st === 'idle') { const ty = GWK.lookHer ? Math.atan2(player.pos.x - G.x, player.pos.z - G.z) : Math.atan2(G.S.x - G.x, G.S.z - G.z);   /* (switch) they stare at their screen, or turn to her */ let d = ty - G.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); G.yaw += d * Math.min(1, 2 * tdt); } }
     if (G.st === 'walk' && G.slot) { const dx = G.slot[0] - G.x, dz = G.slot[1] - G.z, d = Math.hypot(dx, dz); if (d < .25) { G.st = 'idle'; } else { const sp = Math.min(.75, d * 2); G.x += dx / d * sp * dt; G.z += dz / d * sp * dt; const ty = Math.atan2(dx, dz); let dy = ty - G.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); G.yaw += dy * Math.min(1, 3 * dt); } G.dirty = true; }
     if (G.sta > 0 || G.vx || G.vz) { G.sta = Math.max(0, G.sta - dt * 1.6); G.x += G.vx * dt; G.z += G.vz * dt; G.vx *= Math.exp(-4 * dt); G.vz *= Math.exp(-4 * dt); if (Math.abs(G.vx) + Math.abs(G.vz) < .01) G.vx = G.vz = 0; G.dirty = true; }
     /* BIG BODIES: she is pushed out (they barely give) */
@@ -142,10 +147,30 @@ bulletHit = (bh => function (p, dir, dmg) { try { if (GWK.list.length || GWK.scr
 explode = (ex => function (p, R = 2.3) { try { for (const G of GWK.list) { const d = Math.hypot(G.x - p.x, G.z - p.z); if (d < R + 1.2) gwkHit(G, new THREE.Vector3(G.x - p.x, 0, G.z - p.z), 1.5); } for (const S of GWK.screens) if (S.alive && Math.hypot(S.x - p.x, S.z - p.z) < R + .8 && Math.abs(S.y - p.y) < R + 1) gwkBreak(S, p.clone()); } catch (e) {} return ex.apply(this, arguments); })(explode);
 if (typeof conMelee === 'function') conMelee = (cm => function (a, b, m, push) { let at = null; try { for (const G of GWK.list) { if (m.hitT.has(G)) continue; if (Math.hypot(b.x - G.x, b.z - G.z) < .9 && b.y > G.y && b.y < G.y + 2) { m.hitT.set(G, m.t); gwkHit(G, push || new THREE.Vector3(G.x - player.pos.x, 0, G.z - player.pos.z), 1.3); at = b.clone(); } } } catch (e) {} const r = cm.apply(this, arguments); return r || at; })(conMelee);
 /* ---- his model, when it lands: its vertices get their part by height / side (the same shader rig) */
-function gwkUseModel(url, type = 0) { gltfLoader.load(url, gl => { const gs = []; gl.scene.updateMatrixWorld(true); gl.scene.traverse(o => { if (o.isMesh) { const g = o.geometry.clone().applyMatrix4(o.matrixWorld); gs.push(g.toNonIndexed()); } });
-    const g = mergeGeometries(gs, false); g.computeBoundingBox(); const bb = g.boundingBox, H = bb.max.y - bb.min.y, k = 1.95 / H; g.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2); g.scale(k, k, k);
-    const P = g.attributes.position, ap = new Float32Array(P.count); for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i); ap[i] = y > 1.58 ? 1 : y < .78 ? (x > 0 ? 5 : 6) : Math.abs(x) > .5 && y < 1.5 ? (x > 0 ? 3 : 4) : 0; }
-    g.setAttribute('aP', new THREE.BufferAttribute(ap, 1)); GWK.geo = GWK.geo || []; GWK.geo[type] = g; console.log('[gawkers] model in', url, P.count); }, undefined, e => console.warn('gawker model', e)); }
+/* HIS MODEL (2511: "a real rigged gawker -- breathing idle, hit reactions, crowd movement, getting knocked around"): ONE GLB, MIXAMO bone names. Each vertex
+   joins the part of its strongest bone (Head / Neck -> head, a Jaw bone -> jaw, Left* / Right* arm + hand -> the arms, Left* / Right* leg + foot -> the
+   legs, Hips / Spine -> the body), the pivots are read off the bones' rest positions, his texture is kept -- and the SAME instanced shader rig drives it:
+   still ONE draw per body type for the whole crowd (no per-gawker skeleton). Normalised to 1.95 m, feet at 0, facing +Z (Mixamo's front). Perf DEBUG:
+   GAWKER MODEL BOX / REAL (jax.gwkModel; REAL needs GWK.path[type], set when his file lands); JAX.gwk.useModel(url, type) to try any Mixamo GLB. */
+function gwkPartOf(name) { const n = String(name || '').replace(/^mixamorig\d*[:_]?/i, '').replace(/^.*:/, ''); if (/jaw/i.test(n)) return 2; if (/head|neck/i.test(n)) return 1;
+  const L = /^left/i.test(n), Rr = /^right/i.test(n); if (/shoulder|arm|hand|thumb|index|middle|ring|pinky/i.test(n) && (L || Rr)) return L ? 3 : 4; if (/upleg|leg|foot|toe/i.test(n) && (L || Rr)) return L ? 5 : 6; return 0; }
+function gwkUseModel(url, type = 0) { return new Promise(res => gltfLoader.load(url, gl => { try { gl.scene.updateMatrixWorld(true); const gs = []; let map = null, bones = null;
+    gl.scene.traverse(o => { if (!o.isMesh) return; const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); const n = g.attributes.position.count, ap = new Float32Array(n);
+      if (o.isSkinnedMesh && g.attributes.skinIndex) { const SI = g.attributes.skinIndex, SW = g.attributes.skinWeight, B = o.skeleton.bones; bones = bones || B;
+        for (let i = 0; i < n; i++) { let bw = -1, bi = 0; for (let k = 0; k < 4; k++) { const w = SW.getComponent(i, k); if (w > bw) { bw = w; bi = SI.getComponent(i, k); } } ap[i] = gwkPartOf(B[bi] && B[bi].name); } }
+      for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(a)) g.deleteAttribute(a); g.setAttribute('aP', new THREE.BufferAttribute(ap, 1));
+      if (!map && o.material && o.material.map) map = o.material.map; gs.push(g.index ? g.toNonIndexed() : g); });
+    if (!gs.length) throw new Error('no mesh'); const g = mergeGeometries(gs, false); g.computeBoundingBox(); const bb = g.boundingBox, H = bb.max.y - bb.min.y, k = 1.95 / H, cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
+    g.translate(-cx, -bb.min.y, -cz); g.scale(k, k, k); const n = g.attributes.position.count; g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3)); g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(n), 1)); g.computeVertexNormals();
+    const piv = {}; if (bones) { const W = nm => { const b = bones.find(b => new RegExp(nm + '$', 'i').test(b.name.replace(/^mixamorig\d*[:_]?/i, ''))); if (!b) return null; const v = b.getWorldPosition(new THREE.Vector3()); return new THREE.Vector3((v.x - cx) * k, (v.y - bb.min.y) * k, (v.z - cz) * k); };
+      const nk = W('Neck'), hd = W('Head'), la = W('LeftArm'), ra = W('RightArm'), lu = W('LeftUpLeg'), ru = W('RightUpLeg');
+      if (nk) piv.neck = nk.y; if (hd) { piv.jawY = hd.y + .02; piv.jawZ = hd.z + .08; piv.drool = hd.y - .02; } if (la && ra) { piv.shX = (Math.abs(la.x) + Math.abs(ra.x)) / 2; piv.shY = (la.y + ra.y) / 2; } if (lu && ru) { piv.hipX = (Math.abs(lu.x) + Math.abs(ru.x)) / 2; piv.hipY = (lu.y + ru.y) / 2; } }
+    GWK.geo = GWK.geo || []; GWK.opt = GWK.opt || []; GWK.geo[type] = g; GWK.opt[type] = { map, piv }; gwkSwap(type); GWK.modelIn = GWK.modelIn || []; GWK.modelIn[type] = { url, verts: n, tris: n / 3, piv, bones: bones ? bones.length : 0, map: !!map };
+    console.log('[gawkers] model in', url, JSON.stringify(GWK.modelIn[type])); res(GWK.modelIn[type]); } catch (e) { console.warn('gawker model', e); res(null); } }, undefined, e => { console.warn('gawker model', e); res(null); })); }
+/* the live crowd keeps every instance: a new InstancedMesh on the new body, the instance data copied over */
+function gwkSwap(type) { const old = GWK.mesh[type]; if (!old) return; delete GWK.mesh[type]; const M = gwkMesh(type); M.userData.n = old.userData.n; M.count = old.count;
+  M.instanceMatrix.array.set(old.instanceMatrix.array); M.instanceMatrix.needsUpdate = true; for (const a of ['aI0', 'aI1', 'aI2']) { M.geometry.attributes[a].array.set(old.geometry.attributes[a].array); M.geometry.attributes[a].needsUpdate = true; }
+  scene.remove(old); old.material.dispose(); }
 /* ---- the sandbox: one corner, 4 screens, a huddle each; the ambient spawners kept off round it (an encounter area that never arms) */
 function gwkBuild() { GWK.built = true; const P = player, f = [Math.sin(P.yaw), Math.cos(P.yaw)], r = [f[1], -f[0]], at = (d, s) => [P.pos.x + f[0] * d + r[0] * s, P.pos.z + f[1] * d + r[1] * s];
   const spots = [[12, -7, .5], [16, 5, -.4], [24, -2, 0], [9, 9, -1.2]]; spots.forEach(([d, s, yo], k) => { const [x, z] = at(d, s), S = gwkScreen(x, z, P.yaw + Math.PI + yo, k); gwkHuddle(S, 4 + Math.floor(Math.random() * 5)); });
@@ -156,9 +181,12 @@ update = (up => function (dt) { const r = up.apply(this, arguments); try { if (G
 /* (2503, the look worker: the alley's REAL look draws a planar mirror into a HalfFloat target -- a material drawn into a target is its own program variant)
    in the alley the crowd's two materials are drawn once into a tiny HalfFloat target at load too, so the first switch to REAL compiles nothing in play */
 if (GWK.na) setTimeout(() => { try { const rt = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType }), was = renderer.getRenderTarget(); renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(was); rt.dispose(); GWK.rtWarm = 1; } catch (e) { console.warn('gawker rt warm', e); } }, 60);
+if ((GWK.sb || GWK.na) && GWK.model === 'REAL') setTimeout(() => { for (const ty of [0, 1]) if (GWK.path[ty]) gwkUseModel(GWK.path[ty], ty); }, 0);   /* his model, when its path is set */
 if (GWK.sb || GWK.na) setTimeout(() => { try { for (const ty of [0, 1]) { const M = gwkMesh(ty); M.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, -400, 0)); M.count = 1; M.userData.n = 0; M.instanceMatrix.needsUpdate = true; } } catch (e) { console.warn('gawker warm', e); } }, 0);   /* (2483) warmed at load: no compile in play */
 setTimeout(() => { if (window.JAX) window.JAX.gwk = { GWK, more: gwkMore, build: gwkBuild, breakScreen: i => GWK.screens[i] && gwkBreak(GWK.screens[i]), repair: () => GWK.screens.forEach(gwkRepair), useModel: gwkUseModel, hit: (i, x = 1, z = 0) => GWK.list[i] && gwkHit(GWK.list[i], new THREE.Vector3(x, 0, z)) };
   if (typeof fpsChip === 'function') fpsChip = (fc => function (fps, worst, more) { let t = ''; try { if (GWK.list.length) t = 'GWK ' + GWK.list.length + ' · ' + GWK.ms.toFixed(2) + ' ms'; } catch (e) {} return fc.call(this, fps, worst, t ? (more ? more + ' · ' + t : t) : more); })(fpsChip);
   if (typeof perfRow !== 'function') return;
   const a = document.createElement('button'); a.textContent = 'GAWKERS: ADD A HUDDLE (a screen + 8)'; a.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { gwkMore(); } catch (er) { console.warn(er); } }); perfRow('DEBUG', a);
+  const mb = document.createElement('button'), ml = () => mb.textContent = 'GAWKER MODEL: ' + GWK.model + (GWK.model === 'REAL' && !GWK.path[0] ? ' (no file yet: the box)' : ''); ml(); mb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GWK.model = GWK.model === 'REAL' ? 'BOX' : 'REAL'; try { localStorage.setItem('jax.gwkModel', GWK.model); } catch (er) {} ml(); }); perfRow('DEBUG', mb);
+  const lb = document.createElement('button'), ll = () => lb.textContent = 'GAWKERS LOOK: ' + (GWK.lookHer ? 'AT HER' : 'AT THEIR SCREEN'); ll(); lb.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GWK.lookHer = !GWK.lookHer; try { localStorage.setItem('jax.gwkLook', GWK.lookHer ? 'HER' : 'SCREEN'); } catch (er) {} ll(); }); perfRow('DEBUG', lb);
   const b = document.createElement('button'); b.textContent = 'SCREENS: REPAIR ALL'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GWK.screens.forEach(gwkRepair); }); perfRow('DEBUG', b); }, 0);
