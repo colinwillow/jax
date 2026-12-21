@@ -33,5 +33,11 @@ for (const [n, x, y, bk, up, sd] of [['pc_hairpin', 1060, 146, 18, 16, 10], ['pc
   const p = await page.evaluate(([x, y]) => JAX.roads.plan(x, y), [x, y]); await cam(hi(p, bk, up, sd), [p[0], p[1], p[2]], 55); await shot(n, 1200); }
 for (let q = 0; q < 2; q++) { const C = await page.evaluate(q => { const L = JAX.roads.RD.cliffs || [], c = L[q * 2], O = JAX.roads.RD.O; return c ? [c.x - O.x, c.y - O.y, c.z - O.z, Math.sin(c.yaw), Math.cos(c.yaw)] : null; }, q);
   if (C) { await cam([C[0] + C[3] * 14, C[1] + 1.5, C[2] + C[4] * 14], [C[0], C[1], C[2]], 55); await shot('cliff' + q, 1200); } }
+/* CLOSE SCALE: the truck parked on the line, a near cam (kerb / wall / puddle vs his close frames) */
+for (const [n, x, y, off, bk, up, sd] of [['cl_kerb', 650, 250, 2.2, 9, 4.5, 5], ['cl_wall', 1060, 146, 2.4, 8, 3, -4], ['cl_puddle', 345, 1035, 0, 11, 4, 3]]) {
+  if (process.env.ONLY && !process.env.ONLY.split(',').includes(n)) continue;
+  const p = await page.evaluate(([x, y]) => JAX.roads.plan(x, y), [x, y]); const q = [p[0] - p[4] * off, p[1], p[2] + p[3] * off, p[3], p[4]];
+  await page.evaluate(q => JAX.roads.tkAt(q[0], q[1] + .3, q[2], Math.atan2(q[3], q[4])), q); await page.waitForTimeout(800);
+  await cam(hi(q, bk, up, sd), [q[0] + q[3] * 4, q[1] + .6, q[2] + q[4] * 4], 55); await shot(n, 1400); }
 await cam(hi(K.st, 9, 3.2, -2.1), [K.st[0] + K.st[3] * 30, K.st[1] + 1, K.st[2] + K.st[4] * 30], 62); await shot('chase_pit', 1500);
 await browser.close(); srv.kill(); console.log('end');
