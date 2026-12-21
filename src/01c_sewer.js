@@ -27,7 +27,8 @@ for (const [k, d] of [['lampsOn', 'jax.sewlamps'], ['darkOn', 'jax.sewdark'], ['
 if (SEW.on) { UG.on = true; UG.p = 0; UG.floor = -15.5; UG.any = true; }   /* the underground's questions answer for the sewer (no city tunnel runs in this sandbox) */
 const sewZ = u => SEW.Z0 - u;   // the section runs toward -z: u metres along it
 // ---- its interior, for the camera (m = a margin kept from every surface)
-function sewIn(x, y, z, m = 0) { const u = SEW.Z0 - z;
+function sewIn(x, y, z, m = 0) { return sewIn0(x, y, z, m) || (typeof SEWK !== 'undefined' && SEWK.tiles.size > 0 && sewKitIn(x, y, z, m)); }   /* + (01d) the kit's pieces */
+function sewIn0(x, y, z, m = 0) { const u = SEW.Z0 - z;
   if (y < 1.5) { // the two hole columns (up through the ceiling mass)
     if (Math.abs(x) < 1.5 - m && u > 1.5 + m && u < 4.5 - m && y > SEW.roomC - 1) return true;
     if (x > -7.5 + m && x < -4.5 - m && u > 84.5 + m && u < 87.5 - m && y > SEW.chC - 1) return true; }
@@ -157,8 +158,9 @@ function sewBuild() { if (SEW.built) return; SEW.built = true; const G = SEW.g =
       for (let y = yb; y < -.1; y += 1.2) panels.push([hx + nx * .14, y + .6, hz + nz * .14, 0, Math.atan2(nx, nz) - Math.PI / 2, 0, 1, .63, .75, 0x46404f]);
       trim.push([cx + nx * 1.62, yb - .15, sewZ(cu) + nz * 1.62, 0, 0, 0, nx ? .3 : 3.5, .3, nz ? .3 : 3.5, 0xd9a01e]); } }
   // ---- WATER: the channel + the basin (its own flowing shader), a pipe pouring into the basin
+  if (typeof sewKitBuild === 'function') sewKitBuild({ panels, blocks, trim, props, glow });   /* (01d) THE KIT: its pieces go into these same lists = the same 6 draws */
   { const wg = []; const q = (x0, x1, u0, u1) => { const g = new THREE.PlaneGeometry(x1 - x0, u1 - u0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, SEW.WS, sewZ((u0 + u1) / 2)); wg.push(g); };
-    q(-2, 2, 6, 70); q(-3, 3, 70, 78); const m = new THREE.Mesh(mergeGeometries(wg), SEWM.water); m.frustumCulled = false; m.userData.noLook = true; G.add(m); SEW.draws++; SEW.tris += 4; }
+    q(-2, 2, 6, 70); q(-3, 3, 70, 78); if (typeof SEWK !== 'undefined') { wg.push(...SEWK.water); SEWK.water.length = 0; } const m = new THREE.Mesh(mergeGeometries(wg), SEWM.water); m.name = 'sewer water'; m.frustumCulled = false; m.userData.noLook = true; G.add(m); SEW.draws++; SEW.tris += 4; }
   props.push(sewGeo(new THREE.CylinderGeometry(.55, .55, 2.6, 14, 1, true), 0x3a3744, 0, -9.6, sewZ(91.7), Math.PI / 2, 0, 0)); props.push(sewGeo(new THREE.TorusGeometry(.6, .1, 6, 16), 0x2a2830, 0, -9.6, sewZ(90.45)));
   glow.push(sewGeo(new THREE.PlaneGeometry(.9, 4.1), 0x2a8a90, 0, -11.6, sewZ(90.3), 0, 0, 0, 1, 1, 1, 1.2));   // the pour (a lit sheet)
   // ---- the TUNNEL DRESSING: pipe runs on both walls, glow pockets (candle niches + fungus), graffiti panels
@@ -213,8 +215,10 @@ function sewBuild() { if (SEW.built) return; SEW.built = true; const G = SEW.g =
     for (const [ex, eu] of [[2.4, 84], [5, 90]]) { let px = cx + 1.8, pu = cu + .5; for (let i = 0; i < 3; i++) { const nx = i === 2 ? ex : px + (ex - px) * .5, nu = i === 0 ? pu + (eu - pu) * .4 : eu; props.push(sewGeo(new THREE.BoxGeometry(1, 1, 1), 0x151418, (px + nx) / 2, FL + .05, sewZ((pu + nu) / 2), 0, Math.atan2(nx - px, sewZ(nu) - sewZ(pu)), 0, .07, .06, Math.hypot(nx - px, nu - pu) + .1)); px = nx; pu = nu; } } }
   for (const [x0, x1, u0, u1] of [[3.3 - 1.4, 3.3 + 1.4, 89, 91.1], [5.4 - 1.5, 5.4 + 1.5, 86.3, 87.3], [cw - 1.4, cw - .4, 79.5, 80.5]]) B(x0, x1, FL, FL + .9, u0, u1);   // shack, couch, crates
   // ---- assemble
-  G.add(sewInst(cbox(.3, 1.86, 3.9, .08), SEWM.stone, panels), sewInst(cbox(1, 1, 1, .06), SEWM.floor, blocks), sewInst(cbox(1, 1, 1, .07), SEWM.trim, trim));
+  const lt = typeof sewPanelGeo === 'function';   /* (01d) SEWER LIGHT GEOMETRY: the same bases at a fraction of the tris */
+  G.add(sewInst(lt ? sewPanelGeo() : cbox(.3, 1.86, 3.9, .08), SEWM.stone, panels), sewInst(lt ? sewBlockGeo() : cbox(1, 1, 1, .06), SEWM.floor, blocks), sewInst(lt ? sewTrimGeo() : cbox(1, 1, 1, .07), SEWM.trim, trim));
   for (const [L, mat] of [[props, SEWM.prop], [glow, SEWM.glow]]) { const g = mergeGeometries(L); L.forEach(q => q.dispose()); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.userData.noLook = true; G.add(m); SEW.draws++; SEW.tris += g.attributes.position.count / 3; }
+  { const nm = ['sewer wall stone', 'sewer floor', 'sewer wall trim', 'sewer clutter', 'sewer lamps']; G.children.slice(-5).forEach((m, i) => { m.name = nm[i]; if (i === 4) m.userData.noFlat = true; }); }   /* (for the blockout view: flat-typed by name, the dressing hidden, the glow cards keep their look) */
   SEW.st = ST; SEW.nPanels = panels.length;
   try { G.visible = true; renderer.compile(G, camera, scene); } catch (e) {} }
 // ---- the tick (from ugTick): the build + her start, the dark (k), the lamps' uniforms, the pads, what is drawn
@@ -223,7 +227,7 @@ function sewTick(dt) { if (!SEW.on || selecting || !model) return; if (!SEW.buil
   const P = player; if (!SEW.placed) { SEW.placed = true; P.pos.set(0, .2, -77.5); P.vel.set(0, 0, 0); camYaw = P.yaw = Math.PI; }
   const cp = camera.position, under = cp.y < -.8 || (P.pos.y < -1.5 && sewIn(P.pos.x, P.pos.y + 1, P.pos.z));
   SEW.k = damp(SEW.k, under && SEW.darkOn ? 1 : 0, under ? 2.2 : 3.5, dt); SEWU.uT.value += dt;
-  const nearHole = Math.min(Math.hypot(cp.x, cp.z - sewZ(3)), Math.hypot(cp.x + 6, cp.z - sewZ(86)));
+  let nearHole = Math.min(Math.hypot(cp.x, cp.z - sewZ(3)), Math.hypot(cp.x + 6, cp.z - sewZ(86))); if (typeof SEWK !== 'undefined') for (const H of SEWK.holes) nearHole = Math.min(nearHole, Math.hypot(cp.x - H.x, cp.z - H.z));
   SEW.g.visible = cp.y < .6 || nearHole < 16 || P.pos.y < -.5;
   if (SEW.g.visible) { const L = SEW.lamps, n = L.length; for (const l of L) l.d = l.p.distanceToSquared(cp); const S = L.slice().sort((a, b) => a.d - b.d), on = SEW.lampsOn;
     for (let i = 0; i < 12; i++) { const l = S[i], U = SEWU.uSL.value[i], C = SEWU.uSC.value[i]; if (!l || !on) { U.set(0, -999, 0, 1); C.set(0, 0, 0); continue; }
@@ -248,7 +252,7 @@ function sewCam(P, dt) { if (!SEW.camOn) { SEW.ck = 0; return; } const inside = 
     for (const [b, h] of [[6.4, 2.5], [5.4, 2], [4.4, 1.5], [3.5, 1.1], [2.7, .8]]) { _sewB.set(P.pos.x - fx * b, P.pos.y + 1.05 + h, P.pos.z - fz * b); if (sewIn(_sewB.x, _sewB.y, _sewB.z, .35) && sewSeg(_sewA, _sewB, .25)) { best = _sewB.clone(); yaw = yy; break; } }
     if (best) break; }
   if (best && yaw !== camYaw) { camYaw += Math.atan2(Math.sin(yaw - camYaw), Math.cos(yaw - camYaw)) * (1 - Math.exp(-3 * dt)); SEW.nudge++; }
-  if (!best) { const H = Math.abs(P.pos.z - sewZ(3)) < 2 && Math.abs(P.pos.x) < 2 ? [0, sewZ(3)] : [-6, sewZ(86)], fx = Math.sin(camYaw), fz = Math.cos(camYaw);   // in a SHAFT: high in the column, behind her heading, looking down the drop
+  if (!best) { let H = Math.abs(P.pos.z - sewZ(3)) < 2 && Math.abs(P.pos.x) < 2 ? [0, sewZ(3)] : [-6, sewZ(86)]; if (typeof SEWK !== 'undefined') for (const K of SEWK.holes) if (Math.abs(P.pos.x - K.x) < 2 && Math.abs(P.pos.z - K.z) < 2) H = [K.x, K.z]; const fx = Math.sin(camYaw), fz = Math.cos(camYaw);   // in a SHAFT: high in the column, behind her heading, looking down the drop
     best = new THREE.Vector3(H[0] - fx * .8, Math.min(P.pos.y + 3.4, 1), H[1] - fz * .8); }
   const fx = Math.sin(yaw), fz = Math.cos(yaw);
   if (!SEW.cp) SEW.cp = best.clone(); SEW.cp.lerp(best, 1 - Math.exp(-9 * dt));

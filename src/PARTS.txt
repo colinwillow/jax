@@ -5,6 +5,7 @@
 01_world
 01b_under
 01c_sewer
+01d_sewkit
 02_mega
 02b_voxel
 02c_rapier

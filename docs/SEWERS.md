@@ -9,11 +9,24 @@ Sketches (top down): `images/feedback/sewer_plan_1_network.png`, `sewer_plan_2_f
 - `01b_under.js` (build 958, `docs/TUNNELS.md`): the real subsurface under the street grid. Holes in the ground and road shaders, `ugHole` / `ugAir` / `ugFloor`, breakable manhole plugs, and a run planner keyed to chunks.
 - `01c_sewer.js` (build 1486, `?sb=sewer`): one authored section. A manhole drop of 13 m, 64 m of arched tunnel with a water channel, a junction chamber with the lived-in pocket and the crystal, an aimed exit pad 80 m away, the sewer camera, and lamp light in its own shader. 6 draws.
 
-## The big idea: the city has two layers
-Above is the machine's city: hives, screens, gawkers, cyan. Below is where the people who woke up went. The sewers are the city's wiring and its underground railroad at the same time.
-Three things make it a main system and not a side area.
+## His answers (Dec 21)
+1. The hives from below are **not** the main reason. The sewers are a complex part of the city with **many** reasons to go down: routes, hideouts, secrets, loot, enemies, puzzles, shortcuts. The roots below are one of those reasons.
+2. It is basically an **entire level under the city**, not a few rooms.
+3. Lamps: **both** cyan and warm. Cyan is the enemy's or the construct's, warm is the people's (the hideouts).
+4. Start with the **kit pieces**, built on the two sandboxes we already have (`?sb=sewer` 01c, `?sb=tunnel` 01b). No third one. Fix the tunnel bug as part of it.
 
-1. **THE ROOTS (what you do down there that you can't do above).**
+## The big idea: the city has two layers
+Above is the machine's city: hives, screens, gawkers, cyan. Below is a whole second level of the city: its wiring, its hideouts, its secret roads. You go down for many reasons:
+- **Routes and shortcuts:** in here, out there, behind a hive.
+- **Hideouts:** the warm, lived-in pockets (the Burrow).
+- **Secrets and loot:** galleries up a wall-run face, dead ends, stashes.
+- **Enemies:** the horde in the tunnels; spiders on the ceilings later.
+- **Puzzles:** flood gates, valves.
+- **The roots:** the machine's cables down to its hives.
+
+The three below are the big systems, not the only reason.
+
+1. **THE ROOTS (one reason among many).**
    - Every hive above already has cables that "elbow down into the ground" (HIVES.md). The goggles' wires already run under the streets (`gogRoute`, y −1.4).
    - Below, those cables become fat cyan trunks along the arch ceiling. Each one ends at a ROOT node in a chamber under its hive.
    - Kill the root and the hive above goes dark: its shield drops and it stops spawning. Then you go up through the nearest manhole and finish it.
@@ -97,6 +110,33 @@ Fix: `ugRunRaw` rejects segments on chunks that are never generated. Then `ugSta
 8. **WATER.** One flood gate.
 9. **WAKE-UPS.** Freed gawkers move in below.
 10. **INTO THE CITY.** The network under the story city behind SEWERS: CITY, with a phone perf pass.
+
+## Slice 1 as built: THE KIT (`src/01d_sewkit.js`, `?sb=sewer`)
+- **The grid.** A tile is 16 m with its centre at (16 i, 16 j), so every street line and chunk centre is a tile centre. Sides: N = −z, S = +z, E = +x, W = −x.
+- **The pieces,** made from 01c's own parts (stone panels on the arch profile, ribs + neon, walkway tiles + curbs, the water shader, the bulkhead lamps, the plug, the drop, the aimed pad):
+  - **straight:** 16 m of the 10 m arch.
+  - **room:** a 12 × 12 m junction with an arch mouth on each open side (bend = 2 sides, T = 3, cross = 4). The channel comes in from every mouth to a basin.
+  - **shaft:** a room with the manhole: the plug, the 13 m column, the exit pad + chevrons.
+  - **chamber:** 2 × 2 tiles, 28 m inside, up to 8 mouths, 4 pillars, a basin.
+  - **ledge:** water wall to wall, chest deep, a ledge on brackets along one wall.
+  - **grate:** barred grate in the crown up to the street (stand on it), a cold light down, a floor grate across the channel.
+  - **wallrun:** a room with a gallery 6 m up. Its flat faces, marked with hazard stripes + up-chevrons, are the ladder-free way up.
+  - **lamps:** warm (bulkhead, string lights, candle niche, work lamp, fungus) and cyan (bulkhead, neon strip with sensor eyes).
+- **A side nobody joins** ends in a capped stub, so any piece also stands on its own.
+- **THE RUN:** 17 pieces joined, starting under THE PLUS's east arm (a manhole at (32, 0), a grate at (64, 0)) and coming back up at (0, 32). It goes: drop in, first tunnel, grate, T, ledge, bend, machine stretch (cyan), chamber, plus the T's branch: wall-run, cross, the homey stretch (warm), a dead end, 4 straights, way up.
+- **THE GALLERY:** every piece on its own, in a row under z = 160. It is off by default (SEWER KIT: GALLERY, or `?sb=sewer&kit=gallery`).
+- **Cost:**
+  - **Draws:** no draws of its own. Everything goes into the sewer's 6 shared draws (same materials, same programs), plus a kit pad on each live shaft.
+  - **Triangles:** SEWER LIGHT GEOMETRY (default on) makes the shared bases 18 / 18 / 12 tris instead of the chamfered box's ~60. A panel is only ever seen from the tunnel side.
+- **Logic tags:** each piece, the links between joined pieces, and the wall-run faces, via `LOGIC.provide('sewer')`. Holes and air go in UG.holes / UG.air, pads in SL.pads.
+- **Perf panel, WORLD 1 / SEWERS:** SEWER KIT: RUN, SEWER KIT: GALLERY, SEWER LIGHT GEOMETRY (reload), SEWER KIT: GO TO (puts her in each piece).
+- **Measured** (headless iPhone 13, LOW):
+  - **Draws:** the sewer stays at 6 draws (the original section + the run + the gallery all in them). 0 programs compiled for it in play.
+  - **Triangles, original section + the run:** 90k with LIGHT GEOMETRY, 258k without. With the gallery: 153k (it was 444k before LIGHT).
+  - **What's still over the 60k target:** every piece is drawn wherever she is. The fix is the next perf step: STREAM BY SECTION, drawing only the pieces near her.
+  - **The frame's total draws underground, 90–240:** the city above is still drawn. Culling it while she's below is also a later perf step.
+- **Frames:** `node tools/sewkitshot.mjs <label> [--kit=gallery] [--map=1]`.
+- **The tunnel bug, fixed:** `ugRunRaw` rejects a segment whose building chunk is one of THE PLUS's strip chunks, because those are never generated.
 
 ## Questions for him
 1. Is the ROOT (kill the hive from below with a plant bomb) the right main reason to go down?

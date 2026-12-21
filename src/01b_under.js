@@ -23,7 +23,7 @@ const ugSegCol = (cx, cz) => cityAt(cx, cz) || cityAt(cx - 1, cz);              
 // a run: { ax: 'x' | 'z', line (the street's centre), u0 / u1 (its end NODES along the street), A..B (the segments), sides: [s1, s2] (+-1: which road edge) }
 function ugRunRaw(ax, line, w) { const c = ax === 'x' ? 11 : 31; if (ugH(line, w, c) >= UG.p) return null;
   const L = ugH(line, w, c + 2) < .15 ? 1 : ugH(line, w, c + 1) < .5 ? 2 : 3, s = Math.floor(ugH(line, w, c + 3) * (UG.win - L + 1)), A = w * UG.win + s, B = A + L - 1;
-  for (let q = A; q <= B; q++) if (!(ax === 'x' ? ugSegRow(q, line) : ugSegCol(line, q))) return null;
+  for (let q = A; q <= B; q++) if (!(ax === 'x' ? ugSegRow(q, line) : ugSegCol(line, q)) || (ax === 'x' ? hubStrip(q, line) : hubStrip(line, q))) return null;   /* (sewer kit) the chunk that BUILDS a segment must be one that is generated: THE PLUS hub's strip chunks never are, so a run there was planned (and picked by ugStart) but never built -- ?sb=tunnel had no manholes */
   const cs = CH.size; return { ax, line: line * cs - cs / 2, li: line, A, B, u0: A * cs - cs / 2, u1: (B + 1) * cs - cs / 2, sides: [ugH(line, w, c + 4) < .5 ? -1 : 1, ugH(line, w, c + 5) < .5 ? -1 : 1] }; }
 function ugRun(ax, line, w) { const K = ax + line + ',' + w; if (UG.runs.has(K)) return UG.runs.get(K); let R = ugRunRaw(ax, line, w);
   if (R && ax === 'z') { const f = ugFoot(R), ws = new Set([Math.floor((R.li - 1) / UG.win), Math.floor(R.li / UG.win)]); let hit = false;   /* a column crossing a row run is dropped */
