@@ -120,3 +120,4 @@ Real-sample swaps (build 1808+, tools/sfx_real.py; all CC0, OpenGameArt)
   "Machine shutting down" MachinePowerOff by Cough-E: https://opengameart.org/content/machine-shutting-down
   "Mechanical sounds" clank1, lightclunk1-2, squeakyclick1-2, mechanical2, rattle1 by BMacZero: https://opengameart.org/content/mechanical-sounds
   "10 clicks and switches" by StarNinjas: https://opengameart.org/content/10-clicks-and-switches
+- gwk_moan_1..4 (the GAWKER hit moan): synthesised in tools/sfx_real.py (group gawker) -- a glottal pulse train through moving vowel formants + a nasal murmur + a wet gurgle; no recordings, no licence needed

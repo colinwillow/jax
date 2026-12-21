@@ -18,6 +18,8 @@
 #                   "Machine shutting down" MachinePowerOff (Cough-E), "Mechanical sounds" clank1 / lightclunk1-2 / squeakyclick1-2 / mechanical2 / rattle1
 #                   (BMacZero), "10 clicks and switches" (StarNinjas). Built: mech_lift_up / _down (motor whine ramped + hum + the end clunk), mech_conv_loop
 #                   (seamless, PAD-padded), mech_conv_start / _stop, mech_lever, mech_servo_1..3.
+#   group gawker  : gwk_moan_1..4 -- SYNTHESISED (no source files; pass any dir): the GAWKER's hit moan, a slow nasal dopey "mmmuuhhh": a glottal pulse train
+#                   sagging in pitch (with a lazy wobble) through vowel formants that open from a closed nasal 'mm' to an 'uh', + a wet gurgle; 0.65-1.15 s each
 import sys, os, subprocess
 import numpy as np
 FS = 44100
@@ -160,3 +162,37 @@ if GROUP == 'mech':
         n = int(T * FS); t = np.arange(n) / FS; r = np.interp(t, [0, T], [r0, r1]); g = np.interp(t, [0, .05, T - .12, T - .08], [0, 1, 1, 0])
         y = vrate(fan, r * 1.1, .2 * i) * g * .7 + vrate(motor, r * 1.3, .1 * i) * g * .4; put(y, end, T - .12, .7)
         save(shape(y, T, .06, hp=60), f'mech_servo_{i}', None, target=.1)
+
+def biq_bp(x, f, q):   # a 2-pole resonator (band-pass), RBJ
+    w = 2 * np.pi * f / FS; al = np.sin(w) / (2 * q); b0, b1, b2 = al, 0, -al; a0, a1, a2 = 1 + al, -2 * np.cos(w), 1 - al
+    y = np.zeros_like(x); x1 = x2 = y1 = y2 = 0.0
+    for i, v in enumerate(x): o = (b0 * v + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0; x2, x1, y2, y1 = x1, v, y1, o; y[i] = o
+    return y
+
+
+def formant_tv(x, F, q):   # a TIME-VARYING formant: F is a per-sample frequency array (processed in 10 ms blocks)
+    y = np.zeros_like(x); B = int(.01 * FS); st = [0.0, 0.0, 0.0, 0.0]
+    for s0 in range(0, len(x), B):
+        f = F[s0]; w = 2 * np.pi * f / FS; al = np.sin(w) / (2 * q); b0, b2 = al, -al; a0, a1, a2 = 1 + al, -2 * np.cos(w), 1 - al; x1, x2, y1, y2 = st
+        for i in range(s0, min(len(x), s0 + B)): v = x[i]; o = (b0 * v + b2 * x2 - a1 * y1 - a2 * y2) / a0; x2, x1, y2, y1 = x1, v, y1, o; y[i] = o
+        st = [x1, x2, y1, y2]
+    return y
+
+
+if GROUP == 'gawker':
+    rng = np.random.default_rng(7)
+    for i, (T, f0a, f0b, wob, open_t, wet) in enumerate([(.95, 118, 82, 4.5, .28, .5), (.7, 132, 98, 6, .18, .35), (1.15, 104, 70, 3.5, .38, .65), (.8, 125, 76, 5.2, .22, .45)], 1):
+        n = int(T * FS); t = np.arange(n) / FS; u = t / T
+        f0 = (f0a + (f0b - f0a) * u ** 1.3) * (1 + .035 * np.sin(2 * np.pi * wob * t) + .01 * rng.standard_normal(n).cumsum() / np.sqrt(n))
+        ph = np.cumsum(f0 / FS); src = (ph % 1.0); src = (src - .5) * 2; src = lp(src, 1800) + .02 * rng.standard_normal(n)   # a soft buzzy glottal source
+        op = np.clip((t - .06) / open_t, 0, 1); op = op * op * (3 - 2 * op)   # 0 = a closed nasal 'mm', 1 = an open 'uh'
+        F1 = 280 + 330 * op - 60 * np.clip((u - .7) / .3, 0, 1); F2 = 900 + 250 * op; F3 = 2350 + 0 * op
+        v = formant_tv(src, F1, 5) * 1.0 + formant_tv(src, F2, 7) * .45 + formant_tv(src, F3, 9) * .12
+        nas = biq_bp(src, 250, 3) * (1 - op * .7) * 1.2   # the nasal murmur (strong while closed)
+        y = v + nas
+        g = rng.standard_normal(n); bub = np.zeros(n)
+        for k in range(int(6 * wet * T * 4)):   # wet: a few tiny low gurgle pops
+            c = int(rng.uniform(.15, .95) * n); L = int(.018 * FS); e = np.exp(-np.arange(L) / (.004 * FS)); bub[c:c + L] += e[:max(0, min(L, n - c))] * rng.uniform(.3, 1)
+        y += biq_bp(g * bub, 420 + 200 * rng.random(), 6) * wet * 2.2
+        env = np.minimum(1, t / .09) * np.clip((T - t) / (.35 * T), 0, 1) ** 1.6 * (1 + .12 * np.sin(2 * np.pi * 2.2 * t))
+        save(shape(y * env, T, .05, hp=55), f'gwk_moan_{i}', None, target=.07)
