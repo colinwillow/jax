@@ -2769,6 +2769,9 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 // heavy heft (a dip + settle). She moves the whole time; a fire press ends it at once; a swap within FLOUR.rapid s of the last one skips it.
 // gunTwirl(obj, n, dur, delay, ax): THE shared twirl on a weapon bone (the loot pickup can use it too) -- an offset on the object's local rotation,
 // its authored transform put back every frame and at the end.
+/* (2533, Colin: "a metal TINK / PING goes off NONSTOP in game") the gun FLOURISH's end clink (sfxClink: metal_ping_01 at 1.1-1.3x, .3) played after EVERY
+   flourish -- after every burst she fires. FLOURISH CLINK RARE (default): at most one per FLCLK.gap s, quieter (FLCLK.vol), a touch lower; OLD = every time. */
+const FLCLK = { on: (() => { try { return localStorage.getItem('jax.flclk') !== 'OLD'; } catch (e) { return true; } })(), gap: 6, vol: .16, last: -1e9, n: 0, cut: 0 };
 const FLOUR = { on: true, rapid: .6, last: -9, prev: -9, t: 9, d: .7, kind: null, hold: null, p0: null, w: 0,
   arm: { up: .2, fwd: .3, side: .1, rise: .3, out: .78 },
   K: { pistol: { d: .72, spins: 3, at: 'half', ax: 'z' }, dual: { d: .76, spins: 3, at: 'half', ax: 'z', lag: .07 },
@@ -2811,7 +2814,7 @@ function flourishTick(dt) { const P = player, K = FLOUR.K[FLOUR.kind];
   if (K && K.lag && pistolL.visible && TWIRL.list.length) { const T = TWIRL.list.find(T => T.o === pistol); /* the left gun a beat behind: its own extra turn on top of the mirror */
     if (T && T.t > 0) { const lagT = { n: T.n, d: T.d, t: Math.max(0, T.t - K.lag) }; pistolL.matrix.multiply(_flM.makeRotationAxis(_flA[T.ax], twirlAng(lagT) - twirlAng(T))); pistolL.updateMatrixWorld(true); } }
   if (K && K.dip && launcher.visible && flourLive()) { const u = FLOUR.t / FLOUR.d; launcher.position.y -= K.dip * Math.sin(Math.PI * Math.min(1, u * 1.6)) * (1 - u * .5); }
-  if (FLOUR.kind && !flourLive()) { if (K && !K.dip && FLOUR.t < 9) sfxClink(); FLOUR.kind = null; FLOUR.t = 9; FLOUR.w = 0; } }
+  if (FLOUR.kind && !flourLive()) { if (K && !K.dip && FLOUR.t < 9) { const now = performance.now(); if (!FLCLK.on) sfxClink(); else if (now - FLCLK.last > FLCLK.gap * 1000) { FLCLK.last = now; FLCLK.n++; sfxSet('ping', FLCLK.vol, .95, 1.05); } else FLCLK.cut++; } FLOUR.kind = null; FLOUR.t = 9; FLOUR.w = 0; } }
 
 // THE PLASMA SLIDE (his: "an effect when you slide -- a plasma slide. When you swipe DOWN on the right stick while running, you do that slide tackle;
 // deform the grid if it doesn't already. Samus in Smash Bros does a slide attack like that"). The slide's physics + length are unchanged; on top:

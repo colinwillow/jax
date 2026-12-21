@@ -1505,7 +1505,7 @@ function conStageRiseTick(dt) { const Rz = CONRISE, P = Rz.P; if (!Rz.mesh || !P
     if (!Rz.freeze) Rz.t += dt; }
   const up = Rz.want === 1, eB = x => { const s = 1.6, y = x - 1; return 1 + (s + 1) * y * y * y + s * y * y; }, eIO = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
   let so = 0, no = 0; P.forEach((p, i) => { const x = Math.max(0, Math.min(1, (Rz.t - p.d) / p.dur)), to = Rz.want; if (Rz.t < 9) p.v = p.from + (to - p.from) * (up ? eB(x) : eIO(x));
-    if (T.k === 0 && Rz.t < 9 && p.H > 0) { if (p.st === 0 && x > 0) { p.st = 1; if (i % 4 === 0 && Rz.snd < 6) { Rz.snd++; try { sfxSet('whoosh', .07, up ? .5 : .42, up ? .6 : .5); } catch (e) {} } } if (p.st === 1 && x >= 1) { p.st = 2; if (i % 4 === 0) { try { sfxSet('imp_metal', .08, .55, .7); } catch (e) {} conClicks(1, 30, .05, 1100); } } }
+    if (T.k === 0 && Rz.t < 9 && p.H > 0) { if (p.st === 0 && x > 0) { p.st = 1; if (!MECH.g.lift && i % 4 === 0 && Rz.snd < 6) { Rz.snd++; try { sfxSet('whoosh', .07, up ? .5 : .42, up ? .6 : .5); } catch (e) {} } } if (p.st === 1 && x >= 1) { p.st = 2; if (!MECH.g.lift && i % 4 === 0) { try { sfxSet('imp_metal', .08, .55, .7); } catch (e) {} conClicks(1, 30, .05, 1100); } } }   /* (2533, Colin: a metal TINK nonstop) the stage panels' per-panel metal tink + 1.1 kHz click volley on every rise / lower: silent under MECH LIFT (its motor + clunk covers the move) */
     Rz.U.uRise.value[i] = p.H * p.v; Rz.U.uRL.value[i] = Math.max(Math.max(0, Math.min(1, p.v)), Rz.boot ? (Math.sin(CON.t * 47 + p.j * 31) > .1 - Rz.boot * 2 ? .9 : 0) : 0) * Rz.litK;   /* the BOOT flicker */ if (p.band === 'O') { so += p.v; no++; } });
   if (Rz.t > 3) Rz.snd = 0;
   const core = P[0].v; Rz.dy = P[0].H * core; Rz.out = no ? .28 * so / no : 0;
