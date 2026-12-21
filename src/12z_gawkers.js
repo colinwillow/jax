@@ -42,7 +42,8 @@ function gwkBody(woman) { const parts = [], C = (h) => new THREE.Color(h);
 const GWKPIV0 = { neck: 1.58, jawY: 1.71, jawZ: .1, drool: 1.67, shX: .52, shY: 1.42, hipX: .2, hipY: .78 };
 function gwkMat(type = 0, opt = {}) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: 0, map: opt.map || null }), pv = Object.assign({}, GWKPIV0, opt.piv || {});
   const U = { uGN: { value: new THREE.Vector4(pv.neck, pv.jawY, pv.jawZ, pv.drool) }, uGS: { value: new THREE.Vector4(pv.shX, pv.shY, pv.hipX, pv.hipY) } }; m.userData.gwkU = U;
-  m.onBeforeCompile = sh => { sh.uniforms.uGT = GWK.uT; sh.uniforms.uGlowC = GWK.glowC; Object.assign(sh.uniforms, U);
+  const naL = GWK.na && typeof NAGLC !== 'undefined' && typeof NAU !== 'undefined';   /* (2527) in the night alley: the ALLEY's light (the look worker's naCrowdLight + its fog), decided at creation */
+  m.onBeforeCompile = sh => { sh.uniforms.uGT = GWK.uT; sh.uniforms.uGlowC = GWK.glowC; Object.assign(sh.uniforms, U); if (naL) Object.assign(sh.uniforms, NAU);   /* NAU: the same objects, written only by the alley */
     sh.vertexShader = `attribute float aP; attribute float aK; attribute vec4 aI0; attribute vec4 aI1; attribute vec4 aI2; uniform float uGT; uniform vec4 uGN; uniform vec4 uGS; varying float vGlow;
       vec3 gPal(float h) { return .55 + .45 * cos(6.2832 * (h + vec3(0., .33, .67))); }
       vec3 gRX(vec3 p, vec3 o, float a) { p -= o; float c = cos(a), s = sin(a); return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c) + o; }
@@ -65,9 +66,13 @@ function gwkMat(type = 0, opt = {}) { const m = new THREE.MeshStandardMaterial({
         return p; }
 ` + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n objectNormal = gPose(objectNormal, true);')
       .replace('#include <color_vertex>', '#include <color_vertex>\n if (abs(aK - 1.) < .5 && aI2.z > .02) vColor.rgb = mix(vColor.rgb, gPal(aI2.z) * (.6 + .4 * vColor.g), .7); if (abs(aK - 2.) < .5) vColor.rgb *= aI2.w;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n if (abs(aK - 4.) < .5 && aI2.x < .5) transformed = vec3(0., 1.72, 0.); if (abs(aK - 3.) < .5 && aI2.y > .5) transformed.y *= .3;   /* the CAP or not, SANDALS (the sneaker sole only) */\n transformed = gPose(transformed, false); vGlow = aI1.w * smoothstep(.85, 1.7, position.y) * max(0., normal.z * .6 - normal.y * .45 + .2);   /* lit from the screen, from below */');
-    sh.fragmentShader = 'uniform vec3 uGlowC; varying float vGlow;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uGlowC * vGlow * .55 * diffuseColor.rgb;   /* the screen light on their faces */'); };
-  m.customProgramCacheKey = () => 'gwk3' + (opt.map ? 'm' : ''); return m; }
+      .replace('void main() {', (naL ? 'varying vec3 vNaW; varying vec3 vNaN;\n' : '') + 'void main() {')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n if (abs(aK - 4.) < .5 && aI2.x < .5) transformed = vec3(0., 1.72, 0.); if (abs(aK - 3.) < .5 && aI2.y > .5) transformed.y *= .3;   /* the CAP or not, SANDALS (the sneaker sole only) */\n transformed = gPose(transformed, false); vGlow = aI1.w * smoothstep(.85, 1.7, position.y) * max(0., normal.z * .6 - normal.y * .45 + .2);   /* lit from the screen, from below */' + (naL ? '\n vNaW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz; vNaN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);' : ''));
+    sh.fragmentShader = 'uniform vec3 uGlowC; varying float vGlow;\n' + (naL ? NAGLC + '\nvarying vec3 vNaW; varying vec3 vNaN;\n' : '') + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (naL ? '' : ' totalEmissiveRadiance += uGlowC * vGlow * .55 * diffuseColor.rgb;   /* the screen light on their faces */'));
+    if (naL) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight = diffuseColor.rgb * naCrowdLight(vNaW, normalize(vNaN)) + totalEmissiveRadiance;   /* the alley's lamps + neon spills (the billboard's cyan) */
+      outgoingLight = mix(outgoingLight, uFogC, 1. - exp(-length(vNaW - cameraPosition) * uFogD));   /* its air */
+      #include <opaque_fragment>`); };
+  m.customProgramCacheKey = () => 'gwk3' + (opt.map ? 'm' : '') + (naL ? 'na' : ''); return m; }
 function gwkMesh(type) { if (GWK.mesh[type]) return GWK.mesh[type]; const g = GWK.geo && GWK.geo[type] || gwkBody(type === 1), N = GWK.cap;
   const a0 = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), a1 = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); a0.setUsage(THREE.DynamicDrawUsage); a1.setUsage(THREE.DynamicDrawUsage);
   const a2 = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); g.setAttribute('aI0', a0); g.setAttribute('aI1', a1); g.setAttribute('aI2', a2); const m = new THREE.InstancedMesh(g, gwkMat(type, GWK.opt && GWK.opt[type] || {}), N); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
