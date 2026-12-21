@@ -148,6 +148,7 @@ function narTick(dt) { if (!NA.built || !NAR.mesh) return; const want = NAR.look
   NARU.uExp.value = NAR.exp; NARU.uShOn.value = NAR.shadows ? 1 : 0; if (NAR.shadows) try { narShadowTick(); } catch (e) { NAR.err = 'shadow: ' + e.message; }
   { const ao = want && NAR.air && !mix; if (NAR.airM) NAR.airM.visible = ao; for (const m of NA.meshes) if (m.name === 'alley mist cones' || m.name === 'alley ground mist') m.visible = !ao && !(m.name === 'alley ground mist' && NA.low); }   /* the AIR replaces the toon mist */
   narCamTick(!!NAR.cam);
+  if (!NAR.crowdWarm && NA.t > 2.5) { NAR.crowdWarm = true; try { const lk = NAR.look; for (const L of ['REAL', 'MIX']) { NAR.look = L; narMirTick(); } NAR.look = lk; if (NAR.mir) NAR.mir.div = 0; } catch (e) {} }   /* once the crowd is in: their mirror variants compile now, not on first sight */
   if (NAR.mirror) try { narMirTick(); } catch (e) { NAR.err = 'mirror: ' + e.message; } else NARU.uMirOn.value = 0; }
 // wire it in: build the REAL material with the alley, compile it once at load (no compile in play), the switch, the tick
 if (typeof naBuild === 'function') naBuild = (nb => function () { const r = nb.apply(this, arguments); try { NAR.mesh = NA.meshes.find(m => m.name === 'night alley'); NAR.toon = NAR.mesh.material; NAR.mat = naRealMat(); narBake(); narShadowInit(); narMirInit(); narAirBuild(); NAR.airM.visible = true; renderer.compile(NAR.airM, camera, scene); NAR.airM.visible = false;
