@@ -80,8 +80,14 @@ Agreed Dec 21: we use the budget worker's format.
 - The provider is called every 1 s while the overlay is on: return only what is loaded. No version counter.
 - Mesh names for the flat clay view: `sewer floor`, `sewer water`, `sewer pad`. `userData.noFlat` only on glow / light cards. Dressing is named to match DRESSING OFF (lamps, cables, vines, plants, signs, neon, clutter), so it hides with the rest.
 
+## Known bug, to fix in slice 1: `?sb=tunnel` builds no manholes (found by the blockout worker, Dec 21)
+Probe (headless, after jack-in + 8 s): `UG.on` true, `UG.holes` 0, `UG.air` 0, 11 chunks loaded, none in column cx 0.
+`ugStart` picked a run from the PLAN: ax z, line −16, segments cz −4..−2, so chunks (0, −4..−2). Those chunks never load (none of column 0 is in `chunks`), so `ugChunk` never builds the run and she stands beside a manhole that isn't there.
+Likely cause: the plan search in `ugRun` / `ugStart` doesn't skip the chunks the hub / spawn area owns (TUNNELS §5 says no tunnels under THE PLUS hub strips).
+Fix: `ugRunRaw` rejects segments on chunks that are never generated. Then `ugStart` only picks runs whose chunks will exist, and it falls back to the first hole that gets built.
+
 ## Order of builds (one slice ≈ 10 s of play, refined until he signs off)
-1. **KIT.** Cut 01c into kit pieces placed from a list. `?sb=sewer` looks the same at the same 6 draws. Frames before and after.
+1. **KIT.** Fix the `?sb=tunnel` manholes (above). Cut 01c into kit pieces placed from a list. `?sb=sewer` looks the same at the same 6 draws. Frames before and after.
 2. **THE TELL + DROP (beats 1–2).** The warm glowing grate, steam, the fall cam, the splash, the sound cut.
 3. **THE PIPE (beat 4).** The grind pipe along the trunk wall.
 4. **A SMALL NETWORK (`?sb=sewernet`).** A 3 × 3 block patch: one trunk, 2 chambers, a branch, 4 manholes, streamed by section. Top-down map frame + perf numbers.
