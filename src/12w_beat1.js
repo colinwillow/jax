@@ -159,7 +159,7 @@ function b1Shells() { const top = B1.top, C = CELL, T = Math.round(top / C), L =
     conBlk(L, F, ch2, hv, dep, 0, hv / 2, 0, ST[(b1H(q, j, 83) * 4) | 0], { ch: .08 }); if (b1H(q, j, 84) < .5) conBlk(L, F, .03, hv * .6, .025, (b1H(q, j, 85) - .5) * ch2 * .6, hv * .45, dep / 2 + .02, DK, { ch: .005 });
     tag(n0, id); const K = []; for (const [i, k] of [[0, 0], [.5, 0], [-.5, 0]]) { const px = F.x + Math.cos(a) * i * ch2 * .5, pz = F.z - Math.sin(a) * i * ch2 * .5; K.push(key(Math.floor(px / C), T + j, Math.floor(pz / C))); } sh.push({ keys: K, on: true }); }
   if (sh.length > 94) sh.length = 94; for (const q of L) { const n = q.attributes.position.count; q.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n * 2).fill(1e4), 2)); } const g = mergeGeometries(L); for (const q of L) q.dispose(); g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, b1ShellMat()); m.receiveShadow = true; m.userData.noLook = true; b1Add(m); B1.shells = sh; B1.shellM = m; B1.n.shells = sh.length; B1.n.shellTris = g.attributes.position.count / 3 | 0; }
+  B1.shellG = g; b1ShellMat(); B1.shells = sh;   /* (lean pass) the shells merge into the kit's one draw (b1Kit) */ B1.n.shells = sh.length; B1.n.shellTris = g.attributes.position.count / 3 | 0; }
 function b1ShellTick() { if (!B1.shells || !B1.shVis) return; const V = B1.shVis.value; for (let i = 0; i < B1.shells.length; i++) { const S = B1.shells[i]; let on = true; for (const K of S.keys) if (!cells.has(K)) { on = false; break; } V[i] = on ? 1 : 0; } }
 /* (2439 fix, Colin) BEAT 1 SLABS: DAMAGE (default) -- a slab reacts on its own and never fully goes: blocks lost under it CRACK it (a shatter star + more cracks),
    more of them TIP it crooked toward the hole and SINK it; only a big blast (60 %+ of its blocks gone) breaks it to rubble (hidden: the broken blocks show).
@@ -224,7 +224,7 @@ function b1SkyMat() { if (B1SKY.M) return B1SKY.M; if (!B1.vU) B1.vU = { uT: { v
         gl_FragColor = add ? vec4(c, 0.) : vec4(c * a, a); }` })); }
 function b1SkyGeo(g, k, sv = 0) { if (g.index) { const q = g.toNonIndexed(); g.dispose(); g = q; } const n = g.attributes.position.count; g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(n).fill(k), 1));
   if (!g.attributes.aS) g.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(n).fill(sv), 1)); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); return g; }
-function b1Sky() { const G = new THREE.Group(), L = []; let sd = 9; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647, bear = .1, dist = 265, H = 150, M = b1SkyMat(), put = (g, k, ro, par = G, sv = 0) => { const m = new THREE.Mesh(b1SkyGeo(g, k, sv), M); m.frustumCulled = false; m.renderOrder = ro; par.add(m); return m; };
+function b1Sky() { const G = new THREE.Group(), L = []; let sd = 9; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647, bear = .1, dist = 265, H = 150, M = b1SkyMat(), BK = [], put = (g, k, ro, par = G, sv = 0) => { if (par !== G) { const m = new THREE.Mesh(b1SkyGeo(g, k, sv), M); m.frustumCulled = false; m.renderOrder = ro; par.add(m); return m; } const o = new THREE.Object3D(); BK.push([ro, g, k, sv, o]); return o; };   /* (lean pass) the camera-group pieces are BAKED + merged into one draw, in their old draw order (no depth write: the order is the look) */
   cybTower(L, R, bear, dist, H, 20, []); cybTower(L, R, bear + .1, dist + 25, H * .62, 16, []); cybTower(L, R, bear - .13, dist + 10, H * .5, 18, []);   /* the backdrop's tower kit, drawn with the one material (no aircraft-light points) */
   put(mergeGeometries(L.map(q => q.index ? q.toNonIndexed() : q)), 0, -3);
   const x = Math.sin(bear) * dist, z = Math.cos(bear) * dist, halo = put(new THREE.TorusGeometry(34, 1.1, 6, 96), 2, -2.9); halo.position.set(x, H * .62, z); halo.rotation.x = Math.PI / 2 - .12;
@@ -236,6 +236,8 @@ function b1Sky() { const G = new THREE.Group(), L = []; let sd = 9; const R = ()
     const m = put(g, 4, -3.5); m.position.set(Math.sin(bear2) * dist2, y, Math.cos(bear2) * dist2); m.lookAt(0, y, 0); }
   for (const [u0, v0, b2, d2, y, w] of [[0, .5, .02, 250, 62, 26], [.5, .5, .22, 262, 48, 22], [0, 0, -.05, 245, 34, 16], [.5, 0, .3, 270, 70, 14]]) { const q = new THREE.PlaneGeometry(w, w * .5), uv = q.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * .5, v0 + uv.getY(i) * .5); const m = put(q, 5, -2.8); m.position.set(Math.sin(b2) * d2, y, Math.cos(b2) * d2); m.lookAt(0, y, 0); }
+  BK.sort((a, b) => a[0] - b[0]); const parts = BK.map(([ro, g, k, sv, o]) => { o.updateMatrix(); const q = b1SkyGeo(g, k, sv); q.applyMatrix4(o.matrix); for (const key of Object.keys(q.attributes)) if (!['position', 'uv', 'aK', 'aS'].includes(key)) q.deleteAttribute(key); return q; });
+  { const one = new THREE.Mesh(mergeGeometries(parts), M); parts.forEach(q => q.dispose()); one.frustumCulled = false; one.renderOrder = -4; G.add(one); B1.n.skyDraws = 1; }
   scene.add(G); B1.sky = G;
   const mist = put(new THREE.PlaneGeometry(420, 420).rotateX(-Math.PI / 2), 6, 3, scene); mist.position.set(0, 7, -152); B1.mist = mist;
   const veil = put(new THREE.CylinderGeometry(55, 55, 70, 64, 1, true), 7, 2, scene); veil.position.set(0, 21, -152); B1.veil = veil; }
@@ -332,6 +334,7 @@ function b1Kit() { const top = B1.top, [rx, rz] = B1.ring.at, s = B1.ring.pad, p
     for (const o of [-.45, .45]) conGlow(L, F, .07, .02, len, o, .015, 0, CYc, 1.2); }
   for (const q of L) if (!q.attributes.aB) { const P = q.attributes.position, A = new Float32Array(P.count * 2); for (let v = 0; v < P.count; v++) { A[v * 2] = P.getX(v); A[v * 2 + 1] = P.getZ(v); } q.setAttribute('aB', new THREE.BufferAttribute(A, 2)); }
   for (const q of L) q.setAttribute('aSh', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count).fill(95), 1));
+  if (B1.shellG) { for (const k of Object.keys(B1.shellG.attributes)) if (!L[0].attributes[k]) B1.shellG.deleteAttribute(k); L.unshift(B1.shellG); B1.shellG = null; }
   const g = mergeGeometries(L); for (const q of L) q.dispose(); g.computeBoundingSphere();
   const m = new THREE.Mesh(g, b1KitMat()); m.receiveShadow = true; m.userData.noLook = true; b1Add(m); B1.n.kitTris = g.attributes.position.count / 3 | 0;
   /* the pad's floor (her walk onto it): its deck .36 up (under her .55 step) -- a cross + a square inside the round */
@@ -373,7 +376,8 @@ function b1Build() { B1.built = true; b1VortexMat(); B1.gen = b1CellsG();
       for (let i = 0; i < pos.count; i += 3) rs.push(Math.hypot(pos.getX(i), pos.getY(i))); rs.sort((a, b) => a - b); const rIn = rs[Math.floor(rs.length * .06)] * k, rOut = rs[Math.floor(rs.length * .97)] * k;
       const m = new THREE.Mesh(e.geo, b1RingMat(e.map));
       m.scale.setScalar(k); m.position.set(Rg.at[0], B1.top + 1 + rIn - .1, Rg.at[1]); m.rotation.set(Rg.lean, Math.atan2(B1.land[0] - Rg.at[0], B1.land[1] - Rg.at[1]), Rg.tilt, 'YXZ'); m.castShadow = false; m.receiveShadow = true; b1Add(m); B1.ringM = m;
-      for (let Ly = 0; Ly < 3; Ly++) { const disc = new THREE.Mesh(b1SkyGeo(new THREE.CircleGeometry(rIn * (.9 - Ly * .05), 64), 8, Ly), b1SkyMat()); disc.position.copy(m.position).add(new THREE.Vector3(0, 0, (Ly - 1) * .16).applyEuler(m.rotation)); disc.rotation.copy(m.rotation); disc.renderOrder = 6 + Ly; b1Add(disc); if (!Ly) B1.disc = disc; }   /* (2440 fix) inside the ring's opening (90 % of it), .16 m apart: clear of the ring + each other */
+      { const VL = []; for (let Ly = 0; Ly < 3; Ly++) { const q = b1SkyGeo(new THREE.CircleGeometry(rIn * (.9 - Ly * .05), 64), 8, Ly); q.translate(0, 0, (Ly - 1) * .16); for (const key of Object.keys(q.attributes)) if (!['position', 'uv', 'aK', 'aS'].includes(key)) q.deleteAttribute(key); VL.push(q); }   /* (lean pass) the 3 layers one draw, back to front */
+        const disc = new THREE.Mesh(mergeGeometries(VL), b1SkyMat()); VL.forEach(q => q.dispose()); disc.position.copy(m.position); disc.rotation.copy(m.rotation); disc.renderOrder = 6; b1Add(disc); B1.disc = disc; }   /* (2440 fix) inside the ring's opening (90 % of it), .16 m apart: clear of the ring + each other */
       for (const [o, c] of [[1.2, 0x40e8ff], [-1.2, 0xff4fd8]]) { const v = new THREE.Vector3(0, 0, o).applyEuler(m.rotation).add(m.position); LAMPS.push({ g: null, pos: v, col: c, k: NL.lampI * 1.1, ph: o * 3, b1: 1 }); }
       try { b1Vines(m, rIn, rOut, e.size.z * k); } catch (er) { B1.err = 'vines: ' + er.message; }
       B1.n.ringTris = e.tris | 0; B1.n.ringR = [+rIn.toFixed(1), +rOut.toFixed(1)]; try { b1RingCollide(m, e, rIn, rOut); } catch (er) { B1.err = 'ring collide: ' + er.message; } }); } catch (e) { B1.err = 'ring: ' + e.message; }
@@ -384,7 +388,8 @@ if (B1.on) {
   genChunkG = (g0 => function* (cx, cz) { if (b1ChunkSkip(cx, cz)) { const ch = { cx, cz, keys: [], sids: [], statics: [], barrels: [], pickups: [], decor: [], golems: [], lamps: [], crystals: [], skip: 1, b1: 1 }; chunks.set(cx + ',' + cz, ch); return ch; } return yield* g0(cx, cz); })(genChunkG);
   /* the jack-in: the story drop (the hub's gate -> a skydive) lands on the terrace, W of the ring */
   if (typeof conDropPt === 'function') conDropPt = (f => function () { if (b1Solo()) { CONDROP.land = { name: 'BEAT1', x: B1.land[0], z: B1.land[1], top: B1.top }; return [B1.land[0], 0, B1.land[1]]; } return f.apply(this, arguments); })(conDropPt);
-  update = (up => function (dt) { const r = up.apply(this, arguments); try { if (b1Solo() && !selecting && model && player) { if (!B1.built) b1Build(); if (B1.vU) B1.vU.uT.value += dt; try { b1DropTick(Math.min(.1, dt || 0)); } catch (e) {} if ((B1.st = (B1.st || 0) + dt) > .25) { B1.st = 0; b1SlabTick(); b1ShellTick(); }
+  update = (up => function (dt) { const r = up.apply(this, arguments); try { if (b1Solo() && !selecting && model && player) { if (!B1.built) b1Build(); const away = Math.hypot(player.pos.x, player.pos.z + 150) > 150; if (B1.disc) B1.disc.visible = !away;   /* (lean pass) ASLEEP when she's away: no slab / shell / drop checks, the vortex hidden */
+        if (B1.vU) B1.vU.uT.value += dt; if (!away) { try { b1DropTick(Math.min(.1, dt || 0)); } catch (e) {} if ((B1.st = (B1.st || 0) + dt) > .25) { B1.st = 0; b1SlabTick(); b1ShellTick(); } }
         if (B1.sky) { const c = camera.position, d = Math.hypot(c.x, c.z + 150); B1.sky.position.set(c.x, 0, c.z); B1.sky.visible = d < 160; if (B1.mist) B1.mist.visible = d < 220 && c.y > 7.5; if (B1.veil) B1.veil.visible = Math.hypot(c.x, c.z + 152) < 47;
           /* the terrace's own AIR (the ref's pink-violet night): near it the fog sinks toward pink-violet (the sky layers follow) */
           const w = Math.max(0, Math.min(1, (130 - d) / 60)); if (w > 0 && scene.fog) { const n = MTNU.uNight.value; (B1._fc || (B1._fc = new THREE.Color())).setRGB(.72 - .44 * n, .55 - .45 * n, .8 - .46 * n); scene.fog.color.lerp(B1._fc, .6 * w); MTNU.uFog.value.copy(scene.fog.color); } }
