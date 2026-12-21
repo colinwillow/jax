@@ -28,6 +28,7 @@ await page.evaluate(([Y]) => JAX.alley.shoot([-2.4, Y + 1.4, -6.6], [-2.8 - -2.4
 console.log('log', JSON.stringify(await page.evaluate(() => JAX.alley.NA.log))); console.log('new programs', JSON.stringify(await page.evaluate(P0 => JAX.renderer.info.programs.filter(p => !P0.includes(p.cacheKey)).map(p => p.name + ' :: ' + p.cacheKey.slice(0, 220)), P0)));
 await page.evaluate(() => JAX.alley.relight());
 await cam([.6, Y + 1.05, -38], [0, Y + .2, 4], [0, Y + .05, -33], 58); await shot('e_streaks');
+if (process.env.LOOK === 'REAL') { await page.evaluate(() => JAX.alley.mirror(false)); await shot('e_streaks_analytic', 1500); await page.evaluate(() => JAX.alley.mirror(true)); await shot('e_streaks_mirror', 1500); }
 for (const q of ['HIGH', 'LOW']) { await page.evaluate(q => JAX.alley.quality(q), q); await cam([1, Y + 7.5, -41], [0, Y + 2.5, 12], [0, Y + .05, -33], 62); await shot('q_' + q.toLowerCase() + '_wide', 1500); await cam([4.1, Y + 1.7, -29.5], [-.6, Y + 3.6, 30], [3.1, Y + .05, -25.2], 58); await shot('q_' + q.toLowerCase() + '_ref', 1500); }
 await page.evaluate(() => JAX.alley.quality('AUTO'));
 await page.evaluate(() => { for (const m of JAX.alley.NA.meshes) m.visible = false; }); await shot('f_alley_off', 800); await page.evaluate(() => { for (const m of JAX.alley.NA.meshes) m.visible = true; });

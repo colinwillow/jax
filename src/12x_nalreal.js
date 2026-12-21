@@ -11,14 +11,14 @@
 //   (https://skillbay.dev): the lamp-in-candela spot term + cookie through the material's own BRDF (its lights.js tt_lightAt), the wet ground's roughness
 //   recipe (base -> a patchy water film -> near-mirror puddles, its ground.js), the adaptive exposure idea (its post.js). Re-written, not copied wholesale.
 const NAR = { look: (() => { try { return localStorage.getItem('jax.nalook') === 'REAL' ? 'REAL' : 'TOON'; } catch (e) { return 'TOON'; } })(), mat: null, toon: null, mesh: null, exp: .5, warm: false, err: null,
-  shadows: (() => { try { return localStorage.getItem('jax.nalshadow') !== 'OFF'; } catch (e) { return true; } })(), cdPole: 420, cdWall: 260, cdNeon: 60, cdBill: 520 };
+  mirror: (() => { try { return localStorage.getItem('jax.nalmirror') !== 'OFF'; } catch (e) { return true; } })(), shadows: (() => { try { return localStorage.getItem('jax.nalshadow') !== 'OFF'; } catch (e) { return true; } })(), cdPole: 420, cdWall: 260, cdNeon: 60, cdBill: 520 };
 const NARU = { uLv: { value: Array.from({ length: NAL }, () => new THREE.Vector4()) }, uLcd: { value: Array.from({ length: NAL }, () => new THREE.Vector3()) }, uLdv: { value: new THREE.Vector3(0, -1, 0) },
   uNv: { value: Array.from({ length: NAN }, () => new THREE.Vector4()) }, uNcd: { value: Array.from({ length: NAN }, () => new THREE.Vector3()) }, uExp: { value: .5 },
-  uHM: { value: null }, uHMo: { value: new THREE.Vector4() }, uShM0: { value: null }, uShM1: { value: null }, uShVP: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uShI: { value: new THREE.Vector2(-1, -1) }, uShOn: { value: 1 } };
+  uHM: { value: null }, uHMo: { value: new THREE.Vector4() }, uShM0: { value: null }, uShM1: { value: null }, uShVP: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uShI: { value: new THREE.Vector2(-1, -1) }, uShOn: { value: 1 }, uMir: { value: null }, uMirTM: { value: new THREE.Matrix4() }, uMirOn: { value: 0 } };
 const NARSM = `  float narSM(int s, vec3 p) { vec4 c = uShVP[s] * vec4(p, 1.); c.xyz /= c.w; vec2 uv = c.xy * .5 + .5; if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1. || c.z > 1.) return 1.; float z = c.z * .5 + .5, sh = 0.;
     vec2 tx = vec2(1. / 512.); for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec4 pk = s == 0 ? texture2D(uShM0, uv + vec2(float(a), float(b)) * tx * 1.5) : texture2D(uShM1, uv + vec2(float(a), float(b)) * tx * 1.5); sh += step(z - .0015, unpackRGBAToDepth(pk)); }
     return sh / 9.; }   /* a live SHADOW MAP of her, 3x3 PCF */`;   /* after three's <packing> (it needs unpackRGBAToDepth) */
-const NARGL = `uniform vec4 uLv[${NAL}], uNv[${NAN}]; uniform vec3 uLcd[${NAL}], uNcd[${NAN}], uLdv; uniform float uExp, uShOn; uniform sampler2D uHM, uShM0, uShM1; uniform vec4 uHMo; uniform mat4 uShVP[2]; uniform vec2 uShI; varying vec3 vWp; varying float vKr;
+const NARGL = `uniform vec4 uLv[${NAL}], uNv[${NAN}]; uniform vec3 uLcd[${NAL}], uNcd[${NAN}], uLdv; uniform float uExp, uShOn; uniform sampler2D uHM, uShM0, uShM1, uMir; uniform mat4 uMirTM; uniform float uMirOn; uniform vec4 uHMo; uniform mat4 uShVP[2]; uniform vec2 uShI; varying vec3 vWp; varying float vKr;
   float narHM(vec3 p, vec3 L) { vec3 d = L - p; float vis = 1.; for (int k = 1; k <= 14; k++) { float t = float(k) / 15.; vec3 q = p + d * t * t; vec2 uv = (q.xz - uHMo.xy) * uHMo.zw;   /* (Typhoon hmshadow idea) march the baked height map toward the lamp */
       float h = texture2D(uHM, uv).r * 25. + uGY; vis *= 1. - smoothstep(-.05, .25, h - q.y) * (1. - t * .5); } return clamp(vis, 0., 1.); }
 
@@ -29,7 +29,7 @@ const NARGL = `uniform vec4 uLv[${NAL}], uNv[${NAN}]; uniform vec3 uLcd[${NAL}],
 function naRealMat() { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: 0 }); m.toneMapped = false; m.fog = false; m.name = 'night alley REAL';
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, NAU, NARU);
     sh.vertexShader = 'attribute float aK; varying vec3 vWp; varying float vKr;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWp = (modelMatrix * vec4(transformed, 1.)).xyz; vKr = aK;');
-    sh.fragmentShader = NAGL + NARGL + sh.fragmentShader.replace('#include <packing>', '#include <packing>\n' + NARSM)
+    sh.fragmentShader = NAGL + NARGL + '\n' + sh.fragmentShader.replace('#include <packing>', '#include <packing>\n' + NARSM)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 Nw = normalize(cross(dFdx(vWp), dFdy(vWp))); bool wetF = vKr > .5; float pud = wetF ? smoothstep(.56, .6, naNoise(vWp.xz * .28) * .65 + naNoise(vWp.xz * .9 + 7.) * .35) : 0.;
         float grime = naNoise(vec2(vWp.x * 2.1 + vWp.z * 2.1, vWp.y * .25)) * .6 + naNoise(vWp.xz * 1.3 + vWp.y) * .4;   /* streaks of grime running DOWN the walls */
@@ -51,7 +51,15 @@ function naRealMat() { const m = new THREE.MeshStandardMaterial({ vertexColors: 
         if (wetF) { vec3 V = normalize(cameraPosition - vWp), R = reflect(-V, vec3(0., 1., 0.)), up = normalize(cross(uCR, R)), refl = vec3(0.); float kh = mix(1800., 9000., pud), kv = mix(14., 90., pud), fr = .02 + .98 * pow(1. - max(V.y, 0.), 5.);
           for (int i = 0; i < ${NAL}; i++) { vec4 L = uLp[i]; if (L.w < .01) continue; vec3 d = normalize(vec3(L.x, 2. * uGY - L.y, L.z) - vWp), df = R - d; float eh = dot(df, uCR), ev = dot(df, up);
             refl += uLcd[i] * L.w * .0042 * exp(-eh * eh * kh) * exp(-ev * ev * kv) * smoothstep(.55, .9, dot(R, d)) * (.4 + 1.2 * smoothstep(.3, .75, naNoise(vWp.xz * vec2(1.6, 7.) + vec2(0., uT * 1.7)))); }
-          outgoingLight += refl * mix(.25, 1., max(pud, film)) * (.35 + fr); }   /* the analytic wet streaks (the fallback until R3's mirror) */
+          if (uMirOn > .5) {   /* R3: the PLANAR MIRROR, smeared down + broken (Typhoon ground.js idea): 8 taps along the mirror's v, dashes, ripples */
+            vec4 mc = uMirTM * vec4(vWp, 1.); vec2 uv = mc.xy / mc.w; vec2 rq = vWp.xz * 3.; vec2 ci = floor(rq); vec2 ro = vec2(0.);
+            for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 c2 = ci + vec2(float(a), float(b)), h = vec2(naHash(c2), naHash(c2 + 3.1)); float ph = fract(uT * 1.1 + h.x * 7.); vec2 dd = rq - c2 - h; float r = length(dd), ring = ph * 1.1;
+              ro += dd / max(r, 1e-3) * exp(-pow((r - ring) * 9., 2.)) * (1. - ph) * (1. - ph) * sin((r - ring) * 40.); }
+            uv += ro * .006 * pud + vec2(naNoise(vWp.xz * 6.) - .5, naNoise(vWp.xz * 6. + 9.) - .5) * .004 * (1. - pud);
+            float st = mix(.12, .015, pud) * (.6 + .8 * naNoise(vWp.xz * vec2(3., .8))); vec3 mm = vec3(0.); for (int k = 0; k < 8; k++) { float o = (float(k) / 7. - .35) * st; mm += texture2D(uMir, uv + vec2(0., o)).rgb; } mm /= 8.;
+            mm *= mix(.35 + 1.3 * smoothstep(.3, .75, naNoise(vWp.xz * vec2(1.6, 7.) + vec2(0., uT * 1.7))), 1., pud);
+            outgoingLight += mm / max(uExp, .05) * mix(.35, 1., max(pud, film)) * (.25 + fr) * .8; }
+          else outgoingLight += refl * mix(.25, 1., max(pud, film)) * (.35 + fr); }   /* the analytic wet streaks (the fallback until R3's mirror) */
         { float fd = length(cameraPosition - vWp); outgoingLight = mix(outgoingLight, uFogC * .6 / max(uExp, .05), 1. - exp(-fd * uFogD * .8)); }
         outgoingLight = narACES(outgoingLight * uExp);
         #include <opaque_fragment>`); };
@@ -71,6 +79,21 @@ function narShadowTick() { if (!NAR.sh || !model) return; if (!NAR.layered) { mo
   NAR.sh.forEach((S, k) => { const L = NAR.smOff ? null : live[k]; NARU.uShI.value.setComponent(k, L ? L.i : -1); if (!L) return; S.cam.position.set(L.x, L.y - .1, L.z); S.cam.lookAt(L.x, NA.y, L.z + .001); S.cam.updateMatrixWorld(); S.cam.updateProjectionMatrix();
     NARU.uShVP.value[k].multiplyMatrices(S.cam.projectionMatrix, S.cam.matrixWorldInverse); renderer.setRenderTarget(S.rt); renderer.clear(); renderer.render(scene, S.cam); });
   renderer.setRenderTarget(prevT); scene.overrideMaterial = prevO; scene.background = prevBg; renderer.setClearColor(cc, ca); }
+// R3 THE MIRROR (after three.js' Reflector, MIT: the reflected virtual camera + the oblique near plane): the scene rendered once more from below the wet floor,
+//   half resolution, HalfFloat (the HDR comes back as light), the floor sampling it projectively. While the mirror renders, the floor samples a 1x1 dummy
+//   (no feedback loop). An OBLIQUE near plane clips at the floor -- no clipping planes (they would recompile every material). Warmed once at load.
+function narMirInit() { const sz = renderer.getDrawingBufferSize(new THREE.Vector2()); NAR.mir = { rt: new THREE.WebGLRenderTarget(Math.max(64, sz.x >> 1), Math.max(64, sz.y >> 1), { type: THREE.HalfFloatType }), cam: new THREE.PerspectiveCamera(),
+    dummy: new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, THREE.RGBAFormat) }; NAR.mir.dummy.needsUpdate = true; NARU.uMir.value = NAR.mir.dummy; }
+function narMirTick() { const M = NAR.mir; if (!M) return; const cam = camera, n = new THREE.Vector3(0, 1, 0), rp = new THREE.Vector3(0, NA.y + .01, 0), cw = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
+  const sz = renderer.getDrawingBufferSize(new THREE.Vector2()); if (M.rt.width !== Math.max(64, sz.x >> 1) || M.rt.height !== Math.max(64, sz.y >> 1)) M.rt.setSize(Math.max(64, sz.x >> 1), Math.max(64, sz.y >> 1));
+  const view = rp.clone().sub(cw); if (view.dot(n) > 0) { NARU.uMirOn.value = 0; return; } view.reflect(n).negate().add(rp);
+  const rot = new THREE.Matrix4().extractRotation(cam.matrixWorld), look = new THREE.Vector3(0, 0, -1).applyMatrix4(rot).add(cw), tgt = rp.clone().sub(look); tgt.reflect(n).negate().add(rp);
+  const v = M.cam; v.position.copy(view); v.up.set(0, 1, 0).applyMatrix4(rot).reflect(n); v.lookAt(tgt); v.far = cam.far; v.updateMatrixWorld(); v.projectionMatrix.copy(cam.projectionMatrix);
+  NARU.uMirTM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
+  const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n, rp).applyMatrix4(v.matrixWorldInverse), cp = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = v.projectionMatrix.elements, q = new THREE.Vector4();
+  q.x = (Math.sign(cp.x) + e[8]) / e[0]; q.y = (Math.sign(cp.y) + e[9]) / e[5]; q.z = -1; q.w = (1 + e[10]) / e[14]; cp.multiplyScalar(2 / cp.dot(q)); e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w; v.projectionMatrixInverse.copy(v.projectionMatrix).invert();
+  const prevT = renderer.getRenderTarget(); NARU.uMir.value = M.dummy; NARU.uMirOn.value = 0; renderer.setRenderTarget(M.rt); renderer.clear(); renderer.render(scene, v); renderer.setRenderTarget(prevT);
+  NARU.uMir.value = M.rt.texture; NARU.uMirOn.value = 1; }
 // the TICK (after the alley's): lamps + neon into view space, candela, the adapting exposure
 function narTick(dt) { if (!NA.built || !NAR.mesh) return; const want = NAR.look === 'REAL'; if (want !== (NAR.mesh.material === NAR.mat)) NAR.mesh.material = want ? NAR.mat : NAR.toon; if (!want) return;
   const V = camera.matrixWorldInverse, v = new THREE.Vector3(), cp = camera.position; NARU.uLdv.value.set(0, -1, 0).transformDirection(V);
@@ -79,12 +102,14 @@ function narTick(dt) { if (!NA.built || !NAR.mesh) return; const want = NAR.look
   for (const S of NA.neons) { const U = NARU.uNv.value[S.i], P = NAU.uNp.value[S.i]; v.set(P.x, P.y, P.z).applyMatrix4(V); U.set(v.x, v.y, v.z, P.w); const cd = S.slot === 4 ? NAR.cdBill : NAR.cdNeon;
     NARU.uNcd.value[S.i].set(S.rgb[0] * cd, S.rgb[1] * cd, S.rgb[2] * cd); const d2 = Math.max(3, (cp.x - P.x) ** 2 + (cp.z - P.z) ** 2); lum += P.w * cd / d2 * .06; }
   const target = Math.min(1.6, Math.max(.12, .9 / lum)), up = target < NAR.exp; NAR.exp += (target - NAR.exp) * (1 - Math.exp(-dt * (up ? 2.2 : .7)));   /* the EYE: quick into light, slow into the dark */
-  NARU.uExp.value = NAR.exp; NARU.uShOn.value = NAR.shadows ? 1 : 0; if (NAR.shadows) try { narShadowTick(); } catch (e) { NAR.err = 'shadow: ' + e.message; } }
+  NARU.uExp.value = NAR.exp; NARU.uShOn.value = NAR.shadows ? 1 : 0; if (NAR.shadows) try { narShadowTick(); } catch (e) { NAR.err = 'shadow: ' + e.message; }
+  if (NAR.mirror) try { narMirTick(); } catch (e) { NAR.err = 'mirror: ' + e.message; } else NARU.uMirOn.value = 0; }
 // wire it in: build the REAL material with the alley, compile it once at load (no compile in play), the switch, the tick
-if (typeof naBuild === 'function') naBuild = (nb => function () { const r = nb.apply(this, arguments); try { NAR.mesh = NA.meshes.find(m => m.name === 'night alley'); NAR.toon = NAR.mesh.material; NAR.mat = naRealMat(); narBake(); narShadowInit();
-    NAR.mesh.material = NAR.mat; try { narShadowTick(); } catch (e) {} renderer.compile(NAR.mesh, camera, scene);   /* just the alley's REAL program, with the scene's lights */ NAR.mesh.material = NAR.look === 'REAL' ? NAR.mat : NAR.toon; NAR.warm = true; } catch (e) { NAR.err = 'real: ' + e.message; } return r; })(naBuild);
+if (typeof naBuild === 'function') naBuild = (nb => function () { const r = nb.apply(this, arguments); try { NAR.mesh = NA.meshes.find(m => m.name === 'night alley'); NAR.toon = NAR.mesh.material; NAR.mat = naRealMat(); narBake(); narShadowInit(); narMirInit();
+    NAR.mesh.material = NAR.mat; try { narShadowTick(); } catch (e) {} try { narMirTick(); } catch (e) {}   /* WARM: the mirror pass's (no-tone-mapping) program variants compile here, at load */ renderer.compile(NAR.mesh, camera, scene);   /* just the alley's REAL program, with the scene's lights */ NAR.mesh.material = NAR.look === 'REAL' ? NAR.mat : NAR.toon; NAR.warm = true; } catch (e) { NAR.err = 'real: ' + e.message; } return r; })(naBuild);
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (!selecting) narTick(Math.min(dt, .1)); } catch (e) { NAR.err = String(e && e.message || e); } return r; })(update);
 setTimeout(() => { if (!NA.sb) return; try { const b = document.createElement('button'), l = () => b.textContent = 'NIGHT ALLEY: LOOK ' + NAR.look; l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NAR.look = NAR.look === 'REAL' ? 'TOON' : 'REAL'; try { localStorage.setItem('jax.nalook', NAR.look); } catch (er) {} l(); }); perfRow('MISC', b);
-    const s2 = document.createElement('button'), l2 = () => s2.textContent = 'NIGHT ALLEY: REAL SHADOWS ' + (NAR.shadows ? 'ON' : 'OFF'); l2(); s2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NAR.shadows = !NAR.shadows; try { localStorage.setItem('jax.nalshadow', NAR.shadows ? 'ON' : 'OFF'); } catch (er) {} l2(); }); perfRow('MISC', s2); } catch (e) {}
-  if (window.JAX && window.JAX.alley) Object.assign(window.JAX.alley, { NAR, look: v => { NAR.look = v; }, shadows: v => { NAR.shadows = !!v; } }); }, 50);
+    const s2 = document.createElement('button'), l2 = () => s2.textContent = 'NIGHT ALLEY: REAL SHADOWS ' + (NAR.shadows ? 'ON' : 'OFF'); l2(); s2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NAR.shadows = !NAR.shadows; try { localStorage.setItem('jax.nalshadow', NAR.shadows ? 'ON' : 'OFF'); } catch (er) {} l2(); }); perfRow('MISC', s2);
+    const s3 = document.createElement('button'), l3 = () => s3.textContent = 'NIGHT ALLEY: REAL MIRROR FLOOR ' + (NAR.mirror ? 'ON' : 'OFF (analytic streaks)'); l3(); s3.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NAR.mirror = !NAR.mirror; try { localStorage.setItem('jax.nalmirror', NAR.mirror ? 'ON' : 'OFF'); } catch (er) {} l3(); }); perfRow('MISC', s3); } catch (e) {}
+  if (window.JAX && window.JAX.alley) Object.assign(window.JAX.alley, { NAR, look: v => { NAR.look = v; }, shadows: v => { NAR.shadows = !!v; }, mirror: v => { NAR.mirror = !!v; } }); }, 50);
