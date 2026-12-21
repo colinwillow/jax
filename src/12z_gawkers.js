@@ -88,19 +88,16 @@ function gwkBreak(S, at) { if (!S.alive) return; if (S.ext) return gwkBreakExt(S
   for (let q = 0; q < 22; q++) spark(p, new THREE.Vector3(rand(-6, 6), rand(-2, 6), rand(-6, 6)), rand(.3, .6), rand(.2, .4), q % 12, S.col, { drag: 2 });
   sfxSet('imp_glass', .8, .8, 1); sfxSet('crash', .4, 1.3, 1.5); setTimeout(() => { try { sfxSet('imp_glass', .4, 1.2, 1.4); } catch (e) {} }, 140);
   for (const G of GWK.list) if (G.S === S) { G.st = 'confused'; G.t = rand(1.8, 3.4); G.S = null; } GWK.log && GWK.log.push(['break', S.k]); }
-function gwkRepair(S) { if (S.alive || S.ext) return; S.alive = true; S.sm.map = gwkScreenTex(S.k); S.sm.color.setRGB(1.6, 1.6, 1.6); S.sm.needsUpdate = true; S.beam.visible = true; }
+function gwkRepair(S) { if (S.alive) return; if (S.ext) { try { naScreenFix(S.slot); } catch (e) {} S.alive = true; return; } S.alive = true; S.sm.map = gwkScreenTex(S.k); S.sm.color.setRGB(1.6, 1.6, 1.6); S.sm.needsUpdate = true; S.beam.visible = true; }
 /* ---- (2499) THE NIGHT ALLEY (the look worker's ?sb=nightalley, his neurobliss ref): its screens (JAX.alley.screens: slot, pos, w, h, facing) are the
    huddles' screens -- the NEURO BLISS billboard (slot 4) gets a crowd of ~30 packed in front of it, facing it; shot, it is repainted dark + cracked through
    the alley's own naScreenDraw and its light (the slot's neon) goes off; its crowd looks round and shuffles off to the alley's other screens */
-function gwkBreakExt(S, at) { S.alive = false; S.brokeT = clock; const p = at || new THREE.Vector3(S.x, S.y, S.z);
-  try { naScreenDraw(S.slot, (x, w, h) => { x.fillStyle = '#030406'; x.fillRect(0, 0, w, h); x.strokeStyle = 'rgba(160,220,255,.55)'; x.lineWidth = 2; const cx = w * (.35 + Math.random() * .3), cy = h * (.35 + Math.random() * .3);
-      for (let k = 0; k < 14; k++) { let px = cx, py = cy, a = Math.random() * 6.28; x.beginPath(); x.moveTo(px, py); for (let q = 0; q < 6; q++) { a += (Math.random() - .5) * .8; px += Math.cos(a) * w * .07; py += Math.sin(a) * h * .1; x.lineTo(px, py); } x.stroke(); }
-      x.fillStyle = 'rgba(40,200,255,.08)'; for (let y = 0; y < h; y += 6) x.fillRect(0, y, w, 2); }); } catch (e) { console.warn('gawker billboard', e); }
-  try { for (const N of NA.neons) if (N.slot === S.slot) N.on = 0; } catch (e) {}
-  for (let q = 0; q < 40; q++) spawnDebris(p.x + rand(-2, 2), p.y + rand(-1, 1), p.z + rand(-.3, .3), rand(-5, 5), rand(0, 5), rand(-6, -1), q % 3 ? 0x9fe8ff : 0x20242c, rand(.06, .18), rand(1, 2), 10);
-  for (let q = 0; q < 34; q++) spark(p, new THREE.Vector3(rand(-8, 8), rand(-2, 7), rand(-8, -1)), rand(.3, .7), rand(.25, .45), q % 12, [.35, 1.6, 2.4], { drag: 2 });
-  sfxSet('imp_glass', .9, .7, .9); sfxSet('crash', .6, 1.1, 1.3); shk('misc', .15);
+function gwkBreakExt(S, at) { const p = at || new THREE.Vector3(S.x, S.y, S.z); let ok = true;
+  try { ok = naScreenBreak(S.slot, p) !== false; } catch (e) { console.warn('gawker billboard', e); }   /* (2502) the look worker's hook: black + cracks, its light off, glass + sparks + sound */
+  S.alive = false; S.brokeT = clock; if (ok) shk('misc', .12);
   for (const G of GWK.list) if (G.S === S) { G.st = 'confused'; G.t = rand(1.8, 3.6); G.S = null; } GWK.log && GWK.log.push(['break', 'slot' + S.slot]); }
+/* relit (naScreenFix: the alley's RELIGHT button too) -> the screen is a screen again; the phone-starers drift back to it */
+if (typeof naScreenFix === 'function') naScreenFix = (nf => function (slot) { const r = nf.apply(this, arguments); try { for (const S of GWK.screens) if (S.ext && S.slot === slot) S.alive = true; } catch (e) {} return r; })(naScreenFix);
 function gwkAlley() { GWK.alleyDone = true; const L = NA.screens || []; GWK.fixY = NA.y; let big = null;
   L.forEach((s, k) => { const S = { ext: true, slot: s.slot, x: s.pos[0], y: s.pos[1], z: s.pos[2], w: s.w, h: s.h, yaw: Math.atan2(s.facing[0], s.facing[2]), alive: true, k, col: [.35, 1.4, 2] };
     if (s.slot === 4) { Object.assign(S, { r0: 3, r1: 12.5, ang: .5 }); big = S; } else Object.assign(S, { r0: 1.2, r1: 2.8, ang: .7 }); GWK.screens.push(S); });
