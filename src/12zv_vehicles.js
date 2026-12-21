@@ -89,7 +89,7 @@ function vehSpawn(id, p, yaw = 0) { const V = VEH.byId[id] || vehMake(id); vehPl
 function vehOrient(V) { const o = V.root; o.position.copy(V.pos); o.rotation.order = 'YXZ'; o.rotation.set(-V.pitch, V.yaw, -V.roll); }
 
 // ---- THE PHYSICS (substeps of <= 1/120 s)
-function vehInput(V) { const m = VEH.dbg ? { x: VEH.dbg[0], y: VEH.dbg[1] } : input.move; return { thr: V.ride ? clamp(m.y, -1, 1) : 0, steer: V.ride ? (typeof drvSteer === 'function' ? drvSteer(V, clamp(-m.x, -1, 1)) : clamp(-m.x, -1, 1)) : 0 }; }
+function vehInput(V) { const m = VEH.dbg ? { x: VEH.dbg[0], y: VEH.dbg[1] } : input.move; if (V.ride && typeof drvCamSteer === 'function') { const c = drvCamSteer(V, m); if (c) return { thr: c.thr, steer: drvSteer(V, c.steer) }; } return { thr: V.ride ? clamp(m.y, -1, 1) : 0, steer: V.ride ? (typeof drvSteer === 'function' ? drvSteer(V, clamp(-m.x, -1, 1)) : clamp(-m.x, -1, 1)) : 0 }; }
 function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 120))), h = dt / n; V._thr = I.thr; V._st = I.steer;
   for (let s = 0; s < n; s++) { vehFrame(V); let fy = 0, tp = 0, tr = 0, hits = 0;
     for (const W of V.wheels) { const m = vehLocal(V, W.lx, V.mountY, W.lz, _vhA), gh = floorBelow(m.x, m.z, m.y + .3), len = m.y - (gh + V.wR), droop = V.rest + V.travel * .5;
@@ -173,7 +173,7 @@ function vehPose(V) { if (!model || !V.seatL) return; V.root.updateMatrixWorld(t
 const VEHSW = { ax: new THREE.Vector3(0, Math.sin(1), Math.cos(1)), q: new THREE.Quaternion() };
 function vehWheelTurn(V, dt) { const sw = V.wheelPt; if (!sw) return; const k = typeof DRV !== 'undefined' ? DRV.swTurn : 2.4, a = V.ride ? -(V._wd !== undefined && V.drift ? V._wd / Math.max(.1, DRV.steerMax) : vehInput(V).steer) * k : 0;
   sw.rotation.z += (a - sw.rotation.z) * Math.min(1, 14 * dt); VEHSW.q.setFromAxisAngle(VEHSW.ax, clamp(sw.rotation.z, -1.3, 1.3)); for (let i = 0; i < 2; i++) V.gripL[i].copy(V.gripB[i]).sub(V.swC).applyQuaternion(VEHSW.q).add(V.swC); }
-function vehCam(V, cam, dt) { V.camYaw += Math.atan2(Math.sin(V.yaw - V.camYaw), Math.cos(V.yaw - V.camYaw)) * (1 - Math.exp(-3.2 * dt)); camYaw = V.camYaw;
+function vehCam(V, cam, dt) { V.camYaw += typeof drvCamYaw === 'function' ? drvCamYaw(V, dt, 3.2) : Math.atan2(Math.sin(V.yaw - V.camYaw), Math.cos(V.yaw - V.camYaw)) * (1 - Math.exp(-3.2 * dt)); camYaw = V.camYaw;
   const d = V.camD + Math.abs(V.speed) * V.camSpd + (V.boostCam || 0) * (V.fovK || 0),   /* (pass 2) THE CAMERA PUSH: it falls back on a boost (no shake) */ fx = Math.sin(V.camYaw), fz = Math.cos(V.camYaw), want = _vhB.set(V.pos.x - fx * d, V.pos.y + V.camH, V.pos.z - fz * d);
   { const fl = floorBelow(want.x, want.z, want.y + 1); if (want.y < fl + 1) want.y = fl + 1; }
   if (V.camSnap) { V.camP.copy(want); V.camSnap = false; } else V.camP.lerp(want, 1 - Math.exp(-5.5 * dt)); cam.position.copy(V.camP); cam.lookAt(V.pos.x + fx * V.camLook, V.pos.y + .9, V.pos.z + fz * V.camLook);

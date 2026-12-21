@@ -141,7 +141,8 @@ function tkCourse() { const T = TRK, C = TKCRS; if (!T.root) return false; if (C
   G.position.copy(C.o); G.rotation.y = T.yaw; scene.add(G); C.grp = G; return true; }
 function tkCourseOff() { const C = TKCRS; C.on = false; if (C.grp) { scene.remove(C.grp); C.grp = null; } }
 function tkLocal(lx, ly, lz, out) { return out.set(lx, ly, lz).applyQuaternion(_tkQ).add(TRK.pos); }
-function tkInput() { const T = TRK, m = T.dbg ? { x: T.dbg[0], y: T.dbg[1] } : input.move;   /* (2513) T.dbg: a probe's stick */ return { thr: T.ride ? clamp(m.y, -1, 1) : 0, steer: T.ride ? (typeof drvSteer === 'function' ? drvSteer(T, clamp(-m.x, -1, 1)) : clamp(-m.x, -1, 1)) : 0 }; }   /* (2262, Colin: 'steering is INVERTED') her yaw grows to the LEFT (+x is her left): the stick's right is -yaw */
+function tkInput() { const T = TRK, m = T.dbg ? { x: T.dbg[0], y: T.dbg[1] } : input.move;   /* (2513) T.dbg: a probe's stick */ if (T.ride && typeof drvCamSteer === 'function') { const c = drvCamSteer(T, m); if (c) return { thr: c.thr, steer: drvSteer(T, c.steer) }; }   /* (2540) CAR STEER: CAMERA (12z) */
+  return { thr: T.ride ? clamp(m.y, -1, 1) : 0, steer: T.ride ? (typeof drvSteer === 'function' ? drvSteer(T, clamp(-m.x, -1, 1)) : clamp(-m.x, -1, 1)) : 0 }; }   /* (2262, Colin: 'steering is INVERTED') her yaw grows to the LEFT (+x is her left): the stick's right is -yaw */
 function tkPhys(dt, I) { const T = TRK, n = Math.min(6, Math.max(1, Math.ceil(dt * 120))), h = dt / n;   /* (2474) substeps of <= 1/120 s: a stiff bump stop at a low frame rate no longer throws the body to its pitch / roll clamps */
   for (let s = 0; s < n; s++) { tkFrame(); let fy = 0, tp = 0, tr = 0, hits = 0;
     for (const W of T.wheels) { const m = tkLocal(W.lx, T.mountY, W.lz, _tkA), gh = tkFloor(m.x, m.z, m.y + .3), len = m.y - (gh + T.wR);   /* the spring's length to the ground under it */
@@ -250,7 +251,7 @@ function tkPose(P) { const T = TRK; if (!model || !T.seatL) return; T.root.updat
   for (const s of [1, -1]) { const Lf = s > 0, ped = T.root.localToWorld(T.pedL[Lf ? 0 : 1].clone()), grip = T.root.localToWorld(T.gripL[Lf ? 0 : 1].clone());
     try { bkIK(Lf ? bn.ul : bn.ur, Lf ? bn.ll : bn.lr, Lf ? bn.fl : bn.fr, ped, F.clone().addScaledVector(U, .6)); bkIK(Lf ? bn.al : bn.ar, Lf ? bn.fal : bn.far, Lf ? bn.hl : bn.hr, grip, U.clone().negate().addScaledVector(L, .5 * s)); } catch (e) {} } }
 function truckPost(cam, P, dt) { const T = TRK; if (!T.root || selecting || !T.on || !T.root.visible) return; tkPrompt(); if (T.ride && !T.board) tkPose(P); if (!T.ride || (typeof DBG !== 'undefined' && DBG.camHook)) return;
-  T.camYaw += Math.atan2(Math.sin(T.yaw - T.camYaw), Math.cos(T.yaw - T.camYaw)) * (1 - Math.exp(-3 * dt)); camYaw = T.camYaw;
+  T.camYaw += typeof drvCamYaw === 'function' ? drvCamYaw(T, dt, 3) : Math.atan2(Math.sin(T.yaw - T.camYaw), Math.cos(T.yaw - T.camYaw)) * (1 - Math.exp(-3 * dt)); camYaw = T.camYaw;   /* (2540) the right-stick ORBIT + the delayed auto-follow (12z) */
   const d = 11 + Math.abs(T.speed) * .12 + (typeof DRVW !== 'undefined' && typeof DRV !== 'undefined' ? DRVW.fovK * DRV.boostCam : 0),   /* (2513) the boost CAMERA PUSH */ fx = Math.sin(T.camYaw), fz = Math.cos(T.camYaw), want = _tkB.set(T.pos.x - fx * d, T.pos.y + 4.6, T.pos.z - fz * d);
   { const fl = floorBelow(want.x, want.z, want.y + 1); if (want.y < fl + 1) want.y = fl + 1; }
   if (T.camSnap) { T.camP.copy(want); T.camSnap = false; } else T.camP.lerp(want, 1 - Math.exp(-5 * dt)); cam.position.copy(T.camP); cam.lookAt(T.pos.x + fx * 4, T.pos.y + 1.2, T.pos.z + fz * 4); }
