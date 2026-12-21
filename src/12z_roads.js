@@ -332,6 +332,7 @@ function rdPaint() { RDP.marks = []; const L = [], r = RD.roads[0], n = r.n, w =
     for (const s2 of [-1, 1]) { const bit = s2 < 0 ? 1 : 2; if (r.WL[i] & bit) { const u = s2 * (r.W[i] + RDK.kw + .015); rdDecal(L, r, (i + 4) % n, 4.5, 0, 1, 5, s2 > 0, { u, y0: .04, y1: .3, out: s2 > 0 }); } } }
   if (RD.spur) { const B = RD.spur; rdDecal(L, B, Math.min(B.n - 3, Math.ceil((RD.roads[0].W[0] + 3) / RDK.ds)), .6, -B.W[0] + .3, B.W[0] - .3, 3); }
   for (let q = 0; q < 6; q++) { const i = Math.floor((q + .5) / 6 * n); if (r.BR[i]) continue; rdDecal(L, r, i, 3, -.6, .6, 4); }   /* arrows down the middle */
+  for (const Cl of RD.cliffs || []) { rdSign(L, Cl.x, Cl.y, Cl.z, Cl.yaw, 9, 3.4, 5); rdSign(L, Cl.x, Cl.y, Cl.z, Cl.yaw + Math.PI, 9, 3.4, 5); }   /* the CHALK on the cliff walls */
   if (RD.lotGate) { const G = RD.lotGate; rdSign(L, G.x, G.y + 6.6, G.z, G.yaw + Math.PI, 9, 2.6, 8); rdSign(L, G.x + G.fx * .3, G.y + 6.6, G.z + G.fz * .3, G.yaw, 9, 2.6, 8);   /* TRACK, both faces */
     const S = RD.lotStart; rdSign(L, S.x - G.fx * 10 + G.fz * 7, S.y + 2.2, S.z - G.fz * 10 - G.fx * 7, G.yaw + Math.PI, 4, 1.15, 9); rdSign(L, S.x - G.fx * 10 - G.fz * 7, S.y + 2.2, S.z - G.fz * 10 + G.fx * 7, G.yaw + Math.PI, 4, 1.15, 9); }   /* arrows pointing her to it */
   return L; }
@@ -349,7 +350,7 @@ function rdWet() { const L = []; RDP.wet.length = 0; let sd = 31; const rn = () 
 function rdWetAt(x, z) { for (const W of RDP.wet) { const dx = x - W.x, dz = z - W.z; if (dx * dx + dz * dz < W.r * W.r) return true; } return false; }
 /* ALIEN TREES on the grass (away from the road, above the water) */
 function rdTrees(body) { const T = RD.terr; if (!T) return; let sd = 77; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647, PAL = [0xff2f6e, 0xff5a34, 0xe0287e, 0x2fd8c8, 0xff7a2a, 0xf0408a], E = RDK.hw + .35;
-  let n = 0; for (let t = 0; t < 2500 && n < 95; t++) { const j = 2 + Math.floor(rn() * (T.nx - 4)), k = 2 + Math.floor(rn() * (T.nz - 4)), id = k * T.nx + j, d = T.D[id], x = T.x0 + j * T.gs + rn(), z = T.z0 + k * T.gs + rn(), y = rdTerrAt(x, z);
+  let n = 0; for (let t = 0; t < 3000 && n < 125; t++) { const j = 2 + Math.floor(rn() * (T.nx - 4)), k = 2 + Math.floor(rn() * (T.nz - 4)), id = k * T.nx + j, d = T.D[id], x = T.x0 + j * T.gs + rn(), z = T.z0 + k * T.gs + rn(), y = rdTerrAt(x, z);
     if (d < E + 6 + rn() * 6 || y < RD.O.y - 1.1 || (RD.flushW != null && x < RD.flushW + 6) || rdRoadAt(x, z, 1e6)) continue; n++;
     const hgt = 3 + rn() * 3.5, c = PAL[Math.floor(rn() * PAL.length)], lean = (rn() - .5) * .3;
     body.push(bkBox(.32, hgt, .32, x, y + hgt / 2 - .2, z, 0x3a2830, lean, rn() * 6, 0));
@@ -360,10 +361,20 @@ function rdTrees(body) { const T = RD.terr; if (!T) return; let sd = 77; const r
   let nr = 0; for (let t = 0; t < 1500 && nr < 46; t++) { const j = 2 + Math.floor(rn() * (T.nx - 4)), k = 2 + Math.floor(rn() * (T.nz - 4)), id = k * T.nx + j, x = T.x0 + j * T.gs, z = T.z0 + k * T.gs, y = rdTerrAt(x, z);
     if (T.D[id] < E + 4 || (RD.flushW != null && x < RD.flushW + 6) || y < RD.O.y - 3.5) continue; const shore = y < RD.O.y - .4; if (!shore && rn() > .35) continue; nr++;
     for (let q = 0; q < 2 + Math.floor(rn() * 3); q++) { const rr = .9 + rn() * (shore ? 2.4 : 1.6), g = new THREE.IcosahedronGeometry(rr, 0); g.scale(1, .55 + rn() * .8, 1); g.rotateY(rn() * 6); g.translate(x + (rn() - .5) * 3, y + rr * .25, z + (rn() - .5) * 3); body.push(bkCol(g.toNonIndexed(), rn() < .5 ? 0x8a8690 : 0x75727c, .9 + rn() * .2)); g.dispose(); } }
-  let ng = 0; for (let t = 0; t < 4000 && ng < 250; t++) { const j = 1 + Math.floor(rn() * (T.nx - 2)), k = 1 + Math.floor(rn() * (T.nz - 2)), id = k * T.nx + j, d = T.D[id]; if (d < E + .3 || d > E + 14) continue;
+  let ng = 0; for (let t = 0; t < 4000 && ng < 160; t++) { const j = 1 + Math.floor(rn() * (T.nx - 2)), k = 1 + Math.floor(rn() * (T.nz - 2)), id = k * T.nx + j, d = T.D[id]; if (d < E + .3 || d > E + 14) continue;
     const x = T.x0 + j * T.gs + rn() * 2, z = T.z0 + k * T.gs + rn() * 2, y = rdTerrAt(x, z); if (y < RD.O.y - 1.2 || rdRoadAt(x, z, 1e6)) continue; ng++; const h = .35 + rn() * .5, cc = rn() < .5 ? 0x6c8a30 : 0x88a03a;
     for (let q = 0; q < 3; q++) { const a = rn() * 6.283, g = new THREE.ConeGeometry(.07 + rn() * .05, h * (.7 + rn() * .5), 3, 1); g.rotateZ((rn() - .5) * .6); g.translate(x + Math.cos(a) * .12, y + h * .35, z + Math.sin(a) * .12); body.push(bkCol(g.toNonIndexed(), cc, .8 + rn() * .4)); g.dispose(); } }
-  RD.rocks = nr; RD.tufts = ng;
+  /* GREEN SHRUBS: low clumps of 2-4 puffs on the verges (his green bushes between the red maples) */
+  let nsh = 0; for (let t = 0; t < 3000 && nsh < 130; t++) { const j = 1 + Math.floor(rn() * (T.nx - 2)), k = 1 + Math.floor(rn() * (T.nz - 2)), id = k * T.nx + j, d = T.D[id]; if (d < E + 1.6 || d > E + 9) continue;
+    const x = T.x0 + j * T.gs + rn() * 3, z = T.z0 + k * T.gs + rn() * 3, y = rdTerrAt(x, z); if (y < RD.O.y - 1 || rdRoadAt(x, z, 1e6) || (RD.flushW != null && x < RD.flushW + 4)) continue; nsh++; const cc = [0x3f8a32, 0x58a83a, 0x2f7a3a][Math.floor(rn() * 3)];
+    for (let q = 0; q < 2 + Math.floor(rn() * 3); q++) { const rr = .45 + rn() * .45, g = new THREE.IcosahedronGeometry(rr, 0); g.scale(1, .8, 1); g.translate(x + (rn() - .5) * 1.4, y + rr * .55, z + (rn() - .5) * 1.4); body.push(bkCol(g.toNonIndexed(), cc, .85 + rn() * .3)); g.dispose(); } }
+  /* CLIFF WALLS: tall dark concrete slabs behind some of the walled bends (his big grey slabs; chalk scribbles on them: the paint) */
+  RD.cliffs = []; for (const r of RD.roads) { if (r.name !== 'loop') continue; let last = -999; for (let i = 0; i < r.n; i += 3) { if (i - last < 40 || r.BR[i] || r.GP[i]) continue; for (const sd of [-1, 1]) { const bit = sd < 0 ? 1 : 2; if (!(r.WL[i] & bit)) continue;
+      const nx = -r.TZ[i] * sd, nz = r.TX[i] * sd, u = r.E(i) + 4.2, cx = r.X[i] + nx * u, cz = r.Z[i] + nz * u; let ok = 1;
+      for (const a of [-8, 0, 8]) for (const b of [0, 3]) { const x = cx + r.TX[i] * a + nx * b, z = cz + r.TZ[i] * a + nz * b; if (rdRoadAt(x, z, 1e6) || rdTerrAt(x, z) < RD.O.y - .6 || (RD.flushW != null && x < RD.flushW + 6)) ok = 0; } if (!ok) continue;
+      const g = rdTerrAt(cx, cz), yaw = Math.atan2(r.TX[i], r.TZ[i]), hgt = 4 + rn() * 2.5; body.push(bkBox(15, hgt + 1, 1.6, cx, g + hgt / 2 - .5, cz, 0x34323a, 0, yaw, 0)); body.push(bkBox(9, hgt * .6, 1.4, cx + r.TX[i] * 9, g + hgt * .3 - .5, cz + r.TZ[i] * 9, 0x3c3a42, 0, yaw, 0));
+      RD.cliffs.push({ x: cx - nx * .82, y: g + hgt * .55, z: cz - nz * .82, yaw: Math.atan2(-nx, -nz), x2: cx + nx * .82, z2: cz + nz * .82 }); last = i; break; } } }
+  RD.rocks = nr; RD.tufts = ng; RD.shrubs = nsh;
   RD.trees = n; for (let q = 0; q < body.length; q++) { const g = body[q]; if (g.attributes.uv) g.deleteAttribute('uv'); if (g.index) { const u = g.toNonIndexed(); g.dispose(); body[q] = u; } } }
 
 // ---- THE WET MIRROR (look list #1, his asphalt is a near-mirror): a WETNESS field (big organic sheets over about half the asphalt, the dry grey between) and a
