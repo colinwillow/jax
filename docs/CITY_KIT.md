@@ -17,6 +17,24 @@ Merged with `mergeGeometries`, not 05za conMerge: conMerge repaints every vertex
   - Pass your own `L` as the last argument to merge a run into your list instead.
 - Debug: `JAX.cko` (place, build, cable, rail, blocks, cost, kinds).
 
+## Group 2 (build 3): TUBES + WIRES, HAZARD, CRATES (from the landing mood ref); the PERF CUT
+| id / builder | what | interactions | breakable | draws | tris |
+|---|---|---|---|---|---|
+| ckoTube(points, { r, col }) | a thick RIBBED hose along any world points: up a wall, over a ledge, down the back; rings, a lit line | -- | -- | 1 per call (or batch) | ~0.5k per 5 m |
+| cableLoop (o.span m, default 4) | three cables hanging in loose loops between two overhead points, clamps with amber lights | AUTO: the loops SWAY about the span line | -- | 2 | 432 |
+| hazardStrip | a 2 m painted floor strip, yellow / black diagonals (the yellow faintly self-lit) | -- | -- | 1 | 84 |
+| hazardKerb | a 2 m striped kerb edge (a low perch) | -- | -- | 1 | 144 |
+| hazardLamp | a black / yellow housing, an amber lens | AUTO: BLINKS. ACTIVE: a shot pops it (25 s) | pops | 1 | 248 |
+| hazardBarrier | 2 x 1.1 m A-frame barrier, striped board, a hazardLamp on top (its own piece) | the lamp blinks / pops | 5 hits: breaks into pieces (+ its lamp) | 1 (+ the lamp's) | 624 |
+| crateDraped | a tech crate with a torn pink banner thrown over it, the sigil | -- | 8 hits: pieces + loot | 1 | 1.6k |
+| ckoCrateStack(x, y, z, ry) | 2 crates + 1 on top + a case + a draped crate (a perch climb, .95 m steps) | each piece its own | each piece | (their pools) | -- |
+| ckoBatch(name, fn) | every run piece made inside fn (cables, rails, tubes, cords) merged into ONE draw: a district's runs | -- | -- | 1 | -- |
+
+PERF CUT (Colin's 15 fps note):
+- vines 5.7k -> 0.6k tris (light tubes, plain-box leaves).
+- the floor cable 5.5k -> 1.6k per 12 m.
+- the pennant cord 1.5k -> 72.
+
 ## Group 1b (build 2): ALIVE + BREAKABLE (Colin's add-ons)
 | id | what | interactions | breakable how | draws | tris |
 |---|---|---|---|---|---|
