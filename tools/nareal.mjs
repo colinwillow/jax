@@ -20,8 +20,8 @@ const Y = await page.evaluate(() => JAX.alley.NA.y);
 const cam = (pos, look, her, fov = 60) => page.evaluate(([pos, look, her, fov]) => { JAX.camHook = (cam, P) => { P.hp = 999; if (her) { P.pos.set(...her); P.vel.set(0, 0, 0); } cam.position.set(...pos); cam.lookAt(...look); cam.fov = fov; cam.updateProjectionMatrix(); }; }, [pos, look, her, fov]);
 const stat = () => page.evaluate(() => new Promise(res => { const R = JAX.renderer.info.render, a = { calls: R.calls, tris: R.triangles, programs: JAX.renderer.info.programs.length }; let n = 0, t0 = performance.now(); const f = () => { if (++n < 30) requestAnimationFrame(f); else res({ ...a, frameMs: +((performance.now() - t0) / 30).toFixed(1), err: JAX.alley.NAR.err }); }; requestAnimationFrame(f); }));
 const shot = async (n, w = 1500) => { await page.waitForTimeout(w); await page.screenshot({ path: path.join(out, n + '.png') }); console.log(n, JSON.stringify(await stat())); };
-const set = o => page.evaluate(o => { const A = JAX.alley; if ('look' in o) A.look(o.look); for (const k of ['shadows', 'mirror', 'air', 'cam']) if (k in o) A[k](o[k]); }, o);
-const V = { wide: [[1, Y + 7.5, -41], [0, Y + 2.5, 12], [0, Y + .05, -33], 62], ref: [[4.1, Y + 1.7, -29.5], [-.6, Y + 3.6, 30], [3.1, Y + .05, -25.2], 58], lamp: [[1.6, Y + 2.3, -10.8], [-2.4, Y + 1.5, -5.4], [-2.6, Y + .05, -6], 55], floor: [[.6, Y + 1.05, -38], [0, Y + .2, 4], [0, Y + .05, -33], 58], plaza: [[3.2, Y + 1.7, 9.5], [-.5, Y + 5.2, 40], [1.6, Y + .05, 12.5], 62], hero: [[-.8, Y + 1.5, 11.2], [-4, Y + 3.6, 40], [-2.6, Y + .05, 17.4], 80] };
+const set = o => page.evaluate(o => { const A = JAX.alley; if (o.look === 'REAL' && !window.__k0) window.__k0 = JAX.renderer.info.programs.map(p => p.cacheKey); if ('look' in o) A.look(o.look); for (const k of ['shadows', 'mirror', 'air', 'cam']) if (k in o) A[k](o[k]); }, o);
+const V = { wide: [[1, Y + 7.5, -41], [0, Y + 2.5, 12], [0, Y + .05, -33], 62], ref: [[4.1, Y + 1.7, -29.5], [-.6, Y + 3.6, 30], [3.1, Y + .05, -25.2], 58], lamp: [[1.6, Y + 2.3, -10.8], [-2.4, Y + 1.5, -5.4], [-2.6, Y + .05, -6], 55], floor: [[.6, Y + 1.05, -38], [0, Y + .2, 4], [0, Y + .05, -33], 58], plaza: [[3.2, Y + 1.7, 9.5], [-.5, Y + 5.2, 40], [1.6, Y + .05, 12.5], 62], hero: [[1.6, Y + 1.45, 13.6], [4.6, Y + 3.4, 40], [2.7, Y + .05, 17.2], 80] };
 const ALL = { shadows: true, mirror: true, air: true, cam: true };
 // the COST LADDER at Colin's framing
 if (!process.env.VIEWS) { await cam(...V.ref); await page.waitForTimeout(3000);
@@ -31,4 +31,5 @@ for (const v of (process.env.VIEWS || 'wide,ref,lamp,floor').split(',')) { await
 // the lamp SHOT OUT, REAL
 if (!process.env.VIEWS) { await cam(...V.lamp); await page.waitForTimeout(2000); await page.evaluate(([Y]) => JAX.alley.shoot([-2.4, Y + 1.4, -6.6], [-.4, 4.2, .6]), [Y]); await shot('out_real', 1800); await set({ look: 'TOON' }); await shot('out_toon', 1500); }
 console.log('flt', await page.evaluate(() => JAX.KL ? JAX.KL.flt.mode : 'n/a'));
+console.log('NEW PROGRAMS after the first REAL switch:', JSON.stringify(await page.evaluate(() => JAX.renderer.info.programs.filter(p => !(window.__k0 || []).includes(p.cacheKey)).map(p => p.name + ' :: ' + p.cacheKey.slice(0, 110)))));
 await browser.close(); srv.kill(); console.log('end');
