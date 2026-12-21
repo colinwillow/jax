@@ -25,6 +25,13 @@ function b1Add(m) { scene.add(m); B1.meshes.push(m); return m; }
 // the SPUTTERING VORTEX: a few broken arcs of the portal's spiral, flickering on and off (shaped, moving light; no glow ball), mostly dark = barely working
 /* THE VORTEX (2439 redo, 2440 seamless): drawn with the landing's one unlit material (b1SkyMat kind 8): three layered swirl sheets, seamless + smooth. */
 function b1VortexMat() { if (!B1.vU) B1.vU = { uT: { value: 0 } }; return null; }
+// (perf, Colin ~15 FPS) LOW (MEMSAFE.low, the phone default): the landing's kit pieces are PLAIN boxes (12 tris, not the kit's chamfered cbox) and its tubes
+// (cables, vines, rebar) low-segment (a segment per point, 4 sides); the weeds keep 3 blades, the carved shells skip their crack + chip layer. Same pieces, same colours.
+const B1LOW = !!(MEMSAFE && MEMSAFE.low);
+function b1Blk(L, F, w, h, d, x, y, z, col, opt = {}) { return conBlk(L, F, w, h, d, x, y, z, col, B1LOW && !opt.glow ? Object.assign({}, opt, { glow: 1e-5 }) : opt); }
+function b1Tube(L, pts, r, col, glow = 0) { if (!B1LOW) return conTube(L, pts, r, col, glow); const g0 = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(4, pts.length), r, 4, false), g = g0.toNonIndexed(); g0.dispose(); g.deleteAttribute('uv');
+  const n = g.attributes.position.count, C = new Float32Array(n * 3), c = new THREE.Color(col).convertSRGBToLinear(); for (let i = 0; i < n; i++) C.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aG', new THREE.BufferAttribute(new Float32Array(n).fill(glow), 1)); g.setAttribute('aAO', new THREE.BufferAttribute(new Float32Array(n).fill(glow ? 1 : .8), 1)); L.push(g); }
 // a wall block's style by its height in the column (h = the column's top, T = the floor's): dark foundation at the foot, a yellow course every 4 m, the
 // magenta TRIM band just under a full-height top, a yellow cap; a cyan PILLAR strip every 8 m along the wall; bays of tech panels / vertical neon frames
 function b1RimFam(j, h, T, pil, bx, bz) { if (j === h - 1) return 'pj3'; if (j < 3) return 'pj5'; if (pil) return 'pj1'; if (j === T - 3 || j === 9) return 'pj2'; if (j % 8 === 6) return 'pj3';
@@ -146,17 +153,17 @@ function b1Shells() { const top = B1.top, C = CELL, T = Math.round(top / C), L =
   const tag = (n0, id) => { for (let i = n0; i < L.length; i++) { const g = L[i], n = g.attributes.position.count; g.setAttribute('aSh', new THREE.BufferAttribute(new Float32Array(n).fill(id), 1)); } };
   const keysBox = (x0, z0, w, d, j0, nj) => { const K = [], I0 = Math.round(x0 / C), K0 = Math.round(z0 / C); for (let a = 0; a < Math.round(w / C); a++) for (let b = 0; b < Math.round(d / C); b++) for (let j = 0; j < nj; j++) K.push(key(I0 + a, T + j0 + j, K0 + b)); return K; };
   for (const [x0, z0, w, d, h] of B1.cover) { if (h < .5) continue; const id = sh.length, n0 = L.length, r = q => b1H(x0 * 7 | 0, z0 * 7 | 0, q), F = { x: x0 + w / 2, y: top, z: z0 + d / 2, ry: 0 }, col = ST[(r(1) * 4) | 0];
-    conBlk(L, F, w + .06, h - .1, d + .06, 0, (h - .1) / 2, 0, col, { ch: .12 });
+    b1Blk(L, F, w + .06, h - .1, d + .06, 0, (h - .1) / 2, 0, col, { ch: .12 });
     const sx = w > d, half = (sx ? w : d) / 2; for (const sd of [-1, 1]) { const hh = .14 + r(sd + 3) * .1 - (r(sd + 5) < .3 ? .12 : 0), cw = sx ? half - .02 : w + .02, cd = sx ? d + .02 : half - .02;
-      conBlk(L, F, cw, hh, cd, sx ? sd * half / 2 : 0, h - .1 + hh / 2, sx ? 0 : sd * half / 2, ST[((r(sd + 7) * 4) | 0)], { ch: .07, ry: (r(sd + 9) - .5) * .06 }); }
-    for (let q = 0; q < 3; q++) { const fx = r(q + 11) < .5, t = (r(q + 13) - .5) * .8; conBlk(L, F, fx ? .025 : .03, h * (.4 + r(q + 15) * .4), fx ? .03 : .025, fx ? t * w : (r(q + 17) < .5 ? -1 : 1) * (w / 2 + .035), h * .45, fx ? (r(q + 17) < .5 ? -1 : 1) * (d / 2 + .035) : t * d, DK, { ch: .005 }); }
-    for (let q = 0; q < 3; q++) { const a = r(q + 21) * 6.28, s2 = .12 + r(q + 23) * .16; conBlk(L, { x: F.x + Math.cos(a) * (w / 2 + .25), y: top, z: F.z + Math.sin(a) * (d / 2 + .25), ry: a }, s2, s2 * .7, s2 * 1.2, 0, s2 * .35, 0, col, { ch: .03 }); }
+      b1Blk(L, F, cw, hh, cd, sx ? sd * half / 2 : 0, h - .1 + hh / 2, sx ? 0 : sd * half / 2, ST[((r(sd + 7) * 4) | 0)], { ch: .07, ry: (r(sd + 9) - .5) * .06 }); }
+    if (!B1LOW) for (let q = 0; q < 3; q++) { const fx = r(q + 11) < .5, t = (r(q + 13) - .5) * .8; b1Blk(L, F, fx ? .025 : .03, h * (.4 + r(q + 15) * .4), fx ? .03 : .025, fx ? t * w : (r(q + 17) < .5 ? -1 : 1) * (w / 2 + .035), h * .45, fx ? (r(q + 17) < .5 ? -1 : 1) * (d / 2 + .035) : t * d, DK, { ch: .005 }); }
+    if (!B1LOW) for (let q = 0; q < 3; q++) { const a = r(q + 21) * 6.28, s2 = .12 + r(q + 23) * .16; b1Blk(L, { x: F.x + Math.cos(a) * (w / 2 + .25), y: top, z: F.z + Math.sin(a) * (d / 2 + .25), ry: a }, s2, s2 * .7, s2 * 1.2, 0, s2 * .35, 0, col, { ch: .03 }); }
     tag(n0, id); sh.push({ keys: keysBox(x0, z0, w, d, 0, Math.round(h / C)), on: true }); }
   /* the plinth: a ring of carved segment stones per tier, each shell on the blocks under it */
   const [rx, rz] = B1.ring.at, padR = 9.2 * B1.ring.pad;
   for (const [r0, r1, j, hh, n] of [[padR - 1.6, padR, 0, .5, 18], [0, padR - 1.6, 1, .5, 12]]) for (let q = 0; q < n; q++) { const a = (q + .5) / n * 6.283, rm = r0 > 0 ? (r0 + r1) / 2 : r1 * .62, dep = r0 > 0 ? r1 - r0 : r1 * .76, ch2 = 2 * (r0 > 0 ? r1 : r1 * .95) * Math.sin(Math.PI / n) * 1.04;
     const id = sh.length, n0 = L.length, F = { x: rx + Math.sin(a) * rm, y: top + j * .5, z: rz + Math.cos(a) * rm, ry: a }, hv = hh + .04 + b1H(q, j, 81) * .07 - (b1H(q, j, 82) < .2 ? .08 : 0);
-    conBlk(L, F, ch2, hv, dep, 0, hv / 2, 0, ST[(b1H(q, j, 83) * 4) | 0], { ch: .08 }); if (b1H(q, j, 84) < .5) conBlk(L, F, .03, hv * .6, .025, (b1H(q, j, 85) - .5) * ch2 * .6, hv * .45, dep / 2 + .02, DK, { ch: .005 });
+    b1Blk(L, F, ch2, hv, dep, 0, hv / 2, 0, ST[(b1H(q, j, 83) * 4) | 0], { ch: .08 }); if (b1H(q, j, 84) < .5) b1Blk(L, F, .03, hv * .6, .025, (b1H(q, j, 85) - .5) * ch2 * .6, hv * .45, dep / 2 + .02, DK, { ch: .005 });
     tag(n0, id); const K = []; for (const [i, k] of [[0, 0], [.5, 0], [-.5, 0]]) { const px = F.x + Math.cos(a) * i * ch2 * .5, pz = F.z - Math.sin(a) * i * ch2 * .5; K.push(key(Math.floor(px / C), T + j, Math.floor(pz / C))); } sh.push({ keys: K, on: true }); }
   if (sh.length > 94) sh.length = 94; for (const q of L) { const n = q.attributes.position.count; q.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n * 2).fill(1e4), 2)); } const g = mergeGeometries(L); for (const q of L) q.dispose(); g.computeBoundingSphere();
   B1.shellG = g; b1ShellMat(); B1.shells = sh;   /* (lean pass) the shells merge into the kit's one draw (b1Kit) */ B1.n.shells = sh.length; B1.n.shellTris = g.attributes.position.count / 3 | 0; }
@@ -270,39 +277,39 @@ function b1Kit() { const top = B1.top, [rx, rz] = B1.ring.at, s = B1.ring.pad, p
   const PKc = 0xff3ad2, CYc = 0x3fe8ff, DK = 0x2a2633, DK2 = 0x3a3044;
   /* BANNERS: a dark pole + crossbar, a torn magenta banner (strips of uneven length), the triangle SIGIL in neon on it */
   for (const [x, z, fy] of [[-16.5, -160], [-9, -169], [11, -166.5], [15.5, -156], [-9.6, -146.2, 1]]) { const F = { x, y: top, z, ry: fy ? Math.atan2(B1.land[0] - x, B1.land[1] - z) : Math.atan2(rx - 3 - x, rz - z) }, n0 = L.length;
-    conBlk(L, F, .18, 6.4, .18, -1.2, 3.2, -.1, DK); conBlk(L, F, 2.8, .14, .14, -.1, 6.25, -.06, DK2); conBlk(L, F, .3, .3, .3, -1.2, 6.5, -.1, 0xd9a01e);
-    for (let q = 0; q < 7; q++) { const ln = 3.2 + b1H(x * 7, q, 31) * 1.2 - (q === 1 || q === 4 ? .9 : q === 6 ? 1.4 : 0); conBlk(L, F, .32, ln, .03, -1.04 + q * .32, 6.18 - ln / 2, 0, q % 2 ? 0xb0306e : 0xc23a7c, { ch: .005 }); }
+    b1Blk(L, F, .18, 6.4, .18, -1.2, 3.2, -.1, DK); b1Blk(L, F, 2.8, .14, .14, -.1, 6.25, -.06, DK2); b1Blk(L, F, .3, .3, .3, -1.2, 6.5, -.1, 0xd9a01e);
+    for (let q = 0; q < 7; q++) { const ln = 3.2 + b1H(x * 7, q, 31) * 1.2 - (q === 1 || q === 4 ? .9 : q === 6 ? 1.4 : 0); b1Blk(L, F, .32, ln, .03, -1.04 + q * .32, 6.18 - ln / 2, 0, q % 2 ? 0xb0306e : 0xc23a7c, { ch: .005 }); }
     conSigil(L, F, -.08, 4.75, .03, 1.25, 0xfff0fa, 1.6); conGlow(L, F, 2.3, .05, .05, -.08, 6.12, .03, PKc, 1.8); anch(n0, x - Math.cos(F.ry) * 1.2, z + Math.sin(F.ry) * 1.2); }
   /* CUBE LAMPS: a short dark post, a glowing cube; alternating pink / cyan, every few metres round the edge (1 m in) */
   const lamps = []; { const P = B1.outline; for (let e = 0; e < P.length; e++) { const [ax, az] = P[e], [bx, bz] = P[(e + 1) % P.length], len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len, m = Math.max(1, Math.floor(len / 7));
       for (let q = 0; q < m; q++) { const t = (q + .5) / m; let x = ax + (bx - ax) * t, z = az + (bz - az) * t; const inx = b1In(x + nx * 1.1, z + nz * 1.1) ? 1.1 : -1.1; x += nx * inx; z += nz * inx;
         if (Math.abs(x) < 3.5 && z > -140) continue; lamps.push([x, z, lamps.length % 2 ? CYc : PKc]); } } }
   lamps.push([-5.6, -150.5, PKc], [-4.6, -141.5, PKc], [1.6, -142.5, CYc]);
-  for (const [x, z, c] of lamps) { const F = { x, y: top, z, ry: 0 }, n0 = L.length; conBlk(L, F, .16, .8, .16, 0, .4, 0, DK); conBlk(L, F, .7, .08, .7, 0, .82, 0, DK2); conGlow(L, F, .58, .58, .58, 0, 1.15, 0, c, 2.6); conBlk(L, F, .7, .07, .7, 0, 1.48, 0, DK2); anch(n0, x, z);
+  for (const [x, z, c] of lamps) { const F = { x, y: top, z, ry: 0 }, n0 = L.length; b1Blk(L, F, .16, .8, .16, 0, .4, 0, DK); b1Blk(L, F, .7, .08, .7, 0, .82, 0, DK2); conGlow(L, F, .58, .58, .58, 0, 1.15, 0, c, 2.6); b1Blk(L, F, .7, .07, .7, 0, 1.48, 0, DK2); anch(n0, x, z);
     LAMPS.push({ g: null, pos: new THREE.Vector3(x, top + 1.2, z), col: c === PKc ? 0xff4fd8 : 0x40e8ff, k: NL.lampI * .8, ph: b1H(x, z, 3) * 9, b1: 1 }); }
   B1.n.lamps = lamps.length;
   /* the RAILING along the NW edge (posts every 1.5 m, two rails, a cyan strip on the top rail) + a low collider per post */
   { const [[ax, az], [bx, bz]] = B1.rail, len = Math.hypot(bx - ax, bz - az), ry = Math.atan2(bx - ax, bz - az), F = { x: (ax + bx) / 2, y: top, z: (az + bz) / 2, ry };
-    for (const y of [.55, 1.05]) conBlk(L, F, .07, .07, len, 0, y, 0, 0x4a4256); conGlow(L, F, .03, .03, len, 0, 1.1, 0, CYc, 1.4);
-    for (let q = 0; q <= Math.floor(len / 1.5); q++) { const t = q * 1.5 / len, x = ax + (bx - ax) * t, z = az + (bz - az) * t; for (let h = 0; h < 6; h++) conBlk(L, { x, y: top, z, ry }, .13, .19, .13, 0, .095 + h * .19, 0, h % 2 ? 0x1a1820 : 0xe0a81e, { ch: .01 }); b1Solid([x - .2, top, z - .2, x + .2, top + 1.1, z + .2], 'metal'); } }
+    for (const y of [.55, 1.05]) b1Blk(L, F, .07, .07, len, 0, y, 0, 0x4a4256); conGlow(L, F, .03, .03, len, 0, 1.1, 0, CYc, 1.4);
+    for (let q = 0; q <= Math.floor(len / 1.5); q++) { const t = q * 1.5 / len, x = ax + (bx - ax) * t, z = az + (bz - az) * t; for (let h = 0; h < 6; h++) b1Blk(L, { x, y: top, z, ry }, .13, .19, .13, 0, .095 + h * .19, 0, h % 2 ? 0x1a1820 : 0xe0a81e, { ch: .01 }); b1Solid([x - .2, top, z - .2, x + .2, top + 1.1, z + .2], 'metal'); } }
   /* a torn pink CLOTH draped over the crates on her left (top + hanging sides, a white sigil on its front) */
-  { const n0c = L.length; const F = { x: 4, y: top, z: -158.5, ry: Math.atan2(B1.land[0] - 4, B1.land[1] + 158.5) }; conBlk(L, F, 2.3, .04, 1.4, 0, 1.03, 0, 0xb0306e, { ch: .01 });
-    for (let q = 0; q < 6; q++) { const ln = .55 + b1H(q, 1, 71) * .4; conBlk(L, F, .38, ln, .03, -.95 + q * .38, 1.03 - ln / 2, .72, q % 2 ? 0xa82c68 : 0xc23a7c, { ch: .005, rx: -.08 }); }
+  { const n0c = L.length; const F = { x: 4, y: top, z: -158.5, ry: Math.atan2(B1.land[0] - 4, B1.land[1] + 158.5) }; b1Blk(L, F, 2.3, .04, 1.4, 0, 1.03, 0, 0xb0306e, { ch: .01 });
+    for (let q = 0; q < 6; q++) { const ln = .55 + b1H(q, 1, 71) * .4; b1Blk(L, F, .38, ln, .03, -.95 + q * .38, 1.03 - ln / 2, .72, q % 2 ? 0xa82c68 : 0xc23a7c, { ch: .005, rx: -.08 }); }
     conSigil(L, F, 0, .78, .76, .42, 0xfff0fa, 1.4); anch(n0c, 1e4, 1e4); }
   /* the BRIDGE's span: a railing each side (hazard posts, two rails, a cyan strip) + cube lamps on the kerbs, out to the gap; lamps down the stair */
   { const Bd = B1.bridge; for (const sx of [-1, 1]) { const x = Bd.x + sx * (Bd.w / 2 - .25); for (const [za, zb] of [[Bd.z0 + .3, Bd.gap[0] - 1.6], [Bd.gap[1] + 1.6, Bd.droop - .3]]) { const len = zb - za, F = { x, y: top + .5, z: (za + zb) / 2, ry: 0 };
-        for (const y of [.5, .95]) conBlk(L, F, .07, .07, len, 0, y, 0, 0x4a4256); conGlow(L, F, .03, .03, len, 0, 1.0, 0, CYc, 1.4);
-        for (let q = 0; q <= Math.floor(len / 2); q++) for (let h = 0; h < 5; h++) conBlk(L, { x, y: top + .5, z: za + q * 2, ry: 0 }, .12, .2, .12, 0, .1 + h * .2, 0, h % 2 ? 0x1a1820 : 0xe0a81e, { ch: .01 }); }
+        for (const y of [.5, .95]) b1Blk(L, F, .07, .07, len, 0, y, 0, 0x4a4256); conGlow(L, F, .03, .03, len, 0, 1.0, 0, CYc, 1.4);
+        for (let q = 0; q <= Math.floor(len / 2); q++) for (let h = 0; h < 5; h++) b1Blk(L, { x, y: top + .5, z: za + q * 2, ry: 0 }, .12, .2, .12, 0, .1 + h * .2, 0, h % 2 ? 0x1a1820 : 0xe0a81e, { ch: .01 }); }
       for (let z = Bd.z0 + 3; z < Bd.gap[0] - 1; z += 6) { const c = ((z | 0) & 2) ? CYc : PKc, F = { x: Bd.x + sx * (Bd.w / 2 - .25), y: top + .5, z, ry: 0 }; conGlow(L, F, .4, .4, .4, 0, .2, 0, c, 2.4); LAMPS.push({ g: null, pos: new THREE.Vector3(F.x, top + 1, z), col: c === PKc ? 0xff4fd8 : 0x40e8ff, k: NL.lampI * .6, ph: z, b1: 1 }); } } }
   /* the BROKEN HIGHWAY's end: REBAR bent out + down off the snapped deck, a SLAB hanging from it at a steep angle; yellow lane dashes along the road (held) */
   { const Bd = B1.bridge, n0h = L.length, ze = Bd.end, ye = top - 3; for (let q = 0; q < 9; q++) { const x = -1.7 + q * .42, ln = .8 + b1H(q, 3, 95) * 1.6, P = [];
-      for (let t = 0; t <= 6; t++) { const u = t / 6; P.push(new THREE.Vector3(x + (b1H(q, 4, 95) - .5) * .4 * u, ye - .3 - ln * u * u * 1.1, ze + .05 + ln * u * (1 - u * .6))); } conTube(L, P, .025, 0x4a3a30); }
-    conBlk(L, { x: .3, y: ye - 2.2, z: ze + .9, ry: .15 }, 2.6, .4, 1.8, 0, 0, 0, 0x5e566c, { ch: .06, rx: 1.05, rz: .12 });
-    for (let z = Bd.z0 + 1; z < Bd.droop; z += 3) if (z < Bd.gap[0] - .5 || z > Bd.gap[1] + .5) conBlk(L, { x: Bd.x, y: top, z: z + .75, ry: 0 }, .14, .02, 1.5, 0, .012, 0, 0xd9a01e, { ch: .005 });
+      for (let t = 0; t <= 6; t++) { const u = t / 6; P.push(new THREE.Vector3(x + (b1H(q, 4, 95) - .5) * .4 * u, ye - .3 - ln * u * u * 1.1, ze + .05 + ln * u * (1 - u * .6))); } b1Tube(L, P, .025, 0x4a3a30); }
+    b1Blk(L, { x: .3, y: ye - 2.2, z: ze + .9, ry: .15 }, 2.6, .4, 1.8, 0, 0, 0, 0x5e566c, { ch: .06, rx: 1.05, rz: .12 });
+    for (let z = Bd.z0 + 1; z < Bd.droop; z += 3) if (z < Bd.gap[0] - .5 || z > Bd.gap[1] + .5) b1Blk(L, { x: Bd.x, y: top, z: z + .75, ry: 0 }, .14, .02, 1.5, 0, .012, 0, 0xd9a01e, { ch: .005 });
     anch(n0h, 1e4, 1e4); }
   /* TECH CASES: dark cases, yellow lid edges, a CYAN glow panel + status lights on the front (a collider each) */
   for (const [x, z, ry, yo = 0] of [[-16.6, -153.6, 1.4], [12.3, -142.6, 2.6], [-4, -169.2, .1], [15.1, -160, -1.6], [-13.8, -166.5, .5], [5.9, -160.6, -2.6], [5.7, -160.5, -2.75, .94], [7.4, -159.4, -2.2]]) { const F = { x, y: top + yo, z, ry }, n0 = L.length;   /* (match pass 7) + a stack in her left foreground, like the ref's */
-    conBlk(L, F, 1.2, .78, .8, 0, .39, 0, 0x2c3646, { ch: .05 }); conBlk(L, F, 1.24, .07, .84, 0, .8, 0, 0xd9a01e, { ch: .02 }); conBlk(L, F, .9, .1, .6, 0, .87, 0, 0x3a4658, { ch: .03 });
+    b1Blk(L, F, 1.2, .78, .8, 0, .39, 0, 0x2c3646, { ch: .05 }); b1Blk(L, F, 1.24, .07, .84, 0, .8, 0, 0xd9a01e, { ch: .02 }); b1Blk(L, F, .9, .1, .6, 0, .87, 0, 0x3a4658, { ch: .03 });
     conGlow(L, F, .62, .3, .03, 0, .42, .41, CYc, 2.2); conGlow(L, F, .07, .07, .03, .48, .62, .41, PKc, 2.4); conGlow(L, F, .07, .07, .03, -.48, .62, .41, CYc, 2.4);
     anch(n0, x, z); (B1.drops || (B1.drops = [])).push({ st: b1Solid([x - .6, top + yo, z - .6, x + .6, top + yo + .9, z + .6], 'metal'), x, z, y0: top + yo }); }
   /* CABLES (2439 fix, Colin: 'too straight, then float'): DRAPED -- each one lies ON the floor (its radius up), meandering (two waves + a slow drift), with a loose
@@ -313,18 +320,18 @@ function b1Kit() { const top = B1.top, [rx, rz] = B1.ring.at, s = B1.ring.pad, p
       P.push(new THREE.Vector3(x, top + r, z)); P2.push(new THREE.Vector3(x - uz * .24, top + .04, z + ux * .24));
       for (const lt of loops) if (lt > 0 && Math.abs(t - lt) < .5 / N) { const lr = .32 + h(7) * .15, sg = h(8) < .5 ? 1 : -1; for (let k = 1; k <= 12; k++) { const a = k / 12 * 6.283; P.push(new THREE.Vector3(x + (ux * Math.sin(a) - uz * (1 - Math.cos(a)) * sg) * lr, top + r + (k > 4 && k < 9 ? .1 : 0), z + (uz * Math.sin(a) + ux * (1 - Math.cos(a)) * sg) * lr)); } } }
     if (endUp) { const e = P[P.length - 1]; P.push(new THREE.Vector3(e.x + ux * .12, top + .25, e.z + uz * .12), new THREE.Vector3(e.x + ux * .2, top + .5 + r, e.z + uz * .2), new THREE.Vector3(e.x + ux * .6, top + .5 + r, e.z + uz * .6)); }
-    conTube(L, P, r, 0x221c2a); conTube(L, P2, .035, PKc, .55);
-    for (const t of [.22, .55, .82]) { const q = Math.round(t * (P.length - 1)), p = P[q]; if (p.y > top + .2) continue; conBlk(L, { x: p.x, y: top, z: p.z, ry: Math.atan2(ux, uz) }, .4, .24, .3, 0, .12, 0, 0xd9a01e, { ch: .04 }); } };
+    b1Tube(L, P, r, 0x221c2a); b1Tube(L, P2, .035, PKc, .55);
+    for (const t of [.22, .55, .82]) { const q = Math.round(t * (P.length - 1)), p = P[q]; if (p.y > top + .2) continue; b1Blk(L, { x: p.x, y: top, z: p.z, ry: Math.atan2(ux, uz) }, .4, .24, .3, 0, .12, 0, 0xd9a01e, { ch: .04 }); } };
   for (const [x, z, sd] of [[3.6, -157.6, 1], [14.5, -152.5, 2], [12, -143.4, 3], [-3.6, -168.4, 4]]) { const dx = rx - x, dz = rz - z, D = Math.hypot(dx, dz); drape(x, z, rx - dx / D * (padR + .1), rz - dz / D * (padR + .1), sd, true); }
   /* (match pass 9) LIT EDGES: the big stone blocks' top edges picked out by a thin neon line (pink on her side, cyan beyond), like the ref's rim-lit stone */
   { const n0e = L.length; for (const [x0, z0, w, d, h] of B1.cover.filter(b => b[4] >= 1)) { const c = (x0 + z0) % 2 ? PKc : CYc, y = h + .1, F = { x: 0, y: top, z: 0, ry: 0 };
     conGlow(L, F, w, .035, .035, x0 + w / 2, y, z0, c, 1.5); conGlow(L, F, w, .035, .035, x0 + w / 2, y, z0 + d, c, 1.5); conGlow(L, F, .035, .035, d, x0, y, z0 + d / 2, c, 1.5); conGlow(L, F, .035, .035, d, x0 + w, y, z0 + d / 2, c, 1.5); } anch(n0e, 1e4, 1e4); }
   /* a fat CABLE draped over the big block on her right, down its face and across the floor to a lamp */
   { const r = .13, fx = -6 + .03 + r, P = [[-8.4, 2.03 + r, -154.4], [-7.4, 2.03 + r, -154.1], [-6.5, 2.03 + r, -154.3], [-6.12, 2.0, -154.3], [fx, 1.75, -154.3], [fx, 1.0, -154.25], [fx, .4, -154.2], [fx + .1, r + .02, -154.0], [-5.2, r, -153.3], [-4.6, r, -152.8], [-4.4, r, -152.0], [-4.95, r, -151.4], [-5.35, r, -150.9]].map(([x, y, z]) => new THREE.Vector3(x, top + y, z));   /* hugs the block's top, rolls over its edge, down the face, out across the floor to the lamp */
-    conTube(L, P, r, 0x221c2a); conTube(L, P.map(v => v.clone().add(new THREE.Vector3(v.y > top + .5 ? 0 : .05, .03, -.2))), .045, PKc, .6); }
+    b1Tube(L, P, r, 0x221c2a); b1Tube(L, P.map(v => v.clone().add(new THREE.Vector3(v.y > top + .5 ? 0 : .05, .03, -.2))), .045, PKc, .6); }
   /* MOSS + WEEDS at the wall bases (inside the rim) and round the cover piles: a low moss patch + a tuft of blades */
-  const tuft = (x, z, sd, y = 0) => { const F = { x, y: top + y, z, ry: b1H(sd, 1, 41) * 6.28 }, n0 = L.length; conBlk(L, F, .7 + b1H(sd, 2, 41) * .7, .05, .5 + b1H(sd, 3, 41) * .5, 0, .025, 0, 0x2a4422, { ch: .02 });
-    for (let q = 0; q < 7; q++) { const h = .2 + b1H(sd, q, 43) * .45; conBlk(L, F, .03, h, .03, (b1H(sd, q, 44) - .5) * .6, h / 2, (b1H(sd, q, 45) - .5) * .4, [0x4e7a2a, 0x5e8a32, 0x7a8a36][q % 3], { rz: (b1H(sd, q, 46) - .5) * .7, rx: (b1H(sd, q, 47) - .5) * .5, ch: .005 }); } anch(n0, y ? 1e4 : x, y ? 1e4 : z); };
+  const tuft = (x, z, sd, y = 0) => { const F = { x, y: top + y, z, ry: b1H(sd, 1, 41) * 6.28 }, n0 = L.length; b1Blk(L, F, .7 + b1H(sd, 2, 41) * .7, .05, .5 + b1H(sd, 3, 41) * .5, 0, .025, 0, 0x2a4422, { ch: .02 });
+    for (let q = 0; q < (B1LOW ? 3 : 7); q++) { const h = .2 + b1H(sd, q, 43) * .45; b1Blk(L, F, .03, h, .03, (b1H(sd, q, 44) - .5) * .6, h / 2, (b1H(sd, q, 45) - .5) * .4, [0x4e7a2a, 0x5e8a32, 0x7a8a36][q % 3], { rz: (b1H(sd, q, 46) - .5) * .7, rx: (b1H(sd, q, 47) - .5) * .5, ch: .005 }); } anch(n0, y ? 1e4 : x, y ? 1e4 : z); };
   { const P = B1.outline; let n = 0; for (let e = 0; e < P.length; e++) { const [ax, az] = P[e], [bx, bz] = P[(e + 1) % P.length], len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len, inx = b1In((ax + bx) / 2 + nx, (az + bz) / 2 + nz) ? .8 : -.8;
       for (let t = 1.2; t < len - 1; t += 2.3) { const x = ax + (bx - ax) * t / len + nx * inx, z = az + (bz - az) * t / len + nz * inx; if (b1H(x * 3 | 0, z * 3 | 0, 48) < .35 || Math.hypot(x - B1.land[0], z - B1.land[1]) < 4 || (Math.abs(x) < 3.5 && z > -140)) continue; tuft(x, z, ++n); } }
     for (const [x, z] of [[-11.8, -163.3], [-2.4, -164.2], [8.6, -162.3], [-14.6, -145.7], [12.6, -157.2], [-9.4, -140.8], [-15.8, -158.4], [3.2, -160], [1.4, -146], [1.2, -152.5], [2.2, -155.5], [-.8, -143.6], [-6.2, -153.8], [-5.8, -158.6]]) tuft(x, z, ++n);
@@ -359,12 +366,12 @@ function b1RingMat(map) { const m = new THREE.MeshStandardMaterial({ map: map ||
 // MOSS + VINES on his ring (the ref's overgrowth): moss clumps along its top, vines hanging from its top arc (in the opening + off its outer face), leaves on them
 function b1Vines(m, rIn, rOut, dep) { m.updateMatrixWorld(true); const L = [], k = m.scale.x, W = m.matrixWorld, V = (a, r, z) => new THREE.Vector3(Math.cos(a) * r / k, Math.sin(a) * r / k, z / k).applyMatrix4(W);
   for (let i = 0; i < 26; i++) { const a = .3 + i / 25 * 2.55, p = V(a, rOut - .05, (b1H(i, 1, 61) - .5) * dep * .7), F = { x: p.x, y: p.y, z: p.z, ry: m.rotation.y };
-    conBlk(L, F, .7 + b1H(i, 2, 61) * .7, .3, dep * (.7 + b1H(i, 3, 61) * .4), 0, 0, 0, i % 3 ? 0x5a9a5e : 0x6aa866, { rz: a - Math.PI / 2, ch: .06 }); }
+    b1Blk(L, F, .7 + b1H(i, 2, 61) * .7, .3, dep * (.7 + b1H(i, 3, 61) * .4), 0, 0, 0, i % 3 ? 0x5a9a5e : 0x6aa866, { rz: a - Math.PI / 2, ch: .06 }); }
   for (let i = 0; i < 13; i++) { const inner = i < 7, a = inner ? .8 + i / 6 * 1.55 : .4 + (i - 7) / 5 * 2.35, r = inner ? rIn + .1 : rOut - .2, zo = (b1H(i, 4, 62) - .5) * dep * .8, p0 = V(a, r, zo), len = (inner ? 1.2 : .8) + b1H(i, 5, 62) * (inner ? 2.6 : 3.4), pts = [];
     if (!inner && Math.sin(a) < .3) continue; const tip = [];
     for (let q = 0; q <= 8; q++) { const t = q / 8; pts.push(new THREE.Vector3(p0.x + Math.sin(t * 5 + i) * .12 * t, p0.y - len * t, p0.z + Math.cos(t * 4 + i) * .12 * t)); }
-    conTube(L, pts.slice(0, 8), .032 + b1H(i, 6, 62) * .02, 0x5ab88a, .6); conTube(L, pts.slice(6), .022, 0x7affd8, .9);   /* (2440 fix: 'black sticks') painted green-teal stem, thinner; a glowing tip */
-    for (let q = 1; q < 7; q += 2) { const P = pts[q]; conBlk(L, { x: P.x, y: P.y, z: P.z, ry: b1H(i, q, 63) * 6.28 }, .22, .02, .13, .07, 0, 0, q % 4 === 1 ? 0x6cc08a : 0x58aa80, { rz: .5, ch: .004, glow: .3 }); } }
+    b1Tube(L, pts.slice(0, 8), .032 + b1H(i, 6, 62) * .02, 0x5ab88a, .6); b1Tube(L, pts.slice(6), .022, 0x7affd8, .9);   /* (2440 fix: 'black sticks') painted green-teal stem, thinner; a glowing tip */
+    for (let q = 1; q < 7; q += 2) { const P = pts[q]; b1Blk(L, { x: P.x, y: P.y, z: P.z, ry: b1H(i, q, 63) * 6.28 }, .22, .02, .13, .07, 0, 0, q % 4 === 1 ? 0x6cc08a : 0x58aa80, { rz: .5, ch: .004, glow: .3 }); } }
   for (const q of L) { const n = q.attributes.position.count; q.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n * 2).fill(1e4), 2)); q.setAttribute('aSh', new THREE.BufferAttribute(new Float32Array(n).fill(95), 1)); }
   const g = mergeGeometries(L); for (const q of L) q.dispose(); const vm = new THREE.Mesh(g, b1KitMat()); vm.userData.noLook = true; b1Add(vm); B1.n.vineTris = g.attributes.position.count / 3 | 0; }
 function b1Build() { B1.built = true; b1VortexMat(); B1.gen = b1CellsG();
