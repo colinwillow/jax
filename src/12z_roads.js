@@ -15,7 +15,7 @@
 //   corner -- in her time of day (the game's DREAM night by default), the truck + the bike at the start. Perf VEHICLES/ROADS: ROAD KIT ON / OFF, BANK x, the readout. Debug: JAX.roads.
 var RD = { night: (() => { try { return localStorage.getItem('jax.rdnight') === '1'; } catch (e) { return false; } })(), sb: /[?&]sb=roads\b/.test(location.search), drive: /[?&]sb=drive\b/.test(location.search) && (() => { try { return localStorage.getItem('jax.rdtrack') !== 'OFF'; } catch (e) { return true; } })(), on: false, built: false, roads: [], hash: null, terr: null, O: null, G: null, err: 0, buildMs: 0, draws: 0, tris: 0, q: 0, qMs: 0,
   bankK: (() => { try { const v = parseFloat(localStorage.getItem('jax.rdbank')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })() };
-const RDK = { ds: 1.5, hw: 4, cellM: 12, kw: .15, kin: .55, lip: .15, kh: .2, apron: .2, drop: .55, bankR: 45, verge: 3, slope: 2.5, blendMin: 8, blendMax: 36, gs: 2, cell: 8,
+const RDK = { ds: 1.5, hw: 4, cellM: 12, kw: .2, kin: .7, lip: .15, kh: .3, apron: .2, drop: .55, bankR: 45, verge: 3, slope: 2.5, blendMin: 8, blendMax: 36, gs: 2, cell: 8,
   /* (pass 1 of THE LOOK, Colin's video) a RAISED grey slab .55 m over the grass: chunky ROUNDED red / white kerbs straddling each edge (.2 m tall), a concrete lip, a vertical side face */
   C: { asph: 0x7a7672, asph2: 0x6c6864, line: 0xf4f4f6, kerbA: 0xe02a34, kerbB: 0xf6f4f2, lip: 0x9a989e, face: 0x7c7a80, grass: 0x5e7c2c, grass2: 0x45631f, sand: 0xc8b48a, gravel: 0x7a7468, glow: 0xff3aa0 } };
 if (RD.sb) { try { TRK.on = true; } catch (e) {} try { BIKE.city = true; } catch (e) {} }   /* the vehicles come along (05mt / 05m read these at run time) */
@@ -253,7 +253,7 @@ function rdRoadside() { const body = [], glow = [], C = { wall: 0x3a3840, wallT:
         for (let q = 0; q < prof.length - 1; q++) strip2(r, i, sd, prof[q], prof[q + 1], q === 0 || q === 5 ? C.wall : C.wallT, body);
         strip(r, i, sd, u0 - .01, u0 - .01, .5, .56, PK, glow); }
       if ((r.WL[i] & bit * 4) && i % 1 === 0) { const nx = -r.TZ[i] * sd, nz = r.TX[i] * sd, u = kE + RDK.apron + .6, x = r.X[i] + nx * u, z = r.Z[i] + nz * u, y = r.Y[i] + sd * u * r.G[i] - RDK.drop;   /* a tyre stack: 3 tyres + a pink band */
-        body.push(bkCol(new THREE.CylinderGeometry(.55, .55, .42, 7).translate(x, y + .21, z), C.tyre)); if (i % 2) glow.push(bkCol(new THREE.CylinderGeometry(.57, .57, .06, 7).translate(x, y + .9, z), i % 2 ? PK : 0xf4eeff));
+        body.push(bkCol(new THREE.CylinderGeometry(.55, .55, .42, 7).translate(x, y + .21, z), C.tyre)); { const b2 = (i + 1) % r.n, x2 = (x + r.X[b2] - r.TZ[b2] * sd * u) / 2, z2 = (z + r.Z[b2] + r.TX[b2] * sd * u) / 2; body.push(bkCol(new THREE.CylinderGeometry(.52, .52, .4, 7).translate(x2, y + .2, z2), C.tyre)); if (i % 3 === 0) body.push(bkCol(new THREE.CylinderGeometry(.52, .52, .4, 7).translate(x2, y + .62, z2), C.tyre)); }   /* (touching tyres, stacked two high in places, like his mud) */ if (i % 4 === 0) glow.push(bkCol(new THREE.CylinderGeometry(.57, .57, .05, 7).translate(x, y + .9, z), i % 2 ? PK : 0xf4eeff));
         if (i % 5 === 0) { const ux = kE + 3.2, bx = r.X[i] + nx * ux, bz = r.Z[i] + nz * ux, by = r.Y[i] + sd * ux * r.G[i], yaw = Math.atan2(-nx, -nz);   /* a chevron board behind them, facing the road */
           body.push(bkBox(1.7, 1, .12, bx, by + 1.6, bz, C.board, 0, yaw, 0)); body.push(bkBox(.12, 1.1, .12, bx, by + .55, bz, C.post, 0, yaw, 0));
           const tx = r.TX[i], tz = r.TZ[i], dir = Math.sign(r.G[i] * -sd) || 1;   /* the arrows point the way the road turns */
@@ -338,7 +338,9 @@ function rdTrees(body) { const T = RD.terr; if (!T) return; let sd = 77; const r
     if (d < E + 6 + rn() * 6 || y < RD.O.y - 1.1 || (RD.flushW != null && x < RD.flushW + 6) || rdRoadAt(x, z, 1e6)) continue; n++;
     const hgt = 3 + rn() * 3.5, c = PAL[Math.floor(rn() * PAL.length)], lean = (rn() - .5) * .3;
     body.push(bkBox(.32, hgt, .32, x, y + hgt / 2 - .2, z, 0x3a2830, lean, rn() * 6, 0));
-    for (let q = 0; q < 3 + Math.floor(rn() * 2); q++) { const rr = 1 + rn() * 1.3, g = new THREE.IcosahedronGeometry(rr, 0); g.scale(1, .72, 1); g.translate(x + (rn() - .5) * 2.2 + lean * hgt * .5, y + hgt - .3 + rn() * 1.4, z + (rn() - .5) * 2.2); body.push(bkCol(g.toNonIndexed(), c, .85 + rn() * .3)); g.dispose(); } }
+    const nb = 7 + Math.floor(rn() * 4), cx = x + lean * hgt * .5, cy = y + hgt - .2, wide = 1.4 + rn() * .9;   /* a FLUFFY canopy: a cloud of small puffs, the lower ones drooping out (his weeping red trees) */
+    for (let q = 0; q < nb; q++) { const a = rn() * 6.283, rad = wide * Math.sqrt(rn()), rr = .55 + rn() * .55, g = new THREE.IcosahedronGeometry(rr, 0), dy = (rn() - .35) * 1.6 - rad * .45;
+      g.rotateY(rn() * 6); g.translate(cx + Math.cos(a) * rad, cy + dy, z + Math.sin(a) * rad); body.push(bkCol(g.toNonIndexed(), c, .8 + rn() * .4)); g.dispose(); } }
   /* ROCKS: grey faceted outcrops on the hills + the shore (his cliffs), and GRASS TUFTS (little green spikes) scattered near the road */
   let nr = 0; for (let t = 0; t < 1500 && nr < 46; t++) { const j = 2 + Math.floor(rn() * (T.nx - 4)), k = 2 + Math.floor(rn() * (T.nz - 4)), id = k * T.nx + j, x = T.x0 + j * T.gs, z = T.z0 + k * T.gs, y = rdTerrAt(x, z);
     if (T.D[id] < E + 4 || (RD.flushW != null && x < RD.flushW + 6) || y < RD.O.y - 3.5) continue; const shore = y < RD.O.y - .4; if (!shore && rn() > .35) continue; nr++;
@@ -438,7 +440,7 @@ function rdBuild(mode = 'sb') { RD.built = true; RD.mode = mode; const t0 = perf
     RD.gMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tx, roughness: .95, metalness: 0 }); }   /* the GRASS: the game's turf texture under the grass tint */
   const tm = new THREE.Mesh(tg, RD.gMat); tm.receiveShadow = true; tm.name = 'road ground';   /* the ground first: the pillars + trees stand on it */
   const side = rdRoadside(), bodyL = [], glowL = side.glow.slice(); for (const r of RD.roads) { const [g, h] = rdRoadGeo(r); bodyL.push(g); h.dispose(); } rdTrees(side.body);
-  RD.roadMat = RD.roadMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .04, envMapIntensity: .55 });   /* the wet-look asphalt (the same program as the ground's) */
+  RD.roadMat = RD.roadMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .3, metalness: .08, envMapIntensity: .9 });   /* the wet-look asphalt (the same program as the ground's) */
   const rgeo = mergeGeometries(bodyL.map(g => g.index ? g.toNonIndexed() : g).concat(side.body)); rdWarm(rgeo.attributes.color.array); const road = new THREE.Mesh(rgeo, RD.roadMat); road.receiveShadow = true; road.castShadow = true; road.name = 'road ribbon + roadside + trees';
   for (const g of glowL) if (g.attributes.normal) g.deleteAttribute('normal');   /* (the glow material is unlit: no normals) */
   const neon = new THREE.Mesh(mergeGeometries(glowL), BKM.glow); neon.name = 'road neon'; bodyL.concat(side.body, glowL).forEach(g => g.dispose()); G.add(road, neon, tm);
