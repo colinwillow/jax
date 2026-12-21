@@ -299,7 +299,7 @@ function rdAtlas() { if (RDP.tex) return RDP.tex; const cv = document.createElem
   tile(2, c => { c.strokeStyle = W; c.lineWidth = 26; c.lineCap = 'square'; for (const ox of [40, 110, 180]) { c.beginPath(); c.moveTo(ox, 60); c.lineTo(ox + 46, 128); c.lineTo(ox, 196); c.stroke(); } });
   tile(3, c => { c.fillStyle = W; for (let k = 0; k < 4; k++) c.fillRect(14 + k * 62, 96, 40, 64); });
   tile(4, c => { c.fillStyle = W; c.fillRect(108, 90, 40, 140); c.beginPath(); c.moveTo(60, 100); c.lineTo(128, 20); c.lineTo(196, 100); c.closePath(); c.fill(); });
-  tile(5, c => { c.strokeStyle = 'rgba(250,250,252,.9)'; c.fillStyle = 'rgba(250,250,252,.9)'; c.lineWidth = 6; c.font = 'italic 700 50px "Comic Sans MS", "Marker Felt", cursive'; c.textAlign = 'center'; c.fillText('cyanide', 128, 96); c.font = 'italic 700 34px "Comic Sans MS", cursive'; c.fillText('go go go!!', 128, 150);
+  tile(5, c => { c.strokeStyle = 'rgba(255,255,255,1)'; c.fillStyle = 'rgba(255,255,255,1)'; c.lineWidth = 9; c.font = 'italic 900 64px "Comic Sans MS", "Marker Felt", cursive'; c.textAlign = 'center'; c.fillText('cyanide', 128, 92); c.font = 'italic 800 40px "Comic Sans MS", cursive'; c.fillText('go go go!!', 128, 148);
     c.beginPath(); c.arc(56, 200, 18, 0, 7); c.stroke(); c.beginPath(); c.moveTo(48, 196); c.lineTo(50, 196); c.moveTo(62, 196); c.lineTo(64, 196); c.moveTo(46, 208); c.quadraticCurveTo(56, 218, 66, 208); c.stroke(); c.beginPath(); c.moveTo(150, 200); c.bezierCurveTo(170, 170, 220, 230, 236, 190); c.stroke(); });
   tile(6, c => { c.strokeStyle = 'rgba(16,14,18,.62)'; c.lineCap = 'round'; for (const [o, w] of [[0, 16], [34, 16], [-8, 7], [42, 7]]) { c.lineWidth = w; c.beginPath(); c.moveTo(20, 230 - o * .3); c.bezierCurveTo(70, 120 + o, 150, 60 + o, 240, 40 + o); c.stroke(); } });
   tile(7, c => { for (let a = 0; a < 8; a++) for (let b = 0; b < 2; b++) { c.fillStyle = (a + b) % 2 ? 'rgba(20,18,22,.95)' : W; c.fillRect(a * 32, 96 + b * 32, 32, 32); } });
@@ -307,7 +307,7 @@ function rdAtlas() { if (RDP.tex) return RDP.tex; const cv = document.createElem
   tile(9, c => { c.fillStyle = 'rgba(20,16,24,.96)'; c.fillRect(0, 70, 256, 116); c.fillStyle = '#ff3aa0'; c.beginPath(); c.moveTo(40, 100); c.lineTo(150, 100); c.lineTo(150, 80); c.lineTo(220, 128); c.lineTo(150, 176); c.lineTo(150, 156); c.lineTo(40, 156); c.closePath(); c.fill(); });
   /* wear: specks knocked out of the paint (not the skids) */
   const img = x.getImageData(0, 0, 1024, 768), d = img.data; let sd = 9; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  for (let p = 0; p < 1024 * 512 * 4; p += 4) { if (d[p + 3] && rn() < .12) d[p + 3] *= .35 + rn() * .4; } x.putImageData(img, 0, 0);
+  for (let p = 0; p < 1024 * 512 * 4; p += 4) { const tx = (p / 4) % 1024, ty = Math.floor(p / 4 / 1024); if (tx >= 256 && tx < 512 && ty >= 256) continue; if (d[p + 3] && rn() < .12) d[p + 3] *= .35 + rn() * .4; } x.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return RDP.tex = t; }
 /* a decal draped on road r: from sample i (fractional ok), along L m, lateral u0..u1, tile k (flip = read the other way); the paint's height is the road's own */
 function rdDecal(L, r, i, len, u0, u1, k, flip = false, wall = null) { const T = .25, TH = 1 / 3, tu = (k % 4) * T, tv = 1 - Math.floor(k / 4) * TH, NA = Math.max(2, Math.ceil(len / 1.5)), NB = 3, p = [], uv = [];
@@ -332,7 +332,7 @@ function rdPaint() { RDP.marks = []; const L = [], r = RD.roads[0], n = r.n, w =
     for (const s2 of [-1, 1]) { const bit = s2 < 0 ? 1 : 2; if (r.WL[i] & bit) { const u = s2 * (r.W[i] + RDK.kw + .015); rdDecal(L, r, (i + 4) % n, 4.5, 0, 1, 5, s2 > 0, { u, y0: .04, y1: .3, out: s2 > 0 }); } } }
   if (RD.spur) { const B = RD.spur; rdDecal(L, B, Math.min(B.n - 3, Math.ceil((RD.roads[0].W[0] + 3) / RDK.ds)), .6, -B.W[0] + .3, B.W[0] - .3, 3); }
   for (let q = 0; q < 6; q++) { const i = Math.floor((q + .5) / 6 * n); if (r.BR[i]) continue; rdDecal(L, r, i, 3, -.6, .6, 4); }   /* arrows down the middle */
-  for (const Cl of RD.cliffs || []) { rdSign(L, Cl.x, Cl.y, Cl.z, Cl.yaw, 9, 3.4, 5); rdSign(L, Cl.x, Cl.y, Cl.z, Cl.yaw + Math.PI, 9, 3.4, 5); }   /* the CHALK on the cliff walls */
+  for (const Cl of RD.cliffs || []) { rdSign(L, Cl.x, Cl.y, Cl.z, Cl.yaw, Cl.w, Cl.h, 5); rdSign(L, Cl.x, Cl.y, Cl.z, Cl.yaw + Math.PI, Cl.w, Cl.h, 5); }   /* the CHALK, big, on the road face */   /* the CHALK on the cliff walls */
   if (RD.lotGate) { const G = RD.lotGate; rdSign(L, G.x, G.y + 6.6, G.z, G.yaw + Math.PI, 9, 2.6, 8); rdSign(L, G.x + G.fx * .3, G.y + 6.6, G.z + G.fz * .3, G.yaw, 9, 2.6, 8);   /* TRACK, both faces */
     const S = RD.lotStart; rdSign(L, S.x - G.fx * 10 + G.fz * 7, S.y + 2.2, S.z - G.fz * 10 - G.fx * 7, G.yaw + Math.PI, 4, 1.15, 9); rdSign(L, S.x - G.fx * 10 - G.fz * 7, S.y + 2.2, S.z - G.fz * 10 + G.fx * 7, G.yaw + Math.PI, 4, 1.15, 9); }   /* arrows pointing her to it */
   return L; }
@@ -349,6 +349,16 @@ function rdWet() { const L = []; RDP.wet.length = 0; let sd = 31; const rn = () 
   return L; }
 function rdWetAt(x, z) { for (const W of RDP.wet) { const dx = x - W.x, dz = z - W.z; if (dx * dx + dz * dz < W.r * W.r) return true; } return false; }
 /* ALIEN TREES on the grass (away from the road, above the water) */
+/* a ROCK CLIFF block: a subdivided box, every corner pushed by a hash of its position (shared corners move together: no cracks), the top broken + bevelled in,
+   a lean toward the back; vertex shade darker at the foot. Local z = the road side (the face the chalk goes on) */
+function rdRock(body, x, y, z, yaw, w, h, d, lean, seed, hex = 0x46444c) { const g = new THREE.BoxGeometry(w, h, d, 6, 3, 2), P = g.attributes.position, H = (a, b, c, k) => { const v = Math.sin(a * 12.99 + b * 78.23 + c * 37.71 + seed * 5.17 + k * 19.3) * 43758.5453; return v - Math.floor(v); };
+  for (let q = 0; q < P.count; q++) { const px = P.getX(q), py = P.getY(q), pz = P.getZ(q), kx = Math.round(px * 100) / 100, ky = Math.round(py * 100) / 100, kz = Math.round(pz * 100) / 100, top = (py + h / 2) / h;
+    let nx = px + (H(kx, ky, kz, 1) - .5) * .5, ny = py + (H(kx, ky, kz, 2) - .5) * .4, nz = pz + (H(kx, ky, kz, 3) - .5) * .6;
+    if (top > .99) { ny -= H(kx, 0, kz, 4) * h * .28; nx *= .9; nz *= .78; }   /* the broken top, bevelled in */
+    nz += top * lean; P.setXYZ(q, nx, ny, nz); }
+  g.rotateY(yaw); g.translate(x, y + h / 2, z); const ng = g.toNonIndexed(); g.dispose(); ng.deleteAttribute('uv'); ng.computeVertexNormals();
+  const c = new THREE.Color(hex), A = new Float32Array(ng.attributes.position.count * 3); for (let q = 0; q < A.length / 3; q++) { const t = Math.max(0, Math.min(1, (ng.attributes.position.getY(q) - y) / h)), k = .62 + t * .45 + (H(q, 0, 0, 7) - .5) * .12; A[q * 3] = c.r * k; A[q * 3 + 1] = c.g * k; A[q * 3 + 2] = c.b * k; }
+  ng.setAttribute('color', new THREE.BufferAttribute(A, 3)); body.push(ng); }
 function rdTrees(body) { const T = RD.terr; if (!T) return; let sd = 77; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647, PAL = [0xff2f6e, 0xff5a34, 0xe0287e, 0x2fd8c8, 0xff7a2a, 0xf0408a], E = RDK.hw + .35;
   let n = 0; for (let t = 0; t < 3000 && n < 125; t++) { const j = 2 + Math.floor(rn() * (T.nx - 4)), k = 2 + Math.floor(rn() * (T.nz - 4)), id = k * T.nx + j, d = T.D[id], x = T.x0 + j * T.gs + rn(), z = T.z0 + k * T.gs + rn(), y = rdTerrAt(x, z);
     if (d < E + 6 + rn() * 6 || y < RD.O.y - 1.1 || (RD.flushW != null && x < RD.flushW + 6) || rdRoadAt(x, z, 1e6)) continue; n++;
@@ -372,8 +382,10 @@ function rdTrees(body) { const T = RD.terr; if (!T) return; let sd = 77; const r
   RD.cliffs = []; for (const r of RD.roads) { if (r.name !== 'loop') continue; let last = -999; for (let i = 0; i < r.n; i += 3) { if (i - last < 40 || r.BR[i] || r.GP[i]) continue; for (const sd of [-1, 1]) { const bit = sd < 0 ? 1 : 2; if (!(r.WL[i] & bit)) continue;
       const nx = -r.TZ[i] * sd, nz = r.TX[i] * sd, u = r.E(i) + 4.2, cx = r.X[i] + nx * u, cz = r.Z[i] + nz * u; let ok = 1;
       for (const a of [-8, 0, 8]) for (const b of [0, 3]) { const x = cx + r.TX[i] * a + nx * b, z = cz + r.TZ[i] * a + nz * b; if (rdRoadAt(x, z, 1e6) || rdTerrAt(x, z) < RD.O.y - .6 || (RD.flushW != null && x < RD.flushW + 6)) ok = 0; } if (!ok) continue;
-      const g = rdTerrAt(cx, cz), yaw = Math.atan2(r.TX[i], r.TZ[i]), hgt = 4 + rn() * 2.5; body.push(bkBox(15, hgt + 1, 1.6, cx, g + hgt / 2 - .5, cz, 0x34323a, 0, yaw, 0)); body.push(bkBox(9, hgt * .6, 1.4, cx + r.TX[i] * 9, g + hgt * .3 - .5, cz + r.TZ[i] * 9, 0x3c3a42, 0, yaw, 0));
-      RD.cliffs.push({ x: cx - nx * .82, y: g + hgt * .55, z: cz - nz * .82, yaw: Math.atan2(-nx, -nz), x2: cx + nx * .82, z2: cz + nz * .82 }); last = i; break; } } }
+      const g = rdTerrAt(cx, cz), ryaw = Math.atan2(-nx, -nz), hgt = 4.5 + rn() * 2.5, tx = r.TX[i], tz = r.TZ[i], sdd = rn() * 1000;   /* a STEPPED cliff: a tall main block, a lower one each side, a tier set back on top */
+      rdRock(body, cx, g - .6, cz, ryaw, 13, hgt + .6, 2.6, .5, sdd); rdRock(body, cx + tx * 9.5 + nx * .6, g - .6, cz + tz * 9.5 + nz * .6, ryaw, 7, hgt * .62, 2.4, .35, sdd + 1, 0x4c4a52); rdRock(body, cx - tx * 9 + nx * .4, g - .6, cz - tz * 9 + nz * .4, ryaw, 6, hgt * .5, 2.2, .3, sdd + 2, 0x403e46);
+      rdRock(body, cx + nx * 1.4, g + hgt - 1.2, cz + nz * 1.4, ryaw, 8, 2.2, 2, .4, sdd + 3, 0x504e56);
+      RD.cliffs.push({ x: cx - nx * 2, y: g + hgt * .48, z: cz - nz * 2, yaw: ryaw, w: 10.5, h: 4 }, { x: cx + tx * 9.5 - nx * 1.2, y: g + hgt * .3, z: cz + tz * 9.5 - nz * 1.2, yaw: ryaw, w: 5.5, h: 2.4 }); last = i; break; } } }
   RD.rocks = nr; RD.tufts = ng; RD.shrubs = nsh;
   RD.trees = n; for (let q = 0; q < body.length; q++) { const g = body[q]; if (g.attributes.uv) g.deleteAttribute('uv'); if (g.index) { const u = g.toNonIndexed(); g.dispose(); body[q] = u; } } }
 
