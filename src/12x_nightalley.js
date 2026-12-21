@@ -174,7 +174,7 @@ function naLampsBuild() { const Y = NA.y, spots = [[-4.2, -30], [4.2, -18], [-4.
     vertexShader: `attribute vec2 aV; attribute float aL; uniform vec4 uLp[${NAL}]; uniform vec3 uLc[${NAL}]; varying vec2 vV; varying vec3 vW, vN, vCol; varying float vOn; void main() { vV = aV; float on = 0.; vec3 col = vec3(0.); for (int i = 0; i < ${NAL}; i++) if (abs(float(i) - aL) < .5) { on = uLp[i].w; col = uLc[i]; } vOn = on; vCol = col; vN = normal; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: NAGL + `varying vec2 vV; varying vec3 vW, vN, vCol; varying float vOn; void main() { if (vOn < .01) discard; vec3 V = normalize(cameraPosition - vW); float face = pow(abs(dot(normalize(vN), V)), 1.4), y = vV.x;
       float mist = .5 + .7 * naNoise(vec2(vV.y * 14. + uT * .2, vW.y * 1.3 - uT * .35)) * naNoise(vW.xz * .7 + uT * .1);
-      float k = face * (1. - y) * (1. - y) * smoothstep(0., .06, y) * mist * vOn * .24 * smoothstep(2., 7., length(cameraPosition - vW));   /* never a sheet over the lens */ gl_FragColor = vec4(vCol * k, 1.); }` }));
+      float k = face * (1. - y * .72) * (1. - y * .5) * smoothstep(0., .06, y) * mist * vOn * .42 * smoothstep(2., 7., length(cameraPosition - vW));   /* never a sheet over the lens */ gl_FragColor = vec4(vCol * k, 1.); }` }));
   cones.name = 'alley mist cones'; cones.frustumCulled = false; cones.renderOrder = 4; scene.add(cones); NA.meshes.push(cones); }
 // ---------------------------------------------------------------- RAIN: streaks in each lamp cone + a drizzle volume round the camera, one instanced draw
 function naRainBuild() { const nC = 140, nD = 900, n = NAL * nC + nD, g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); q.translate(0, .5, 0); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
@@ -286,15 +286,19 @@ function naMistBuild() { const Y = NA.y, P = [], idx = []; for (const y of [.18,
       float k = smoothstep(.25, .75, n) * smoothstep(1.5, 5., fd) * exp(-fd * .03) * .4; gl_FragColor = vec4(light * k, 1.); }` }));
   m.name = 'alley ground mist'; NA.mist = m; m.frustumCulled = false; m.renderOrder = 3; scene.add(m); NA.meshes.push(m); }
 // ---- DRAIN STEAM (Colin's ref): crossed quads over each grate, a rising curl of noise, lit only by the lamps + neon round it (one draw)
-function naSteamBuild() { const Y = NA.y, P = [], U = [], idx = []; for (const [x, z] of [[1.6, -14], [-1.2, 12], [3, 30]]) for (let k = 0; k < 3; k++) { const a = k * 1.047, c = Math.cos(a) * .9, sn = Math.sin(a) * .9, v = P.length / 3;
-    P.push(x - c, Y, z - sn, x + c, Y, z + sn, x + c, Y + 2.6, z + sn, x - c, Y + 2.6, z - sn); U.push(0, 0, 1, 0, 1, 1, 0, 1); idx.push(v, v + 1, v + 2, v, v + 2, v + 3); }
+function naSteamBuild() { const Y = NA.y, P = [], U = [], idx = [];
+  const H = (a, b) => { const v = Math.sin(a * 77.3 + b * 19.1) * 43758.5; return v - Math.floor(v); }, cols = [[1.6, -14, 0, .9, 2.6], [-1.2, 12, 0, .9, 2.6], [3, 30, 0, .9, 2.6]];   /* [x, z, y0, half width, height]: the DRAINS */
+  for (let i = 0; i < 7; i++) cols.push([-5.5 + i * 1.8 + H(i, 1) * .8, 29.5 + H(i, 2) * 6, 1.3, 1.1 + H(i, 3) * .5, 3.6 + H(i, 4) * 1.6]);   /* (M12) STEAM off the CROWD: their breath + body heat in the cold rain, rising past the board's light */
+  for (const [x, z, w, h] of [[-11, 26, 2.6, 7], [10.5, 31, 2.4, 6.5], [-9, 36.5, 2.2, 6], [8, 37.5, 2.6, 7.5], [0, 23.5, 3, 5.5]]) cols.push([x, z, .2, w, h]);   /* (M12) the plaza's FOG: tall slow columns at its edges */
+  for (const [x, z, y0, w, h] of cols) for (let k = 0; k < 3; k++) { const a = k * 1.047 + H(x, z), c = Math.cos(a) * w, sn = Math.sin(a) * w, v = P.length / 3;
+    P.push(x - c, Y + y0, z - sn, x + c, Y + y0, z + sn, x + c, Y + y0 + h, z + sn, x - c, Y + y0 + h, z - sn); U.push(0, 0, 1, 0, 1, 1, 0, 1); idx.push(v, v + 1, v + 2, v, v + 2, v + 3); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(idx);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: NAU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false,
     vertexShader: 'varying vec3 vW; varying vec2 vUv; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: NAGL + `varying vec3 vW; varying vec2 vUv; void main() { vec3 toL, light = vec3(.01, .012, .02); for (int i = 0; i < ${NAL}; i++) light += naLamp(i, vW, toL);
       for (int j = 0; j < ${NAN}; j++) { if (float(j) >= uNcap) break; vec4 S = uNp[j]; float dd = length(S.xyz - vW), f = S.w * clamp(1. - dd / uNr[j], 0., 1.); light += uNc[j] * f * f; }
       float y = vUv.y, n = naNoise(vec2(vUv.x * 3. + sin(y * 4. + uT) * .4, y * 2.5 - uT * .8)) * naNoise(vec2(vUv.x * 7. - uT * .2, y * 5. - uT * 1.3));
-      float k = smoothstep(.2, .7, n) * (1. - abs(vUv.x - .5) * 2.) * smoothstep(0., .15, y) * (1. - y) * smoothstep(1., 4., length(cameraPosition - vW)) * .5; gl_FragColor = vec4(light * k + vec3(.03, .03, .04) * k, 1.); }` }));
+      float k = smoothstep(.2, .7, n) * (1. - abs(vUv.x - .5) * 2.) * smoothstep(0., .15, y) * (1. - y) * smoothstep(1., 4., length(cameraPosition - vW)) * .5; vec3 lc = light / (1. + dot(light, vec3(.3, .59, .11)) * 2.2);   /* (M12) the light on the steam compressed: the board's spill lights it soft, never white */ gl_FragColor = vec4((lc * .7 + vec3(.03, .03, .04)) * k, 1.); }` }));
   m.name = 'alley drain steam'; m.frustumCulled = false; m.renderOrder = 4; scene.add(m); NA.meshes.push(m); }
 function naBuild() { NA.built = true; try { ENEMY.on = false; enemyHide(); } catch (e) {} try { TIME.mode = 'NIGHT'; } catch (e) {} NAU.uGY.value = NA.y;
   const B = naBoxes(), m = new THREE.Mesh(naGeo(B), naAlleyMat()); m.name = 'night alley'; m.frustumCulled = false; scene.add(m); NA.meshes.push(m);
