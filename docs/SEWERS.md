@@ -67,14 +67,17 @@ Rhythm: CALM, TRAVERSE, CALM, FIGHT, then up. There are never two fights in a ro
 - **Targets per frame underground:** ≤ 8 draws for the sewer, ≤ 60k tris, 0 programs compiled in play. Checked with `tools/cityperf.mjs` and a sewer route.
 - **Switches** (perf panel): WORLD > SEWERS > NETWORK / GRIND PIPE / ROOTS / LIGHTS OUT / WATER / BURROW. LOOK keeps SEWER LAMPS / DARK / CAM. The story city stays unchanged until SEWERS: CITY is switched on.
 
-## Logic tags (for the budget worker's BLOCKOUT / LOGIC VIEW)
-Every sewer piece registers one row in a shared table so the logic overlay can draw how the sewers and the street meet. Proposed to the budget worker (Dec 21); the format is final once it agrees:
-- `logicTag(id, kind, at, links = [], meta = {})`, with rows kept in `LOGIC.rows` (a Map). `LOGIC.ver++` on every change so the overlay rebuilds only then.
-- `kind`: `entry` (a manhole / drain in), `exit` (a pad / hole up), `tunnel`, `junction`, `valve`, `gate`, `root`, `burrow`, `outlet`.
-- `at`: `[x, y, z]` for a point, or `{ min: [x, y, z], max: [x, y, z] }` for a box (tunnels, chambers).
-- `links`: the ids it connects to. An entry links to the tunnel it drops into. An exit links to the street point it lands on (`street:x,z`). A root links to its hive's id.
-- `meta`: e.g. `{ state: 'open' | 'shut' | 'dead', layer: 'sewer' }`.
-- Rows are added and removed with their section as it streams.
+## Logic tags (for the budget worker's BLOCKOUT / LOGIC VIEW, `src/12y_blockout.js`)
+Agreed Dec 21: we use the budget worker's format.
+- The 01b underground is already drawn by the view with no work from us: `UG.holes`, `UG.air`, and the links between a run's two holes. The sewer pushes its holes and air boxes into those, so the existing section already shows.
+- Everything else comes from a provider in the sewer part: `if (typeof LOGIC !== 'undefined') LOGIC.provide('sewer', () => [ ...tags ])`. It is called from a `setTimeout` and returns tags in world metres:
+  - `{ k: 'hole', x0, z0, x1, z1, y }`
+  - `{ k: 'air', min, max }`
+  - `{ k: 'exit' | 'pad' | 'spawn', p, to }`
+  - `{ k: 'link', a, b }` (manhole to tunnel, tunnel to junction, root to its hive)
+  - `{ k: 'enc', c: [x, z], r, y }` (root rooms)
+- Valves, gates, roots and the Burrow go out as `pad` / `spawn` / `enc` / `link` until the view has kinds for them. I'll ask the budget worker when slice 5 lands.
+- Mesh names are typed for the flat clay view: `sewer floor`, `sewer water`, `sewer pad`. Glow and dressing use `userData.noFlat`.
 
 ## Order of builds (one slice ≈ 10 s of play, refined until he signs off)
 1. **KIT.** Cut 01c into kit pieces placed from a list. `?sb=sewer` looks the same at the same 6 draws. Frames before and after.
