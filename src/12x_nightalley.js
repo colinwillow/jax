@@ -43,7 +43,7 @@ function naBoxes() { const B = [], Y = NA.y, add = (lo, hi, c, k = 0) => B.push(
   add([24, 0, -4], [26, 14, 6], teal);                                   // the branch's dead end
   add([-12, 0, -43], [12, 9, -40], conc);   // the near wall
   // (Colin's NEURO BLISS refs) the alley OPENS into a small PLAZA: wider walls, the huge holo billboard on the far wall, a SKYLINE of lit towers beyond
-  add([-14, 0, 20], [-5, 12, 22], brick); add([5, 0, 20], [14, 12, 22], conc); add([-18, 0, 20], [-14, 13, 44], teal); add([14, 0, 20], [18, 15, 44], brick); add([-14, 0, 40], [14, 9, 43], dark);
+  add([-14, 0, 20], [-5, 12, 22], brick); add([5, 0, 20], [14, 12, 22], conc); add([-18, 0, 20], [-14, 13, 44], teal); add([14, 0, 20], [18, 15, 44], brick); add([-14, 0, 40], [14, 15, 43], dark);
   { const R = (a, b) => { const v = Math.sin(a * 91.7 + b * 37.1) * 43758.5; return v - Math.floor(v); }; for (let i = 0; i < 14; i++) { const x = -42 + i * 6.2 + R(i, 1) * 2, z = 48 + R(i, 2) * 26, w = 5 + R(i, 3) * 3, h = 26 + R(i, 4) * 50; add([x, 0, z], [x + w, h, z + w], [.12, .1, .17], 2); }
     for (let i = 0; i < 10; i++) { const sd = i % 2 ? 1 : -1, x = sd * (22 + R(i, 5) * 14), z = -30 + i * 7 + R(i, 6) * 3, w = 5 + R(i, 7) * 3, h = 34 + R(i, 8) * 40; add([x, 0, z], [x + w, h, z + w], [.11, .1, .16], 2); } }   // kind 2 = SKYLINE (lit windows)   // the far end + the near wall (low: the city's glow over it)
   // the KIT on the walls: ledges, pipes, a fire escape, AC units, doors, steps
@@ -63,7 +63,7 @@ function naBoxes() { const B = [], Y = NA.y, add = (lo, hi, c, k = 0) => B.push(
   for (let y = 3.6; y < 13; y += 3.1) { add([12.9, y, 23.5], [14, y + .12, 31], [.15, .14, .18]); add([12.9, y, 23.5], [13, y + 1, 31], [.12, .11, .15]); } add([12.9, 0, 30.6], [13, 13, 31], [.12, .11, .15]);
   for (const [x0, x1, z, y] of [[-14, -13.2, 22.8, 7.5], [-14, -13.2, 22.8, 8.6], [13.2, 14, 37, 7.2], [-14, -13.3, 28.5, 2.2]]) { add([x0, y, z], [x1, y + 1, z + 1.4], [.18, .17, .21]); }
   add([-14, 10.4, 22], [-13.7, 10.6, 40], rust); add([13.7, 9.6, 22], [14, 9.8, 40], rust);
-  add([-6, 9.2, 39.2], [6, 9.34, 40], [.15, .14, .18]); for (let x = -6; x <= 6; x += 1.5) add([x, 9.34, 39.2], [x + .06, 10.3, 39.26], [.12, .11, .15]);
+  add([-7, 13.3, 39.2], [7, 13.44, 40], [.15, .14, .18]); for (let x = -7; x <= 7; x += 1.5) add([x, 13.44, 39.2], [x + .06, 14.4, 39.26], [.12, .11, .15]);
   for (const [z, y] of [[18.2, 5], [18.2, 6.2], [10.5, 7.4], [-31, 6], [-31, 7.2]]) { add([4.25, y, z], [5, y + 1.05, z + 1.5], [.17, .18, .2]); add([4.2, y + .15, z + .15], [4.26, y + .9, z + 1.35], [.07, .07, .08]); }
   for (const [x, z] of [[-4.9, 5], [-4.75, 5.35], [-4.9, 5.7], [-4.75, 6.05]]) add([x - .09, 0, z - .09], [x + .09, 17.5, z + .09], x < -4.8 ? rust : [.16, .16, .18]);
   for (let y = 8; y < 16; y += 3) { add([-5, y, 12], [-4.2, y + .12, 20], [.15, .15, .17]); add([-4.3, y, 12], [-4.2, y + 1, 20], [.12, .12, .14]); }
@@ -116,13 +116,13 @@ function naAlleyMat() { return new THREE.ShaderMaterial({ uniforms: NAU, fog: fa
         c += uLc[i] * L.w * ((atan((fd - t0) / h) - atan(-t0 / h)) / h) * .007; }   /* the lamp HALO in the mist: closed form along the view ray (Typhoon post.js, MIT) */
       gl_FragColor = vec4(c, 1.); }` }); }
 // ---------------------------------------------------------------- LAMPS: poles + heads (one merged mesh, the heads glow while lit), mist cones (one merged mesh)
-function naLampsBuild() { const Y = NA.y, spots = [[-4.2, -30], [4.2, -18], [-4.2, -6], [4.2, 9], [-4.2, 21], [18, 1], [12.6, 30], [4.95, -26, 1]], cols = [[1, .78, .45], [1, .72, .4], [.75, .9, 1], [1, .78, .45], [1, .6, .35], [.7, .95, .85], [1, .62, .28], [1, .55, .22]];   /* the last: a WARM WALL LAMP on her side (Colin's ref) */
+function naLampsBuild() { const Y = NA.y, spots = [[-4.2, -30], [4.2, -18], [-4.2, -6], [4.2, 9], [-4.95, 18.6, 1], [18, 1], [12.6, 30], [4.95, -26, 1]], cols = [[1, .78, .45], [1, .72, .4], [.75, .9, 1], [1, .78, .45], [1, .5, .18], [.7, .95, .85], [1, .62, .28], [1, .55, .22]];   /* the last: a WARM WALL LAMP on her side (Colin's ref) */
   const pp = [], pc = [], pl = [], ci = [], cp = [], cl = [], cv = []; let pv = 0, cvn = 0;
-  spots.forEach(([x, z, wall], i) => { const side = x < 0 ? 1 : x > 10 ? 0 : -1, hx = wall ? x - .55 : x + side * 1.4, hy = Y + (wall ? 3.7 : 5.6), L = { i, x: hx, y: hy, z, on: 1, k: 1, col: cols[i], die: 0 }; NA.lamps.push(L);
+  spots.forEach(([x, z, wall], i) => { const side = x < 0 ? 1 : x > 10 ? 0 : -1, hx = wall ? x + (x < 0 ? .55 : -.55) : x + side * 1.4, hy = Y + (wall ? 3.7 : 5.6), L = { i, x: hx, y: hy, z, on: 1, k: 1, col: cols[i], die: 0 }; NA.lamps.push(L);
     const box = (x0, y0, z0, x1, y1, z1, lit) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); const a = g.attributes.position;
       for (let k = 0; k < a.count; k++) { pp.push(a.getX(k), a.getY(k), a.getZ(k)); pc.push(lit ? 1 : 0); pl.push(i); } const I = g.index.array; for (const q of I) pv >= 0 && pi.push(q + pvb.v); pvb.v += a.count; };
     const pi = NA._pi || (NA._pi = []), pvb = NA._pvb || (NA._pvb = { v: 0 });
-    if (wall) { box(x - .12, hy + .1, z - .2, x, hy + .6, z + .2, 0); box(hx, hy + .3, z - .05, x - .1, hy + .38, z + .05, 0); }   /* the sconce: a plate on the wall + an arm */
+    if (wall) { const sx = x < 0 ? 1 : -1; box(Math.min(x, x + sx * .12), hy + .1, z - .2, Math.max(x, x + sx * .12), hy + .6, z + .2, 0); box(Math.min(hx, x + sx * .1), hy + .3, z - .05, Math.max(hx, x + sx * .1), hy + .38, z + .05, 0); }   /* a sconce on either wall */   /* the sconce: a plate on the wall + an arm */
     else { box(x - .1, Y, z - .1, x + .1, Y + 6, z + .1, 0); box(Math.min(x, hx) - .06, Y + 5.9, z - .06, Math.max(x, hx) + .06, Y + 6.02, z + .06, 0); } box(hx - .32, hy, z - .22, hx + .32, hy + .3, z + .22, 0); box(hx - .24, hy - .08, z - .16, hx + .24, hy + .02, z + .16, 1);
     // the mist CONE: an open cone from the head down to the ground
     const seg = 18, R0 = .25, R1 = 3.4, H = hy - Y - .05; for (let s = 0; s <= seg; s++) { const a = s / seg * 6.2832; for (const [r, y, f] of [[R0, hy - .05, 0], [R1, Y + .02, 1]]) { cp.push(hx + Math.cos(a) * r, y, z + Math.sin(a) * r); cv.push(f, s / seg); cl.push(i); } }
@@ -199,7 +199,7 @@ function naScreenBreak(slot, at) { if (!NA.atlas) return false; NA.broken = NA.b
 function naScreenFix(slot) { if (!NA.broken || !NA.broken[slot]) return false; NA.broken[slot] = false; const fn = NA.slotFn && NA.slotFn[slot]; if (fn) naScreenDraw(slot, fn); for (const S of NA.neons) if (S.slot === slot) S.on = 1; return true; }
 function naSignsBuild() { naAtlas(); const Y = NA.y, S = [{ slot: 0, txt: 'NOODLE', sub: '24H', col: '#ff3fa8', rgb: [1, .25, .65], p: [-4.75, 4.8, -14], n: 1, w: 2.4, h: 2.4 }, { slot: 1, txt: 'BAR', col: '#3fe8ff', rgb: [.25, .9, 1], p: [4.75, 3.6, 16], n: -1, w: 2, h: 2 },
   { slot: 2, txt: 'ホテル', col: '#ffd23f', rgb: [1, .8, .25], p: [-4.75, 8, 17], n: 1, w: 2, h: 2 }, { slot: 3, txt: 'EYE', sub: 'SEE YOU', col: '#a06bff', rgb: [.6, .4, 1], p: [11.75, 5, -1.2], n: 0, w: 2.6, h: 2.6 },
-    { slot: 4, bill: 1, col: '#3fe8ff', rgb: [.3, .95, 1.1], p: [0, 6.6, 39.9], n: 0, w: 17, h: 8.5, r: 26, k: 3.2 }, { slot: 5, poster: 1, p: [-4.95, 2.4, 6.5], n: 1, w: 1.3, h: 1.8 }];   /* the CYAN BILLBOARD: the big light at the end (Colin's ref) */
+    { slot: 4, bill: 1, col: '#3fe8ff', rgb: [.3, .95, 1.1], p: [0, 7.4, 39.9], n: 0, w: 23, h: 11.5, r: 30, k: 3.6 }, { slot: 5, poster: 1, p: [-4.95, 2.4, 6.5], n: 1, w: 1.3, h: 1.8 }];   /* the CYAN BILLBOARD: the big light at the end (Colin's ref) */
   const P = [], U = [], F = [], idx = []; S.forEach((s, i) => { naScreenDraw(s.slot, s.bill ? naBillboard : s.poster ? naPoster : naNeonText(s.txt, s.col, s.sub)); const [x, y, z] = s.p, hw = s.w / 2, hh = s.h / 2, yy = Y + y, v = P.length / 3;
     const C = s.n === 0 ? [[x - hw, yy - hh, z], [x + hw, yy - hh, z], [x + hw, yy + hh, z], [x - hw, yy + hh, z]] : [[x, yy - hh, z - hw * s.n], [x, yy - hh, z + hw * s.n], [x, yy + hh, z + hw * s.n], [x, yy + hh, z - hw * s.n]];
     const uv = naSlotUV(s.slot), fl = s.n === 0; C.forEach((c, k) => { P.push(...c); U.push((k === 1 || k === 2) !== fl ? uv[2] : uv[0], k >= 2 ? uv[3] : uv[1]);   /* a quad facing -z is seen from the alley side: flip u, or it reads mirrored */ F.push(s.poster ? 99 : i); }); idx.push(v, v + 1, v + 2, v, v + 2, v + 3);

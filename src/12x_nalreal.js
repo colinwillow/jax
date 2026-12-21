@@ -33,7 +33,10 @@ function naRealMat() { const m = new THREE.MeshStandardMaterial({ vertexColors: 
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 Nw = normalize(cross(dFdx(vWp), dFdy(vWp))); bool wetF = vKr > .5 && (vKr < 1.5 || vKr > 2.5); float pud = wetF ? smoothstep(.56, .6, naNoise(vWp.xz * .28) * .65 + naNoise(vWp.xz * .9 + 7.) * .35) : 0.;
         float grime = naNoise(vec2(vWp.x * 2.1 + vWp.z * 2.1, vWp.y * .25)) * .6 + naNoise(vWp.xz * 1.3 + vWp.y) * .4;   /* streaks of grime running DOWN the walls */
-        bool skyF = vKr > 1.5 && vKr < 2.5; if (skyF) diffuseColor.rgb *= .5; else diffuseColor.rgb *= wetF ? mix(1.6, .7, pud) : mix(1.15, .55, grime * smoothstep(3., 0., vWp.y - uGY) + grime * .35);`)
+        bool skyF = vKr > 1.5 && vKr < 2.5;
+        if (!wetF && !skyF && abs(Nw.y) < .5) { float hz0 = (abs(Nw.x) > .5 ? vWp.z : vWp.x) / 2.4 + floor(vWp.y / 1.6) * .5; vec2 bid = vec2(floor(hz0), floor(vWp.y / 1.6)); float bh = naHash(bid);
+          diffuseColor.rgb *= (.82 + .36 * bh) * mix(vec3(1.), vec3(1.08, .95, 1.05), step(.7, naHash(bid + 9.))); diffuseColor.rgb *= 1. - .35 * smoothstep(.6, .9, naNoise(vWp.xz * .9 + vWp.y * .35 + bid * 1.7)); }   /* BLOCK breakup: each stone its own tone, stains */
+        if (skyF) diffuseColor.rgb *= .5; else diffuseColor.rgb *= wetF ? mix(1.6, .7, pud) : mix(1.15, .55, grime * smoothstep(3., 0., vWp.y - uGY) + grime * .35);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float film = smoothstep(.35, .7, naNoise(vWp.xz * vec2(.7, 1.9)) * .7 + naNoise(vWp.xz * 4.) * .3);   /* (Typhoon ground.js) base -> a patchy water film -> puddles */
         roughnessFactor = wetF ? mix(mix(.6, .14, film), .035, pud) : mix(.92, .4, smoothstep(.55, .9, naNoise(vec2(vWp.x * 3. + vWp.z * 3., vWp.y * .6 - uT * .05))) * .7);   /* walls: wet drip lines gloss */`)
