@@ -284,7 +284,12 @@ function appearStep(ch, dt) {
    rotation until APB.ms (6 ms) of the frame is spent; a chunk skipped this frame keeps its time (ch._pd) and catches up next frame, so the drop-in
    keeps its pace. And a finished chunk no longer calls cellsDirty() -- that re-sent EVERY shard's matrices + colours; the cells its cull hides mark
    their own shard already. */
-const APB = { ms: 6, i: 0 };
+/* (2469, the city frame on a phone: streaming took up to 8 ms (chunk build) + 6 ms (the drop-in) of a moving frame, on top of the render) LOW STREAMING: on LOW
+   the chunk build gets 4 ms a frame and the drop-in 3 ms -- a chunk takes about twice the frames to arrive (it is built 52 m out, in the fog), the frame
+   keeps ~7 ms more for the draw. Perf PERFORMANCE: LOW STREAMING (jax.lowstream; read at load). */
+const LOWSTR = { on: (() => { try { const v = localStorage.getItem('jax.lowstream'); if (v) return v === '1'; } catch (e) {} return MEMSAFE.low; })() };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'LOW STREAMING (chunk build 4 ms + drop-in 3 ms a frame, not 8 + 6): ' + (LOWSTR.on ? 'ON' : 'OFF') + ' -- next load'; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LOWSTR.on = !LOWSTR.on; l(); try { localStorage.setItem('jax.lowstream', LOWSTR.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
+const APB = { ms: LOWSTR.on ? 3 : 6, i: 0 };
 /* (1610, the stress run's 1.8 s BIKE frame: +10 programs, every first lay of a street kind -- also any first visit to a new street kind in play) LAY
    PRE-COMPILE: a chunk's streets stay hidden while their lay clones get the same patches play gives them (look, GI) and compile in the path play draws with,
    LAYQ.ms a frame (a cached program is ~free; at most one real compile runs past it); then the lay starts. Perf PERFORMANCE: STREET LAY PRE-COMPILE. */
@@ -362,7 +367,7 @@ function* genChunkG(cx, cz) {
    props 7) CHUNK BUILD STAGED: genChunk is a generator, its stages in the same order (the same seeded roll); in play updateChunks advances the chunk being
    built within CHSTG.ms a frame (at least one stage), faces in batches of CHSTG.faceB cells. Elsewhere (boot / robugs) genChunk runs it to the end at once.
    Perf PERFORMANCE: CHUNK BUILD STAGED ON / OFF + budget (jax.chstg) */
-const CHSTG = { on: (() => { try { return localStorage.getItem('jax.chstg') !== '0'; } catch (e) { return true; } })(), ms: 8, faceB: 260, live: false, g: null, ch: null, n: 0 , fine: (() => { try { return localStorage.getItem('jax.chfine') !== '0'; } catch (e) { return true; } })() };
+const CHSTG = { on: (() => { try { return localStorage.getItem('jax.chstg') !== '0'; } catch (e) { return true; } })(), ms: LOWSTR.on ? 4 : 8, faceB: 260, live: false, g: null, ch: null, n: 0 , fine: (() => { try { return localStorage.getItem('jax.chfine') !== '0'; } catch (e) { return true; } })() };
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CHUNK STEPS FINE: ' + (CHSTG.fine ? 'ON (a city block one tile a step, the prep / props / rails split, faces ' + (CHSTG.faceB >> 1) + ' cells a step)' : 'OFF (the old stages)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CHSTG.fine = !CHSTG.fine; l(); try { localStorage.setItem('jax.chfine', CHSTG.fine ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CHUNK BUILD STAGED: ' + (CHSTG.on ? 'ON (' + CHSTG.ms + ' ms a frame, ' + CHSTG.n + ' built)' : 'OFF (one chunk in one frame)'); l();
