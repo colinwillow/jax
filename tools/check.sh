@@ -33,3 +33,7 @@ console.log("sandbox folders ok (" + qs.length + " in " + folders.length + " fol
 # programs at jack-in (the peak, before the 8 s stale drop, and 15 s after) exceed the LOW loader budget (10_update LDB.progs, 250). His 2440 died at 366.
 # tools/progfeat_gate.json names every program's feature (who created it, who still uses it). ~3 min. Also in --full.
 if [ "$1" = "--progs" ] || [ "$1" = "--full" ]; then node tools/progfeat.mjs gate --gate || { echo "check FAIL: shader programs over the LOW budget (above)"; exit 1; }; fi
+# (2457) `bash tools/check.sh --sys`: the PER-SYSTEM GATE -- the fixed city route (tools/cityperf.mjs's), headless iPhone 13 LOW; FAILS when any system
+# (her, city, hub, props, enemies, fx, debris, landing, sky, post, ui) or the TOTAL is over its CAP in tools/sysbudget.json (draws, tris, programs, texture
+# MB, JS ms). Caps are the creep guard (measured + 15%, only ever lowered); the TARGETS (150 draws / 300k tris) are in the same file + docs/BUDGET.md. ~4 min.
+if [ "$1" = "--sys" ] || [ "$1" = "--full" ]; then node tools/sysbudget.mjs gate --gate || { echo "check FAIL: a system is over its line (above; tools/sysbudget_gate.json)"; exit 1; }; fi

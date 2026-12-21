@@ -174,3 +174,51 @@ Headless b2440 (swiftshader; the program COUNT matches the phone's): **407-413 a
 | 97 | 73 smaller owners (Array.map 8, arrMake 3, shardOf 3, weather 3, barrels, scatter, ...) |
 
 Where most of the 134 unused programs came from: the title stage 21, other scenes 11, the loader zoo 9, streetGrid 8, her body 8, `T` 5, lootDrop 5, w1 kit 3.
+
+## MAIN VIEW: THE PER-SYSTEM BUDGET (Colin, Dec 21: "~15 FPS just running round the city -- make it light", ~60 fps of headroom under the 30 cap)
+
+The table lives in **`tools/sysbudget.json`** (the source of truth; this section is its picture). Measure: `node tools/sysbudget.mjs <label> [--raw]`. Gate: **`bash tools/check.sh --sys`** (opt-in like `--progs`, also in `--full`, ~4 min).
+
+**How it measures.** The headless run is an iPhone 13 at LOW (phone default) in the story city, on **the same fixed route as `tools/cityperf.mjs`**: 60 s of a 12 m/s lazy S down the streets, with a fight beat every 2.5 s (a spawn, a blast, a kill).
+- Every **draw** is credited to its owner: the scene's top-level object (its name, else the function that added it), or a post pass for draws in other scenes; shadow draws are marked.
+- Every **program** is credited to whoever first compiled it (the loader's warm or a first draw).
+- Every **texture** is credited to the first material that holds it, using its GMEM bytes.
+- Every **SYS timer** (the sysW-wrapped ticks) is credited by its name.
+- Owners go into systems by the regex rules in the json.
+
+Draws, tris, programs and texture MB are the phone's numbers. **JS ms are swiftshader's: compare them between runs, never against the phone.**
+
+**Two numbers per system:**
+- **TARGET** is the line we build to. Draws sum to **150** and tris to **~300k**, the main view's budget; programs sum under the LOW cap of 250.
+- **CAP** is the **creep guard** the gate fails on: measured + 15% (JS: x1.3). It is **only ever lowered**. After a cut lands, run `node tools/sysbudget.mjs caps --set-caps`; raising one needs `--raise` and a reason in the commit.
+
+The gate passes today, so it can't be ignored, and no new feature can grow a system past its cap without failing it.
+
+### The table (b2456, headless; value / TARGET; caps in tools/sysbudget.json)
+
+| system | what's in it | draws | ktris | programs | tex MB | JS ms* | biggest owners |
+|---|---|---|---|---|---|---|---|
+| **her** | body, gear, guns, wall-run fx | 2 / 6 | 14 / 30 | 20 / 20 | 9 / 12 | (no timer) | GFROOT |
+| **city** | chunks, streets, blocks, shards, street kit, ground scatter | **63 / 50** | **163 / 120** | 38 / 30 | 20 / 20 | 8 | shardGrow 15, shardOf 12, put 5, slm kit 17, streetGrid 3; JS updateAppear 3.4 + updateChunks 3.1 |
+| **hub / courtyard** | the staging courtyard, hub sump / spire | **54 / 10** | 1 / 5 | 2 / 4 | 0 / 2 | 0 | **crtPad 39 (every pad its own mesh)**, crtSign 6, hubSump 5 |
+| **props** | loot, drops, barrels, beacons, bikes / truck / jet, drone, power orbs | 26 / 15 | 46 / 30 | **62 / 30** | 10 / 10 | 2.5 | dropCore 5-8, loot 5, beacon 3 |
+| **enemies** | golems / walkers / mechs, flyers, octo, wasps, robots, hives, bots | **41 / 25** | 68 / 50 | 34 / 30 | 13 / 10 | 7.6 | spawnWasp 5, golem shadows 4, kasa 4, octo 3, bots 3 |
+| **fx** | sparks, puffs, fire, trails, ribbons, streaks, blasts, rockets | **33 / 12** | 18 / 15 | 12 / 12 | 4 / 4 | 3.2 | skstreak 9, skdMesh 6, empty FX pools 3 each (drawn in every scene pass) |
+| **debris** | debris families, chunk pieces | 4 / 4 | 11 / 10 | 2 / 3 | 0 / 2 | 1.0 | famDeb 4 |
+| **landing / beat 1** | the city's first beat | **23 / 8** | **99 / 30** | 5 / 6 | 1 / 4 | 0 | b1Sky 15 draws, ~100k tris |
+| **sky** | sky / pano, night sky, mountains, sun shafts, horizon, backdrop, sky life, weather | **94 / 12** | **65 / 15** | 27 / 15 | 14 / 40 | 3.7 | **sun shafts 42** (00_core:498), mountain / backdrop layers 19, night sky 13, far mountains 6 |
+| **post** | the look's scene passes, bloom, hero / ink passes, screen targets | 11 / 8 | 0 / 0 | 13 / 15 | ~14 / 15 | 22 (lookRender) | other-scene quads |
+| **ui** | title-stage leftovers, goggles, HUD 3D | 0 / 0 | 0 / 0 | **59 / 10** | 0 / 2 | 0 | the select stage's programs stay live in play |
+| **other** | no rule names it yet; unheld textures | 0 / 0 | 0 / 0 | 15 / 15 | **~52 / 6** | 0.3 | textures no live material holds (sky sheets 512 x 169, 506 x 506, the 768 x 1024 card, ...) |
+| **TOTAL** | | **352 / 150** | **484 / 300** | **289 / 250** | **136 / 120** | 49 | |
+
+\* JS ms: swiftshader, per frame, SYS timers overlap (nested calls count twice): relative only. `updatePlayer` / input / audio have no SYS timer, so "her" shows none.
+
+**Where the 200 draws come from** (to reach 150 from 352): the sky (-82: merge the 7 sun-shaft cards into one, the mountain / backdrop layers into one or two), the courtyard (-44: its pads in one instanced mesh, the signs in one), fx (-21: hide the empty pools, keep them out of the extra scene passes), enemies (-16: shadows past ~15 m off, instanced parts), landing (-15), city (-13).
+
+### THE RULE FOR EVERY WORKER ADDING CONTENT
+
+1. Name your new objects (a `.name`, or add them from a named function), and add their owner names / timer names to your system's rules in `tools/sysbudget.json`. Anything unnamed lands in **other**, and other's lines are near zero.
+2. Run `node tools/sysbudget.mjs <label>` before and after, and put **your system's line** in the build report: draws, ktris, programs, tex MB, JS ms, with the delta vs before.
+3. `bash tools/check.sh --sys` must pass. A new feature fits **inside its system's cap**, by cutting something else in that system if it has to. Raising a cap needs the orchestrator's OK and a reason in the commit.
+4. When a cut lands, lower the caps: `node tools/sysbudget.mjs caps --set-caps`.
