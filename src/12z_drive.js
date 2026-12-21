@@ -173,7 +173,8 @@ function drvBuild() { DRV.built = true; ENEMY.on = false; try { enemyHide(); } c
     DRV.cones = cones.map(([x, z]) => ({ p: new THREE.Vector3(C.x + x, Y, C.z + z), y0: Y, v: new THREE.Vector3(), w: new THREE.Vector3(), e: new THREE.Vector3(), fly: false, home: [C.x + x, C.z + z] })); drvConeDraw(); }
   const mb = new THREE.Mesh(mergeGeometries(body), BKM.body); mb.receiveShadow = true; mb.castShadow = true; G.add(mb); const mg = new THREE.Mesh(mergeGeometries(glow), BKM.glow); G.add(mg); body.forEach(q => q.dispose()); glow.forEach(q => q.dispose());
   scene.add(G); DRV.lot = { G, C, Y, S, home: new THREE.Vector3(C.x, Y + .2, C.z - 95) };
-  P.pos.copy(DRV.lot.home); P.vel.set(0, 0, 0); P.yaw = 0; try { camYaw = 0; } catch (e) {} P.safe = P.pos.clone(); P.grounded = true;
+  if (typeof RD !== 'undefined' && RD.drive) { const gx = S / 2 - 20; DRV.lot.home.set(C.x + gx - 9, Y + .2, C.z); DRVPARK.truck = [gx, -6]; DRVPARK.buggy = [gx, 0]; DRVPARK.bike = [gx, 6]; DRVPARK.yaw = Math.PI / 2; }   /* (12z_roads, 2532, Colin: 'I can't find the track') the ROAD KIT TEST TRACK on: her start + the cars just inside the east gap, facing out onto the lap's pit straight */
+  P.pos.copy(DRV.lot.home); P.vel.set(0, 0, 0); P.yaw = DRVPARK.yaw || 0; try { camYaw = DRVPARK.yaw || 0; } catch (e) {} P.safe = P.pos.clone(); P.grounded = true;
   drvParkAll(); try { lootToast('DRIVE LOT: TRUCK ON THE LEFT, BIKE ON THE RIGHT -- SHIFT / LB / DRIFT = HANDBRAKE', 0x7fe8ff); } catch (e) {}
   DRV.draws = 3 + G.children.length; DRV.tris = 0; G.traverse(o => { if (o.geometry) { const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; DRV.tris += o.isInstancedMesh ? n * o.count : n; } }); DRV.tris = Math.round(DRV.tris);
   try { for (const o of G.children) if (typeof pickWarm === 'function') pickWarm(o); } catch (e) {} }
@@ -185,9 +186,9 @@ function drvPuddle(G, C, x, z, rx, rz, y, mud) { if (!DRVPM.mat) { DRVPM.mat = n
 /* (2508, Colin: 'no vehicle and no roads, just a flat open area') THE START LINE, 9 m in front of her: the buggy, the truck, the bike -- each parked ONCE it exists (drvParkTick: the truck
    places itself on its first frame, the bike builds when the city's loader is done), and again on a reset / a fall */
 const DRVPARK = { buggy: [-4, -86], truck: [-13, -86], bike: [5, -86] };
-function drvParkTruck(L) { try { if (typeof TRK !== 'undefined' && TRK.on) { if (!TRK.root) tkModel(); TRK.root.visible = true; tkPlace(new THREE.Vector3(L.C.x + DRVPARK.truck[0], L.Y, L.C.z + DRVPARK.truck[1]), 0); } } catch (e) { console.warn('drive truck', e); } }
+function drvParkTruck(L) { try { if (typeof TRK !== 'undefined' && TRK.on) { if (!TRK.root) tkModel(); TRK.root.visible = true; tkPlace(new THREE.Vector3(L.C.x + DRVPARK.truck[0], L.Y, L.C.z + DRVPARK.truck[1]), DRVPARK.yaw || 0); } } catch (e) { console.warn('drive truck', e); } }
 function drvParkAll() { const L = DRV.lot; if (!L) return; if (typeof vehParkLot === 'function') vehParkLot(L); drvParkTruck(L);
-  try { const Bk = typeof BIKE !== 'undefined' ? BIKE : null; if (Bk && Bk.root) { for (const d of Bk.decoys) { d.root.visible = false; scene.remove(d.root); } Bk.decoys = []; if (Bk.ride) bikeOff(false); Bk.root.visible = true; Bk.pos.set(L.C.x + DRVPARK.bike[0], L.Y, L.C.z + DRVPARK.bike[1]); Bk.yaw = Bk.camYaw = 0; Bk.v.set(0, 0, 0); Bk.speed = 0; Bk.air = false; Bk.camSnap = true; } } catch (e) { console.warn('drive bike', e); } }
+  try { const Bk = typeof BIKE !== 'undefined' ? BIKE : null; if (Bk && Bk.root) { for (const d of Bk.decoys) { d.root.visible = false; scene.remove(d.root); } Bk.decoys = []; if (Bk.ride) bikeOff(false); Bk.root.visible = true; Bk.pos.set(L.C.x + DRVPARK.bike[0], L.Y, L.C.z + DRVPARK.bike[1]); Bk.yaw = Bk.camYaw = DRVPARK.yaw || 0; Bk.v.set(0, 0, 0); Bk.speed = 0; Bk.air = false; Bk.camSnap = true; } } catch (e) { console.warn('drive bike', e); } }
 function drvKeep() { const L = DRV.lot; if (!L) return; const P = player;
   if (typeof VEH !== 'undefined') for (const V of VEH.list) if (V.root && V.pos.y < L.Y - 30) { if (V.ride) vehOff(V, P); vehParkLot(L); P.pos.copy(L.home); }
   if (P.pos.y < L.Y - 30 && !drvRiding()) { P.pos.copy(L.home); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); }

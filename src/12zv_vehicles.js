@@ -192,7 +192,7 @@ if (typeof truckPre === 'function') truckPre = (f => function (P, dt) { const r 
 if (typeof truckPost === 'function') truckPost = (f => function (cam, P, dt) { const r = f.apply(this, arguments); try { vehPost(cam, P, dt); } catch (e) { if (VEH.err++ < 6) console.warn('vehicles post', e); } return r; })(truckPost);
 if (typeof rideExitReg === 'function') rideExitReg('vehicles', () => VEH.list.some(V => V.ride), () => { for (const V of VEH.list) if (V.ride) vehOff(V, player); });
 /* the drive lot parks it next to the truck (12z drvParkAll calls this) */
-function vehParkLot(L) { if (!VEH.on) return; try { const q = typeof DRVPARK !== 'undefined' ? DRVPARK.buggy : [-4, -86]; vehSpawn('buggy', new THREE.Vector3(L.C.x + q[0], L.Y, L.C.z + q[1]), 0); } catch (e) { console.warn('buggy park', e); } }
+function vehParkLot(L) { if (!VEH.on) return; try { const q = typeof DRVPARK !== 'undefined' ? DRVPARK.buggy : [-4, -86]; vehSpawn('buggy', new THREE.Vector3(L.C.x + q[0], L.Y, L.C.z + q[1]), (typeof DRVPARK !== 'undefined' && DRVPARK.yaw) || 0);   /* (12z_roads 2532: facing the track gap when it is on) */ } catch (e) { console.warn('buggy park', e); } }
 
 setTimeout(() => { if (window.JAX) window.JAX.veh = { VEH, VEHD, spawn: (id = 'buggy', p, yaw = 0) => vehSpawn(id, p || player.pos.clone().add(new THREE.Vector3(Math.sin(player.yaw) * 5, 0, Math.cos(player.yaw) * 5)), yaw), on: (id = 'buggy') => { const V = VEH.byId[id]; if (V) vehOn(V, player); return !!V; }, off: () => { for (const V of VEH.list) vehOff(V, player); } };
   if (typeof perfRow !== 'function') return;
