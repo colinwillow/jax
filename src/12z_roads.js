@@ -191,7 +191,7 @@ function rdJunction(A, i, sd, len, w = 4) { const O = RD.O, nx = -A.TZ[i] * sd, 
 
 // ---- THE ROADSIDE: barriers (a low concrete wall, a pink neon top), tyre walls, lamp posts (their light BAKED into the road + ground colours), chevron boards on the
 //      hairpins, the start gantry, bridge decks + pillars. All merged: the body into the road's draw (the road material), the neon into one glow draw.
-const RDS = { lamps: [], gap: 38, lampR: 14, lampK: 1.0, lampTint: 0xffd2ee };
+const RDS = { lamps: [], gap: 38, lampR: 16, lampK: (() => { try { const v = parseFloat(localStorage.getItem('jax.rdlamp')); return isFinite(v) ? v : 1.5; } catch (e) { return 1.5; } })(), lampTint: 0xffd2ee };
 function rdLampPlan() { RDS.lamps.length = 0; for (const r of RD.roads) { if (r.name === 'spur') continue; let side = 1; const step = Math.round(RDS.gap / RDK.ds);
     for (let i = 3; i < r.n; i += step) { if (r.LM[i]) continue; side = -side; const nx = -r.TZ[i], nz = r.TX[i], dk = r.BR[i], uP = side * (dk ? r.W[i] + RDK.kw + .35 : r.E(i) + .9);
       const px = r.X[i] + nx * uP, pz = r.Z[i] + nz * uP, py = r.Y[i] + uP * r.G[i] + (dk ? RDK.kh + .85 : -.3), other = rdRoadAt(px, pz, 1e6);
@@ -314,6 +314,7 @@ setTimeout(() => { if (window.JAX) window.JAX.roads = { RD, RDK, RDS, truck: () 
   { const b = document.createElement('button'), lb = () => b.textContent = 'ROAD KIT: ' + (RD.on ? 'ON (the spline road + its ground: drawn + solid)' : 'OFF (hidden, not solid)'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); rdShow(!RD.on); lb(); }); perfRow('VEHICLES/ROADS', b); }
   perfStep('ROAD BANK x (rebuilds the road: 0 = flat)', () => RD.bankK, v => { RD.bankK = v; try { localStorage.setItem('jax.rdbank', String(v)); } catch (e) {} if (RD.built) { scene.remove(RD.G); RD.G.traverse(o => o.geometry && o.geometry.dispose()); RD.built = false; } }, .1, 0, 2.5, v => v.toFixed(1), 'VEHICLES/ROADS');
+  perfStep('ROAD LAMP POOLS x (the baked light; rebuilds)', () => RDS.lampK, v => { RDS.lampK = v; try { localStorage.setItem('jax.rdlamp', String(v)); } catch (e) {} if (RD.built && RD.mode === 'sb') { scene.remove(RD.G); RD.G.traverse(o => o.geometry && o.geometry.dispose()); RD.built = false; } }, .1, 0, 3, v => v.toFixed(1), 'VEHICLES/ROADS');
   { const b = document.createElement('button'); b.textContent = 'ROAD KIT: VEHICLES TO THE START'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); rdPark(); }); perfRow('VEHICLES/ROADS', b); }
   { const d = document.createElement('div'); d.style.cssText = 'font:11px ui-monospace,Menlo,monospace;color:#cfc6ff;padding:4px 2px'; perfRow('VEHICLES/ROADS', d);
     setInterval(() => { const r = RD.roads[0]; d.textContent = RD.built ? `road ${r ? Math.round(r.len) : 0} m, ${r ? r.n : 0} samples, ${RDS.lamps.length} lamps | wall hits ${RD.wallHits || 0} | ${RD.draws} draws, ${(RD.tris / 1000).toFixed(1)}k tris | built in ${RD.buildMs} ms | ground queries ${RD.q} (${RD.q ? (RD.qMs / RD.q * 1000).toFixed(1) : 0} us each)` : 'road kit: not built'; }, 1000); } }, 0);
