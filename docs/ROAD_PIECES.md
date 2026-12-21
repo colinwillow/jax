@@ -1,0 +1,58 @@
+# ROAD PIECES: the shape vocabulary (Colin's racetrack video)
+
+Source: `images/reference/roads/racetrack_01/sheet_01..06.jpg` (one frame every 3 s). Read for SHAPES, not layout: we lay our own track.
+Code: `src/12z_roads.js` (the piece turtle `rdPath`, the catalogue `RDPC`), sandbox `?sb=roads`, the drive lot's test track. Frames: `node tools/rdlook.mjs` + `tools/rdside.py`.
+
+## What the frames show
+
+- **Proportions.** The road is about 4 car widths wide (~7-8 m at our scale: 8 m, half-width 4). The kerb tube is ~1/12 of the width. The road is a raised slab
+  (~0.5 m), its side a clean vertical face. Corners are much tighter than a real circuit: the inside edge of a square corner has a radius under one road
+  width, so the corner reads as a SQUARE with a rounded inside, not a sweep.
+- **Square corners.** Straight, then a short tight 90, then straight again. No long transitions. The outside of the corner BULGES (a wide apron): the inside
+  edge keeps its tight radius, the outside edge swings wider, so the road is ~1.4x as wide at the apex.
+- **Hairpins pinch** round a thin divider wall: the two legs run side by side, ~1/2 a road width apart, a rounded wall between them, and the kerb tube
+  wraps round the wall's end. The turn itself is a tight semicircle.
+- **Radius changes.** Some corners TIGHTEN (enter wide, finish tight) or OPEN (the reverse); the long sweepers are the only big radii.
+- **Chicanes kink.** A quick sideways jink and back inside ~3 road widths, kerbs both sides, no walls on the insides (you clip them).
+- **Widen / narrow.** Wide at the start / grid and at the aprons, narrow on the kinks.
+- **Walls.** A low rounded rim wall on the outside of most bends, carried along the straights; open (kerb only) on the insides.
+- **Joins.** Straight-to-curve joins are clean (no easement): the kerb tube is one continuous run round the whole shape. The T / Y splits branch off at
+  an angle with the kerb opened over the mouth. The raised sections end in a DROP (a ledge onto the lower road); one road passes over another on a deck.
+
+## The catalogue (a 12 m grid cell, the road 8 m wide)
+
+```
+  STRAIGHT        CORNER 90 (apron)     HAIRPIN 180 (pinched)      TIGHTEN 90 (2 x 3)       S-BEND (1 col over 2)     KINK (chicane)
+  |  |  |         |  |                  .-----.                    |  |                      |  |                      |  |
+  |  |  |         |  '--.__             | .-. |  <- divider wall    |   \                     \  \                      \  \
+  |  |  |         '-.      ==           | | | |                     |    '._                   \  \                     /  /
+  |  |  |           '------==           | | | |                     '-.     '-----==            |  |                   |  |
+  1 cell          R 6 centre, 1 cell    R 6, legs 12 apart         R 38.5 -> R 9.5           2 x R 15, 53 deg          +-4.5 m over 2 cells
+```
+
+| piece | cells | shape | edges |
+|---|---|---|---|
+| `S n` | 1 x n | straight | kerbs both sides |
+| `L` / `R` | 1 x 1 | 90 deg, centre radius 6 m (inside edge 2 m), the outside widened +1.6 m at the apex (apron) | wall on the outside |
+| `HL` / `HR` | 2 x 1 | 180 deg, centre radius 6 m, legs 12 m apart (a 4 m gap): the legs' insides get the DIVIDER walls (1.5 cells back) | wall outside, divider inside |
+| `TL` / `TR` | 2 x 3 | a TIGHTENING 90: 45 deg at R 38.5, then 45 deg at R 9.5 (lands on the grid exactly) | wall outside |
+| `OL` / `OR` | 3 x 2 | the OPENING 90 (the same, reversed) | wall outside |
+| `SL` / `SR` | 2 x 2 | an S-bend: one column over in two rows, two 53 deg arcs at R 15 | kerbs only |
+| `K` | 1 x 2 | a KINK (chicane): 4.5 m out and back, narrowed to 7 m | kerbs only |
+| `D` | 1 x 4 | a DROP: up 2.6 m over 2 cells onto a raised deck (walls, pillars), then a 1.5 m ledge-slope back down | walls on the deck |
+| `Y` | - | a branch splitting off at 30 deg (its mouth under the main road, the kerb opened) | |
+| overpass | - | where the loop crosses itself, the later pass lifts onto a deck | walls both sides |
+
+Every piece starts and ends on a cell edge, heading N / E / S / W, at the same half-width, so they snap together like toy track and a closed
+layout closes exactly.
+
+## The layout: Colin's LAP STUDY 02 (build 2522)
+
+`images/reference/roads/lap_study_02_colin.webp` is THE layout. `RDLAP` in `src/12z_roads.js` traces it in the plan's own pixels (70 px = the 8 m road, so
+the lap is ~240 x 165 m, 1.55 km) as the kit's pieces at his radii: straights (`L`), square corners and U-bends and pinched hairpins (`A`, constant radius:
+the switchbacks' hairpins are R 47-50 px = 5.4-5.7 m, legs 95 px = 10.9 m apart, a ~3 m divider gap), and the drift ring's teardrop (`P`). Its sections:
+01 pit straight, 02 bridge over the pond (a deck) + the grey side road (T'd in at both ends), 03 switchbacks, 04 tyre-lined mud (dirt: brown, no kerbs,
+tyre walls, dirt grip), 05 the upper deck (a dirt loop climbing to +6.2 m), 06 the underpass (05 crosses OVER the lower road on a deck), 07 the lower dirt
+bend, 08 lagoon jumps (3 GAPS over water channels, orange LIPS that kick +.55 m), 09 the drift ring (its teardrop crosses itself: an auto overpass, +3.4 /
+-2.4 m), 10 the rail return (a rail line across it). Frames: `node tools/rdlap.mjs <dir> [sb=drive]` + `python3 tools/rdlapside.py <dir>` (his plan | our
+top-down, and a sheet of the 10 sections + the chase cam).

@@ -1,0 +1,32 @@
+// COLIN'S LAP STUDY 02 frames: node tools/rdlap.mjs <outdir> [sb=roads|sb=drive] -- a top-down of the built lap (paired with his plan by tools/rdlapside.py),
+// each of the 10 sections from a high angle, the chase cam on the pit straight; prints the cost
+import { createRequire } from 'module';
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+import { spawn } from 'child_process';
+import path from 'path';
+import fs from 'fs';
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const out = path.resolve(process.argv[2]); fs.mkdirSync(out, { recursive: true }); const SB = process.argv[3] || 'sb=roads';
+const port = 9600 + Math.floor(Math.random() * 90), srv = spawn('python3', ['-m', 'http.server', String(port)], { cwd: root, stdio: 'ignore' }); await new Promise(r => setTimeout(r, 800));
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const dev = { ...devices['iPhone 13 landscape'], deviceScaleFactor: 1 }; delete dev.defaultBrowserType; const page = await (await browser.newContext(dev)).newPage();
+page.on('pageerror', e => console.log('pageerror:', e.message)); page.on('console', m => { if ((m.type() === 'error' || /roads/.test(m.text())) && !/404|AudioContext|Failed to load/.test(m.text())) console.log('console:', m.text().slice(0, 300)); });
+await page.addInitScript(n => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); localStorage.setItem('jax.flt', 'OFF'); localStorage.setItem('jax.rdnight', n ? '1' : '0'); } catch (e) {} }, !!process.env.NIGHT);
+await page.goto(`http://localhost:${port}/index.html?${SB}&go=1&x=${Date.now()}`);
+for (let w = 0; w < 300; w++) { if (await page.evaluate(() => !!(window.JAX && JAX.sess && !JAX.sess.sel() && JAX.WARMUP && !JAX.WARMUP.hold && JAX.roads && JAX.roads.RD.built)).catch(() => false)) break; await new Promise(r => setTimeout(r, 1000)); }
+await page.waitForTimeout(6000);
+await page.addStyleTag({ content: 'body * { visibility: hidden !important; } canvas { visibility: visible !important; }' });
+const K = await page.evaluate(() => { const { RD } = JAX.roads, r = RD.roads[0], O = RD.O, rel = i => [r.X[i] - O.x, r.Y[i] - O.y, r.Z[i] - O.z, r.TX[i], r.TZ[i]]; const secs = [];
+  for (let s = 0; s < 10; s++) { const idx = []; for (let i = 0; i < r.n; i++) if (r.SC[i] === s) idx.push(i); if (idx.length) secs.push({ s, a: rel(idx[0]), m: rel(idx[Math.floor(idx.length / 2)]), n: idx.length }); }
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < r.n; i++) { x0 = Math.min(x0, r.X[i]); x1 = Math.max(x1, r.X[i]); z0 = Math.min(z0, r.Z[i]); z1 = Math.max(z1, r.Z[i]); }
+  return { secs, box: [x0 - O.x, x1 - O.x, z0 - O.z, z1 - O.z], st: rel(14), len: Math.round(r.len), draws: RD.draws, tris: RD.tris, trisBy: RD.trisBy, buildMs: RD.buildMs, over: RD.over, rot: RD.lapRot, err: RD.err }; });
+console.log('lap', JSON.stringify({ ...K, secs: K.secs.map(s => [s.s, s.n]) }));
+const cam = (pos, look, fov = 50, up = null) => page.evaluate(([pos, look, fov, up]) => { const O = JAX.roads.RD.O; JAX.camHook = (cam, P) => { P.hp = 999; if (up) cam.up.set(...up); else cam.up.set(0, 1, 0); cam.position.set(O.x + pos[0], O.y + pos[1], O.z + pos[2]); cam.lookAt(O.x + look[0], O.y + look[1], O.z + look[2]); cam.fov = fov; cam.aspect = innerWidth / innerHeight; cam.far = Math.max(cam.far, 3000); cam.updateProjectionMatrix(); }; }, [pos, look, fov, up]);
+const stat = () => page.evaluate(() => new Promise(res => { const R = JAX.renderer.info.render, a = { calls: R.calls, tris: R.triangles }; let n = 0, t0 = performance.now(); const f = () => { if (++n < 15) requestAnimationFrame(f); else res({ ...a, frameMs: +((performance.now() - t0) / 15).toFixed(1) }); }; requestAnimationFrame(f); }));
+const shot = async (n, w = 1500) => { if (process.env.ONLY && !process.env.ONLY.split(',').includes(n)) return; await page.waitForTimeout(w); await page.screenshot({ path: path.join(out, n + '.png') }); console.log(n, JSON.stringify(await stat())); };
+const [x0, x1, z0, z1] = K.box, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, span = Math.max(x1 - x0, (z1 - z0) * 844 / 390) * 1.08, hgt = span / 2 / Math.tan(25 * Math.PI / 180) * 390 / 844;
+await cam([cx, Math.max(200, (z1 - z0) * 1.15 / 2 / Math.tan(25 * Math.PI / 180)), cz + .01], [cx, 0, cz], 50, [0, 0, -1]); void hgt; void span; await shot('top', 3000);
+const hi = (p, back, up, side) => [p[0] - p[3] * back - p[4] * side, p[1] + up, p[2] - p[4] * back + p[3] * side];
+for (const S of K.secs) { const p = S.m; await cam(hi(p, 22, 20, 16), [p[0], p[1], p[2]], 55); await shot('sec' + String(S.s + 1).padStart(2, '0'), 1200); }
+await cam(hi(K.st, 9, 3.2, -2.1), [K.st[0] + K.st[3] * 30, K.st[1] + 1, K.st[2] + K.st[4] * 30], 62); await shot('chase_pit', 1500);
+await browser.close(); srv.kill(); console.log('end');

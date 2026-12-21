@@ -15,7 +15,7 @@
 //   corner -- in her time of day (the game's DREAM night by default), the truck + the bike at the start. Perf VEHICLES/ROADS: ROAD KIT ON / OFF, BANK x, the readout. Debug: JAX.roads.
 var RD = { night: (() => { try { return localStorage.getItem('jax.rdnight') === '1'; } catch (e) { return false; } })(), sb: /[?&]sb=roads\b/.test(location.search), drive: /[?&]sb=drive\b/.test(location.search) && (() => { try { return localStorage.getItem('jax.rdtrack') !== 'OFF'; } catch (e) { return true; } })(), on: false, built: false, roads: [], hash: null, terr: null, O: null, G: null, err: 0, buildMs: 0, draws: 0, tris: 0, q: 0, qMs: 0,
   bankK: (() => { try { const v = parseFloat(localStorage.getItem('jax.rdbank')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })() };
-const RDK = { ds: 1.5, hw: 4.2, kw: .15, kin: .55, lip: .15, kh: .2, apron: .2, drop: .55, bankR: 45, verge: 3, slope: 2.5, blendMin: 8, blendMax: 36, gs: 2, cell: 8,
+const RDK = { ds: 1.5, hw: 4, cellM: 12, kw: .15, kin: .55, lip: .15, kh: .2, apron: .2, drop: .55, bankR: 45, verge: 3, slope: 2.5, blendMin: 8, blendMax: 36, gs: 2, cell: 8,
   /* (pass 1 of THE LOOK, Colin's video) a RAISED grey slab .55 m over the grass: chunky ROUNDED red / white kerbs straddling each edge (.2 m tall), a concrete lip, a vertical side face */
   C: { asph: 0x7a7672, asph2: 0x6c6864, line: 0xf4f4f6, kerbA: 0xe02a34, kerbB: 0xf6f4f2, lip: 0x9a989e, face: 0x7c7a80, grass: 0x5e7c2c, grass2: 0x45631f, sand: 0xc8b48a, gravel: 0x7a7468, glow: 0xff3aa0 } };
 if (RD.sb) { try { TRK.on = true; } catch (e) {} try { BIKE.city = true; } catch (e) {} }   /* the vehicles come along (05mt / 05m read these at run time) */
@@ -40,8 +40,8 @@ function rdSpline(pts, closed, ds) { const n = pts.length, P = i => closed ? pts
 function rdRoad(pts, o = {}) { const O = RD.O, closed = o.closed !== false, sp = rdSpline(pts.map(p => [p[0], p[2] || 0, p[1], p[3] || 0, p[4] || RDK.hw]), closed, RDK.ds), S = sp.s, n = S.length;
   /* per-sample FLAGS from the control point that starts its span: WL = the walls (1 / 2 = a barrier on the - / + side, 4 / 8 = a tyre wall), NK = no kerb
      (1 / 2: a junction's mouth), BR = a bridge deck (the ground is not pulled to it; barriers both sides; pillars), LM = no lamps here */
-  const WL = new Uint8Array(n), NK = new Uint8Array(n), BR = new Uint8Array(n), LM = new Uint8Array(n);
-  for (let i = 0; i < n; i++) { const f = (pts[Math.min(pts.length - 1, Math.floor(S[i][5] + 1e-6)) % pts.length] || [])[5] || {}; WL[i] = f.wl || 0; NK[i] = f.nk || 0; BR[i] = f.br ? 1 : 0; LM[i] = f.nolamp ? 1 : 0; }
+  const WL = new Uint8Array(n), NK = new Uint8Array(n), BR = new Uint8Array(n), LM = new Uint8Array(n), DT = new Uint8Array(n), GP = new Uint8Array(n), LP = new Uint8Array(n), SC = new Int8Array(n);
+  for (let i = 0; i < n; i++) { const f = (pts[Math.min(pts.length - 1, Math.floor(S[i][5] + 1e-6)) % pts.length] || [])[5] || {}; WL[i] = f.wl || 0; NK[i] = f.nk || 0; BR[i] = f.br ? 1 : 0; LM[i] = f.nolamp || f.dirt ? 1 : 0; DT[i] = f.dirt ? 1 : 0; GP[i] = f.gap ? 1 : 0; LP[i] = f.lip ? 1 : 0; SC[i] = f.sec ?? -1; }
   const X = new Float32Array(n), Y = new Float32Array(n), Z = new Float32Array(n), TX = new Float32Array(n), TZ = new Float32Array(n), G = new Float32Array(n), W = new Float32Array(n), H = new Float32Array(n);
   for (let i = 0; i < n; i++) { X[i] = O.x + S[i][0]; Y[i] = O.y + S[i][1]; Z[i] = O.z + S[i][2]; W[i] = S[i][4]; }
   const at = i => closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i));
@@ -50,7 +50,8 @@ function rdRoad(pts, o = {}) { const O = RD.O, closed = o.closed !== false, sp =
   const kap = new Float32Array(n); for (let i = 0; i < n; i++) { let d = H[at(i + 1)] - H[at(i - 1)]; d = Math.atan2(Math.sin(d), Math.cos(d)); kap[i] = d / (2 * RDK.ds); }
   const R = Math.round(12 / RDK.ds); for (let i = 0; i < n; i++) { let k = 0, c = 0; for (let j = -R; j <= R; j++) { const q = closed ? at(i + j) : i + j; if (q < 0 || q >= n) continue; const wt = 1 - Math.abs(j) / (R + 1); k += kap[q] * wt; c += wt; }
     G[i] = Math.max(-1, Math.min(1, (k / c) * RDK.bankR)) * Math.tan(S[i][3] * RD.bankK * Math.PI / 180); }
-  const r = { X, Y, Z, TX, TZ, G, W, WL, NK, BR, LM, n, closed, len: sp.len, segs: closed ? n : n - 1, E: i => W[i] + RDK.kw + RDK.apron, name: o.name || 'road' };
+  for (let i = 0; i < n; i++) if (LP[i]) Y[i] += .55;   /* a JUMP LIP: a kick up before the gap */
+  const r = { X, Y, Z, TX, TZ, G, W, WL, NK, BR, LM, DT, GP, LP, SC, n, closed, len: sp.len, segs: closed ? n : n - 1, E: i => W[i] + RDK.kw + RDK.apron, name: o.name || 'road' };
   RD.roads.push(r); return r; }
 /* the surface's rise above the road's camber plane at |u| (the kerb lip, the apron's drop) */
 function rdProf(au, w, nk) { if (au <= w - RDK.kin) return 0; if (au <= w + RDK.kw) { if (nk) return 0; const t = (au - (w - RDK.kin)) / (RDK.kin + RDK.kw); return RDK.kh * Math.pow(Math.sin(Math.PI * t), .55); }   /* the rounded kerb */
@@ -66,11 +67,12 @@ function rdRoadGeo(r) { const C = RDK.C, pos = [], col = [], idx = [], c = new T
     for (let q = 1; q < 7; q++) K.push([w + RDK.kw - (RDK.kin + RDK.kw) * q / 7, null, nk ? 'asph' : 'kerb']);
     K.push([w - RDK.kin, 0, 'asph'], [w - RDK.kin - .25, 0, nk ? 'asph' : 'line'], [w - RDK.kin - .4, 0, 'asph']);
     return K.map(([u, dy, k]) => [u * sd, dy, k]); };
-  for (let i = 0; i < r.segs; i++) { const a = i, b = (i + 1) % r.n, wa = r.W[a], wb = r.W[b], dk = r.BR[a];
+  for (let i = 0; i < r.segs; i++) { const a = i, b = (i + 1) % r.n, wa = r.W[a], wb = r.W[b], dk = r.BR[a]; if (r.GP[a]) continue;   /* a JUMP GAP: no road */
     const colsFor = w => { const L = half(w, dk, -1, r.NK[a] & 1), R = half(w, dk, 1, r.NK[a] & 2).reverse().map(([u, dy], q, arr) => [u, dy, q < arr.length - 1 ? arr[q + 1][2] : null]);
       /* R reversed: its band keys shift by one (a band's key belongs to its inner column) */ return [...L, [-.09, 0, 'dash'], [.09, 0, 'asph'], ...R]; };
     const UA = colsFor(wa), UB = colsFor(wb), dash = (i >> 1) % 2 === 0 && !r.noCentre, kerb = (i % 2) ? C.kerbB : C.kerbA, n1 = Math.sin(i * 12.9898) * 43758.5453, k = .9 + (n1 - Math.floor(n1)) * .16;
-    const hexOf = key => key === 'face' ? [C.face, .9] : key === 'lip' ? [C.lip, 1] : key === 'kerb' ? [kerb, 1] : key === 'line' ? [C.line, 1] : key === 'dash' ? (dash ? [C.line, 1] : [C.asph, k]) : [C.asph, k];
+    const AS = r.DT[a] ? 0x7c5436 : r.grey ? 0x8c9098 : C.asph, FC = r.DT[a] ? 0x5a3e2a : C.face;   /* dirt: brown, no kerbs (tyres line it); the side road: pale grey */
+    const hexOf = key => key === 'face' ? [FC, .9] : key === 'lip' ? [r.DT[a] ? 0x6a4a32 : C.lip, 1] : key === 'kerb' ? [kerb, 1] : key === 'line' ? [C.line, 1] : key === 'dash' ? (dash ? [C.line, 1] : [AS, k]) : [AS, k];
     const vt = (s, u, w, dy) => { const nx = -r.TZ[s], nz = r.TX[s], au = Math.abs(u); return [r.X[s] + nx * u, r.Y[s] + u * r.G[s] + (dy === null ? rdProf(au, w, rdNK(r, s, u)) : dy), r.Z[s] + nz * u]; };
     for (let j = 0; j < UA.length - 1; j++) { const key = UA[j][2]; if (!key) continue; const [hex, kk] = hexOf(key), p0 = vt(a, UA[j][0], wa, UA[j][1]), p1 = vt(a, UA[j + 1][0], wa, UA[j + 1][1]), p2 = vt(b, UB[j + 1][0], wb, UB[j + 1][1]), p3 = vt(b, UB[j][0], wb, UB[j][1]);
       const i0 = push(...p0, hex, kk), i1 = push(...p1, hex, kk), i2 = push(...p2, hex, kk), i3 = push(...p3, hex, kk); idx.push(i0, i1, i2, i0, i2, i3); } }
@@ -86,7 +88,7 @@ function rdHash() { const M = new Map(), c = RDK.cell; RD.roads.forEach((r, ri) 
 const _rdHit = { h: 0, u: 0, w: 0, ri: 0, i: 0, t: 0 };
 function rdRoadAt(x, z, y, out = _rdHit) { if (!RD.hash) return null; const L = RD.hash.get(Math.floor(x / RDK.cell) * 73856093 ^ Math.floor(z / RDK.cell) * 19349663); if (!L) return null;
   let best = -1e9, got = false; const lim = y + .3;
-  for (let q = 0; q < L.length; q += 2) { const r = RD.roads[L[q]], i = L[q + 1], b = (i + 1) % r.n, sx = r.X[b] - r.X[i], sz = r.Z[b] - r.Z[i], l2 = sx * sx + sz * sz || 1;
+  for (let q = 0; q < L.length; q += 2) { const r = RD.roads[L[q]], i = L[q + 1]; if (r.GP[i]) continue; const b = (i + 1) % r.n, sx = r.X[b] - r.X[i], sz = r.Z[b] - r.Z[i], l2 = sx * sx + sz * sz || 1;
     /* t: where (x, z) sits on the lateral line through the INTERPOLATED frame (c(t) = A + S t, tangent T0 + dT t): (p - c(t)) . T(t) = 0, a quadratic --
        the mesh's rows lie on those lines, and on a curve's outside the fanned normals cover the wedge between two segments */
     const px = x - r.X[i], pz = z - r.Z[i], dtx = r.TX[b] - r.TX[i], dtz = r.TZ[b] - r.TZ[i], qa = -(sx * dtx + sz * dtz), qb = px * dtx + pz * dtz - (sx * r.TX[i] + sz * r.TZ[i]), qc = px * r.TX[i] + pz * r.TZ[i];
@@ -105,7 +107,7 @@ function rdTerrain() { const M = 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -
   const nx = Math.ceil((x1 - x0) / gs) + 1, nz = Math.ceil((z1 - z0) / gs) + 1, N = nx * nz;
   const nat = (x, z) => O.y + 1.3 * Math.sin((x - O.x) * .031 + 1.3) * Math.cos((z - O.z) * .027) + .6 * Math.sin((x - O.x) * .07 + (z - O.z) * .05) - .4;
   const Hh = new Float32Array(N), D = new Float32Array(N).fill(1e9), EH = new Float32Array(N), US = new Float32Array(N);
-  for (const r of RD.roads) for (let i = 0; i < r.segs; i++) { const b = (i + 1) % r.n; if (r.BR[i] && r.BR[b]) continue;   /* a deck: the ground runs on under it */
+  for (const r of RD.roads) for (let i = 0; i < r.segs; i++) { const b = (i + 1) % r.n; if ((r.BR[i] && r.BR[b]) || r.GP[i]) continue;   /* a deck / a gap: the ground runs on under it */
     const E = r.E(i), rad = E + RDK.verge + RDK.blendMax + 2, sx = r.X[b] - r.X[i], sz = r.Z[b] - r.Z[i], l2 = sx * sx + sz * sz || 1;
     const ia = Math.max(0, Math.floor((Math.min(r.X[i], r.X[b]) - rad - x0) / gs)), ib = Math.min(nx - 1, Math.ceil((Math.max(r.X[i], r.X[b]) + rad - x0) / gs));
     const ka = Math.max(0, Math.floor((Math.min(r.Z[i], r.Z[b]) - rad - z0) / gs)), kb = Math.min(nz - 1, Math.ceil((Math.max(r.Z[i], r.Z[b]) + rad - z0) / gs));
@@ -118,13 +120,13 @@ function rdTerrain() { const M = 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -
   const C = RDK.C, col = new Float32Array(N * 3), cc = new THREE.Color(), cg = new THREE.Color(), cv = new THREE.Color(), FX = new Uint8Array(N);
   for (let k = 0; k < nz; k++) for (let j = 0; j < nx; j++) { const id = k * nx + j, x = x0 + j * gs, z = z0 + k * gs, kE = US[id], d = D[id];
     const de = Math.min(RD.flushW != null ? 1e9 : j, k, nx - 1 - j, nz - 1 - k) * gs, sh = Math.max(0, Math.min(1, 1 - (de - 4) / 34)), n0 = nat(x, z) + (O.y - 4.5 - nat(x, z)) * sh * sh * (3 - 2 * sh);   /* the SHORE: the hills sink into the water round the island */
-    let h = n0, gr = 0;
-    if (d < 1e8) { const plane = Hh[id], eh = EH[id] - RDK.drop;   /* the grass meets the slab's foot */
+    const wet = rdLapWater(x, z); let h = wet ? Math.min(n0, O.y - 3.6 + (1 - wet) * 2.4) : n0, gr = 0;
+    if (d < 1e8 && !(wet > .9 && d > kE + RDK.apron + .6)) { const plane = Hh[id], eh = EH[id] - RDK.drop;   /* the grass meets the slab's foot */
       if (d <= kE + RDK.apron + .3) h = plane - RDK.drop - .07;
       else if (d <= kE + RDK.apron + RDK.verge) h = eh;
       else { const bw = Math.max(RDK.blendMin, Math.min(RDK.blendMax, Math.abs(eh - n0) * RDK.slope * 1.5))   /* (smoothstep's steepest is 1.5x its mean: x 1.5 keeps it to 1 : slope) */, f = Math.min(1, (d - kE - RDK.apron - RDK.verge) / bw), s = f * f * (3 - 2 * f); h = eh + (n0 - eh) * s; }
       gr = d <= kE + RDK.apron + RDK.verge ? 1 : Math.max(0, 1 - (d - kE - RDK.apron - RDK.verge) / 3); }
-    FX[id] = d >= 1e8 || d <= kE + RDK.apron + .6 || (d > kE + RDK.apron + RDK.verge && h === n0) ? 1 : 0;   /* pinned: the road's footprint, the far hills */
+    FX[id] = wet > .9 || d >= 1e8 || d <= kE + RDK.apron + .6 || (d > kE + RDK.apron + RDK.verge && h === n0) ? 1 : 0;   /* pinned: the road's footprint, the far hills */
     if (RD.flushW != null && x < RD.flushW + 8 && d > kE + RDK.apron + .25) { const f = Math.max(0, Math.min(1, (x - RD.flushW - 2) / 6)); h = RD.lotY - .05 + (h - RD.lotY + .05) * f * f * (3 - 2 * f); FX[id] = x < RD.flushW + 2 ? 1 : FX[id]; }   /* flush with the lot's floor */
     if ((j === 0 && RD.flushW == null) || k === 0 || j === nx - 1 || k === nz - 1) { h = O.y - 6; FX[id] = 1; }   /* the island's edge: under the water */
     Hh[id] = h; const nn = Math.sin(j * 12.9898 + k * 78.233) * 43758.5453, r1 = nn - Math.floor(nn), m = .7 + r1 * .45, patch = Math.min(1, Math.max(0, .5 + .45 * Math.sin(x * .09) * Math.cos(z * .11) + .35 * Math.sin(x * .31 + z * .23)));   /* grass: patchy + speckled */
@@ -141,6 +143,16 @@ function rdTerrain() { const M = 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -
   const g = new THREE.BufferGeometry(); g.setAttribute('uv', new THREE.BufferAttribute(uvA, 2)); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
   RD.terr = { x0, z0, nx, nz, gs, H: Hh, D, kE: US }; return g; }
 /* the ground's height at (x, z): the mesh's own triangle; -1e9 off the plateau */
+/* the plan's WATER at world (x, z): 1 inside a pond / a jump channel, fading to 0 over its rim */
+/* the GREY SIDE ROAD (02): T'd into the pit straight at both ends (its mouths 1 cm under it, the pit straight's kerb opened there) */
+function rdLapSide(A) { const L = RDLAP, c = Math.cos(RD.lapRot), sn = Math.sin(RD.lapRot), O = RD.O, pts = [];
+  for (const [x, y] of L.side) { const X = (x - L.cx) * L.s, Z = (y - L.cy) * L.s, wx = X * c - Z * sn, wz = X * sn + Z * c, h = rdRoadAt(O.x + wx, O.z + wz, 1e6); pts.push([wx, wz, (h ? h.h : A.Y[0]) - O.y - .015, 0, 3.4, { nk: 3, nolamp: 1 }]); }
+  for (let k = 1; k < pts.length - 1; k++) pts[k][2] = Math.min(pts[0][2], pts[pts.length - 1][2]);
+  for (const k of [0, pts.length - 1]) { const h = rdRoadAt(O.x + pts[k][0], O.z + pts[k][1], 1e6); if (!h || h.ri !== 0) continue; const bit = h.u < 0 ? 1 : 2; for (let q = -6; q <= 6; q++) { const i = (h.i + q + A.n) % A.n; A.NK[i] |= bit; A.WL[i] &= ~(bit | bit * 4); } }
+  const B = rdRoad(pts, { closed: false, name: 'side' }); B.grey = true; B.noCentre = false; B.NK.fill(3); return B; }
+function rdLapWater(x, z) { if (!RD.lapWater) return 0; const L = RDLAP, c = Math.cos(-RD.lapRot), s = Math.sin(-RD.lapRot), X = (x - RD.O.x) * c - (z - RD.O.z) * s, Z = (x - RD.O.x) * s + (z - RD.O.z) * c, px = X / L.s + L.cx, py = Z / L.s + L.cy; let w = 0;
+  for (const [cx, cy, rx, ry] of L.ponds) { const q = Math.hypot((px - cx) / rx, (py - cy) / ry); w = Math.max(w, Math.min(1, (1.08 - q) / .16)); }
+  for (const [cx, cy, hl, hw] of L.channels) { const q = Math.max(Math.abs(px - cx) / hl, Math.abs(py - cy) / hw); w = Math.max(w, Math.min(1, (1.05 - q) / .12)); } return Math.max(0, w); }
 function rdTerrAt(x, z) { const T = RD.terr; if (!T) return -1e9; const fx = (x - T.x0) / T.gs, fz = (z - T.z0) / T.gs, j = Math.floor(fx), k = Math.floor(fz);
   if (j < 0 || k < 0 || j >= T.nx - 1 || k >= T.nz - 1) return -1e9; const u = fx - j, v = fz - k, a = k * T.nx + j, H = T.H;
   return u + v <= 1 ? H[a] + (H[a + 1] - H[a]) * u + (H[a + T.nx] - H[a]) * v : H[a + T.nx + 1] + (H[a + T.nx] - H[a + T.nx + 1]) * (1 - u) + (H[a + 1] - H[a + T.nx + 1]) * (1 - v); }
@@ -151,7 +163,7 @@ function rdGroundAt(x, z, y) { if (!RD || !RD.on) return -1e9; const t0 = perfor
 /* her body's box (07 overlaps): the highest road / ground top under its 4 corners, up to her head + 1 m (a deck overhead is not it), as one column */
 function rdOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { if (!RD || !RD.on) return; let h = -1e9; for (const x of [minx, maxx]) for (const z of [minz, maxz]) { const g = rdGroundAt(x, z, maxy + 1); if (g > h) h = g; }
   if (h > miny + .005) out.push(minx, RD.O.y - 60, minz, maxx, h, maxz); }
-function rdSurf(x, z) { if (!RD || !RD.on || !RD.terr || (RD.flushW != null && x < RD.flushW)) return undefined;   /* (in the lot: the lot's own patches decide) */ const r = rdRoadAt(x, z, 1e6); if (r && Math.abs(r.u) <= r.w + RDK.kw) return rdWetAt(x, z) ? 'wet' : null; return rdTerrAt(x, z) > -1e8 ? 'dirt' : undefined; }
+function rdSurf(x, z) { if (!RD || !RD.on || !RD.terr || (RD.flushW != null && x < RD.flushW)) return undefined;   /* (in the lot: the lot's own patches decide) */ const r = rdRoadAt(x, z, 1e6); if (r && Math.abs(r.u) <= r.w + RDK.kw) return RD.roads[r.ri].DT[r.i] ? 'dirt' : rdWetAt(x, z) ? 'wet' : null; return rdTerrAt(x, z) > -1e8 ? 'dirt' : undefined; }
 
 // ---- PIECE 2: THE PIECES (a turtle that lays control points) -- straight, sweeper (a long banked arc), hairpin, chicane, S-bend, crest / dip; each takes
 //      { bank: deg, wall: 'out' | 'in' | 'both', tyres: 'out' | 'in', dy: m (climb over the piece), nolamp }. A turn's + sign turns from +z toward +x (the heading grows).
@@ -160,9 +172,25 @@ function rdPath(x, z, hdeg, y = 0, w = RDK.hw) { const T = { pts: [], x, z, h: h
   const flags = (o, sg) => { const f = Object.assign({}, T.f), sb = s => s === 'out' ? (sg >= 0 ? 2 : 1) : s === 'in' ? (sg >= 0 ? 1 : 2) : s === 'both' ? 3 : 0;   /* the outside of a + turn is the + side (u > 0) */
     if (o.wall) f.wl = (f.wl || 0) | sb(o.wall); if (o.tyres) f.wl = (f.wl || 0) | sb(o.tyres) * 4; if (o.nolamp) f.nolamp = 1; return f; };
   T.pt = (bank, f) => T.pts.push([T.x, T.z, T.y, bank, T.w, f]);
-  T.go = (len, o = {}) => { const n = Math.max(1, Math.ceil(len / 22)), f = flags(o, 0); for (let k = 0; k < n; k++) { T.x += Math.sin(T.h) * len / n; T.z += Math.cos(T.h) * len / n; T.y += (o.dy || 0) / n; T.pt(o.bank ?? T.b, f); } T.len += len; return T; };
-  T.arc = (R, deg, o = {}) => { const a = deg * Math.PI / 180, n = Math.max(2, Math.ceil(Math.max(Math.abs(deg) / 20, R * Math.abs(a) / 16))), da = a / n, ch = 2 * R * Math.sin(Math.abs(da) / 2), f = flags(o, Math.sign(a));
-    for (let k = 0; k < n; k++) { T.h += da / 2; T.x += Math.sin(T.h) * ch; T.z += Math.cos(T.h) * ch; T.h += da / 2; T.y += (o.dy || 0) / n; T.pt(o.bank ?? T.b, f); } T.len += R * Math.abs(a); T.turn += deg; return T; };
+  T.go = (len, o = {}) => { const n = Math.max(1, Math.ceil(len / 12)), f = flags(o, 0); if (o.wallBits) f.wl = (f.wl || 0) | o.wallBits; for (let k = 0; k < n; k++) { T.x += Math.sin(T.h) * len / n; T.z += Math.cos(T.h) * len / n; T.y += (o.dy || 0) / n; T.pt(o.bank ?? T.b, f); } T.len += len; return T; };
+  T.arc = (R, deg, o = {}) => { const a = deg * Math.PI / 180, n = Math.max(2, Math.ceil(Math.max(Math.abs(deg) / 10, R * Math.abs(a) / 6))), da = a / n, ch = 2 * R * Math.sin(Math.abs(da) / 2), f = flags(o, Math.sign(a)), ap = o.apron || 0, w0 = T.w;
+    for (let k = 0; k < n; k++) { T.h += da / 2; T.x += Math.sin(T.h) * ch; T.z += Math.cos(T.h) * ch; T.h += da / 2; T.y += (o.dy || 0) / n;
+      /* the APRON: the outside edge swings wide at the apex, the inside edge keeps its radius (the centre moves out by the same amount the half-width grows) */
+      const sa = k === n - 1 ? 0 : ap * Math.sin(Math.PI * (k + 1) / n), sg = Math.sign(a), ox = -Math.cos(T.h) * sg * sa, oz = Math.sin(T.h) * sg * sa;
+      T.w = w0 + sa; T.x += ox; T.z += oz; T.pt(o.bank ?? T.b, f); T.x -= ox; T.z -= oz; } T.w = w0; T.len += R * Math.abs(a); T.turn += deg; return T; };
+  /* ---- THE PIECES (docs/ROAD_PIECES.md): each starts + ends on a 12 m cell edge, heading N / E / S / W, at the same half-width: they snap like toy track */
+  const C = RDK.cellM, spine = (dir, back) => { const bit = dir > 0 ? 1 : 2; for (let q = T.pts.length - 1, d = 0; q >= 0 && d < back; q--, d += 6) T.pts[q][5] = Object.assign({}, T.pts[q][5], { wl: ((T.pts[q][5] || {}).wl || 0) | bit }); T.spineN = { bit, left: back }; };
+  const go0 = T.go; T.go = (len, o = {}) => { if (T.spineN && T.spineN.left > 0) { const sp = T.spineN, l1 = Math.min(len, sp.left); go0(l1, Object.assign({}, o, { wallBits: sp.bit })); sp.left -= l1; if (len > l1) go0(len - l1, o); return T; } return go0(len, o); };
+  T.S = (n = 1, o = {}) => T.go(n * C, o);                                         /* STRAIGHT, n cells */
+  T.C90 = (dir, o = {}) => T.arc(C / 2, 90 * dir, Object.assign({ wall: 'out', apron: 1.6 }, o));   /* the SQUARE CORNER: R 6 (the inside edge 2 m), the apron out */
+  T.H180 = (dir, o = {}) => { spine(dir, 18); return T.arc(C / 2, 180 * dir, Object.assign({ wall: 'out', apron: 1 }, o)); };   /* the PINCHED HAIRPIN: legs 12 m apart, the divider walls */
+  T.T90 = (dir, o = {}) => T.arc(38.5, 45 * dir, Object.assign({ wall: 'out' }, o)).arc(9.5, 45 * dir, Object.assign({ wall: 'out', apron: 1.2 }, o));   /* TIGHTENING (2 x 3 cells) */
+  T.O90 = (dir, o = {}) => T.arc(9.5, 45 * dir, Object.assign({ wall: 'out', apron: 1.2 }, o)).arc(38.5, 45 * dir, Object.assign({ wall: 'out' }, o));   /* OPENING (3 x 2 cells) */
+  T.SB = (dir, o = {}) => T.arc(15, 53.1301 * dir, o).arc(15, -53.1301 * dir, o);   /* the S-BEND: one column over in two rows */
+  T.K = (dir, o = {}) => { const w0 = T.w; T.w = w0 - .5; T.chicane(2 * C, 4.5, dir, o); T.w = w0; return T; };   /* the KINK (a chicane, narrowed) */
+  T.D = (o = {}) => { const y0 = T.y, f0 = flags(o, 0), fd = Object.assign({}, f0, { br: 1, wl: 3 }), prof = [[6, .25, 0], [12, .75, 0], [18, 1.6, 0], [24, 2.4, 1], [30, 2.6, 1], [36, 2.6, 1], [37.6, 2.1, 1], [39.4, .9, 0], [41.5, .15, 0], [48, 0, 0]];
+    let d0 = 0; for (const [d, hy, dk] of prof) { T.x += Math.sin(T.h) * (d - d0); T.z += Math.cos(T.h) * (d - d0); d0 = d; T.y = y0 + hy; T.pt(0, dk ? fd : f0); } T.len += 48; return T; };   /* the DROP: up onto a raised deck, a ledge back down */
+
   T.sweeper = (R, deg, o = {}) => T.arc(R, deg, Object.assign({ bank: 14, wall: 'out' }, o));
   T.hairpin = (R, dir, o = {}) => T.arc(R, 180 * dir, Object.assign({ bank: 8, tyres: 'out' }, o));
   T.sbend = (R, deg, dir, o = {}) => T.arc(R, deg * dir, o).arc(R, -deg * dir, o);
@@ -180,7 +208,7 @@ function rdPath(x, z, hdeg, y = 0, w = RDK.hw) { const T = { pts: [], x, z, h: h
 // ---- THE OVERPASS: a loop that crosses itself -> the LATER pass is lifted (a flat deck +H over +-deckHalf m round the crossing, smoothstep ramps out to +-ramp m)
 //      and the earlier one sunk a little; the deck samples are flagged (no ground pull, barriers both sides, pillars off the road below)
 function rdOverpass(r, H = 6.2, ramp = 100, deckHalf = 24, sink = 1.2) { const n = r.n, s = i => i * RDK.ds; let bi = -1, bj = -1, bd = 1e9;
-  for (let i = 0; i < n; i += 2) for (let j = i + 1; j < n; j += 2) { const ds = Math.min(Math.abs(s(j) - s(i)), r.len - Math.abs(s(j) - s(i))); if (ds < 80) continue; const d = Math.hypot(r.X[i] - r.X[j], r.Z[i] - r.Z[j]); if (d < bd) { bd = d; bi = i; bj = j; } }
+  for (let i = 0; i < n; i += 2) for (let j = i + 1; j < n; j += 2) { const ds = Math.min(Math.abs(s(j) - s(i)), r.len - Math.abs(s(j) - s(i))); if (ds < 40 || Math.abs(r.Y[i] - r.Y[j]) > 2) continue; const d = Math.hypot(r.X[i] - r.X[j], r.Z[i] - r.Z[j]); if (d < bd) { bd = d; bi = i; bj = j; } }
   if (bd > 6) return null; const prof = (k, c, half, rp) => { let d = Math.abs(k - c) * RDK.ds; d = Math.min(d, r.len - d); if (d <= half) return 1; if (d >= rp) return 0; const f = 1 - (d - half) / (rp - half); return f * f * (3 - 2 * f); };
   for (let k = 0; k < n; k++) { const up = prof(k, bj, deckHalf, ramp), dn = prof(k, bi, 10, 60); r.Y[k] += H * up - sink * dn; if (up >= 1 || (Math.abs(k - bj) * RDK.ds <= deckHalf + 3)) { r.BR[k] = 1; r.WL[k] |= 3; r.LM[k] = 1; } }
   return { upper: bj, lower: bi, miss: +bd.toFixed(2) }; }
@@ -217,14 +245,15 @@ function rdRoadside() { const body = [], glow = [], C = { wall: 0x3a3840, wallT:
   const strip = (r, i, sd, u0, u1, y0, y1, hex, L) => { const b = (i + 1) % r.n, P = (s, u, y) => [r.X[s] - r.TZ[s] * u, r.Y[s] + u * r.G[s] + y, r.Z[s] + r.TX[s] * u];   /* a quad between two samples from (u0, y0) to (u1, y1) */
     const A = P(i, sd * u0, y0), B = P(i, sd * u1, y1), Cc = P(b, sd * u1, y1), D = P(b, sd * u0, y0); if (sd > 0) quad(L, A, B, Cc, D, hex); else quad(L, A, D, Cc, B, hex); };
   const strip2 = (r, i, sd, p0, p1, hex, L) => strip(r, i, sd, p0[0], p1[0], p0[1], p1[1], hex, L);
-  for (const r of RD.roads) for (let i = 0; i < r.segs; i++) { const kE = r.W[i] + RDK.kw;
+  for (const r of RD.roads) for (let i = 0; i < r.segs; i++) { const kE = r.W[i] + RDK.kw; if (r.GP[i]) continue;
+    if (r.GP[(i + 1) % r.n] || (i > 0 && r.GP[i - 1])) { const yaw = Math.atan2(r.TX[i], r.TZ[i]); glow.push(bkBox(2 * r.W[i] + .4, .14, .55, r.X[i], r.Y[i] + .05, r.Z[i], 0xffb020, 0, yaw, 0)); }   /* the JUMP LIP's orange bar */
     for (const sd of [-1, 1]) { const bit = sd < 0 ? 1 : 2;
       if (r.WL[i] & bit) { const u0 = kE + .02, u1 = kE + .78, ft = r.BR[i] ? -1.5 : -.68;   /* the RIM WALL: a low rounded concrete wall on the slab's edge (its rounded top, both faces) */
         const prof = [[u0, ft], [u0, .42], [u0 + .1, .64], [u0 + .38, .74], [u1 - .1, .64], [u1, .42], [u1, ft]];
         for (let q = 0; q < prof.length - 1; q++) strip2(r, i, sd, prof[q], prof[q + 1], q === 0 || q === 5 ? C.wall : C.wallT, body);
         strip(r, i, sd, u0 - .01, u0 - .01, .5, .56, PK, glow); }
       if ((r.WL[i] & bit * 4) && i % 1 === 0) { const nx = -r.TZ[i] * sd, nz = r.TX[i] * sd, u = kE + RDK.apron + .6, x = r.X[i] + nx * u, z = r.Z[i] + nz * u, y = r.Y[i] + sd * u * r.G[i] - RDK.drop;   /* a tyre stack: 3 tyres + a pink band */
-        for (let t = 0; t < 3; t++) body.push(bkCol(new THREE.CylinderGeometry(.55, .55, .34, 9).translate(x, y + .17 + t * .35, z), C.tyre)); glow.push(bkCol(new THREE.CylinderGeometry(.57, .57, .07, 9).translate(x, y + .9, z), i % 2 ? PK : 0xf4eeff));
+        body.push(bkCol(new THREE.CylinderGeometry(.55, .55, .42, 7).translate(x, y + .21, z), C.tyre)); if (i % 2) glow.push(bkCol(new THREE.CylinderGeometry(.57, .57, .06, 7).translate(x, y + .9, z), i % 2 ? PK : 0xf4eeff));
         if (i % 5 === 0) { const ux = kE + 3.2, bx = r.X[i] + nx * ux, bz = r.Z[i] + nz * ux, by = r.Y[i] + sd * ux * r.G[i], yaw = Math.atan2(-nx, -nz);   /* a chevron board behind them, facing the road */
           body.push(bkBox(1.7, 1, .12, bx, by + 1.6, bz, C.board, 0, yaw, 0)); body.push(bkBox(.12, 1.1, .12, bx, by + .55, bz, C.post, 0, yaw, 0));
           const tx = r.TX[i], tz = r.TZ[i], dir = Math.sign(r.G[i] * -sd) || 1;   /* the arrows point the way the road turns */
@@ -234,6 +263,10 @@ function rdRoadside() { const body = [], glow = [], C = { wall: 0x3a3840, wallT:
       if (i % 8 === 0) for (const sd of [-1, 1]) { const u = sd * (r.W[i] - .5), px = r.X[i] - r.TZ[i] * u, pz = r.Z[i] + r.TX[i] * u, top = r.Y[i] + u * r.G[i] - 1.5;   /* pillars, never on the road below */
         const low = rdRoadAt(px, pz, top - 2); if (low && Math.abs(low.u) < low.w + RDK.kw + 1) continue; const gnd = Math.max(rdTerrAt(px, pz), RD.O.y - 20), hgt = top - gnd + .5; if (hgt < .5) continue;
         body.push(bkBox(1.1, hgt, 1.1, px, gnd - .5 + hgt / 2, pz, C.pillar)); glow.push(bkBox(1.14, .1, 1.14, px, gnd + hgt * .55, pz, PK)); } } }
+  if (RD.lapWater && RD.side) { const L = RDLAP, c = Math.cos(RD.lapRot), sn = Math.sin(RD.lapRot), O = RD.O, W = (x, y) => { const X = (x - L.cx) * L.s, Z = (y - L.cy) * L.s; return [O.x + X * c - Z * sn, O.z + X * sn + Z * c]; };   /* the RAIL (10): sleepers + two rails, over road + ground + water */
+    const [ax, az] = W(...L.rail[0]), [bx, bz] = W(...L.rail[1]), len = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az), n = Math.floor(len / 1.3), ux = (bx - ax) / len, uz = (bz - az) / len;
+    for (let k = 0; k <= n; k++) { const x = ax + ux * k * 1.3, z = az + uz * k * 1.3, g = Math.max(rdGroundAt(x, z, O.y + 40), O.y - 1.2); body.push(bkBox(2.5, .14, .26, x, g + .07, z, 0x4a3a30, 0, yaw, 0));
+      for (const o of [-.72, .72]) body.push(bkBox(.1, .12, 1.32, x - uz * o, g + .2, z + ux * o, 0x9a9aa4, 0, yaw, 0)); if (g <= O.y - 1.15 && k % 3 === 0) body.push(bkBox(.3, 3, .3, x, g - 1.4, z, 0x4a3a30)); } }
   for (const L of RDS.lamps) {   /* a lamp post: the post, the arm out over the road, the lit head (its light baked) */
     const ax = L.hx - L.px, az = L.hz - L.pz, al = Math.hypot(ax, az), yaw = Math.atan2(ax, az);
     body.push(bkBox(.22, 6.7, .22, L.px, L.py + 3.35, L.pz, C.post)); body.push(bkBox(.16, .16, al, L.px + ax / 2, L.py + 6.6, L.pz + az / 2, C.post, 0, yaw, 0));
@@ -291,10 +324,12 @@ function rdPaint() { RDP.marks = []; const L = [], r = RD.roads[0], n = r.n, w =
 function rdWet() { const L = []; RDP.wet.length = 0; let sd = 31; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
   for (const r of RD.roads) { const cnt = r.name === 'spur' ? 1 : Math.round(r.len / 16); for (let q = 0; q < cnt; q++) { const i = Math.floor(rn() * r.n); if (r.BR[i]) continue;
       const u = (rn() * 2 - 1) * (r.W[i] - 3), cx = r.X[i] - r.TZ[i] * u, cz = r.Z[i] + r.TX[i] * u, R0 = Math.min(3 + rn() * 4.5, (r.W[i] - 1 - Math.abs(u)) / 1.3 + 1.6), el = .6 + rn() * .9, rot = rn() * 6.28, N = 18, ph = [rn() * 6, rn() * 6];
-      const pts = [[cx, cz]]; for (let k = 0; k <= N; k++) { const a = k / N * 6.283, rr = R0 * (1 + .28 * Math.sin(a * 3 + ph[0]) + .16 * Math.sin(a * 5 + ph[1])), lx = Math.cos(a) * rr, lz = Math.sin(a) * rr * el;
-        pts.push([cx + lx * Math.cos(rot) - lz * Math.sin(rot), cz + lx * Math.sin(rot) + lz * Math.cos(rot)]); }
-      const P = []; for (let k = 1; k <= N; k++) { const tri = [pts[0], pts[k + 1], pts[k]].map(([x, z]) => { const h = rdRoadAt(x, z, r.Y[i] + 1.2); return h && Math.abs(h.u) < h.w - RDK.kin ? [x, h.h + .012, z] : null; }); if (tri.every(Boolean)) for (const v of tri) P.push(...v); }   /* (only on the asphalt: a point off it drops its wedge) */
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); L.push(g); RDP.wet.push({ x: cx, z: cz, r: R0 * .85 }); } }
+      const lim = r.W[i] - RDK.kin - .25, at = (fs, uu) => { const f = ((fs % r.n) + r.n) % r.n, s0 = Math.floor(f), s1 = (s0 + 1) % r.n, q = f - s0, uc = Math.max(-lim, Math.min(lim, uu));   /* (road space: along f samples, across u, clamped to the asphalt) */
+        const X = r.X[s0] + (r.X[s1] - r.X[s0]) * q, Z = r.Z[s0] + (r.Z[s1] - r.Z[s0]) * q, nx = -(r.TZ[s0] + (r.TZ[s1] - r.TZ[s0]) * q), nz = r.TX[s0] + (r.TX[s1] - r.TX[s0]) * q, x = X + nx * uc, z = Z + nz * uc, h = rdRoadAt(x, z, r.Y[s0] + 1.2);
+        return [x, (h ? h.h : r.Y[s0] + uc * r.G[s0]) + .012, z]; };
+      const ring = []; for (let k = 0; k <= N; k++) { const an = k / N * 6.283, rr = R0 * (1 + .22 * Math.sin(an * 3 + ph[0]) + .12 * Math.sin(an * 5 + ph[1])); ring.push(at(i + Math.cos(an + rot) * rr * 1.6 / RDK.ds, u + Math.sin(an + rot) * rr * el * .7)); }
+      if (r.GP[i] || r.DT[i]) continue; const ctr = at(i, u), P = []; for (let k = 0; k < N; k++) P.push(...ctr, ...ring[k + 1], ...ring[k]);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); L.push(g); RDP.wet.push({ x: cx, z: cz, r: R0 * .7 }); } }
   return L; }
 function rdWetAt(x, z) { for (const W of RDP.wet) { const dx = x - W.x, dz = z - W.z; if (dx * dx + dz * dz < W.r * W.r) return true; } return false; }
 /* ALIEN TREES on the grass (away from the road, above the water) */
@@ -308,7 +343,7 @@ function rdTrees(body) { const T = RD.terr; if (!T) return; let sd = 77; const r
   let nr = 0; for (let t = 0; t < 1500 && nr < 46; t++) { const j = 2 + Math.floor(rn() * (T.nx - 4)), k = 2 + Math.floor(rn() * (T.nz - 4)), id = k * T.nx + j, x = T.x0 + j * T.gs, z = T.z0 + k * T.gs, y = rdTerrAt(x, z);
     if (T.D[id] < E + 4 || (RD.flushW != null && x < RD.flushW + 6) || y < RD.O.y - 3.5) continue; const shore = y < RD.O.y - .4; if (!shore && rn() > .35) continue; nr++;
     for (let q = 0; q < 2 + Math.floor(rn() * 3); q++) { const rr = .9 + rn() * (shore ? 2.4 : 1.6), g = new THREE.IcosahedronGeometry(rr, 0); g.scale(1, .55 + rn() * .8, 1); g.rotateY(rn() * 6); g.translate(x + (rn() - .5) * 3, y + rr * .25, z + (rn() - .5) * 3); body.push(bkCol(g.toNonIndexed(), rn() < .5 ? 0x8a8690 : 0x75727c, .9 + rn() * .2)); g.dispose(); } }
-  let ng = 0; for (let t = 0; t < 6000 && ng < 1400; t++) { const j = 1 + Math.floor(rn() * (T.nx - 2)), k = 1 + Math.floor(rn() * (T.nz - 2)), id = k * T.nx + j, d = T.D[id]; if (d < E + .3 || d > E + 14) continue;
+  let ng = 0; for (let t = 0; t < 4000 && ng < 700; t++) { const j = 1 + Math.floor(rn() * (T.nx - 2)), k = 1 + Math.floor(rn() * (T.nz - 2)), id = k * T.nx + j, d = T.D[id]; if (d < E + .3 || d > E + 14) continue;
     const x = T.x0 + j * T.gs + rn() * 2, z = T.z0 + k * T.gs + rn() * 2, y = rdTerrAt(x, z); if (y < RD.O.y - 1.2 || rdRoadAt(x, z, 1e6)) continue; ng++; const h = .35 + rn() * .5, cc = rn() < .5 ? 0x6c8a30 : 0x88a03a;
     for (let q = 0; q < 3; q++) { const a = rn() * 6.283, g = new THREE.ConeGeometry(.07 + rn() * .05, h * (.7 + rn() * .5), 3, 1); g.rotateZ((rn() - .5) * .6); g.translate(x + Math.cos(a) * .12, y + h * .35, z + Math.sin(a) * .12); body.push(bkCol(g.toNonIndexed(), cc, .8 + rn() * .4)); g.dispose(); } }
   RD.rocks = nr; RD.tufts = ng;
@@ -330,23 +365,50 @@ function rdWalls() { const P = player; if (!(typeof drvRiding === 'function' && 
 
 // ---- THE SANDBOX'S TRACK (piece 2: every piece on one loop) -- a FIGURE 8: lobe A turns +270 (the start straight + a crest, the long banked sweeper, a chicane,
 //      a hairpin), lobe B turns -270 (an S-bend, a dip, two banked corners); its second pass over the middle is the OVERPASS; a spur road T-joins lobe B.
-function rdLayout(h0 = 45) { const T = rdPath(0, 0, h0, 0);
-  T.go(26).jump(14, 26, 2.4, { nolamp: 1 }).go(12)                 /* the start straight + a RAISED section with a DROP (the kicker) */
-   .sweeper(34, 125, { bank: 8 }).go(10).chicane(40, 4.5, 1).go(10)  /* the long sweeper, a chicane */
-   .hairpin(11, 1, { bank: 3 }).go(8).arc(30, -35, { bank: 4 }).go(50)   /* a tight hairpin -> back over the middle (the overpass lifts this pass) */
-   .sbend(22, 50, -1).dip(30, 1.6).go(8)                               /* an S, a dip */
-   .arc(13, -90, { bank: 3, wall: 'out' }).go(18).arc(19, -95, { bank: 5, tyres: 'out' }).go(22).arc(28, -85, { bank: 6, wall: 'out' }).go(14);   /* square-ish corners */
-  return { pts: T.close(), T }; }
+// ---- COLIN'S LAP STUDY 02 (images/reference/roads/lap_study_02_colin.webp) as THE LAYOUT: traced off his plan in its pixels (70 px = the 8 m road), laid with the
+//      kit's pieces at his radii (straights, square corners, pinched hairpins, U-bends, S, the drift teardrop). Each item: ['L', x, y] a straight to a point,
+//      ['A', cx, cy, r, a0, a1] an arc (image angles, y down), ['P', [x, y]...] free waypoints; o = { y: [from, to] elevation m, dirt, deck, bank, sec: section }.
+const RDLAP = { s: 8 / 70, cx: 1150, cy: 820, secs: ['01 PIT STRAIGHT', '02 BRIDGE', '03 SWITCHBACKS', '04 TIRE-LINED MUD', '05 UPPER DECK', '06 UNDERPASS', '07 LOWER DIRT BEND', '08 LAGOON JUMPS', '09 DRIFT RING', '10 RAIL RETURN'],
+  path: [
+    ['L', 960, 1035, { sec: 0 }], ['L', 410, 1035, { sec: 0 }], ['L', 280, 1035, { sec: 1, deck: 1, y: [0, 0] }], ['L', 195, 1035, { sec: 1 }],
+    ['A', 195, 985, 50, 90, 270, { sec: 2 }], ['A', 205, 883, 47, 90, -90, { sec: 2 }], ['A', 180, 755, 80, 90, 180, { sec: 2 }], ['L', 98, 620, { sec: 2 }], ['A', 190, 620, 92, 180, 270, { sec: 2 }],
+    ['L', 560, 527, { sec: 2 }], ['A', 560, 480, 47, 90, -90, { sec: 2 }], ['L', 300, 433, { sec: 2 }], ['A', 300, 383, 50, 90, 270, { sec: 2 }], ['L', 590, 333, { sec: 2 }], ['A', 590, 273, 60, 90, 0, { sec: 2 }],
+    ['L', 650, 190, { sec: 2 }], ['A', 745, 190, 95, 180, 270, { sec: 2 }], ['L', 1010, 96, { sec: 2 }], ['A', 1010, 146, 50, -90, 90, { sec: 2 }], ['L', 820, 195, { sec: 2 }], ['A', 820, 243, 48, -90, -270, { sec: 2 }],
+    ['L', 1040, 292, { sec: 2 }], ['A', 1040, 380, 88, -90, 0, { sec: 2 }],
+    ['A', 1203, 385, 75, 180, 0, { sec: 3, dirt: 1 }], ['L', 1278, 200, { sec: 3, dirt: 1 }], ['A', 1377, 200, 97, 180, 360, { sec: 3, dirt: 1 }], ['L', 1474, 310, { sec: 3, dirt: 1 }], ['A', 1560, 310, 85, 180, 0, { sec: 3, dirt: 1 }],
+    ['L', 1645, 195, { sec: 4, dirt: 1, y: [0, 1.4] }], ['A', 1750, 195, 105, 180, 270, { sec: 4, dirt: 1, y: [1.4, 2.6] }], ['L', 2016, 88, { sec: 4, dirt: 1, y: [2.6, 3.6] }], ['A', 2016, 267, 179, -90, 90, { sec: 4, dirt: 1, y: [3.6, 5.2], bank: 8 }],
+    ['L', 1755, 447, { sec: 4, dirt: 1, y: [5.2, 5.8] }], ['A', 1755, 540, 93, -90, -180, { sec: 4, dirt: 1, y: [5.8, 6.2] }],
+    ['L', 1665, 745, { sec: 5, deck: 1, y: [6.2, 6.2] }], ['L', 1665, 945, { sec: 5, y: [6.2, 0] }], ['A', 1715, 945, 50, 180, 0, { sec: 5 }], ['L', 1765, 822, { sec: 5 }], ['A', 1830, 822, 65, 180, 270, { sec: 5 }],
+    ['L', 2070, 757, { sec: 5 }], ['A', 2070, 706, 51, 90, -90, { sec: 5 }], ['L', 1290, 655, { sec: 5 }], ['A', 1290, 705, 50, -90, -180, { sec: 5 }], ['L', 1240, 768, { sec: 5 }], ['A', 1290, 768, 50, 180, 90, { sec: 5 }], ['L', 1395, 818, { sec: 5 }],
+    ['A', 1395, 893, 75, -90, 90, { sec: 6, dirt: 1 }], ['L', 1290, 968, { sec: 6, dirt: 1 }], ['A', 1290, 1040, 72, -90, -270, { sec: 6, dirt: 1 }],
+    ['L', 1380, 1110, { sec: 7 }], ['A', 1380, 1172, 62, -90, 0, { sec: 7 }], ['A', 1502, 1185, 60, 180, 90, { sec: 7 }], ['L', 1606, 1245, { sec: 7, lip: 1 }], ['L', 1622, 1245, { sec: 7, lip: 1 }], ['L', 1665, 1245, { sec: 7, gap: 1 }],
+    ['L', 2050, 1245, { sec: 7 }], ['A', 2050, 1330, 85, -90, 0, { sec: 7 }], ['L', 2135, 1450, { sec: 7 }], ['A', 2050, 1450, 85, 0, 90, { sec: 7 }],
+    ['L', 2016, 1535, { sec: 7, lip: 1 }], ['L', 2000, 1535, { sec: 7, lip: 1 }], ['L', 1955, 1535, { sec: 7, gap: 1 }], ['L', 1861, 1535, { sec: 7, lip: 1 }], ['L', 1845, 1535, { sec: 7, lip: 1 }], ['L', 1805, 1535, { sec: 7, gap: 1 }],
+    ['L', 800, 1535, { sec: 9 }], ['A', 800, 1385, 150, 90, 270, { sec: 8, bank: 6 }],
+    ['P', [[862, 1246], [915, 1287], [946, 1345], [946, 1410], [915, 1449], [870, 1450], [836, 1414], [833, 1350], [856, 1290], [896, 1236], [950, 1196], [1000, 1160], [1034, 1110], [1030, 1064], [996, 1040]], { sec: 8, bank: 4 }]],
+  side: [[815, 1038], [812, 1062], [790, 1108], [742, 1154], [680, 1162], [510, 1162], [456, 1132], [441, 1078], [440, 1040]],   /* the grey side road (02): T'd into the pit straight at both ends */
+  ponds: [[345, 1035, 70, 195], [1830, 1390, 565, 152]], channels: [[1643, 1245, 23, 60], [1978, 1535, 23, 60], [1825, 1535, 20, 60]],   /* water: ellipses (cx, cy, rx, ry) + the jump gaps' channels (cx, cy, half-length, half-width) */
+  rail: [[705, 815], [1640, 1440]] };
+function rdLapPts(rot = 0) { const L = RDLAP, out = [], c = Math.cos(rot), s = Math.sin(rot), W = (x, y) => { const X = (x - L.cx) * L.s, Z = (y - L.cy) * L.s; return [X * c - Z * s, X * s + Z * c]; };
+  let px = L.path[0][1], py = L.path[0][2], yy = 0; const push = (x, y, o, f) => { const [X, Z] = W(x, y); out.push([X, Z, yy, o.bank || 0, o.dirt ? RDK.hw + .5 : RDK.hw, f]); px = x; py = y; };
+  const flagsOf = o => { const f = { sec: o.sec }; if (o.dirt) { f.dirt = 1; f.nk = 3; f.wl = 12; } if (o.deck) { f.br = 1; f.wl = 3; } if (o.gap) f.gap = 1; if (o.lip) f.lip = 1; return f; };
+  for (const it of L.path) { const o = it[it.length - 1], f = flagsOf(o), [y0, y1] = o.y || [yy, yy];
+    if (it[0] === 'L') { const x = it[1], y = it[2], d = Math.hypot(x - px, y - py), n = Math.max(1, Math.round(d / (o.gap || o.lip ? 8 : 55))), x0 = px, yA = py; for (let k = 1; k <= n; k++) { yy = y0 + (y1 - y0) * k / n; push(x0 + (x - x0) * k / n, yA + (y - yA) * k / n, o, k === n && o.gap ? { sec: o.sec } : f); } }   /* (a gap's far end is road again) */
+    else if (it[0] === 'A') { const [, cx, cy, r, a0, a1] = it, n = Math.max(3, Math.ceil(Math.abs(a1 - a0) / 15)); for (let k = (Math.hypot(cx + r * Math.cos(a0 * Math.PI / 180) - px, cy + r * Math.sin(a0 * Math.PI / 180) - py) > 4 ? 0 : 1); k <= n; k++) { const a = (a0 + (a1 - a0) * k / n) * Math.PI / 180; yy = y0 + (y1 - y0) * k / n; push(cx + r * Math.cos(a), cy + r * Math.sin(a), o, f); } }
+    else for (const [x, y] of it[1]) push(x, y, o, f); }
+  const f0 = out[0], fl = out[out.length - 1]; if (Math.hypot(f0[0] - fl[0], f0[1] - fl[1]) < 1) out.pop(); return out; }
+
+function rdLayout(h0 = 45) { RD.lapRot = (h0 - 45) * Math.PI / 180; return { pts: rdLapPts(RD.lapRot), T: { miss: 0, turn: 0 } }; }   /* (Colin's LAP STUDY 02; the old figure 8 retired) */
 /* the loop + its overpass at origin O; the spur's sample + side (a straight, level bit with free ground out: in the sandbox lobe B's, at the drive lot the one facing WEST) */
 /* (look pass 2) RIM WALLS along most of the outer edge, like his track: every bend's outside (radius < 60 m), carried along the straights to the next bend's
    outside; never on a bend's inside (the kerb you clip), a junction's mouth, or the start grid */
 function rdAutoWalls(r) { const n = r.n, at = i => (i + n) % n, out = new Int8Array(n);
   for (let i = 0; i < n; i++) { let d = Math.atan2(r.TX[at(i + 3)], r.TZ[at(i + 3)]) - Math.atan2(r.TX[at(i - 3)], r.TZ[at(i - 3)]); d = Math.atan2(Math.sin(d), Math.cos(d)); const k = d / (6 * RDK.ds); if (Math.abs(k) > 1 / 60) out[i] = k > 0 ? 2 : 1; }
   let last = 0; for (let p = 0; p < 2 * n; p++) { const i = at(-p); if (out[i]) last = out[i]; else if (last) out[i] = -last; }   /* a straight takes its NEXT bend's outside */
-  for (let i = 0; i < n; i++) { const o = Math.abs(out[i]); if (!o || i < 22 || r.BR[i]) continue; r.WL[i] |= o; }
+  for (let i = 0; i < n; i++) { const o = Math.abs(out[i]); if (!o || i < 22 || r.BR[i] || r.GP[i] || r.DT[i]) continue; r.WL[i] |= o; }
   for (let i = 0; i < n; i++) if (r.WL[i] & 12) r.WL[i] &= ~((r.WL[i] & 12) >> 2); }   /* a tyre wall side keeps its tyres, no concrete */
 function rdLoopAt(O, west, h0) { RD.O = O; RD.roads.length = 0; RD.hash = null; RD.terr = null; RD.on = false;
-  const Lay = rdLayout(h0), A = rdRoad(Lay.pts, { closed: true, name: 'loop' }); rdAutoWalls(A); RD.layout = { miss: +Lay.T.miss.toFixed(1), turn: Lay.T.turn, ctrl: Lay.pts.length }; RD.over = rdOverpass(A); rdHash();
+  const Lay = rdLayout(h0), A = rdRoad(Lay.pts, { closed: true, name: 'loop' }); rdAutoWalls(A); RD.layout = { miss: +Lay.T.miss.toFixed(1), turn: Lay.T.turn, ctrl: Lay.pts.length }; RD.lapWater = true; RD.over = rdOverpass(A, 3.4, 36, 8, 2.4); rdHash(); RD.side = rdLapSide(A); rdHash();   /* (the drift ring's teardrop: up 3.4 over, the first pass sunk 2.4; the side road) */ rdHash();
   let bi = -1, bs = -1, bx = 1e9; for (let i = 0; i < A.n; i += 3) { if (A.BR[i] || Math.abs(A.G[i]) > .01 || A.WL[i] || Math.abs(A.Y[(i + 4) % A.n] - A.Y[(i - 4 + A.n) % A.n]) > .25) continue;
     for (const sd of [-1, 1]) { const nx = -A.TZ[i] * sd, nz = A.TX[i] * sd; if (west && nx > -.92) continue; let ok = 1;
       for (let d = 10; d <= 60 && ok; d += 5) if (rdRoadAt(A.X[i] + nx * d, A.Z[i] + nz * d, 1e6)) ok = 0; if (!ok) continue;
@@ -358,7 +420,7 @@ function rdBuild(mode = 'sb') { RD.built = true; RD.mode = mode; const t0 = perf
     /* a first lay at a guess; then the whole track moved 25 m clear of the lot's east edge, its spur (a straight, level, west-facing bit whose way west is clear
        of the loop) run west to the lot's east wall gap (its centre z) at the lot's floor height */
     let best = null;   /* the layout turned 0..330 deg: the turn with the shortest clear spur */
-    for (let rot = 0; rot < 360; rot += 30) { const q = rdLoopAt(new THREE.Vector3(RD.flushW + 200, L.Y, L.C.z), true, 45 + rot), A = q.A; let minX = 1e9; for (let i = 0; i < A.n; i++) minX = Math.min(minX, A.X[i] - A.E(i));
+    for (let rot = 0; rot < 360; rot += 90) {   /* (4 turns: the lap is big, each lay costs ~100 ms) */ const q = rdLoopAt(new THREE.Vector3(RD.flushW + 200, L.Y, L.C.z), true, 45 + rot), A = q.A; let minX = 1e9; for (let i = 0; i < A.n; i++) minX = Math.min(minX, A.X[i] - A.E(i));
       const dx = RD.flushW + 25 - minX;
       for (let i = 0; i < A.n; i += 2) { if (A.BR[i] || Math.abs(A.G[i]) > .01 || A.WL[i] || Math.abs(A.Y[(i + 4) % A.n] - A.Y[(i - 4 + A.n) % A.n]) > .25) continue;
         for (const sd of [-1, 1]) { const nx = -A.TZ[i] * sd, nz = A.TX[i] * sd; if (nx > -.94) continue; const u0 = A.W[i] - 1.2, mx = A.X[i] + nx * u0, len = (mx + dx - RD.flushW + 3) / -nx; if (best && len >= best.len) continue; let ok = 1;
@@ -367,7 +429,7 @@ function rdBuild(mode = 'sb') { RD.built = true; RD.mode = mode; const t0 = perf
     if (!best) { RD.err++; console.warn('roads: no clear spur to the lot'); return; } const c = best, A = null; void A; RD.rot = c.rot;
     const dz = (L.C.z - c.nz * c.len) - c.mz; RD.spurLen = c.len;
     const q = rdLoopAt(new THREE.Vector3(c.O.x + c.dx, c.O.y + (L.Y - .012 - c.my), c.O.z + dz), true, 45 + c.rot); RD.spur = rdJunction(q.A, c.i, c.sd, c.len); RD.spurAt = c.i; }
-  else { RD.flushW = null; const Y = groundUnder(P.pos.x, P.pos.z, P.pos.y + 1) + 140, q = rdLoopAt(new THREE.Vector3(P.pos.x, Y, P.pos.z), false); if (q.bi >= 0) { RD.spur = rdJunction(q.A, q.bi, q.bs, 46); RD.spurAt = q.bi; } }
+  else { RD.flushW = null; const Y = groundUnder(P.pos.x, P.pos.z, P.pos.y + 1) + 260, q = rdLoopAt(new THREE.Vector3(P.pos.x, Y, P.pos.z), false); if (q.bi >= 0) { RD.spur = rdJunction(q.A, q.bi, q.bs, 46); RD.spurAt = q.bi; } }
   rdHash(); rdLampPlan();
   const G = new THREE.Group(); G.name = 'road kit'; G.userData.noLook = true; RD.mat = RD.mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: .12 });
   RD.on = true; const tg = rdTerrain(); if (!RD.gMat) { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c2 = cv.getContext('2d'); c2.fillStyle = '#d8d8d0'; c2.fillRect(0, 0, 256, 256); let sd = 5; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
@@ -382,7 +444,7 @@ function rdBuild(mode = 'sb') { RD.built = true; RD.mode = mode; const t0 = perf
   const neon = new THREE.Mesh(mergeGeometries(glowL), BKM.glow); neon.name = 'road neon'; bodyL.concat(side.body, glowL).forEach(g => g.dispose()); G.add(road, neon, tm);
   RDP.mat = RDP.mat || new THREE.MeshStandardMaterial({ map: rdAtlas(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, roughness: .55, metalness: 0 });
   const pl = rdPaint(); if (pl.length) { const pm = new THREE.Mesh(mergeGeometries(pl), RDP.mat); pm.name = 'road paint'; pm.renderOrder = 1; pm.receiveShadow = true; G.add(pm); pl.forEach(g => g.dispose()); }
-  RDP.wetMat = RDP.wetMat || new THREE.MeshStandardMaterial({ color: 0xf6f7fa, emissive: 0x9a9ca4, roughness: .16, metalness: .22, envMapIntensity: .9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  RDP.wetMat = RDP.wetMat || new THREE.MeshStandardMaterial({ color: 0xe8eaf0, emissive: 0x6e7078, roughness: .16, metalness: .22, envMapIntensity: .9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   const wl = rdWet(); if (wl.length) { const wm = new THREE.Mesh(mergeGeometries(wl), RDP.wetMat); wm.name = 'road wet patches'; wm.receiveShadow = true; G.add(wm); wl.forEach(g => g.dispose()); }
   { const T = RD.terr, cx = T.x0 + T.nx * T.gs / 2, cz = T.z0 + T.nz * T.gs / 2, sz = Math.max(T.nx, T.nz) * T.gs + 900; RDP.seaMat = RDP.seaMat || new THREE.MeshStandardMaterial({ color: 0x2fb6b4, roughness: .12, metalness: .3, envMapIntensity: .9 });
     const sg = new THREE.PlaneGeometry(sz, sz); sg.rotateX(-Math.PI / 2); const sea = new THREE.Mesh(sg, RDP.seaMat); sea.position.set(cx, RD.O.y - 1.6, cz); sea.name = 'road sea'; sea.receiveShadow = true; G.add(sea); }
@@ -412,7 +474,7 @@ update = (up => function (dt) { const r = up.apply(this, arguments);
     if (RD.built && RD.on && !selecting) { rdWalls(); if (RD.mode === 'sb') rdKeep(); } }
   catch (e) { if (RD.err++ < 3) console.warn('roads', e); } return r; })(update);
 
-setTimeout(() => { if (window.JAX) window.JAX.roads = { RD, RDK, RDS, RDP, truck: () => TRK, cmap: (R = 14) => { const L = []; for (let cz = R; cz >= -R; cz--) { let s = ''; for (let cx = -R; cx <= R; cx++) { const t = themeOf(cx, cz); s += hubStrip(cx, cz) ? 'H' : cityAt(cx, cz) ? (hwRow(cz) ? '=' : '#') : (t[0] || '?'); } L.push(String(cz).padStart(3) + ' ' + s); } return L.join('\n'); }, themes: () => Object.keys(THEMES), gu: (x, z, y) => groundUnder(x, z, y), fb: (x, z, y) => floorBelow(x, z, y), at: (x, z, y = 1e6) => { const r = rdRoadAt(x, z, y); return r ? { ...r } : null; }, ground: rdGroundAt, terr: rdTerrAt, surf: rdSurf, park: rdPark, spot: rdSpot,
+setTimeout(() => { if (window.JAX) window.JAX.roads = { RD, RDK, RDS, RDP, RDLAP, truck: () => TRK, cmap: (R = 14) => { const L = []; for (let cz = R; cz >= -R; cz--) { let s = ''; for (let cx = -R; cx <= R; cx++) { const t = themeOf(cx, cz); s += hubStrip(cx, cz) ? 'H' : cityAt(cx, cz) ? (hwRow(cz) ? '=' : '#') : (t[0] || '?'); } L.push(String(cz).padStart(3) + ' ' + s); } return L.join('\n'); }, themes: () => Object.keys(THEMES), gu: (x, z, y) => groundUnder(x, z, y), fb: (x, z, y) => floorBelow(x, z, y), at: (x, z, y = 1e6) => { const r = rdRoadAt(x, z, y); return r ? { ...r } : null; }, ground: rdGroundAt, terr: rdTerrAt, surf: rdSurf, park: rdPark, spot: rdSpot,
     truckAt: (i, u = 0) => { const r = RD.roads[0], p = rdSpot(i, u); tkPlace(p, Math.atan2(r.TX[i], r.TZ[i])); return p.toArray(); }, truckPose: () => ({ px: TRK.pos.x - RD.O.x, pz: TRK.pos.z - RD.O.z, py: TRK.pos.y - RD.O.y, gq: rdGroundAt(TRK.pos.x, TRK.pos.z, TRK.pos.y + 3) - RD.O.y, fb: floorBelow(TRK.pos.x, TRK.pos.z, TRK.pos.y + 3) - RD.O.y, on: TRK.on, built: TRK.built, vis: TRK.root.visible, gf: GF.local, sel: selecting, pause: typeof PAUSE !== 'undefined' && PAUSE.on, frames: RD.q, err: TRK.err, hits: TRK.wheels.map(W => W.hit ? 1 : 0).join(''), wh: TRK.wheels.map(W => +(W.h - RD.O.y).toFixed(2)), roll: TRK.roll, pitch: TRK.pitch, y: TRK.pos.y, e: (() => { const e = new THREE.Euler().setFromQuaternion(TRK.root.quaternion, 'YXZ'); return [e.x, e.y, e.z]; })() }),
     probe: () => { const q = RD.q, ms = RD.qMs; return { queries: q, usPer: q ? +(ms / q * 1000).toFixed(2) : 0 }; } };
   if (typeof perfRow !== 'function' || !(RD.sb || /[?&]sb=drive\b/.test(location.search))) return;
