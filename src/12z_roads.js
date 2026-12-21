@@ -27,8 +27,8 @@ function rdSpline(pts, closed, ds) { const n = pts.length, P = i => closed ? pts
     for (let s = 0; s < steps; s++) { const t = t1 + (t2 - t1) * s / steps, o = [];
       for (let c = 0; c < 5; c++) { const A1 = (t1 - t) / (t1 - t0) * p0[c] + (t - t0) / (t1 - t0) * p1[c], A2 = (t2 - t) / (t2 - t1) * p1[c] + (t - t1) / (t2 - t1) * p2[c], A3 = (t3 - t) / (t3 - t2) * p2[c] + (t - t2) / (t3 - t2) * p3[c];
         const B1 = (t2 - t) / (t2 - t0) * A1 + (t - t0) / (t2 - t0) * A2, B2 = (t3 - t) / (t3 - t1) * A2 + (t - t1) / (t3 - t1) * A3; o.push((t2 - t) / (t2 - t1) * B1 + (t - t1) / (t2 - t1) * B2); }
-      dense.push(o); } }
-  dense.push(closed ? dense[0].slice() : P(n - 1).slice());
+      o.push(i + s / steps); dense.push(o); } }   /* channel 5: the span (which control point's flags) */
+  dense.push(closed ? [...dense[0].slice(0, 5), n] : [...P(n - 1).slice(0, 5), n - 1]);
   const L = [0]; for (let i = 1; i < dense.length; i++) L.push(L[i - 1] + Math.hypot(dense[i][0] - dense[i - 1][0], dense[i][1] - dense[i - 1][1], dense[i][2] - dense[i - 1][2]));
   const tot = L[L.length - 1], N = Math.max(2, Math.round(tot / ds)), out = []; let j = 0;
   for (let k = 0; k < (closed ? N : N + 1); k++) { const s = tot * k / N; while (j < L.length - 2 && L[j + 1] < s) j++; const f = (s - L[j]) / Math.max(1e-6, L[j + 1] - L[j]), a = dense[j], b = dense[j + 1];
@@ -37,6 +37,10 @@ function rdSpline(pts, closed, ds) { const n = pts.length, P = i => closed ? pts
 
 // ---- A ROAD from points (local to O): samples X Y Z, the tangent TX TZ, the bank slope G, the half-width W; closed = a loop
 function rdRoad(pts, o = {}) { const O = RD.O, closed = o.closed !== false, sp = rdSpline(pts.map(p => [p[0], p[2] || 0, p[1], p[3] || 0, p[4] || RDK.hw]), closed, RDK.ds), S = sp.s, n = S.length;
+  /* per-sample FLAGS from the control point that starts its span: WL = the walls (1 / 2 = a barrier on the - / + side, 4 / 8 = a tyre wall), NK = no kerb
+     (1 / 2: a junction's mouth), BR = a bridge deck (the ground is not pulled to it; barriers both sides; pillars), LM = no lamps here */
+  const WL = new Uint8Array(n), NK = new Uint8Array(n), BR = new Uint8Array(n), LM = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { const f = (pts[Math.min(pts.length - 1, Math.floor(S[i][5] + 1e-6)) % pts.length] || [])[5] || {}; WL[i] = f.wl || 0; NK[i] = f.nk || 0; BR[i] = f.br ? 1 : 0; LM[i] = f.nolamp ? 1 : 0; }
   const X = new Float32Array(n), Y = new Float32Array(n), Z = new Float32Array(n), TX = new Float32Array(n), TZ = new Float32Array(n), G = new Float32Array(n), W = new Float32Array(n), H = new Float32Array(n);
   for (let i = 0; i < n; i++) { X[i] = O.x + S[i][0]; Y[i] = O.y + S[i][1]; Z[i] = O.z + S[i][2]; W[i] = S[i][4]; }
   const at = i => closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i));
@@ -45,10 +49,11 @@ function rdRoad(pts, o = {}) { const O = RD.O, closed = o.closed !== false, sp =
   const kap = new Float32Array(n); for (let i = 0; i < n; i++) { let d = H[at(i + 1)] - H[at(i - 1)]; d = Math.atan2(Math.sin(d), Math.cos(d)); kap[i] = d / (2 * RDK.ds); }
   const R = Math.round(12 / RDK.ds); for (let i = 0; i < n; i++) { let k = 0, c = 0; for (let j = -R; j <= R; j++) { const q = closed ? at(i + j) : i + j; if (q < 0 || q >= n) continue; const wt = 1 - Math.abs(j) / (R + 1); k += kap[q] * wt; c += wt; }
     G[i] = Math.max(-1, Math.min(1, (k / c) * RDK.bankR)) * Math.tan(S[i][3] * RD.bankK * Math.PI / 180); }
-  const r = { X, Y, Z, TX, TZ, G, W, n, closed, len: sp.len, segs: closed ? n : n - 1, E: i => W[i] + RDK.kw + RDK.apron };
+  const r = { X, Y, Z, TX, TZ, G, W, WL, NK, BR, LM, n, closed, len: sp.len, segs: closed ? n : n - 1, E: i => W[i] + RDK.kw + RDK.apron, name: o.name || 'road' };
   RD.roads.push(r); return r; }
 /* the surface's rise above the road's camber plane at |u| (the kerb lip, the apron's drop) */
-function rdProf(au, w) { if (au <= w) return 0; if (au <= w + RDK.lip) return RDK.kh * (au - w) / RDK.lip; if (au <= w + RDK.kw) return RDK.kh; return RDK.kh - RDK.drop * Math.min(1, (au - w - RDK.kw) / RDK.apron); }
+function rdProf(au, w, nk) { const kh = nk ? 0 : RDK.kh; if (au <= w) return 0; if (au <= w + RDK.lip) return kh * (au - w) / RDK.lip; if (au <= w + RDK.kw) return kh; return kh - RDK.drop * Math.min(1, (au - w - RDK.kw) / RDK.apron); }
+const rdNK = (r, i, u) => r.NK[i] & (u < 0 ? 1 : 2);
 
 // ---- THE MESHES: the road (one row of columns per sample, quads unshared along it) + the neon edge strips
 function rdRoadGeo(r) { const C = RDK.C, pos = [], col = [], idx = [], c = new THREE.Color(), push = (x, y, z, hex, k) => { c.setHex(hex); pos.push(x, y, z); col.push(c.r * k, c.g * k, c.b * k); return pos.length / 3 - 1; };
@@ -56,19 +61,21 @@ function rdRoadGeo(r) { const C = RDK.C, pos = [], col = [], idx = [], c = new T
   for (let i = 0; i < r.segs; i++) { const a = i, b = (i + 1) % r.n, wa = r.W[a], wb = r.W[b];
     const cols = w => [-(w + RDK.kw + RDK.apron), -(w + RDK.kw), -(w + RDK.lip), -w, -(w - .2), -(w - .35), -.08, .08, w - .35, w - .2, w, w + RDK.lip, w + RDK.kw, w + RDK.kw + RDK.apron];
     const UA = cols(wa), UB = cols(wb), dash = (i >> 1) % 2 === 0, kerb = (i % 2) ? C.kerbB : C.kerbA, n1 = Math.sin(i * 12.9898) * 43758.5453, k = .92 + (n1 - Math.floor(n1)) * .14;
-    const band = j => j === 0 || j === 12 ? [C.apron, 1] : j === 1 || j === 2 || j === 10 || j === 11 ? [kerb, 1] : j === 4 || j === 8 ? [C.line, 1] : j === 6 ? (dash ? [C.line, 1] : [C.asph, k]) : [C.asph, k];
-    const vt = (s, u, w) => { const nx = -r.TZ[s], nz = r.TX[s]; return [r.X[s] + nx * u, r.Y[s] + u * r.G[s] + rdProf(Math.abs(u), w), r.Z[s] + nz * u]; };
+    const nkL = r.NK[a] & 1, nkR = r.NK[a] & 2, kb = j => (j < 6 ? nkL : nkR) ? [C.asph, k] : [kerb, 1], line = j => (j < 6 ? nkL : nkR) ? [C.asph, k] : [C.line, 1];
+    const band = j => j === 0 || j === 12 ? [C.apron, 1] : j === 1 || j === 2 || j === 10 || j === 11 ? kb(j) : j === 4 || j === 8 ? line(j) : j === 6 ? (dash && !r.noCentre ? [C.line, 1] : [C.asph, k]) : [C.asph, k];
+    const vt = (s, u, w) => { const nx = -r.TZ[s], nz = r.TX[s]; return [r.X[s] + nx * u, r.Y[s] + u * r.G[s] + rdProf(Math.abs(u), w, rdNK(r, s, u)), r.Z[s] + nz * u]; };
     for (let j = 0; j < 13; j++) { const [hex, kk] = band(j), p0 = vt(a, UA[j], wa), p1 = vt(a, UA[j + 1], wa), p2 = vt(b, UB[j + 1], wb), p3 = vt(b, UB[j], wb);
       const i0 = push(...p0, hex, kk), i1 = push(...p1, hex, kk), i2 = push(...p2, hex, kk), i3 = push(...p3, hex, kk); idx.push(i0, i1, i2, i0, i2, i3); }
     /* the neon edge strips: a 6 cm rail just outside each kerb (its top + its outer face) */
-    for (const sd of [-1, 1]) { const ua = sd * (wa + RDK.kw + .02), ua2 = sd * (wa + RDK.kw + .12), ub = sd * (wb + RDK.kw + .02), ub2 = sd * (wb + RDK.kw + .12), hA = .07;
+    for (const sd of [-1, 1]) { const bit = sd < 0 ? 1 : 2; if ((r.WL[a] & (bit | bit * 4)) || (r.NK[a] & bit) || r.BR[a]) continue;   /* a wall carries its own neon; a junction's mouth is open */
+      const ua = sd * (wa + RDK.kw + .02), ua2 = sd * (wa + RDK.kw + .12), ub = sd * (wb + RDK.kw + .02), ub2 = sd * (wb + RDK.kw + .12), hA = .07;
       const P = (s, u, w, dy) => { const v = vt(s, u, w); v[1] = r.Y[s] + u * r.G[s] + RDK.kh + dy; return v; };
       const t0 = gpush(...P(a, ua, wa, hA)), t1 = gpush(...P(a, ua2, wa, hA)), t2 = gpush(...P(b, ub2, wb, hA)), t3 = gpush(...P(b, ub, wb, hA));
       const f0 = gpush(...P(a, ua2, wa, -.3)), f1 = gpush(...P(b, ub2, wb, -.3));
       if (sd < 0) gi.push(t0, t2, t1, t0, t3, t2, t1, t2, f1, t1, f1, f0); else gi.push(t0, t1, t2, t0, t2, t3, t1, f1, t2, t1, f0, f1); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
   const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3)); h.setAttribute('color', new THREE.Float32BufferAttribute(gc, 3)); h.setIndex(gi);
-  return [g, h]; }
+  rdBake(g.attributes.position.array, g.attributes.color.array); return [g, h]; }
 
 // ---- THE SPATIAL HASH: every segment in the RDK.cell m cells its footprint (+ the apron) touches
 function rdHash() { const M = new Map(), c = RDK.cell; RD.roads.forEach((r, ri) => { for (let i = 0; i < r.segs; i++) { const b = (i + 1) % r.n, e = Math.max(r.E(i), r.E(b)) + .5;
@@ -86,7 +93,7 @@ function rdRoadAt(x, z, y, out = _rdHit) { if (!RD.hash) return null; const L = 
     if (!(t >= -1e-3 && t <= 1.001)) continue; void l2;
     const nx = -(r.TZ[i] + dtz * t), nz = r.TX[i] + dtx * t, nl = Math.hypot(nx, nz) || 1, cx = r.X[i] + sx * t, cz = r.Z[i] + sz * t, u = ((x - cx) * nx + (z - cz) * nz) / nl;
     const w = r.W[i] + (r.W[b] - r.W[i]) * t, au = Math.abs(u); if (au > w + RDK.kw + RDK.apron) continue;
-    const h = r.Y[i] + (r.Y[b] - r.Y[i]) * t + u * (r.G[i] + (r.G[b] - r.G[i]) * t) + rdProf(au, w); if (h > lim || h <= best) continue;
+    const h = r.Y[i] + (r.Y[b] - r.Y[i]) * t + u * (r.G[i] + (r.G[b] - r.G[i]) * t) + rdProf(au, w, rdNK(r, i, u)); if (h > lim || h <= best) continue;
     best = h; got = true; out.h = h; out.u = u; out.w = w; out.ri = L[q]; out.i = i; out.t = t; }
   return got ? out : null; }
 
@@ -96,7 +103,8 @@ function rdTerrain() { const M = 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -
   x0 -= M; x1 += M; z0 -= M; z1 += M; const nx = Math.ceil((x1 - x0) / gs) + 1, nz = Math.ceil((z1 - z0) / gs) + 1, N = nx * nz;
   const nat = (x, z) => O.y + 1.3 * Math.sin((x - O.x) * .031 + 1.3) * Math.cos((z - O.z) * .027) + .6 * Math.sin((x - O.x) * .07 + (z - O.z) * .05) - .4;
   const Hh = new Float32Array(N), D = new Float32Array(N).fill(1e9), EH = new Float32Array(N), US = new Float32Array(N);
-  for (const r of RD.roads) for (let i = 0; i < r.segs; i++) { const b = (i + 1) % r.n, E = r.E(i), rad = E + RDK.verge + RDK.blendMax + 2, sx = r.X[b] - r.X[i], sz = r.Z[b] - r.Z[i], l2 = sx * sx + sz * sz || 1;
+  for (const r of RD.roads) for (let i = 0; i < r.segs; i++) { const b = (i + 1) % r.n; if (r.BR[i] && r.BR[b]) continue;   /* a deck: the ground runs on under it */
+    const E = r.E(i), rad = E + RDK.verge + RDK.blendMax + 2, sx = r.X[b] - r.X[i], sz = r.Z[b] - r.Z[i], l2 = sx * sx + sz * sz || 1;
     const ia = Math.max(0, Math.floor((Math.min(r.X[i], r.X[b]) - rad - x0) / gs)), ib = Math.min(nx - 1, Math.ceil((Math.max(r.X[i], r.X[b]) + rad - x0) / gs));
     const ka = Math.max(0, Math.floor((Math.min(r.Z[i], r.Z[b]) - rad - z0) / gs)), kb = Math.min(nz - 1, Math.ceil((Math.max(r.Z[i], r.Z[b]) + rad - z0) / gs));
     for (let k = ka; k <= kb; k++) for (let j = ia; j <= ib; j++) { const x = x0 + j * gs, z = z0 + k * gs; let t = ((x - r.X[i]) * sx + (z - r.Z[i]) * sz) / l2; t = Math.max(0, Math.min(1, t));
@@ -105,20 +113,24 @@ function rdTerrain() { const M = 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -
       const kE = r.W[i] + RDK.kw; D[id] = d; US[id] = kE; Hh[id] = y + u * g;   /* under the road: its camber plane here */
       EH[id] = y + sd * Math.min(Math.max(Math.abs(u), kE), kE + RDK.apron + RDK.verge) * g; /* the runoff: the camber carried out, held flat past the runoff band */ } }
   /* the height: under the road = 50 cm below its camber plane; the runoff band = 15 cm below the plane carried out; then a smooth embankment / cutting to the hills */
-  const C = RDK.C, col = new Float32Array(N * 3), cc = new THREE.Color(), cg = new THREE.Color(), cv = new THREE.Color();
+  const C = RDK.C, col = new Float32Array(N * 3), cc = new THREE.Color(), cg = new THREE.Color(), cv = new THREE.Color(), FX = new Uint8Array(N);
   for (let k = 0; k < nz; k++) for (let j = 0; j < nx; j++) { const id = k * nx + j, x = x0 + j * gs, z = z0 + k * gs, n0 = nat(x, z), d = D[id], kE = US[id]; let h = n0, gr = 0;
     if (d < 1e8) { const plane = Hh[id], eh = EH[id] - .15;
       if (d <= kE - .5) h = plane - .5; else if (d <= kE) h = plane - .5 + .35 * (d - (kE - .5)) / .5;
       else if (d <= kE + RDK.apron + RDK.verge) h = eh;
       else { const bw = Math.max(RDK.blendMin, Math.min(RDK.blendMax, Math.abs(eh - n0) * RDK.slope * 1.5))   /* (smoothstep's steepest is 1.5x its mean: x 1.5 keeps it to 1 : slope) */, f = Math.min(1, (d - kE - RDK.apron - RDK.verge) / bw), s = f * f * (3 - 2 * f); h = eh + (n0 - eh) * s; }
       gr = d <= kE + RDK.apron + RDK.verge ? 1 : Math.max(0, 1 - (d - kE - RDK.apron - RDK.verge) / 3); }
-    if (j === 0 || k === 0 || j === nx - 1 || k === nz - 1) h = n0 - 30;   /* the plateau's rim: a drop (she resets if she falls) */
+    FX[id] = d >= 1e8 || d <= kE + RDK.apron + .25 || (d > kE + RDK.apron + RDK.verge && h === n0) ? 1 : 0;   /* pinned: the road's footprint, the far hills */
+    if (j === 0 || k === 0 || j === nx - 1 || k === nz - 1) { h = n0 - 30; FX[id] = 1; }   /* the plateau's rim: a drop (she resets if she falls) */
     Hh[id] = h; const nn = Math.sin(j * 12.9898 + k * 78.233) * 43758.5453, r1 = nn - Math.floor(nn), m = .8 + r1 * .35, patch = .5 + .5 * Math.sin(x * .09) * Math.cos(z * .11);
     cg.setHex(C.grass).lerp(cv.setHex(C.grass2), patch); cc.setHex(C.gravel); cg.lerp(cc, gr); col[id * 3] = cg.r * m; col[id * 3 + 1] = cg.g * m; col[id * 3 + 2] = cg.b * m; }
+  /* RELAX the free ground (the runoff + the blends) between the pinned nodes (SOR on Laplace): where two roads at different heights come close (an overpass's ramp
+     by the road below) the ground slopes smoothly between them instead of stepping where the nearest road changes */
+  for (let it = 0; it < 90; it++) for (let k = 1; k < nz - 1; k++) for (let j = 1, id = k * nx + 1; j < nx - 1; j++, id++) { if (FX[id]) continue; const avg = (Hh[id - 1] + Hh[id + 1] + Hh[id - nx] + Hh[id + nx]) * .25; Hh[id] += 1.7 * (avg - Hh[id]); }
   const pos = new Float32Array(N * 3); for (let k = 0; k < nz; k++) for (let j = 0; j < nx; j++) { const id = k * nx + j; pos[id * 3] = x0 + j * gs; pos[id * 3 + 1] = Hh[id]; pos[id * 3 + 2] = z0 + k * gs; }
   const idx = new Uint32Array((nx - 1) * (nz - 1) * 6); let q = 0;
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < nx - 1; j++) { const a = k * nx + j, b = a + 1, c2 = a + nx, d2 = c2 + 1; idx[q++] = a; idx[q++] = c2; idx[q++] = b; idx[q++] = b; idx[q++] = c2; idx[q++] = d2; }   /* the split: a-b-c / b-d-c (rdTerrAt uses the same) */
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
+  rdBake(pos, col); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
   RD.terr = { x0, z0, nx, nz, gs, H: Hh, D, kE: US }; return g; }
 /* the ground's height at (x, z): the mesh's own triangle; -1e9 off the plateau */
 function rdTerrAt(x, z) { const T = RD.terr; if (!T) return -1e9; const fx = (x - T.x0) / T.gs, fz = (z - T.z0) / T.gs, j = Math.floor(fx), k = Math.floor(fz);
@@ -128,27 +140,143 @@ function rdTerrAt(x, z) { const T = RD.terr; if (!T) return -1e9; const fx = (x 
 // ---- THE HOOKS: groundUnder (03_fx) + the drive part's surfaces
 function rdGroundAt(x, z, y) { if (!RD || !RD.on) return -1e9; const t0 = performance.now(); RD.q++; let top = -1e9; const r = rdRoadAt(x, z, y); if (r) top = r.h;
   const g = rdTerrAt(x, z); if (g <= y + .3 && g > top) top = g; RD.qMs += performance.now() - t0; return top; }
+/* her body's box (07 overlaps): the highest road / ground top under its 4 corners, up to her head + 1 m (a deck overhead is not it), as one column */
+function rdOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { if (!RD || !RD.on) return; let h = -1e9; for (const x of [minx, maxx]) for (const z of [minz, maxz]) { const g = rdGroundAt(x, z, maxy + 1); if (g > h) h = g; }
+  if (h > miny + .005) out.push(minx, RD.O.y - 60, minz, maxx, h, maxz); }
 function rdSurf(x, z) { if (!RD || !RD.on || !RD.terr) return undefined; const r = rdRoadAt(x, z, 1e6); if (r && Math.abs(r.u) <= r.w + RDK.kw) return null; return rdTerrAt(x, z) > -1e8 ? 'dirt' : undefined; }
 
-// ---- THE SANDBOX'S DEMO LOOP (piece 1): [x, z, y, bank deg]: a crest on the start straight, the long banked north sweeper, a dip down the east side, a chicane
-//      along the south, a banked corner back onto the straight
-const RDDEMO = [[0, -95, 0, 0], [0, -40, 3.5, 0], [0, 10, 0, 0], [6, 55, .5, 12], [38, 98, 2.5, 14], [92, 112, 3.5, 14], [138, 88, 3, 14], [158, 35, .5, 6], [158, -20, -2.8, 0],
-  [150, -75, 0, 8], [125, -108, .5, 10], [100, -112, .5, 4], [84, -102, .5, 4], [68, -114, .5, 4], [50, -104, .5, 4], [28, -122, 0, 10], [6, -118, 0, 10]];
+// ---- PIECE 2: THE PIECES (a turtle that lays control points) -- straight, sweeper (a long banked arc), hairpin, chicane, S-bend, crest / dip; each takes
+//      { bank: deg, wall: 'out' | 'in' | 'both', tyres: 'out' | 'in', dy: m (climb over the piece), nolamp }. A turn's + sign turns from +z toward +x (the heading grows).
+//      The turtle's points are [x, z, y, bank, hw, flags]; close() rubber-bands a loop shut (the miss spread over its length).
+function rdPath(x, z, hdeg, y = 0, w = RDK.hw) { const T = { pts: [], x, z, h: hdeg * Math.PI / 180, y, w, b: 0, f: {}, len: 0, turn: 0 };
+  const flags = (o, sg) => { const f = Object.assign({}, T.f), sb = s => s === 'out' ? (sg >= 0 ? 2 : 1) : s === 'in' ? (sg >= 0 ? 1 : 2) : s === 'both' ? 3 : 0;   /* the outside of a + turn is the + side (u > 0) */
+    if (o.wall) f.wl = (f.wl || 0) | sb(o.wall); if (o.tyres) f.wl = (f.wl || 0) | sb(o.tyres) * 4; if (o.nolamp) f.nolamp = 1; return f; };
+  T.pt = (bank, f) => T.pts.push([T.x, T.z, T.y, bank, T.w, f]);
+  T.go = (len, o = {}) => { const n = Math.max(1, Math.ceil(len / 22)), f = flags(o, 0); for (let k = 0; k < n; k++) { T.x += Math.sin(T.h) * len / n; T.z += Math.cos(T.h) * len / n; T.y += (o.dy || 0) / n; T.pt(o.bank ?? T.b, f); } T.len += len; return T; };
+  T.arc = (R, deg, o = {}) => { const a = deg * Math.PI / 180, n = Math.max(2, Math.ceil(Math.max(Math.abs(deg) / 20, R * Math.abs(a) / 16))), da = a / n, ch = 2 * R * Math.sin(Math.abs(da) / 2), f = flags(o, Math.sign(a));
+    for (let k = 0; k < n; k++) { T.h += da / 2; T.x += Math.sin(T.h) * ch; T.z += Math.cos(T.h) * ch; T.h += da / 2; T.y += (o.dy || 0) / n; T.pt(o.bank ?? T.b, f); } T.len += R * Math.abs(a); T.turn += deg; return T; };
+  T.sweeper = (R, deg, o = {}) => T.arc(R, deg, Object.assign({ bank: 14, wall: 'out' }, o));
+  T.hairpin = (R, dir, o = {}) => T.arc(R, 180 * dir, Object.assign({ bank: 8, tyres: 'out' }, o));
+  T.sbend = (R, deg, dir, o = {}) => T.arc(R, deg * dir, o).arc(R, -deg * dir, o);
+  T.chicane = (len, off, dir, o = {}) => { const bx = T.x, bz = T.z, fx = Math.sin(T.h), fz = Math.cos(T.h), nx = -Math.cos(T.h), nz = Math.sin(T.h), f = flags(o, 0), N = 8;   /* a quick jink sideways + back (heading kept) */
+    for (let k = 1; k <= N; k++) { const s = len * k / N, l = off * dir * Math.pow(Math.sin(Math.PI * k / N), 2); T.x = bx + fx * s + nx * l; T.z = bz + fz * s + nz * l; T.y += (o.dy || 0) / N; T.pt(o.bank ?? 6, f); } T.len += len; return T; };
+  T.crest = (len, hgt, o = {}) => { const y0 = T.y, N = 6, f = flags(o, 0); for (let k = 1; k <= N; k++) { T.x += Math.sin(T.h) * len / N; T.z += Math.cos(T.h) * len / N; T.y = y0 + hgt * Math.pow(Math.sin(Math.PI * k / N), o.sharp || 1) + (o.dy || 0) * k / N; T.pt(o.bank ?? T.b, f); } T.len += len; return T; };
+  T.dip = (len, d, o = {}) => T.crest(len, -d, o);
+  T.close = () => { const P = T.pts, L = P[P.length - 1], ex = P[0][0] - L[0], ez = P[0][1] - L[1], ey = P[0][2] - L[2]; T.miss = Math.hypot(ex, ez); let tot = 0; const cum = [0];
+    for (let k = 1; k < P.length; k++) { tot += Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]); cum.push(tot); }
+    for (let k = 0; k < P.length; k++) { const f = cum[k] / tot; P[k][0] += ex * f; P[k][1] += ez * f; P[k][2] += ey * f; } if (Math.hypot(P[0][0] - L[0], P[0][1] - L[1]) < 1) P.pop(); return P; };
+  return T; }
+
+// ---- THE OVERPASS: a loop that crosses itself -> the LATER pass is lifted (a flat deck +H over +-deckHalf m round the crossing, smoothstep ramps out to +-ramp m)
+//      and the earlier one sunk a little; the deck samples are flagged (no ground pull, barriers both sides, pillars off the road below)
+function rdOverpass(r, H = 6.2, ramp = 100, deckHalf = 24, sink = 1.2) { const n = r.n, s = i => i * RDK.ds; let bi = -1, bj = -1, bd = 1e9;
+  for (let i = 0; i < n; i += 2) for (let j = i + 1; j < n; j += 2) { const ds = Math.min(Math.abs(s(j) - s(i)), r.len - Math.abs(s(j) - s(i))); if (ds < 80) continue; const d = Math.hypot(r.X[i] - r.X[j], r.Z[i] - r.Z[j]); if (d < bd) { bd = d; bi = i; bj = j; } }
+  if (bd > 6) return null; const prof = (k, c, half, rp) => { let d = Math.abs(k - c) * RDK.ds; d = Math.min(d, r.len - d); if (d <= half) return 1; if (d >= rp) return 0; const f = 1 - (d - half) / (rp - half); return f * f * (3 - 2 * f); };
+  for (let k = 0; k < n; k++) { const up = prof(k, bj, deckHalf, ramp), dn = prof(k, bi, 10, 60); r.Y[k] += H * up - sink * dn; if (up >= 1 || (Math.abs(k - bj) * RDK.ds <= deckHalf + 3)) { r.BR[k] = 1; r.WL[k] |= 3; r.LM[k] = 1; } }
+  return { upper: bj, lower: bi, miss: +bd.toFixed(2) }; }
+
+// ---- A JUNCTION: a spur road T-joined to road A at sample i on side sd (-1 / +1): its mouth starts inside A's asphalt (1 cm under it: A's surface wins where both are),
+//      A's kerb + edge line + rail are opened over the mouth, the spur's own kerbs start once it is clear of A
+function rdJunction(A, i, sd, len, w = 4) { const O = RD.O, nx = -A.TZ[i] * sd, nz = A.TX[i] * sd, u0 = A.W[i] - 1.2, y0 = A.Y[i] + sd * u0 * A.G[i] - O.y - .012;
+  const x0 = A.X[i] + nx * u0 - O.x, z0 = A.Z[i] + nz * u0 - O.z, pts = [], N = Math.max(3, Math.ceil(len / 15));
+  for (let k = 0; k <= N; k++) { const d = len * k / N, mouth = d < A.W[i] + RDK.kw + 2.5; pts.push([x0 + nx * d, z0 + nz * d, y0 + Math.min(d, 20) * .0, 0, w, mouth ? { nk: 3, nolamp: 1 } : { wl: k === N ? 0 : 0 }]); }
+  const B = rdRoad(pts, { closed: false, name: 'spur' }); B.noCentre = true;
+  const span = Math.ceil((w + RDK.kw + 1.5) / RDK.ds), bit = sd < 0 ? 1 : 2; for (let k = -span; k <= span; k++) { const q = (i + k + A.n) % A.n; A.NK[q] |= bit; A.WL[q] &= ~(bit | bit * 4); A.LM[q] = 1; }
+  for (let k = 0; k < B.n; k++) { const d = k * RDK.ds; if (d < A.W[i] + RDK.kw + 2.5) { B.NK[k] = 3; B.LM[k] = 1; } }
+  return B; }
+
+// ---- THE ROADSIDE: barriers (a low concrete wall, a pink neon top), tyre walls, lamp posts (their light BAKED into the road + ground colours), chevron boards on the
+//      hairpins, the start gantry, bridge decks + pillars. All merged: the body into the road's draw (the road material), the neon into one glow draw.
+const RDS = { lamps: [], gap: 38, lampR: 14, lampK: 1.0, lampTint: 0xffd2ee };
+function rdLampPlan() { RDS.lamps.length = 0; for (const r of RD.roads) { if (r.name === 'spur') continue; let side = 1; const step = Math.round(RDS.gap / RDK.ds);
+    for (let i = 3; i < r.n; i += step) { if (r.LM[i]) continue; side = -side; const nx = -r.TZ[i], nz = r.TX[i], dk = r.BR[i], uP = side * (dk ? r.W[i] + RDK.kw + .35 : r.E(i) + .9);
+      const px = r.X[i] + nx * uP, pz = r.Z[i] + nz * uP, py = r.Y[i] + uP * r.G[i] + (dk ? RDK.kh + .85 : -.3), other = rdRoadAt(px, pz, 1e6);
+      if (other && (other.ri !== RD.roads.indexOf(r) || Math.abs(other.i - i) > 20)) continue;   /* the post would stand on another road */
+      const uH = side * (r.W[i] - 1.6), hx = r.X[i] + nx * uH, hz = r.Z[i] + nz * uH, hy = r.Y[i] + uH * r.G[i] + 6.4;
+      RDS.lamps.push({ r, i, side, px, py, pz, hx, hy, hz, yaw: Math.atan2(nx * -side, nz * -side) }); } } }
+/* the baked light: every vertex near a lamp's head gets brighter + a little of its tint (one pass at build, a 16 m grid over the lamps) */
+function rdBake(pos, col) { if (!RDS.lamps.length) return; const c = 16, M = new Map(), R = RDS.lampR, t = new THREE.Color(RDS.lampTint);
+  for (const L of RDS.lamps) { const K = Math.floor(L.hx / c) * 73856093 ^ Math.floor(L.hz / c) * 19349663; let a = M.get(K); if (!a) M.set(K, a = []); a.push(L); }
+  for (let v = 0; v < pos.length; v += 3) { const x = pos[v], z = pos[v + 2], gx = Math.floor(x / c), gz = Math.floor(z / c); let k = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const Ls = M.get((gx + a) * 73856093 ^ (gz + b) * 19349663); if (!Ls) continue;
+      for (const L of Ls) { const d = Math.hypot(x - L.hx, z - L.hz), dy = Math.max(0, L.hy - 6.4 - pos[v + 1] + 6.4); if (d < R && Math.abs(pos[v + 1] - (L.hy - 6.4)) < 5) { const f = 1 - d / R; k += f * f * RDS.lampK; } void dy; } }
+    if (k > 0) { k = Math.min(k, 1.6); col[v] = col[v] * (1 + 1.7 * k) + t.r * k * .16; col[v + 1] = col[v + 1] * (1 + 1.7 * k) + t.g * k * .16; col[v + 2] = col[v + 2] * (1 + 1.7 * k) + t.b * k * .16; } } }
+function rdRoadside() { const body = [], glow = [], C = { wall: 0x433c50, wallT: 0x5a5268, tyre: 0x17141c, post: 0x2c2838, board: 0x221d2c, deck: 0x3c3648, pillar: 0x4a4458 }, PK = 0xff3aa0, LW = 0xffe0f4;
+  const quad = (L, a, b, c2, d, hex) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c2, ...a, ...c2, ...d], 3)); g.computeVertexNormals(); L.push(bkCol(g, hex)); };
+  const strip = (r, i, sd, u0, u1, y0, y1, hex, L) => { const b = (i + 1) % r.n, P = (s, u, y) => [r.X[s] - r.TZ[s] * u, r.Y[s] + u * r.G[s] + y, r.Z[s] + r.TX[s] * u];   /* a quad between two samples from (u0, y0) to (u1, y1) */
+    const A = P(i, sd * u0, y0), B = P(i, sd * u1, y1), Cc = P(b, sd * u1, y1), D = P(b, sd * u0, y0); if (sd > 0) quad(L, A, B, Cc, D, hex); else quad(L, A, D, Cc, B, hex); };
+  for (const r of RD.roads) for (let i = 0; i < r.segs; i++) { const kE = r.W[i] + RDK.kw;
+    for (const sd of [-1, 1]) { const bit = sd < 0 ? 1 : 2;
+      if (r.WL[i] & bit) { const u0 = kE + .15, u1 = kE + .55, h = RDK.kh + .85;   /* the barrier: inner face, top, outer face down to the deck / apron */
+        strip(r, i, sd, u0, u0, -.45, h, C.wall, body); strip(r, i, sd, u0, u1, h, h, C.wallT, body); strip(r, i, sd, u1, u1, h, r.BR[i] ? -1.5 : -.6, C.wall, body);
+        strip(r, i, sd, u0 - .01, u0 - .01, h - .16, h - .08, PK, glow); }
+      if ((r.WL[i] & bit * 4) && i % 1 === 0) { const nx = -r.TZ[i] * sd, nz = r.TX[i] * sd, u = kE + .7, x = r.X[i] + nx * u, z = r.Z[i] + nz * u, y = r.Y[i] + sd * u * r.G[i] - .2;   /* a tyre stack: 3 tyres + a pink band */
+        for (let t = 0; t < 3; t++) body.push(bkCol(new THREE.CylinderGeometry(.55, .55, .34, 9).translate(x, y + .17 + t * .35, z), C.tyre)); glow.push(bkCol(new THREE.CylinderGeometry(.57, .57, .07, 9).translate(x, y + .9, z), i % 2 ? PK : 0xf4eeff));
+        if (i % 5 === 0) { const ux = kE + 3.2, bx = r.X[i] + nx * ux, bz = r.Z[i] + nz * ux, by = r.Y[i] + sd * ux * r.G[i], yaw = Math.atan2(-nx, -nz);   /* a chevron board behind them, facing the road */
+          body.push(bkBox(1.7, 1, .12, bx, by + 1.6, bz, C.board, 0, yaw, 0)); body.push(bkBox(.12, 1.1, .12, bx, by + .55, bz, C.post, 0, yaw, 0));
+          const tx = r.TX[i], tz = r.TZ[i], dir = Math.sign(r.G[i] * -sd) || 1;   /* the arrows point the way the road turns */
+          for (const o of [-.45, .05]) { const cx = bx + tx * o * dir * 1, cz = bz + tz * o * dir * 1; glow.push(bkBox(.1, .5, .05, cx - nx * .08 + tx * .1 * dir, by + 1.75, cz - nz * .08 + tz * .1 * dir, PK, .7 * dir, yaw, 0)); glow.push(bkBox(.1, .5, .05, cx - nx * .08 + tx * .1 * dir, by + 1.45, cz - nz * .08 + tz * .1 * dir, PK, -.7 * dir, yaw, 0)); } } } }
+    if (r.BR[i]) { const b = (i + 1) % r.n, e = kE + .55;   /* the deck's underside + its two side faces */
+      strip(r, i, 1, -e, e, -1.5, -1.5, C.deck, body); for (const sd of [-1, 1]) strip(r, i, sd, e, e, -1.5, -.6, C.deck, body);
+      if (i % 8 === 0) for (const sd of [-1, 1]) { const u = sd * (r.W[i] - .5), px = r.X[i] - r.TZ[i] * u, pz = r.Z[i] + r.TX[i] * u, top = r.Y[i] + u * r.G[i] - 1.5;   /* pillars, never on the road below */
+        const low = rdRoadAt(px, pz, top - 2); if (low && Math.abs(low.u) < low.w + RDK.kw + 1) continue; const gnd = Math.max(rdTerrAt(px, pz), RD.O.y - 20), hgt = top - gnd + .5; if (hgt < .5) continue;
+        body.push(bkBox(1.1, hgt, 1.1, px, gnd - .5 + hgt / 2, pz, C.pillar)); glow.push(bkBox(1.14, .1, 1.14, px, gnd + hgt * .55, pz, PK)); } } }
+  for (const L of RDS.lamps) {   /* a lamp post: the post, the arm out over the road, the lit head (its light baked) */
+    const ax = L.hx - L.px, az = L.hz - L.pz, al = Math.hypot(ax, az), yaw = Math.atan2(ax, az);
+    body.push(bkBox(.22, 6.7, .22, L.px, L.py + 3.35, L.pz, C.post)); body.push(bkBox(.16, .16, al, L.px + ax / 2, L.py + 6.6, L.pz + az / 2, C.post, 0, yaw, 0));
+    body.push(bkBox(.5, .14, .9, L.hx, L.hy + .12, L.hz, C.post, 0, yaw, 0)); glow.push(bkBox(.42, .05, .8, L.hx, L.hy + .03, L.hz, LW, 0, yaw, 0)); glow.push(bkBox(.24, .3, .05, L.px, L.py + 2.2, L.pz, PK, 0, yaw, 0)); }
+  { const r = RD.roads[0], i = 2, e = r.E(i) + .6, nx = -r.TZ[i], nz = r.TX[i], yaw = Math.atan2(r.TX[i], r.TZ[i]);   /* the START GANTRY over the grid */
+    for (const sd of [-1, 1]) { const x = r.X[i] + nx * e * sd, z = r.Z[i] + nz * e * sd, y = r.Y[i] + sd * e * r.G[i] - .4; body.push(bkBox(.7, 7.6, .7, x, y + 3.8, z, C.post, 0, yaw, 0)); glow.push(bkBox(.74, .12, .74, x, y + 2.4, z, PK, 0, yaw, 0)); }
+    const cy = r.Y[i] + 6.9; body.push(bkBox(2 * e, .9, .8, r.X[i], cy, r.Z[i], C.board, 0, yaw, 0)); glow.push(bkBox(2 * e - .6, .12, .82, r.X[i], cy - .2, r.Z[i], PK, 0, yaw, 0));
+    for (let k = -4; k <= 4; k++) glow.push(bkBox(.36, .36, .1, r.X[i] + nx * k * 1.1, cy + .15, r.Z[i] + nz * k * 1.1 - 0, k % 2 ? 0xf4eeff : PK, 0, yaw, 0)); }
+  for (const g of body.concat(glow)) { g.deleteAttribute('uv'); if (g.index) { const q = g.toNonIndexed(); g.copy(q); q.dispose(); } }
+  return { body, glow }; }
+
+// ---- THE WALLS ARE SOLID: after the frame, her / the truck / the bike are pushed back off a barrier or tyre wall (their outward speed bounced away, a clunk)
+const _rdW = { h: 0, u: 0, w: 0, ri: 0, i: 0, t: 0 };
+function rdWallPen(x, z, feet, rad) { const r = rdRoadAt(x, z, feet + .25, _rdW); if (!r) return null; const R = RD.roads[r.ri], sd = r.u < 0 ? -1 : 1, bit = sd < 0 ? 1 : 2, wl = R.WL[r.i];
+  if (!(wl & (bit | bit * 4))) return null; const uw = r.w + RDK.kw + ((wl & bit) ? .15 : .2), pen = Math.abs(r.u) - (uw - rad); if (pen <= 0 || feet > r.h + .9 || Math.abs(r.u) > uw + 1.2) return null;
+  const nx = -R.TZ[r.i] * sd, nz = R.TX[r.i] * sd; return { pen, nx, nz }; }   /* (nx, nz) = outward */
+function rdWallPush(pos, vel, feet, rad, tag) { const w = rdWallPen(pos.x, pos.z, feet, rad); if (!w) return 0; pos.x -= w.nx * w.pen; pos.z -= w.nz * w.pen; const vn = vel.x * w.nx + vel.z * w.nz;
+  if (vn > 0) { vel.x -= w.nx * vn * 1.3; vel.z -= w.nz * vn * 1.3; vel.x *= .92; vel.z *= .92; if (vn > 4) { RD.wallHits = (RD.wallHits || 0) + 1; try { sfxSet(tag === 'p' ? 'imp_plastic' : 'imp_metal', Math.min(.7, vn * .05), .7, .85); shake = Math.max(shake, Math.min(.2, vn * .012)); } catch (e) {} } } return vn; }
+const _rdC = new THREE.Vector3();
+function rdWalls() { const P = player; if (!(typeof drvRiding === 'function' && drvRiding())) rdWallPush(P.pos, P.vel, P.pos.y, .35, 'p');
+  if (typeof TRK !== 'undefined' && TRK.root && TRK.root.visible) { const T = TRK, feet = T.pos.y - (T.rest + T.wR - T.mountY); let best = null;   /* the truck: its 4 corners, the deepest one pushes */
+    try { tkFrame(); for (const [lx, lz] of [[1.25, 2.9], [-1.25, 2.9], [1.25, -2.9], [-1.25, -2.9]]) { tkLocal(lx, 0, lz, _rdC); const w = rdWallPen(_rdC.x, _rdC.z, feet, .1); if (w && (!best || w.pen > best.pen)) best = w; } } catch (e) {}
+    if (best) { T.pos.x -= best.nx * best.pen; T.pos.z -= best.nz * best.pen; const vn = T.vel.x * best.nx + T.vel.z * best.nz; if (vn > 0) { T.vel.x -= best.nx * vn * 1.25; T.vel.z -= best.nz * vn * 1.25; T.vel.x *= .9; T.vel.z *= .9; if (vn > 4) { RD.wallHits = (RD.wallHits || 0) + 1; try { sfxSet('imp_metal', Math.min(.8, vn * .05), .55, .7); shake = Math.max(shake, Math.min(.25, vn * .015)); } catch (e) {} } } } }
+  if (typeof BIKE !== 'undefined' && BIKE.root && !BIKE.air) { const B = BIKE; if (rdWallPush(B.pos, B.v, B.pos.y, .5, 'b') > 0) B.speed = B.v.x * Math.sin(B.yaw) + B.v.z * Math.cos(B.yaw); } }
+
+// ---- THE SANDBOX'S TRACK (piece 2: every piece on one loop) -- a FIGURE 8: lobe A turns +270 (the start straight + a crest, the long banked sweeper, a chicane,
+//      a hairpin), lobe B turns -270 (an S-bend, a dip, two banked corners); its second pass over the middle is the OVERPASS; a spur road T-joins lobe B.
+function rdLayout() { const T = rdPath(0, 0, 45, 0);
+  T.go(36).crest(44, 2.4, { sharp: 1.6 }).go(18)
+   .sweeper(46, 125).go(16).chicane(56, 5.5, 1).go(14)
+   .hairpin(15, 1, { dy: .5 }).go(10).arc(40, -35, { bank: 6 }).go(60)   /* -> back over the middle (the overpass lifts this pass) */
+   .sbend(34, 38, -1).dip(40, 2.2).go(10)
+   .sweeper(40, -95).go(24).arc(26, -100, { bank: 10, tyres: 'out' }).go(30).arc(44, -75, { bank: 10, wall: 'out' }).go(20);
+  return { pts: T.close(), T }; }
 function rdBuild() { RD.built = true; const t0 = performance.now(); ENEMY.on = false; try { enemyHide(); } catch (e) {}   /* (her own time of day: the game's DREAM night by default) */
-  const P = player, Y = groundUnder(P.pos.x, P.pos.z, P.pos.y + 1) + 140; RD.O = new THREE.Vector3(P.pos.x, Y, P.pos.z); RD.roads.length = 0;
-  rdRoad(RDDEMO, { closed: true }); rdHash();
+  const P = player, Y = groundUnder(P.pos.x, P.pos.z, P.pos.y + 1) + 140; RD.O = new THREE.Vector3(P.pos.x, Y, P.pos.z); RD.roads.length = 0; RD.hash = null; RD.terr = null; RD.on = false;
+  const Lay = rdLayout(), A = rdRoad(Lay.pts, { closed: true, name: 'loop' }); RD.layout = { miss: +Lay.T.miss.toFixed(1), turn: Lay.T.turn, ctrl: Lay.pts.length }; RD.over = rdOverpass(A); rdHash();
+  { let bi = -1, bs = -1; for (let i = 0; i < A.n; i += 3) { if (A.BR[i] || Math.abs(A.G[i]) > .01 || A.WL[i] || Math.abs(A.Y[(i + 4) % A.n] - A.Y[(i - 4 + A.n) % A.n]) > .25) continue; for (const sd of [-1, 1]) { let ok = 1;   /* the spur: a straight bit of lobe B with free ground 50 m out */
+        for (let d = 10; d <= 60 && ok; d += 5) { const x = A.X[i] - A.TZ[i] * sd * d, z = A.Z[i] + A.TX[i] * sd * d; if (rdRoadAt(x, z, 1e6)) ok = 0; } if (ok && i > A.n * .66 && i < A.n * .95 && bi < 0) { bi = i; bs = sd; } } }
+    if (bi >= 0) { RD.spur = rdJunction(A, bi, bs, 46); RD.spurAt = bi; } }
+  rdHash(); rdLampPlan();
   const G = new THREE.Group(); G.name = 'road kit'; G.userData.noLook = true; RD.mat = RD.mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: .12 });
-  for (const r of RD.roads) { const [g, h] = rdRoadGeo(r), m = new THREE.Mesh(g, RD.mat), mg = new THREE.Mesh(h, BKM.glow); m.receiveShadow = true; m.name = 'road ribbon'; mg.name = 'road neon edge'; G.add(m, mg); }
+  const side = rdRoadside(), bodyL = [], glowL = side.glow.slice(); for (const r of RD.roads) { const [g, h] = rdRoadGeo(r); bodyL.push(g); if (h.index.count) glowL.push(h.toNonIndexed()); h.dispose(); }
+  const road = new THREE.Mesh(mergeGeometries(bodyL.map(g => g.index ? g.toNonIndexed() : g).concat(side.body)), RD.mat); road.receiveShadow = true; road.name = 'road ribbon + roadside';
+  for (const g of glowL) if (g.attributes.normal) g.deleteAttribute('normal');   /* (the glow material is unlit: no normals) */
+  const neon = new THREE.Mesh(mergeGeometries(glowL), BKM.glow); neon.name = 'road neon'; bodyL.concat(side.body, glowL).forEach(g => g.dispose()); G.add(road, neon);
   RD.on = true; const tg = rdTerrain(), tm = new THREE.Mesh(tg, RD.mat); tm.receiveShadow = true; tm.name = 'road ground'; G.add(tm);
-  scene.add(G); RD.G = G; RD.draws = G.children.length; RD.tris = 0; G.traverse(o => { if (o.geometry) RD.tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
-  const r = RD.roads[0], s0 = 4; RD.home = new THREE.Vector3(r.X[s0], r.Y[s0] + .3, r.Z[s0]); RD.homeYaw = Math.atan2(r.TX[s0], r.TZ[s0]);
+  scene.add(G); RD.G = G; RD.draws = G.children.length; RD.tris = 0; RD.trisBy = {}; G.traverse(o => { if (o.geometry) { const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; RD.tris += n; RD.trisBy[o.name] = n; } });
+  const r = RD.roads[0], s0 = 6; RD.home = new THREE.Vector3(r.X[s0], r.Y[s0] + .3, r.Z[s0]); RD.homeYaw = Math.atan2(r.TX[s0], r.TZ[s0]);
   P.pos.copy(RD.home); P.vel.set(0, 0, 0); P.yaw = RD.homeYaw; try { camYaw = RD.homeYaw; } catch (e) {} P.safe = P.pos.clone(); P.grounded = true; rdPark();
   RD.buildMs = Math.round(performance.now() - t0); try { for (const o of G.children) if (typeof pickWarm === 'function') pickWarm(o); } catch (e) {}
-  try { lootToast('ROAD KIT: A BANKED LOOP -- TRUCK + BIKE AT THE START, SHIFT / LB = HANDBRAKE', 0xc79bff); } catch (e) {} }
+  try { lootToast('ROAD KIT: A FIGURE 8 -- HAIRPIN, CHICANE, BANKED SWEEPERS, A CREST, THE OVERPASS; SHIFT / LB = HANDBRAKE', 0xc79bff); } catch (e) {} }
 /* the truck + the bike on the start straight (and back there if one falls off) */
 function rdSpot(i, u) { const r = RD.roads[0], nx = -r.TZ[i], nz = r.TX[i]; return new THREE.Vector3(r.X[i] + nx * u, r.Y[i] + u * r.G[i], r.Z[i] + nz * u); }
-function rdParkTruck() { try { if (typeof TRK !== 'undefined' && TRK.on) { if (!TRK.root) tkModel(); TRK.root.visible = true; tkPlace(rdSpot(10, -2.6), RD.homeYaw); } } catch (e) { console.warn('roads truck', e); } }
-function rdParkBike() { try { const B = typeof BIKE !== 'undefined' ? BIKE : null; if (B && B.root) { for (const d of B.decoys) { d.root.visible = false; scene.remove(d.root); } B.decoys = []; if (B.ride) bikeOff(false); B.pos.copy(rdSpot(10, 2.6)); B.yaw = B.camYaw = RD.homeYaw; B.v.set(0, 0, 0); B.speed = 0; B.air = false; B.camSnap = true; } } catch (e) { console.warn('roads bike', e); } }
+function rdParkTruck() { try { if (typeof TRK !== 'undefined' && TRK.on) { if (!TRK.root) tkModel(); TRK.root.visible = true; tkPlace(rdSpot(14, -2.6), RD.homeYaw); } } catch (e) { console.warn('roads truck', e); } }
+function rdParkBike() { try { const B = typeof BIKE !== 'undefined' ? BIKE : null; if (B && B.root) { for (const d of B.decoys) { d.root.visible = false; scene.remove(d.root); } B.decoys = []; if (B.ride) bikeOff(false); B.pos.copy(rdSpot(14, 2.6)); B.yaw = B.camYaw = RD.homeYaw; B.v.set(0, 0, 0); B.speed = 0; B.air = false; B.camSnap = true; } } catch (e) { console.warn('roads bike', e); } }
 function rdPark() { if (!RD.roads.length) return; rdParkTruck(); rdParkBike(); }
 function rdKeep() { const P = player, lo = RD.O.y - 25;   /* whoever fell off the plateau goes back to the start (only that one) */
   if (P.pos.y < lo && !(typeof drvRiding === 'function' && drvRiding())) { P.pos.copy(RD.home); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); }
@@ -157,10 +285,10 @@ function rdKeep() { const P = player, lo = RD.O.y - 25;   /* whoever fell off th
 function rdShow(on) { RD.on = on; if (RD.G) RD.G.visible = on; }
 
 update = (up => function (dt) { const r = up.apply(this, arguments);
-  try { if (RD.sb && !RD.built && model && !selecting && !document.getElementById('load')) rdBuild(); if (RD.built && RD.on && !selecting) rdKeep(); }
+  try { if (RD.sb && !RD.built && model && !selecting && !document.getElementById('load')) rdBuild(); if (RD.built && RD.on && !selecting) { rdWalls(); rdKeep(); } }
   catch (e) { if (RD.err++ < 3) console.warn('roads', e); } return r; })(update);
 
-setTimeout(() => { if (window.JAX) window.JAX.roads = { RD, RDK, at: (x, z, y = 1e6) => { const r = rdRoadAt(x, z, y); return r ? { ...r } : null; }, ground: rdGroundAt, terr: rdTerrAt, surf: rdSurf, park: rdPark, spot: rdSpot,
+setTimeout(() => { if (window.JAX) window.JAX.roads = { RD, RDK, RDS, truck: () => TRK, gu: (x, z, y) => groundUnder(x, z, y), fb: (x, z, y) => floorBelow(x, z, y), at: (x, z, y = 1e6) => { const r = rdRoadAt(x, z, y); return r ? { ...r } : null; }, ground: rdGroundAt, terr: rdTerrAt, surf: rdSurf, park: rdPark, spot: rdSpot,
     truckAt: (i, u = 0) => { const r = RD.roads[0], p = rdSpot(i, u); tkPlace(p, Math.atan2(r.TX[i], r.TZ[i])); return p.toArray(); }, truckPose: () => ({ px: TRK.pos.x - RD.O.x, pz: TRK.pos.z - RD.O.z, py: TRK.pos.y - RD.O.y, gq: rdGroundAt(TRK.pos.x, TRK.pos.z, TRK.pos.y + 3) - RD.O.y, fb: floorBelow(TRK.pos.x, TRK.pos.z, TRK.pos.y + 3) - RD.O.y, on: TRK.on, built: TRK.built, vis: TRK.root.visible, gf: GF.local, sel: selecting, pause: typeof PAUSE !== 'undefined' && PAUSE.on, frames: RD.q, err: TRK.err, hits: TRK.wheels.map(W => W.hit ? 1 : 0).join(''), wh: TRK.wheels.map(W => +(W.h - RD.O.y).toFixed(2)), roll: TRK.roll, pitch: TRK.pitch, y: TRK.pos.y, e: (() => { const e = new THREE.Euler().setFromQuaternion(TRK.root.quaternion, 'YXZ'); return [e.x, e.y, e.z]; })() }),
     probe: () => { const q = RD.q, ms = RD.qMs; return { queries: q, usPer: q ? +(ms / q * 1000).toFixed(2) : 0 }; } };
   if (typeof perfRow !== 'function' || !RD.sb) return;
@@ -169,4 +297,4 @@ setTimeout(() => { if (window.JAX) window.JAX.roads = { RD, RDK, at: (x, z, y = 
   perfStep('ROAD BANK x (rebuilds the road: 0 = flat)', () => RD.bankK, v => { RD.bankK = v; try { localStorage.setItem('jax.rdbank', String(v)); } catch (e) {} if (RD.built) { scene.remove(RD.G); RD.G.traverse(o => o.geometry && o.geometry.dispose()); RD.built = false; } }, .1, 0, 2.5, v => v.toFixed(1), 'VEHICLES/ROADS');
   { const b = document.createElement('button'); b.textContent = 'ROAD KIT: VEHICLES TO THE START'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); rdPark(); }); perfRow('VEHICLES/ROADS', b); }
   { const d = document.createElement('div'); d.style.cssText = 'font:11px ui-monospace,Menlo,monospace;color:#cfc6ff;padding:4px 2px'; perfRow('VEHICLES/ROADS', d);
-    setInterval(() => { const r = RD.roads[0]; d.textContent = RD.built ? `road ${r ? Math.round(r.len) : 0} m, ${r ? r.n : 0} samples | ${RD.draws} draws, ${(RD.tris / 1000).toFixed(1)}k tris | built in ${RD.buildMs} ms | ground queries ${RD.q} (${RD.q ? (RD.qMs / RD.q * 1000).toFixed(1) : 0} us each)` : 'road kit: not built'; }, 1000); } }, 0);
+    setInterval(() => { const r = RD.roads[0]; d.textContent = RD.built ? `road ${r ? Math.round(r.len) : 0} m, ${r ? r.n : 0} samples, ${RDS.lamps.length} lamps | wall hits ${RD.wallHits || 0} | ${RD.draws} draws, ${(RD.tris / 1000).toFixed(1)}k tris | built in ${RD.buildMs} ms | ground queries ${RD.q} (${RD.q ? (RD.qMs / RD.q * 1000).toFixed(1) : 0} us each)` : 'road kit: not built'; }, 1000); } }, 0);
