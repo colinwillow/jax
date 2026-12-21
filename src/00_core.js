@@ -493,9 +493,13 @@ const rayTex = canvasTex(64, 256, (g2, w, h) => { const gr = g2.createLinearGrad
   g2.fillStyle = gr; g2.fillRect(0, 0, w, h); const v = g2.createLinearGradient(0, 0, 0, h); v.addColorStop(0, 'rgba(0,0,0,1)'); v.addColorStop(.25, 'rgba(0,0,0,0)'); v.addColorStop(.8, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,1)');
   g2.globalCompositeOperation = 'destination-out'; g2.fillStyle = v; g2.fillRect(0, 0, w, h); });
 const rays = [];
+/* (2465, the city frame cut: 7 shaft meshes = 19 draws a frame across the world / FX / ink passes) RAYS MERGED: the shafts are ONE mesh of 7 quads, each quad's
+   corners placed every frame from the same pose the separate meshes had (rays[i] stay as pose holders, out of the scene), each shaft's opacity a vertex
+   ALPHA on the sun-coloured material (additive: colour x alpha, as before). Perf LOOK: SUN SHAFTS MERGED (jax.raysmerge). */
+const RAYM = { on: (() => { try { return localStorage.getItem('jax.raysmerge') !== '0'; } catch (e) { return true; } })(), m: null, c: [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]], v: new THREE.Vector3() };
 for (let i = 0; i < RAYS.n; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: rayTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: 0, fog: false }));
   const rr = (a, b) => a + Math.random() * (b - a); // (rand is declared further down: a const read above its declaration is a blank page)
-  m.userData.o = new THREE.Vector3(rr(-14, 14), 0, rr(-6, 22)); m.userData.w = rr(1.5, 4); m.userData.ph = rr(0, 9); scene.add(m); rays.push(m); }
+  m.userData.o = new THREE.Vector3(rr(-14, 14), 0, rr(-6, 22)); m.userData.w = rr(1.5, 4); m.userData.ph = rr(0, 9); if (!RAYM.on) scene.add(m); rays.push(m); }
 const _ry = new THREE.Vector3();
 function raysTick(dt) {
   const k = (RAYS.k[0] * (1 - TIME.e) + RAYS.k[1] * TIME.e) * (1 - TIME.f) + RAYS.k[2] * TIME.f;
@@ -507,7 +511,19 @@ function raysTick(dt) {
     m.rotateZ(Math.atan2(_ry.x * camR.x + _ry.z * camR.z, _ry.y) * -1);    // lean along the light
     m.material.opacity = k * (.6 + .4 * Math.sin(clock * .4 + m.userData.ph));
     m.material.color.copy(sun.color); m.visible = k > .005; }
+  if (RAYM.on) raysMergedTick(k);
 }
+function raysMergedTick(k) { let M = RAYM.m; const n = rays.length;
+  if (!M) { const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 12), uv = new Float32Array(n * 8), col = new Float32Array(n * 16), idx = [];
+    for (let i = 0; i < n; i++) { uv.set([0, 0, 1, 0, 1, 1, 0, 1], i * 8); const b = i * 4; idx.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage)); g.setIndex(idx);
+    M = RAYM.m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: rayTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: 1, fog: false, vertexColors: true }));
+    M.frustumCulled = false; M.name = 'sun shafts'; scene.add(M); }
+  const P = M.geometry.attributes.position, C = M.geometry.attributes.color, v = RAYM.v; let any = false;
+  for (let i = 0; i < n; i++) { const r = rays[i]; r.updateMatrix(); const on = r.visible; any = any || on;
+    for (let j = 0; j < 4; j++) { v.set(RAYM.c[j][0], RAYM.c[j][1], 0).applyMatrix4(r.matrix); P.setXYZ(i * 4 + j, v.x, v.y, v.z); C.setXYZW(i * 4 + j, 1, 1, 1, on ? r.material.opacity : 0); } }
+  P.needsUpdate = C.needsUpdate = true; M.material.color.copy(sun.color); M.visible = any; }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SUN SHAFTS MERGED (one mesh, not 7): ' + (RAYM.on ? 'ON' : 'OFF') + ' -- next load'; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RAYM.on = !RAYM.on; l(); try { localStorage.setItem('jax.raysmerge', RAYM.on ? '1' : '0'); } catch (er) {} }); perfRow('LOOK', b); }, 0);
 function timeTick(dt) {
   // (build 169, his: "the start screen should look like the game and the loading screen -- night"): the title / select stage is always NIGHT
   // (the player's own choice is kept for play); the time pill is hidden there (it sat under the select overlay and did nothing)
