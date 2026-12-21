@@ -73,7 +73,7 @@ function w1srUpload() { const B = W1SR.blocks, col = new THREE.Color(); let show
   for (const G of W1SR.groups) { let a = 0, b = 0;
     for (const id of G.ids) { if (!B.alive[id]) continue; _w1rq.fromArray(B.q, id * 4); _w1rs.fromArray(B.sc, id * 3); _w1r2.fromArray(B.c, id * 3); _w1rm.compose(_w1r2, _w1rq, _w1rs);
       const st = B.style[id], t = B.tint[id], P = B.armour[id] ? W1SRP.armour : st === 1 ? W1SRP.shell : st === 2 ? W1SRP.shell2 : st === 3 ? W1SRP.mantle : st === 4 ? (G.seamCol || W1SRP.seam) : st === 6 ? (G.seamCol || W1SRP.gap) : st === 7 ? W1SRP.skin : W1SRP.glass; col.setRGB(P[0] * t, P[1] * t, P[2] * t);
-      if (st >= 4 || B.armour[id]) { G.lit.setMatrixAt(b, _w1rm); G.lit.setColorAt(b, col); b++; } else { G.stone.setMatrixAt(a, _w1rm); G.stone.setColorAt(a, col); a++; } }
+      if ((st >= 4 && st !== 7) || B.armour[id]) { G.lit.setMatrixAt(b, _w1rm); G.lit.setColorAt(b, col); b++; } else { G.stone.setMatrixAt(a, _w1rm); G.stone.setColorAt(a, col); a++; } }
     for (const [M, k] of [[G.stone, a], [G.lit, b]]) { M.count = k; M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true; } shown += a + b; }
   W1SR.stat.shown = shown; W1SR.stat.tris = shown * 12; W1SR.dirty = false; }
 // THE PAINTED BLOCK FACE: one carved stone block (lit top-left lip, shadowed bottom-right, mottling, a crack) -- white, the instance colour tints it
