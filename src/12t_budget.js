@@ -13,7 +13,8 @@
 // real, fps is NOT the phone's).
 var BUD = { on: /[?&]sb=budget\b/.test(location.search), built: false, err: null, bld: [], inst: null, mode: 'MESH', rows: [], busy: false, settle: 1.5, sample: 2,
   cap: { ms: 33.4, draws: 150, ktris: 300, progs: 120, inPlay: 0, texMB: 120, geos: 600 },   /* the PROPOSED safe budget (docs/BUDGET.md) -- set from his phone numbers */
-  f: { n: 0, ms: 0, cpu: 0, calls: 0, tris: 0, pk: 0 }, last: { calls: 0, tris: 0, ms: 0, t: 0 }, play0: null, cLast: null, en: {}, wi: 0, chip: null, tab: false, shots: 0, site: [4000, 4000] };
+  f: { n: 0, ms: 0, cpu: 0, calls: 0, tris: 0, pk: 0 }, last: { calls: 0, tris: 0, ms: 0, t: 0 }, play0: null, cLast: null, en: {}, wi: 0, chip: null, tab: false, shots: 0, chipOnly: (() => { try { return !/[?&]sb=budget\b/.test(location.search) && localStorage.getItem('jax.leanbase') === '1'; } catch (e) { return false; } })(),   /* (12y LEAN) the chip, alone, in the real game */
+  site: [4000, 4000] };
 const BUDW = ['pistol', 'dual', 'uzi', 'arc', 'ink', 'flame', 'water', 'rifle', 'rifle_auto', 'mg', 'shotgun', 'rpg', 'homing', 'mega'];   /* (grenade: a throw, not a trigger) */
 const BUDE = { spider: 'SPIDERS', flyer: 'FLYERS', walker: 'WALKERS (golems)', octo: 'OCTO', boss: 'BOSS (robot)' }, BUDN = [5, 10, 20, 40];
 if (BUD.on) {
@@ -25,7 +26,7 @@ if (BUD.on) {
 }
 if (BUD.on) lootShot = (f => function (w) { BUD.shots++; return f.apply(this, arguments); })(lootShot);   /* every gun shot (05g) is counted: a FIRE row with 0 shots = the gun did not fire */
 // ---- the frame meter: three resets renderer.info at the START of each loop frame (10, autoReset off), so the totals of the frame just drawn are read here
-{ const inf = renderer.info, r0 = inf.reset.bind(inf); inf.reset = function () { if (BUD.on) try { budFrame(); } catch (e) {} return r0(); }; }
+{ const inf = renderer.info, r0 = inf.reset.bind(inf); inf.reset = function () { if (BUD.on || BUD.chipOnly) try { budFrame(); } catch (e) {} return r0(); }; }
 function budFrame() { const n = performance.now(), L = BUD.last, ms = L.t ? n - L.t : 0; L.t = n; L.calls = renderer.info.render.calls; L.tris = renderer.info.render.triangles; L.ms = ms;
   if (ms > 0 && ms < 500) { const F = BUD.f; F.n++; F.ms += ms; F.cpu += (typeof PERF !== 'undefined' && PERF.lastCpu) || 0; F.calls += L.calls; F.tris += L.tris; F.pk = Math.max(F.pk, L.calls); }
   if (BUD.play0 && CUPL.c > BUD.cSeen) { BUD.cLast = { ms: Math.round(ms), what: CUPL.last.slice(0, 40), n: CUPL.c - BUD.cSeen }; } BUD.cSeen = CUPL.c; }
@@ -91,7 +92,7 @@ async function budRunAll() { const out = []; const go = async k => { const r = a
   for (const t in BUDE) { for (let i = 0; i < BUDN.length; i++) await go('en_' + t); await go('clear'); }
   for (const w of BUDW) await go('fire_' + w); await go('blasts'); await go('rain'); await go('rain'); await go('rain'); await go('sky'); await go('sky'); return out; }
 // ---- THE CHIP
-function budChip(force) { if (!BUD.on || selecting) { if (BUD.chip) BUD.chip.style.display = 'none'; return; } let el = BUD.chip;
+function budChip(force) { if (!(BUD.on || BUD.chipOnly) || selecting) { if (BUD.chip) BUD.chip.style.display = 'none'; return; } let el = BUD.chip;
   if (!el) { el = BUD.chip = document.createElement('div'); el.id = 'budchip'; el.style.cssText = 'position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 56px);z-index:60;font:10px/1.35 ui-monospace,Menlo,monospace;color:#e8f0ff;background:rgba(8,10,20,.72);border:1px solid rgba(255,255,255,.18);border-radius:6px;padding:4px 6px;max-width:94vw;pointer-events:auto;white-space:pre';
     el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); BUD.tab = !BUD.tab; budChip(true); }); document.body.appendChild(el); }
   el.style.display = ''; const S = budSnap(), C = BUD.cap, g = (v, cap, s) => '<b style="color:' + (v <= cap ? '#7dff9a' : '#ff5a5a') + '">' + s + '</b>';
@@ -117,7 +118,8 @@ update = (up => function (dt) { if (BUD.on) try { budFirePre(); } catch (e) {} c
     if (BUD.on && !BUD.play0 && BUD.built && !(typeof WARMUP !== 'undefined' && WARMUP.hold) && !selecting) { BUD.play0 = { c: CUPL.c, t: performance.now() }; BUD.cSeen = CUPL.c; }
     if (BUD.on && BUD.built && BUD.home && Math.hypot(player.pos.x - BUD.home.x, player.pos.z - BUD.home.z) > 900) { player.pos.copy(BUD.home); player.vel.set(0, 0, 0); player.safe = BUD.home.clone(); }   /* a rescue to the city spawn: back to the site */
     if (BUD.on && BUD.built && !BUD.enOK) { BUD.kt = (BUD.kt || 0) + dt; if (BUD.kt > 1) { BUD.kt = 0; if (golems.some(G => G.alive !== false) || robots.some(R => R.alive)) budKillAll(); } }   /* no enemies unless a stress step asked (the octo's fixed homes, the far boss) */
-    if (BUD.on && BUD.built) { BUD.ct = (BUD.ct || 0) + dt; if (BUD.ct > .5) { BUD.ct = 0; budChip(BUD.busy); } } } catch (e) { if (!BUD.err) { BUD.err = String(e && e.message || e); console.warn('budget', e); } } return r; })(update);
+    if (BUD.chipOnly && !BUD.play0 && !(typeof WARMUP !== 'undefined' && WARMUP.hold) && !selecting) { BUD.play0 = { c: CUPL.c, t: performance.now() }; BUD.cSeen = CUPL.c; }
+    if ((BUD.on && BUD.built) || BUD.chipOnly) { BUD.ct = (BUD.ct || 0) + dt; if (BUD.ct > .5) { BUD.ct = 0; budChip(BUD.busy); } } } catch (e) { if (!BUD.err) { BUD.err = String(e && e.message || e); console.warn('budget', e); } } return r; })(update);
 setTimeout(() => { if (window.JAX) window.JAX.budget = { BUD, steps: BUDSTEPS, run: k => BUDSTEPS[k](), runAll: budRunAll, rows: () => BUD.rows, snap: budSnap, census: budCensus, chip: () => budChip(true) };
   if (!BUD.on || typeof perfRow !== 'function') return;
   const btn = (lab, fn) => { const b = document.createElement('button'), l = () => b.textContent = typeof lab === 'function' ? lab() : lab; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); Promise.resolve(fn()).then(l, l); l(); }); perfRow('PERFORMANCE', b); return l; };

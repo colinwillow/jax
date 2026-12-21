@@ -222,3 +222,41 @@ The gate passes today, so it can't be ignored, and no new feature can grow a sys
 2. Run `node tools/sysbudget.mjs <label>` before and after, and put **your system's line** in the build report: draws, ktris, programs, tex MB, JS ms, with the delta vs before.
 3. `bash tools/check.sh --sys` must pass. A new feature fits **inside its system's cap**, by cutting something else in that system if it has to. Raising a cap needs the orchestrator's OK and a reason in the commit.
 4. When a cut lands, lower the caps: `node tools/sysbudget.mjs caps --set-caps`.
+
+## LEAN: the structure-and-logic baseline (Colin, Dec 21: "strip everything except the structure and logic, then introduce one thing at a time")
+
+A switch on the REAL game (`src/12y_lean.js`), not a copy: **perf PERFORMANCE > LEAN: ON / OFF** (`jax.leanbase`, default OFF; reload to apply). LEAN ON keeps the story city's structure and logic: the streets, blocks and buildings, her, the controls, enemies, the core loop. **Every frill is held OFF.** Each frill is one row: **LEAN > ADD: <frill> ON / OFF**, live, no reload, so he can switch them back one at a time. The **BUDGET chip** (fps / ms / draws / tris / programs / compiles in play / tex / geos) shows in the game whenever LEAN is on.
+
+How LEAN holds a frill without breaking it:
+- **Objects:** a held frill's objects are only skipped by the render. Their own `.visible` is saved before each `lookRender` and put back after it, so their systems keep their state and adding a frill back is instant.
+- **Settings:** the frills that are settings (post extras, shadows, sky life, weather, cloth, fog) are held from LOAD, before the loader's warm-up, so the warm compiles the lean variants. Shadows and the post extras use a **gated property**: anyone's write (the perf panel, HOT SHADOWS) is kept as his wanted value, and LEAN reads "off" until he adds the frill.
+- **Why this matters (measured, b2459):** an earlier try that turned post / shadows off after the warm recompiled every material in play (97 compiles, 416 programs). One that turned `KL.on` off drew straight to the screen and compiled a second, tone-mapped set of everything (414 programs).
+- **Now: LEAN = 302 programs at the loader fade, 260 steady, 0 compiles in play** (the full game on the same build: 305 / 264). The hero hi-res pass stays on: its 'off' (10 HIRES) also moves her back to layer 0, and gating its knob alone drew her nowhere. Adding a frill back in play compiles its variants then (shadows +36): that's the price of a measuring tool.
+
+**The ticks of the hidden frills mostly still run.** LEAN cuts draws and GPU first; a frill's JS goes in a later pass, one system at a time.
+
+### LEAN COST TABLE (b2460 headless, iPhone 13 LOW, `node tools/leanshot.mjs <label> [--shots]`)
+
+She stands at ONE spot 120 m down cityperf's route (a 10 s chunk settle, then no streaming), 3 camera yaws per segment, no enemies. Each frill is measured alone, between two LEAN segments, and its cost = it minus their mean (the 14 LEAN segments agree to 134-141 draws). Draws and tris are the phone's numbers; ms are swiftshader's (relative only).
+
+**LEAN alone: ~155 draws · ~160k tris** (with the hero hi-res pass, which LEAN keeps). **LEAN + ALL: ~275 draws · ~238k tris** (the frills interact: post multiplies the others). The rows below come from the b2460 run with the hero pass held; the POST row is re-measured without it.
+
+| frill (row) | +draws | +ktris | programs it compiles when added | note |
+|---|---|---|---|---|
+| POST EXTRAS (ink mask pass, FXAA) | **+16** | +7 | 6 | the ink mask pass redraws the scene |
+| FAR BACKDROP (mountains, horizon, backdrop layers, bluffs) | **+15** | +16 | 0 | |
+| SUN SHAFTS (7 cards) | **+14** | 0 | 0 | 7 double-sided cards |
+| NIGHT SKY (stars, moon, aurora) | **+13** | +17 | 0 | drawn by day too |
+| FX EXTRAS (skate streaks + dust, saber trail, sword ribbon) | +8 | 0 | 0 | |
+| GRASS / GROUND SCATTER | +4 | +13 | 0 | |
+| SHADOWS | +3 | +8 | **36** | + the shadow pass's GPU fill (ms +20 even headless) |
+| CLOUDS, SKY LIFE, SKY TRAFFIC, SHIPS, FREIGHTER | +2 | +7 | 0 | |
+| LANDING / BEAT 1 SET DRESSING | +2* | +2* | 0 | *by the spawn: 23 draws / ~100k tris (sysbudget, before 2457's lean pass) |
+| WEATHER + PUDDLES | +2 | +1 | 3 | while CLEAR, only the puddles |
+| FOG EXTRAS (atmos fog) | 0 | 0 | 0 | uniforms only: GPU fill, not draws |
+| LIVE CLOTH + HAIR (her) | 0 | 0 | 0 | JS only |
+| CITY KIT + COURTYARD DRESSING | 0* | 0* | 0 | *out of view at this spot; by the spawn the courtyard is ~48 draws (sysbudget) |
+
+\* Spot-dependent. Next pass: a second spot at the spawn / courtyard.
+
+**What LEAN still costs is the city's STRUCTURE**: 139 draws at this spot, ~150-160 on the route. The structure is the next budget line (streetGrid ~28 draws, shards ~38: one material per street / shard family -> merge).
