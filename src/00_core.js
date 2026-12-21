@@ -337,7 +337,15 @@ const SKYX = [];
   const r3 = new THREE.Mesh(new THREE.TorusGeometry(60, 6, 10, 90), neon(0x8a46ff, .35)); r3.position.set(-320, 200, 210); r3.rotation.set(1.4, 0, .6);
   const tube = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 900, 24, 1, true), neon(0x3affc8, .22)); tube.position.set(380, 300, 120);
   const core = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 900, 12, 1, true), neon(0xd8fff6, .6)); core.position.copy(tube.position);
-  for (const m of [r1, r2, r3, tube, core]) { m.frustumCulled = false; m.renderOrder = -2; nightG.add(m); SKYX.push(m); }
+  /* (2481, Colin's free merges #7) NIGHT SKY MERGED: the 3 rings + the tube + its core are ONE additive mesh -- each part's colour + opacity baked into its
+     vertex colour RGBA (additive adds colour x alpha: the same light), the rings' slow spin dropped (a torus turning round its own axis shows no change).
+     The monoliths (spin + fade) stay their own. Perf LOOK: NIGHT SKY MERGED (jax.nskym; read at load). */
+  const NSKM = (() => { try { return localStorage.getItem('jax.nskym') !== '0'; } catch (e) { return true; } })();
+  let nskOk = false; if (NSKM) try { const G = []; for (const m of [r1, r2, r3, tube, core]) { m.updateMatrix(); const g = m.geometry.clone().applyMatrix4(m.matrix); for (const k of Object.keys(g.attributes)) if (k !== 'position') g.deleteAttribute(k); const q = g.index ? g.toNonIndexed() : g, n = q.attributes.position.count, c = new Float32Array(n * 4), M = m.material;
+      for (let i = 0; i < n; i++) { c[i * 4] = M.color.r; c[i * 4 + 1] = M.color.g; c[i * 4 + 2] = M.color.b; c[i * 4 + 3] = M.opacity; } q.setAttribute('color', new THREE.BufferAttribute(c, 4)); G.push(q); }   /* colour + opacity as RGBA: the blend sees colour x alpha exactly as before (even where an 8-bit target clamps the colour) */
+    const mm = new THREE.Mesh(mergeGeometries(G), new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    mm.frustumCulled = false; mm.renderOrder = -2; mm.name = 'night sky rings'; nightG.add(mm); nskOk = true; } catch (e) { console.warn('[nskym]', e); }
+  if (!nskOk) for (const m of [r1, r2, r3, tube, core]) { m.frustumCulled = false; m.renderOrder = -2; nightG.add(m); SKYX.push(m); }
   for (let i = 0; i < 6; i++) { // monoliths: dark cubes with neon edges
     const sz = 18 + Math.random() * 30, g = new THREE.BoxGeometry(sz, sz * 1.6, sz);
     const box = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x05060c, fog: false, transparent: true, opacity: 0 })); box.userData.mono = 1; /* (build 221) fades in with the night (was full black even in DREAM) */
