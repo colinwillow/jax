@@ -13,7 +13,7 @@
 const TRK = { on: !/[?&]sb=/.test(location.search) || /[?&]sb=(citygrid|drive)\b/.test(location.search), root: null, ride: false, built: false, err: 0,
   pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, yr: 0, pitch: 0, pv: 0, roll: 0, rv: 0, hold: 0, near: false, offT: 0, speed: 0, camP: new THREE.Vector3(), camYaw: 0, camSnap: true,
   wheels: [], air: 0, landT: 0, smashes: 0, shoves: 0, shots: 0, gunT: 0, flipT: 0,
-  /* tuning */ top: 30, rev: 9, acc: 15,   /* (2530, Colin: 'speed builds with momentum') top 24 -> 30 on 12z's accel curve (drvAccK) */ brake: 24, coast: 2.2, turn: 1.25, grip: 7, airGrip: .2, k: 38, c: 3.8, cR: 6, kick: 4.5, tyreK: .85, travel: 1.15,   /* (2530, Colin: 'the bigger car is still TOO STIFF') 50 / 5.5 / 9 -> 38 / 3.8 / 6 */   /* (2513) softer + longer + less damped (was 62 / 8 / 14, travel .9): a bounce that settles in a few wobbles */ rest: .95, wR: .86, track: 1.75, base: 2.35, mountY: .05,
+  /* tuning */ top: 30, rev: 9, acc: 15,   /* (2530, Colin: 'speed builds with momentum') top 24 -> 30 on 12z's accel curve (drvAccK) */ brake: 24, coast: 2.2, turn: 1.25, grip: 10, airGrip: .2, k: 38, c: 3.8, cR: 6, kick: 4.5, tyreK: .85, travel: 1.15,   /* (2530, Colin: 'the bigger car is still TOO STIFF') 50 / 5.5 / 9 -> 38 / 3.8 / 6 */   /* (2513) softer + longer + less damped (was 62 / 8 / 14, travel .9): a bounce that settles in a few wobbles */ rest: .95, wR: .86, track: 1.75, base: 2.35, mountY: .05,
   Ip: 2.4, Ir: 3.0, angD: 1.4, rollTurn: .02, pitchAcc: .03,   /* (2530) more body roll + pitch */ g: 24, smashV: 7, mass: 2 };
 const _tkA = new THREE.Vector3(), _tkB = new THREE.Vector3(), _tkC = new THREE.Vector3(), _tkQ = new THREE.Quaternion(), _tkE = new THREE.Euler(0, 0, 0, 'YXZ'), _tkF = new THREE.Vector3(), _tkR = new THREE.Vector3(), _tkU = new THREE.Vector3();
 const TKC = { PLUM: 0x6e3c78, PLUM2: 0x48294f, DK: 0x22182a, OCH: 0xe09a35, ORG: 0xe8742c, PINK: 0xff3aa0, TYRE: 0x4a3a50, CY: 0x22f0ff, STEEL: 0x6a6478 };
@@ -29,6 +29,12 @@ function tkExt(L, pts, x0, x1, hex, bev) { const sh = new THREE.Shape(); pts.for
   g.rotateY(-Math.PI / 2); g.translate(x1 - b, 0, 0); g.clearGroups(); bkCol(g, hex); L.push(g); }
 const TKLINK = new THREE.CylinderGeometry(1, 1, 1, 8);   /* a unit tube along Y (the arms, stretched each frame) */
 function tkCoilGeo(turns, r, tube) { const pts = []; for (let i = 0; i <= turns * 16; i++) { const a = i / 16 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * r, i / (turns * 16), Math.sin(a) * r)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), turns * 16, tube, 5, false); }
+/* (2543, Colin: 'the tyre edges are sharp cylinders') A TYRE, lathed: the tread flat across the middle, the SHOULDERS rounded off, the sidewalls BULGED out a little, tucking in
+   to the rim radius; along x (the axle), like the old cylinder. Shared with 12zv (the buggy). */
+function tkTyreGeo(R, W, rimR, seg) { const h = W / 2, sh = Math.min(.09, W * .16), b = Math.min(.035, W * .06), P = [];
+  const side = s => [[rimR, s * (h - .01)], [rimR + (R - rimR) * .45, s * (h + b)], [R - sh * 1.05, s * (h + b * .4)], [R - sh * .45, s * (h - sh * .25)], [R - sh * .12, s * (h - sh * .7)], [R, s * (h - sh * 1.15)]];
+  const L = side(-1), Rt = side(1).reverse(); for (const [r, y] of L.concat(Rt)) P.push(new THREE.Vector2(r, y));
+  const g = new THREE.LatheGeometry(P, seg); g.rotateZ(Math.PI / 2); return g; }
 function tkModel() { const R = new THREE.Group(); R.name = 'truck'; const B = [], C = TKC, T = TRK;
   /* (2126, his ORTHO views images/reference/offroad/offroad_side.png + offroad_front.png, measured off the tyre: 1 m = 128 px side / 227 px front) wheelbase 4.2 m, track 3.0,
      tyre 1.72 m; the hub is local y -.61 so the GROUND is local -1.47 -- the deep tub (belly 1.0 m off the ground, beltline 2.35), the cage top 3.0, the light bar 3.15 */
@@ -90,7 +96,7 @@ function tkModel() { const R = new THREE.Group(); R.name = 'truck'; const B = []
   /* the driver's anchors: the seat, the pedals, the wheel's grips (local) */ T.seatL = new THREE.Vector3(.48, .6, -.5); T.pedL = [new THREE.Vector3(.62, .3, 1.0), new THREE.Vector3(.34, .3, 1.0)]; T.gripL = [new THREE.Vector3(.66, 1.02, .4), new THREE.Vector3(.3, 1.02, .4)];
   /* the WHEELS: huge knobby tyres on PINK rims; the A-ARMS + the COILOVERS (stretched each frame between the body and the hub) */
   /* (2171) the TYRES: fat (.8), big square TREAD BLOCKS in two staggered rows + SHOULDER LUGS down each sidewall; the RIMS: a dark dish, 6 spokes, 8 bolts, a pink hub cap */
-  const wr = T.wR, tyre = new THREE.CylinderGeometry(wr - .04, wr - .04, .8, 22, 1); tyre.rotateZ(Math.PI / 2); const tm = new THREE.MeshStandardMaterial({ color: C.TYRE, roughness: .92 }), rm = new THREE.MeshBasicMaterial({ color: C.PINK, toneMapped: false }), hub = new THREE.CylinderGeometry(.13, .13, .9, 8); hub.rotateZ(Math.PI / 2);
+  const wr = T.wR, tyre = tkTyreGeo(wr - .04, .8, .5, 22);   /* (2543) a ROUNDED tyre: bevelled shoulders + a bulged sidewall (was a sharp cylinder) */ const tm = new THREE.MeshStandardMaterial({ color: C.TYRE, roughness: .92 }), rm = new THREE.MeshBasicMaterial({ color: C.PINK, toneMapped: false }), hub = new THREE.CylinderGeometry(.13, .13, .9, 8); hub.rotateZ(Math.PI / 2);
   const kn = []; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; for (const x of [-.21, .21]) { const g = new THREE.BoxGeometry(.36, .2, .34); g.translate(0, wr + .02, 0); g.rotateX(a + (x > 0 ? Math.PI / 16 : 0)); g.translate(x, 0, 0); kn.push(g); }
     for (const x of [-.41, .41]) { const g = new THREE.BoxGeometry(.06, .2, .22); g.translate(0, wr - .14, 0); g.rotateX(a + Math.PI / 32); g.translate(x, 0, 0); kn.push(g); } } const knob = mergeGeometries(kn); kn.forEach(g => g.dispose());
   const rp = []; for (const o of [-1, 1]) { for (let i = 0; i < 6; i++) { const g = new THREE.BoxGeometry(.06, .32, .08); g.translate(0, .3, 0); g.rotateX(i / 6 * Math.PI * 2); g.translate(o * .39, 0, 0); rp.push(g); }
@@ -160,7 +166,7 @@ function tkPhys(dt, I) { const T = TRK, n = Math.min(6, Math.max(1, Math.ceil(dt
     const f = _tkB.set(Math.sin(T.yaw), 0, Math.cos(T.yaw)), r = _tkC.set(Math.cos(T.yaw), 0, -Math.sin(T.yaw)); let vf = T.vel.x * f.x + T.vel.z * f.z, vl = T.vel.x * r.x + T.vel.z * r.z; const g = hits / 4;
     if (hits) { const thr = I.thr; if (thr > .05 || T.boosting) vf += (vf < -.5 ? T.brake : T.acc * (T.boosting ? TKB.acc : 1) * (typeof drvAccK === 'function' ? drvAccK(T, vf) : 1)) * Math.max(thr, T.boosting ? 1 : 0) * h * g; else if (thr < -.05) vf += (vf > .5 ? -T.brake : -T.acc * .7) * -thr * h * g; else vf -= Math.sign(vf) * Math.min(Math.abs(vf), T.coast * h * g);
       vf = clamp(vf, -T.rev, T.top * (T.boosting ? TKB.top : 1)); if (typeof drvTk === 'function' && drvTk(T, vf, vl, g, h, I)) { vl = T._vl; vf = T._vf; } else vl *= Math.exp(-T.grip * g * h);   /* (2471) 12z FUN DRIVE: the grip capped (slides + catches), wet / dirt, the handbrake */
-      const yrT = I.steer * T.turn * clamp(vf / 7, -1, 1) * (1 - .35 * clamp(Math.abs(vf) / T.top, 0, 1)) + (T._yrA || 0); T.yr += (yrT - T.yr) * Math.min(1, 6 * g * h);
+      let yrT = I.steer * T.turn * clamp(vf / 7, -1, 1) * (1 - .35 * clamp(Math.abs(vf) / T.top, 0, 1)) + (T._yrA || 0); if (T._yrCap) yrT = clamp(yrT, -T._yrCap, T._yrCap);   /* (2543) PLANTED: no faster than the tyres hold (12z) */ T.yr += (yrT - T.yr) * Math.min(1, 6 * g * h);
       T.rv += -T.yr * vf * T.rollTurn * g * 60 * h; T.pv += (vf - (T.vfPrev ?? vf)) / Math.max(h, 1e-4) * T.pitchAcc * g * 60 * h * .05; }   /* the body rolls OUT of the turn; squats under throttle, dives on the brake */
     else { vl *= Math.exp(-T.airGrip * h); T.yr *= Math.exp(-.6 * h); }
     T.vfPrev = vf; T.vel.x = f.x * vf + r.x * vl; T.vel.z = f.z * vf + r.z * vl; T.yaw += T.yr * h;

@@ -17,7 +17,7 @@
 const VEHD = {
   /* (pass 2, his refs: soft + long travel, the wheels hang well below the body in the air, a big bounce that settles in a few wobbles) */
   buggy: { name: 'BUGGY', base: 1.15, track: .98, wR: .5, tyreW: .46, mountY: .15, rest: .62, travel: 1.05, k: 30, c: 2.6, cR: 4.2, kick: 5.5, mass: 1.25, Ip: 1.7, Ir: 1.9, angD: 1.5, g: 24,
-    top: 33, rev: 9, acc: 19, accLow: .3,   /* (2530) top 25 -> 33 on the accel curve (12z drvAccK): it keeps pulling */ brake: 26, coast: 2.6, turn: 1.9, grip: 7, airGrip: .2, rollTurn: .016, pitchAcc: .03, boostTop: 1.4, boostAcc: 2.3, boostDrain: .45, boostFill: .25, hopV: 10, tapT: .22,   /* (2530) a real hop: ~0.75 m -> ~2 m, after a spring preload */
+    top: 33, rev: 9, acc: 19, accLow: .3,   /* (2530) top 25 -> 33 on the accel curve (12z drvAccK): it keeps pulling */ brake: 26, coast: 2.6, turn: 1.9, grip: 10, airGrip: .2, rollTurn: .016, pitchAcc: .03, boostTop: 1.4, boostAcc: 2.3, boostDrain: .45, boostFill: .25, hopV: 10, tapT: .22,   /* (2530) a real hop: ~0.75 m -> ~2 m, after a spring preload */
     /* its own tyre / drift / boost / air values (12z drvQ: else the shared DRV ones) */ latG: 1.55, driftAng: .7,   /* (2530, 'springy but HUGGING') 1.1 -> 1.55 */ driftK: 7, driftGrip: .82, hbGrip: .4, hbYaw: .9, steerRate: 8, steerMax: .58,
     boostKick: 2.2, boostPunch: 3, boostFov: 8, boostCam: 1.6, airLevel: 1.6, airPitch: 3, airRoll: 2.4, squash: .16, shakeK: 0,
     camD: 6.5, camH: 3, camLook: 3.5, camSpd: .07, seat: [0, -.02, -.2], ped: [[.14, -.2, .72], [-.14, -.2, .72]], sw: [0, .42, .44], swR: .17, probes: [[.62, 1.55], [-.62, 1.55], [.62, -1.4], [-.62, -1.4], [0, 1.7], [0, -1.5], [.66, 0], [-.66, 0]],
@@ -60,7 +60,7 @@ function vehBuggyModel() { const R = new THREE.Group(); R.name = 'buggy'; const 
   const body = new THREE.Mesh(mergeGeometries(B), BKM.body), glow = new THREE.Mesh(mergeGeometries(G), BKM.glow); B.forEach(g => g.dispose()); G.forEach(g => g.dispose()); body.castShadow = true; body.receiveShadow = true; R.add(body, glow);
   return R; }
 /* the wheel: a fat tyre (tread blocks + shoulder lugs), a pink dished rim + spokes, a hub cap -- one merged mesh that spins (vertex colours: BKM.body) */
-function vehWheelGeo(wR, tw) { const L = [], ty = new THREE.CylinderGeometry(wR - .05, wR - .05, tw, 20, 1); ty.rotateZ(Math.PI / 2); L.push(bkCol(ty, VBC.TY));
+function vehWheelGeo(wR, tw) { const L = [], ty = tkTyreGeo(wR - .05, tw, wR * .6, 22); L.push(bkCol(ty, VBC.TY));   /* (2543) the rounded tyre (05mt) */
   for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; for (const x of [-tw * .26, tw * .26]) { const g = new THREE.BoxGeometry(tw * .44, .13, .2); g.translate(0, wR - .02, 0); g.rotateX(a + (x > 0 ? Math.PI / 14 : 0)); g.translate(x, 0, 0); L.push(bkCol(g, VBC.TY)); } }
   for (const o of [-1, 1]) { const rim = new THREE.CylinderGeometry(wR * .62, wR * .62, .04, 16); rim.rotateZ(Math.PI / 2); rim.translate(o * (tw / 2 + .005), 0, 0); L.push(bkCol(rim, VBC.RIM));
     for (let i = 0; i < 5; i++) { const g = new THREE.BoxGeometry(.03, wR * .55, .06); g.translate(0, wR * .28, 0); g.rotateX(i / 5 * Math.PI * 2); g.translate(o * (tw / 2 + .03), 0, 0); L.push(bkCol(g, VBC.PK)); }
@@ -104,7 +104,7 @@ function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 12
     const f = _vhB.set(Math.sin(V.yaw), 0, Math.cos(V.yaw)), r = _vhC.set(Math.cos(V.yaw), 0, -Math.sin(V.yaw)); let vf = V.vel.x * f.x + V.vel.z * f.z, vl = V.vel.x * r.x + V.vel.z * r.z; const g = hits / 4;
     if (hits) { const thr = I.thr, bo = V.boosting; if (thr > .05 || bo) vf += (vf < -.5 ? V.brake : V.acc * (bo ? V.boostAcc : 1) * (typeof drvAccK === 'function' ? drvAccK(V, vf) : 1)) * Math.max(thr, bo ? 1 : 0) * h * g; else if (thr < -.05) vf += (vf > .5 ? -V.brake : -V.acc * .7) * -thr * h * g; else vf -= Math.sign(vf) * Math.min(Math.abs(vf), V.coast * h * g);
       vf = clamp(vf, -V.rev, V.top * (bo ? V.boostTop : 1)); if (typeof drvTk === 'function' && drvTk(V, vf, vl, g, h, I)) { vl = V._vl; vf = V._vf; } else vl *= Math.exp(-V.grip * g * h);
-      const yrT = I.steer * V.turn * clamp(vf / 6, -1, 1) * (1 - .35 * clamp(Math.abs(vf) / V.top, 0, 1)) + (V._yrA || 0); V.yr += (yrT - V.yr) * Math.min(1, 7 * g * h);
+      let yrT = I.steer * V.turn * clamp(vf / 6, -1, 1) * (1 - .35 * clamp(Math.abs(vf) / V.top, 0, 1)) + (V._yrA || 0); if (V._yrCap) yrT = clamp(yrT, -V._yrCap, V._yrCap); V.yr += (yrT - V.yr) * Math.min(1, 7 * g * h);
       V.rv += -V.yr * vf * V.rollTurn * g * 60 * h; V.pv += (vf - (V.vfPrev ?? vf)) / Math.max(h, 1e-4) * V.pitchAcc * g * 60 * h * .05; }
     else { vl *= Math.exp(-V.airGrip * h); V.yr *= Math.exp(-.6 * h); }
     V.vfPrev = vf; V.vel.x = f.x * vf + r.x * vl; V.vel.z = f.z * vf + r.z * vl; V.yaw += V.yr * h;

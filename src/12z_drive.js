@@ -15,17 +15,17 @@ var DRV = { sb: /[?&]sb=drive\b/.test(location.search), built: false, lot: null,
   on: (() => { try { return localStorage.getItem('jax.drvfun') !== 'OFF'; } catch (e) { return true; } })(),
   hbOn: (() => { try { return localStorage.getItem('jax.drvhb') !== 'OFF'; } catch (e) { return true; } })(),
   /* tuning */ latG: 1.45, hbGrip: .45, hbYaw: .75, align: 3, powerYaw: .65, scrub: .7, driftHold: (() => { try { return localStorage.getItem('jax.drvhold') !== 'OFF'; } catch (e) { return true; } })(),
-  driftAng: .6, driftK: 7, driftIn: .5, driftGrip: .85, driftScrub: .35, driftLet: .35, steerRate: 7, steerFall: .5, steerMax: .55, swTurn: 2.4, boostKick: 3.5, boostPunch: 3.5, shakeK: 0, stickHB: .7, stickOn: true, steerMode: (() => { try { return localStorage.getItem('jax.carsteer') === 'CLASSIC' ? 'CLASSIC' : 'CAMERA'; } catch (e) { return 'CAMERA'; } })(), camAuto: true, camHoldK: .35, camDelay: .9, camFollow: 2.6, camDrag: .007, camPad: 2.6, camSpan: .55, camBack: 2.2, accLow: .3, accCurve: true, hopPre: .12, hopSink: 3.2, slideIn: true, boostCam: 1.6, squash: .12, airRoll: 2, airLevel: 2.2, airPitch: 2.5, selfRight: 6, boostFov: 10, boostFx: 1, wetG: .5, dirtG: .66, bikeWet: .5, bikeDirt: .7, skidV: 2.2, smoke: 1, spray: 1, slideRoll: .5,
+  driftAng: .6, driftK: 7, driftIn: .5, driftGrip: .85, driftScrub: .35, driftLet: .35, steerRate: 7, steerFall: .5, steerMax: .55, swTurn: 2.4, boostKick: 3.5, boostPunch: 3.5, shakeK: 0, stickHB: .7, stickOn: true, planted: true, yawGrip: .92, driftAuto: false, dampG: .9, steerMode: (() => { try { return localStorage.getItem('jax.carsteer') === 'CLASSIC' ? 'CLASSIC' : 'CAMERA'; } catch (e) { return 'CAMERA'; } })(), camAuto: true, camHoldK: .35, camDelay: .9, camFollow: 2.6, camDrag: .007, camPad: 2.6, camSpan: .55, camBack: 2.2, accLow: .3, accCurve: true, hopPre: .12, hopSink: 3.2, slideIn: true, boostCam: 1.6, squash: .12, airRoll: 2, airLevel: 2.2, airPitch: 2.5, selfRight: 6, boostFov: 10, boostFx: 1, wetG: .5, dirtG: .66, bikeWet: .5, bikeDirt: .7, skidV: 2.2, smoke: 1, spray: 1, slideRoll: .5,
   stats: { slides: 0, maxSlip: 0, skids: 0, splashes: 0, conesHit: 0, drifts: 0, longest: 0, boosts: 0, jumps: 0, maxAir: 0 }, last: {} };
-const DRVK = ['latG', 'hbGrip', 'hbYaw', 'align', 'powerYaw', 'scrub', 'wetG', 'dirtG', 'bikeWet', 'bikeDirt', 'skidV', 'smoke', 'spray', 'slideRoll', 'driftAng', 'driftK', 'driftIn', 'driftGrip', 'driftScrub', 'driftLet', 'steerRate', 'steerFall', 'steerMax', 'swTurn', 'boostKick', 'boostPunch', 'boostFov', 'boostFx', 'airLevel', 'airPitch', 'selfRight', 'shakeK', 'boostCam', 'squash', 'airRoll', 'stickHB', 'accLow', 'hopPre', 'hopSink', 'camHoldK', 'camDelay', 'camFollow', 'camDrag', 'camPad', 'camSpan', 'camBack'];
+const DRVK = ['latG', 'hbGrip', 'hbYaw', 'align', 'powerYaw', 'scrub', 'wetG', 'dirtG', 'bikeWet', 'bikeDirt', 'skidV', 'smoke', 'spray', 'slideRoll', 'driftAng', 'driftK', 'driftIn', 'driftGrip', 'driftScrub', 'driftLet', 'steerRate', 'steerFall', 'steerMax', 'swTurn', 'boostKick', 'boostPunch', 'boostFov', 'boostFx', 'airLevel', 'airPitch', 'selfRight', 'shakeK', 'boostCam', 'squash', 'airRoll', 'stickHB', 'accLow', 'hopPre', 'hopSink', 'yawGrip', 'dampG', 'camHoldK', 'camDelay', 'camFollow', 'camDrag', 'camPad', 'camSpan', 'camBack'];
 try { const s = JSON.parse(localStorage.getItem('jax.drive2') || '{}'); for (const k of DRVK) if (typeof s[k] === 'number') DRV[k] = s[k]; } catch (e) {}
 function drvSave() { try { const o = {}; for (const k of DRVK) o[k] = DRV[k]; localStorage.setItem('jax.drive2', JSON.stringify(o));   /* (2530) a new key: the old one pinned every value to its pre-2530 default */ } catch (e) {} }
 /* the vehicles live in the lot too (05mt TRK.on / 05m BIKE.city are set from the URL at their own load: drive is added there) */
 
 // ---- SURFACES: patches {t: 'wet' | 'dirt', x, z, rx, rz (an ellipse) | w, d (a box), y}; the last one listed wins (a mud puddle inside the dirt is wet)
-function drvSurf(x, z) { if (typeof rdSurf === 'function') { const r = rdSurf(x, z); if (r !== undefined) return r; }   /* (the road kit, 12z_roads: undefined = no opinion) */
+function drvSurf(x, z) { if (typeof rdSurf === 'function') { const r = rdSurf(x, z); if (r !== undefined) return r === 'wet' ? 'damp' : r; }   /* (2543) the road kit's wet sheen = DAMP (x DRV.dampG grip, a light spray; the lot's puddles stay WET) */   /* (the road kit, 12z_roads: undefined = no opinion) */
   let s = null; for (const P of DRV.patches) { const dx = x - P.x, dz = z - P.z; if (P.rx ? (dx * dx) / (P.rx * P.rx) + (dz * dz) / (P.rz * P.rz) < 1 : Math.abs(dx) < P.w / 2 && Math.abs(dz) < P.d / 2) s = P.t; } return s; }
-function drvGripK(s, bike) { return s === 'wet' ? (bike ? DRV.bikeWet : DRV.wetG) : s === 'dirt' ? (bike ? DRV.bikeDirt : DRV.dirtG) : 1; }
+function drvGripK(s, bike) { if (s === 'damp') return DRV.dampG; return s === 'wet' ? (bike ? DRV.bikeWet : DRV.wetG) : s === 'dirt' ? (bike ? DRV.bikeDirt : DRV.dirtG) : 1; }
 
 // ---- THE TRUCK'S TYRES (called from 05mt tkPhys, the wheels on the ground): the sideways grip capped at latG, the yaw terms. Sets T._vl, T._vf, T._yrA; false = OFF (the old grip)
 /* (pass 2) a vehicle's own value when its table has one (12zv VEHD), else the shared DRV value */
@@ -37,7 +37,7 @@ function drvTk(T, vf, vl, g, h, I) { if (!DRV.on) { T._yrA = 0; T.drift = false;
   let capK = hb ? 1 - (1 - drvQ(T, 'hbGrip')) * hbA : 1; if (T.drift) capK *= drvQ(T, 'driftGrip') * (.8 + .3 * as);
   const want = vl * (1 - Math.exp(-T.grip * g * h)), cap = drvQ(T, 'latG') * 9.8 * sg * g * capK * h, dv = clamp(want, -cap, cap);
   vl -= dv; const beta = Math.atan2(vl, Math.abs(vf) + .5), ab = Math.abs(beta), sliding = Math.abs(want) > cap * .98 && Math.abs(vl) > .8;
-  if (DRV.driftHold && !T.drift && g > .5 && vf > 7 && as > .3 && (hb || (sliding && ab > drvQ(T, 'driftIn') && thrOn))) { T.drift = true; T.driftDir = Math.sign(I.steer); T.driftT = 0; T.driftOff = 0; DRV.stats.drifts++; }
+  if (DRV.driftHold && !T.drift && g > .5 && vf > 7 && as > .3 && (hb || (DRV.driftAuto && sliding && ab > drvQ(T, 'driftIn') && thrOn))) {   /* (2543) a held drift = the HANDBRAKE only (DRIFT FROM A SLIDE: off) */ T.drift = true; T.driftDir = Math.sign(I.steer); T.driftT = 0; T.driftOff = 0; DRV.stats.drifts++; }
   if (T.drift) { T.driftT += h; T.driftOff = (thrOn || hb) && as > .12 && I.steer * T.driftDir > -.2 ? 0 : T.driftOff + h;
     if (vf < 5 || g < .5 || T.driftOff > drvQ(T, 'driftLet') || I.steer * T.driftDir < -.35) { T.drift = false; DRV.stats.longest = Math.max(DRV.stats.longest || 0, +T.driftT.toFixed(2)); } }
   const fwd = clamp(vf / 5, -1, 1); let yA;
@@ -47,6 +47,9 @@ function drvTk(T, vf, vl, g, h, I) { if (!DRV.on) { T._yrA = 0; T.drift = false;
     if (hb) yA += I.steer * drvQ(T, 'hbYaw') * hbA * clamp(Math.abs(vf) / 8, 0, 1); }
   vf *= Math.exp(-drvQ(T, 'scrub') * ab * h * (hb ? 1 + .6 * hbA : T.drift ? drvQ(T, 'driftScrub') : 1)); if (hb) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 3 * hbA * h);
   if (sliding) T.rv += -Math.sign(vl) * drvQ(T, 'slideRoll') * Math.min(1, ab * 3) * h * 6;   /* the body leans on its outside springs */
+  /* (2543, Colin: 'it's just sliding all the time') PLANTED: the yaw rate is capped at what the tyres can hold at this speed (a = v w <= DRV.yawGrip x the grip), so a
+     turn TURNS the velocity with the nose instead of out-running it; the handbrake / a held drift lift the cap */
+  T._yrCap = DRV.planted && !hb && !T.drift ? drvQ(T, 'yawGrip') * drvQ(T, 'latG') * 9.8 * sg / Math.max(Math.abs(vf), 5) : 0;
   T._vl = vl; T._vf = vf; T._yrA = yA; T.slipV = Math.abs(vl); T.slipA = ab; T.beta = beta; T.sliding = sliding || T.drift; T.hbOn = hb; T.surf = S;
   if (sliding && !T._wasSl) DRV.stats.slides++; T._wasSl = sliding; DRV.stats.maxSlip = Math.max(DRV.stats.maxSlip, ab); return true; }
 /* (pass 1) STEERING: the stick eases onto the wheels (drvQ(T, 'steerRate'), slower at speed by drvQ(T, 'steerFall'); back to centre faster), once a frame (05mt tkInput calls it) */
@@ -65,30 +68,31 @@ function drvHB(B) { return DRV.on && DRV.hbOn && DRV.hb && !!B.ride; }
 
 // ---- THE HANDBRAKE INPUT: Shift, the pad's LB while riding, the DRIFT hex on touch
 function drvRiding() { return (typeof TRK !== 'undefined' && TRK.ride) || (typeof BIKE !== 'undefined' && BIKE.ride) || (typeof VEH !== 'undefined' && VEH.list.some(V => V.ride)); }
-function drvInput() { let pad = false, ry = 0; const carRide = (typeof TRK !== 'undefined' && TRK.ride) || (typeof VEH !== 'undefined' && VEH.list.some(V => V.ride));
+function drvInput(dtIn) { let pad = false, ry = 0; const carRide = (typeof TRK !== 'undefined' && TRK.ride) || (typeof VEH !== 'undefined' && VEH.list.some(V => V.ride));
   if (drvRiding()) { try { const gp = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(g => g && g.connected); pad = !!(gp && gp.buttons[4] && gp.buttons[4].pressed); if (gp && gp.axes.length > 3) { ry = gp.axes[3]; DRVCAM.gp = [gp.axes[2], gp.axes[3]]; } else DRVCAM.gp = null; } catch (e) {} }
   /* (2530, Colin: 'RIGHT STICK HOLD DOWN = a light HANDBRAKE') the truck / the buggy (the bike keeps its right-pad rocket): the pad's right stick or the right thumb dragged down; by how far, x DRV.stickHB */
   /* (2540, Colin: 'a drag orbits the camera; a hold DOWN is the handbrake; right stick UP fires') THE RIGHT THUMB IN A CAR, split by DIRECTION (it never fights):
      sideways drag = ORBIT the camera (by the drag, like on foot) | pulled DOWN + held = the HANDBRAKE (by how far) | pushed UP = FIRE | a tap = the hop, a still hold = boost (as before).
      The pad's right stick the same: x = orbit (a rate), down = handbrake, up = fire. */
-  const C = DRVCAM; C.fire = false; let orb = 0;
-  if (carRide && typeof pads !== 'undefined' && pads.R.id !== null) { const R = pads.R, x = R.x || 0, y = R.y || 0, ax = Math.abs(x), ay = Math.abs(y);
-    if (C.rid !== R.id) { C.rid = R.id; C.lcx = R.cx ?? R.ox; }
-    if (ax > .18 && ax > ay * .8) { orb -= ((R.cx ?? C.lcx) - C.lcx) * DRV.camDrag;   /* (a drag to the right turns the view right: her yaw grows to the LEFT) */ C.dragT = performance.now(); }
-    else if (y > .35 && y > ax) { if (DRV.stickOn) ry = Math.max(ry, y); }
-    else if (-y > .35 && -y > ax) C.fire = true;
-    C.lcx = R.cx ?? C.lcx; } else C.rid = null;
-  if (carRide && C.gp) { const gx = C.gp[0], gy = C.gp[1]; if (Math.abs(gx) > .2) { orb += -gx * DRV.camPad * C.dt; C.dragT = performance.now(); } if (gy < -.55) C.fire = true; }
-  if (DRV.dbgStick) ry = Math.max(ry, DRV.dbgStick); if (C.dbgOrbit) { orb += C.dbgOrbit; C.dragT = performance.now(); C.dbgOrbit = 0; } if (C.dbgFire) C.fire = true;
-  C.dYaw += orb;
+  /* (2543, Colin: 'it doesn't orbit, it just looks left and right... REUSE the motorcycle's camera') THE ORBIT IS THE BIKE'S (05m bkCamAimIn, the same numbers): the right
+     thumb / the pad's right stick held SIDEWAYS turns a camera OFFSET at BK.camTurn rad/s (the on-foot sign, camTurnDir), held 1.2 s after he lets go, then it eases back
+     behind the car; the cam swings to it at BK.camRate (x2.5 while turning) -- drvCamYaw. DOWN = the handbrake, UP = fire (as the bike: down = its wheelie, up = fire). */
+  const C = DRVCAM, dt = Math.min(.05, dtIn || 1 / 60), R = typeof pads !== 'undefined' ? pads.R : null, on = !!R && R.id !== null, gpOn = !on && typeof GP !== 'undefined' && GP.conn && performance.now() - (GP.rxT || 0) < 300;
+  const rx = on ? R.x || 0 : gpOn ? GP.rx || 0 : 0, rY = on ? R.y || 0 : 0; C.fire = false;
+  if (carRide) { const turn = typeof BK !== 'undefined' ? BK.camTurn : 2.6, dir = typeof camTurnDir === 'function' ? camTurnDir() : -1;
+    if (Math.abs(rx) > .25 && Math.abs(rx) > Math.abs(rY) * .8) { C.off = Math.atan2(Math.sin(C.off + rx * turn * dt * dir), Math.cos(C.off + rx * turn * dt * dir)); C.offT = 1.2; }
+    else if ((C.offT = (C.offT || 0) - dt) <= 0) C.off = damp(C.off, 0, 1.4, dt);
+    if (rY > .45 && rY > Math.abs(rx) * .8) { if (DRV.stickOn) ry = Math.max(ry, rY); } else if (rY < -.45 && -rY > Math.abs(rx) * .8) C.fire = true;
+    if (C.gp && C.gp[1] < -.55) C.fire = true; } else { C.off = 0; C.offT = 0; }
+  if (DRV.dbgStick) ry = Math.max(ry, DRV.dbgStick); if (C.dbgFire) C.fire = true;
   DRV.hbStick = carRide && DRV.stickOn ? clamp((ry - .35) / .45, 0, 1) : 0; const full = !!(keys.ShiftLeft || keys.ShiftRight || pad || DRV.hbTouch);
   DRV.hbAmt = full ? 1 : DRV.hbStick * DRV.stickHB; DRV.hb = DRV.hbAmt > .04; DRV.padHB = pad; }
-/* (2540) THE CAR CAMERA'S YAW: the right thumb's orbit (DRVCAM.dYaw), and the chase AUTO-FOLLOW only once he has stopped orbiting for DRV.camDelay s (then it swings
-   back behind the car at DRV.camFollow); returns the yaw step (05mt truckPost / 12zv vehCam add it) */
-const DRVCAM = { dYaw: 0, dragT: 0, rid: null, lcx: 0, fire: false, gp: null, dt: 1 / 60, dbgOrbit: 0, dbgFire: false, gunT: 0 };
-function drvCamYaw(T, dt, rate) { const C = DRVCAM, d = C.dYaw; C.dYaw = 0; C.dt = dt; if (!DRV.on) return Math.atan2(Math.sin(T.yaw - T.camYaw), Math.cos(T.yaw - T.camYaw)) * (1 - Math.exp(-rate * dt));
-  const since = (performance.now() - C.dragT) / 1000, held = DRV.steerMode === 'CAMERA' && (T._camMag || 0) > .3, k = (DRV.camAuto ? clamp((since - DRV.camDelay) / .5, 0, 1) : 0) * (held ? DRV.camHoldK : 1), f = DRV.camFollow * rate / 3;   /* (while he steers by the camera, it follows slower: the car gets to where he pointed it) */
-  return d + Math.atan2(Math.sin(T.yaw - T.camYaw), Math.cos(T.yaw - T.camYaw)) * (1 - Math.exp(-f * dt)) * k; }
+/* (2543) THE CAR CAMERA'S YAW, the bike's (05m bkCam): toward the car's heading (leaning 60% toward its velocity when moving), plus his orbit OFFSET; at BK.camRate,
+   x2.5 while he holds the turn; returns the step (05mt truckPost / 12zv vehCam add it) */
+const DRVCAM = { off: 0, offT: 0, fire: false, gp: null, dbgFire: false, gunT: 0 };
+function drvCamYaw(T, dt, rate) { const W = a => Math.atan2(Math.sin(a), Math.cos(a)); if (!DRV.on) return W(T.yaw - T.camYaw) * (1 - Math.exp(-rate * dt)); const C = DRVCAM;
+  let ty = T.yaw; const hs = Math.hypot(T.vel.x, T.vel.z); if (hs > 4 && (T.speed || 0) > 0) ty = T.yaw + W(Math.atan2(T.vel.x, T.vel.z) - T.yaw) * .6; ty += C.off;
+  const r0 = typeof BK !== 'undefined' ? BK.camRate : 4.5, r = C.offT > 0 ? r0 * 2.5 : r0; return W(ty - T.camYaw) * (1 - Math.exp(-r * dt)); }
 /* (2540, Colin: 'left stick UP = drive the way the CAMERA faces... like the rollerblades') CAR STEER: CAMERA -- the stick, relative to the camera, is the HEADING he wants:
    the car steers toward it within its own limits (the eased steer, the yaw rates: it turns like a car), throttle by the stick's push (kept up through a turn);
    pointed BEHIND (> DRV.camBack rad off the nose) = brake, then reverse steering its tail that way. null = CLASSIC (the direct wheel steer). */
@@ -136,7 +140,7 @@ function drvFx(key, x, y, z, vx, vz, sp, slip, surf, dt) { const L = DRV.last[ke
       puff(_dvA.set(x, y + .1, z), _dvB.set(Math.sin(a) * r * 3 + vx * .25, rand(3, 6) * Math.min(1.6, sp / 12), Math.cos(a) * r * 3 + vz * .25), rand(.45, .8), .25, rand(.7, 1.3), 0xdff4ff, 0x7f8fc8, false, .8, 1.8, -7); }
     try { sfxSet('splash', Math.min(.7, .2 + sp * .025), .9, 1.1); } catch (e) {} }
   L.surf = surf; const every = surf === 'wet' ? .03 : surf === 'dirt' ? .035 : .05; if (L.t < every) return; L.t = 0;
-  if (surf === 'wet' && sp > 3) { const k = Math.min(1, sp / 15); for (let i = 0; i < 2 * DRV.spray; i++) puff(_dvA.set(x + rand(-.3, .3), y + .1, z + rand(-.3, .3)), _dvB.set(-vx * .12 + rand(-1.5, 1.5), rand(1.5, 3.5) * k, -vz * .12 + rand(-1.5, 1.5)), rand(.3, .55), .15, rand(.5, .9), 0xe8f6ff, 0x8a9ad0, false, .55 * k, 2.2, -6); }
+  if ((surf === 'wet' || surf === 'damp') && sp > 3) { const k = Math.min(1, sp / 15); for (let i = 0; i < 2 * DRV.spray; i++) puff(_dvA.set(x + rand(-.3, .3), y + .1, z + rand(-.3, .3)), _dvB.set(-vx * .12 + rand(-1.5, 1.5), rand(1.5, 3.5) * k, -vz * .12 + rand(-1.5, 1.5)), rand(.3, .55), .15, rand(.5, .9), 0xe8f6ff, 0x8a9ad0, false, .55 * k, 2.2, -6); }
   else if (surf === 'dirt' && (sp > 6 || slip > 1.5)) { const k = Math.min(1, Math.max(sp / 18, slip / 4)); for (let i = 0; i < 2 * DRV.spray; i++) puff(_dvA.set(x + rand(-.3, .3), y + .15, z + rand(-.3, .3)), _dvB.set(-vx * .2 + rand(-1.2, 1.2), rand(1, 3) * k, -vz * .2 + rand(-1.2, 1.2)), rand(.5, .9), .3, rand(1.2, 2), 0x9a7454, 0x5e4a3c, false, .7 * k, 1.6, -3); }
   else if (!surf && slip > DRV.skidV + 1 && DRV.smoke > 0) puff(_dvA.set(x + rand(-.2, .2), y + .2, z + rand(-.2, .2)), _dvB.set(rand(-.6, .6), rand(.4, 1.2), rand(-.6, .6)), rand(.8, 1.4), .4, rand(1.6, 2.6) * DRV.smoke, 0xe6def0, 0xb8b0cc, false, .35 * Math.min(1, slip / 6), .8, .6); }
 
@@ -293,10 +297,10 @@ if (typeof truckPost === 'function') truckPost = (f => function (cam, P, dt) { c
   if (k > .001) { if (!DRVW.fov0) DRVW.fov0 = cam.fov; cam.fov = DRVW.fov0 + DRV.boostFov * k; cam.updateProjectionMatrix(); } else if (DRVW.fov0) { cam.fov = DRVW.fov0; DRVW.fov0 = 0; cam.updateProjectionMatrix(); } } catch (e) {} return r; })(truckPost);
 
 update = (up => function (dt) { const r = up.apply(this, arguments);
-  try { if (DRV.sb && !DRV.built && model && !selecting && !document.getElementById('load')) drvBuild(); drvInput(); drvBtnTick(); if (DRV.sb) { drvParkTick(); drvChip(Math.min(dt, .1)); } try { drvCarFire(Math.min(dt, .05)); } catch (e) {} if (!selecting) { drvVehTick(Math.min(dt, .05)); drvConeTick(Math.min(dt, .05)); drvWheelTick(Math.min(dt, .05)); drvBoostTick(Math.min(dt, .05)); if (DRV.lot) drvKeep(); } }
+  try { if (DRV.sb && !DRV.built && model && !selecting && !document.getElementById('load')) drvBuild(); drvInput(dt); drvBtnTick(); if (DRV.sb) { drvParkTick(); drvChip(Math.min(dt, .1)); } try { drvCarFire(Math.min(dt, .05)); } catch (e) {} if (!selecting) { drvVehTick(Math.min(dt, .05)); drvConeTick(Math.min(dt, .05)); drvWheelTick(Math.min(dt, .05)); drvBoostTick(Math.min(dt, .05)); if (DRV.lot) drvKeep(); } }
   catch (e) { if (DRV.err++ < 3) console.warn('drive', e); } return r; })(update);
 
-setTimeout(() => { if (window.JAX) window.JAX.drive = { DRV, surf: drvSurf, reset: drvReset, park: drvParkAll, hb: v => { DRV.hbTouch = !!v; }, stick: v => { DRV.dbgStick = +v || 0; }, orbit: v => { DRVCAM.dbgOrbit += +v || 0; }, fire: v => { DRVCAM.dbgFire = !!v; }, cam: DRVCAM };
+setTimeout(() => { if (window.JAX) window.JAX.drive = { DRV, surf: drvSurf, reset: drvReset, park: drvParkAll, hb: v => { DRV.hbTouch = !!v; }, stick: v => { DRV.dbgStick = +v || 0; }, orbit: v => { DRVCAM.off += +v || 0; DRVCAM.offT = 1.2; }, fire: v => { DRVCAM.dbgFire = !!v; }, cam: DRVCAM };
   if (typeof perfRow !== 'function') return;
   { const b = document.createElement('button'), lb = () => b.textContent = 'DRIVE: ' + (DRV.on ? 'FUN ON (tyres let go past ' + DRV.latG.toFixed(2) + ' g: slides + catches, wet / dirt grip, skids, splashes)' : 'FUN OFF (the old grip)'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DRV.on = !DRV.on; try { localStorage.setItem('jax.drvfun', DRV.on ? 'ON' : 'OFF'); } catch (er) {} lb(); }); perfRow('VEHICLES', b); }
@@ -306,7 +310,7 @@ setTimeout(() => { if (window.JAX) window.JAX.drive = { DRV, surf: drvSurf, rese
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DRV.driftHold = !DRV.driftHold; try { localStorage.setItem('jax.drvhold', DRV.driftHold ? 'ON' : 'OFF'); } catch (er) {} lb(); }); perfRow('VEHICLES', b); }
   { const b = document.createElement('button'), lb = () => b.textContent = 'CAR STEER: ' + (DRV.steerMode === 'CAMERA' ? 'CAMERA (left stick = the way to go, from the camera: the car turns to it)' : 'CLASSIC (left stick = throttle + the wheel)'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DRV.steerMode = DRV.steerMode === 'CAMERA' ? 'CLASSIC' : 'CAMERA'; try { localStorage.setItem('jax.carsteer', DRV.steerMode); } catch (er) {} lb(); }); perfRow('VEHICLES', b); }
-  for (const [k, lab] of [['camAuto', 'CAR CAM AUTO-FOLLOW (behind the car after you stop orbiting)'], ['stickOn', 'RIGHT STICK DOWN = HANDBRAKE (truck + buggy)'], ['accCurve', 'ACCEL CURVE (speed builds, a higher top)'], ['slideIn', 'SLIDE TACKLE INTO A CAR = GET IN']]) { const b = document.createElement('button'), lb = () => b.textContent = lab + ': ' + (DRV[k] ? 'ON' : 'OFF'); lb();
+  for (const [k, lab] of [['planted', 'PLANTED GRIP (corners turn: no slide without the handbrake)'], ['driftAuto', 'DRIFT FROM A SLIDE (off = handbrake only)'], ['stickOn', 'RIGHT STICK DOWN = HANDBRAKE (truck + buggy)'], ['accCurve', 'ACCEL CURVE (speed builds, a higher top)'], ['slideIn', 'SLIDE TACKLE INTO A CAR = GET IN']]) { const b = document.createElement('button'), lb = () => b.textContent = lab + ': ' + (DRV[k] ? 'ON' : 'OFF'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DRV[k] = !DRV[k]; lb(); }); perfRow('VEHICLES', b); }
   { const b = document.createElement('button'); b.textContent = 'DRIVE LOT: RESET (cones up, skids cleared, vehicles to the start)'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); drvReset(); }); perfRow('VEHICLES', b); }
   const f2 = v => v.toFixed(2);
@@ -314,6 +318,6 @@ setTimeout(() => { if (window.JAX) window.JAX.drive = { DRV, surf: drvSurf, rese
     ['DRIVE POWER-SLIDE YAW', 'powerYaw', .1, 0, 4], ['DRIVE SLIDE SCRUB', 'scrub', .05, 0, 3], ['DRIVE SLIDE BODY ROLL', 'slideRoll', .05, 0, 2], ['DRIVE WET GRIP x (truck)', 'wetG', .02, .1, 1], ['DRIVE DIRT GRIP x (truck)', 'dirtG', .02, .1, 1],
     ['DRIFT ANGLE (rad)', 'driftAng', .05, .1, 1.3], ['DRIFT ANGLE HOLD', 'driftK', .25, 0, 12], ['DRIFT FROM (slip rad)', 'driftIn', .02, .05, 1], ['DRIFT GRIP x', 'driftGrip', .02, .3, 1.5], ['DRIFT SCRUB x', 'driftScrub', .05, 0, 2], ['DRIFT LET-GO (s)', 'driftLet', .05, .05, 1.5],
     ['STEER SPEED', 'steerRate', .5, 1, 30], ['STEER SLOWER AT SPEED', 'steerFall', .05, 0, .9], ['STEER LOCK (rad)', 'steerMax', .02, .2, .9], ['STEERING WHEEL TURN (rad)', 'swTurn', .1, 0, 4],
-    ['BOOST KICK (nose up)', 'boostKick', .05, 0, 3], ['BOOST SHOVE (m/s)', 'boostPunch', .25, 0, 10], ['BOOST FOV PUNCH (deg)', 'boostFov', .5, 0, 25], ['BOOST FLAMES x', 'boostFx', .1, 0, 3], ['AIR SELF-LEVEL', 'airLevel', .1, 0, 8], ['AIR PITCH (stick)', 'airPitch', .25, 0, 8], ['SELF-RIGHT (stuck)', 'selfRight', .5, 0, 20], ['AIR ROLL (stick, truck)', 'airRoll', .25, 0, 8], ['RIGHT-STICK HANDBRAKE x (light)', 'stickHB', .05, 0, 1], ['ACCEL KEPT AT TOP SPEED', 'accLow', .05, 0, 1], ['HOP PRELOAD (s)', 'hopPre', .02, 0, .4], ['HOP PRELOAD SINK (m/s)', 'hopSink', .25, 0, 8], ['CAR CAM FOLLOW DELAY (s)', 'camDelay', .1, 0, 5], ['CAR CAM FOLLOW x WHILE STEERING (camera steer)', 'camHoldK', .05, 0, 1], ['CAR CAM FOLLOW SPEED', 'camFollow', .2, .2, 10], ['CAR CAM DRAG (rad / px)', 'camDrag', .001, .001, .03], ['CAR CAM PAD STICK (rad / s)', 'camPad', .2, .2, 8], ['CAMERA STEER SPAN (rad = full lock)', 'camSpan', .05, .15, 1.5], ['CAMERA STEER: BEHIND FROM (rad)', 'camBack', .05, 1.4, 3], ['TYRE SQUASH (truck)', 'squash', .02, 0, .4], ['BOOST CAM PUSH (truck, m)', 'boostCam', .1, 0, 6], ['SCREEN SHAKE x (truck, 0 = none)', 'shakeK', .1, 0, 2],
+    ['BOOST KICK (nose up)', 'boostKick', .05, 0, 3], ['BOOST SHOVE (m/s)', 'boostPunch', .25, 0, 10], ['BOOST FOV PUNCH (deg)', 'boostFov', .5, 0, 25], ['BOOST FLAMES x', 'boostFx', .1, 0, 3], ['AIR SELF-LEVEL', 'airLevel', .1, 0, 8], ['AIR PITCH (stick)', 'airPitch', .25, 0, 8], ['SELF-RIGHT (stuck)', 'selfRight', .5, 0, 20], ['AIR ROLL (stick, truck)', 'airRoll', .25, 0, 8], ['RIGHT-STICK HANDBRAKE x (light)', 'stickHB', .05, 0, 1], ['ACCEL KEPT AT TOP SPEED', 'accLow', .05, 0, 1], ['HOP PRELOAD (s)', 'hopPre', .02, 0, .4], ['HOP PRELOAD SINK (m/s)', 'hopSink', .25, 0, 8], ['PLANTED: CORNER AT x THE GRIP', 'yawGrip', .02, .5, 1.5], ['ROAD DAMP GRIP x', 'dampG', .02, .3, 1], ['CAMERA STEER SPAN (rad = full lock)', 'camSpan', .05, .15, 1.5], ['CAMERA STEER: BEHIND FROM (rad)', 'camBack', .05, 1.4, 3], ['TYRE SQUASH (truck)', 'squash', .02, 0, .4], ['BOOST CAM PUSH (truck, m)', 'boostCam', .1, 0, 6], ['SCREEN SHAKE x (truck, 0 = none)', 'shakeK', .1, 0, 2],
     ['DRIVE WET GRIP x (bike)', 'bikeWet', .02, .1, 1], ['DRIVE DIRT GRIP x (bike)', 'bikeDirt', .02, .1, 1], ['DRIVE SKID FROM (m/s sideways)', 'skidV', .1, .3, 8], ['DRIVE TYRE SMOKE x', 'smoke', .1, 0, 3], ['DRIVE SPRAY x', 'spray', .1, 0, 3]])
     perfStep(lbl, () => DRV[k], v => { DRV[k] = v; drvSave(); }, st, lo, hi, f2, 'VEHICLES'); }, 0);
