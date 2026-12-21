@@ -76,8 +76,9 @@ Agreed Dec 21: we use the budget worker's format.
   - `{ k: 'exit' | 'pad' | 'spawn', p, to }`
   - `{ k: 'link', a, b }` (manhole to tunnel, tunnel to junction, root to its hive)
   - `{ k: 'enc', c: [x, z], r, y }` (root rooms)
-- Valves, gates, roots and the Burrow go out as `pad` / `spawn` / `enc` / `link` until the view has kinds for them. I'll ask the budget worker when slice 5 lands.
-- Mesh names are typed for the flat clay view: `sewer floor`, `sewer water`, `sewer pad`. Glow and dressing use `userData.noFlat`.
+- Valves, gates, roots and the Burrow go under their own `k` (`valve`, `gate`, `root`, `burrow`). Unknown kinds draw white until the view gives them colours. An optional `state: 'shut' | 'dead'` draws dimmer.
+- The provider is called every 1 s while the overlay is on: return only what is loaded. No version counter.
+- Mesh names for the flat clay view: `sewer floor`, `sewer water`, `sewer pad`. `userData.noFlat` only on glow / light cards. Dressing is named to match DRESSING OFF (lamps, cables, vines, plants, signs, neon, clutter), so it hides with the rest.
 
 ## Order of builds (one slice ≈ 10 s of play, refined until he signs off)
 1. **KIT.** Cut 01c into kit pieces placed from a list. `?sb=sewer` looks the same at the same 6 draws. Frames before and after.
