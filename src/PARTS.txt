@@ -178,3 +178,4 @@
 12x_nalreal
 12z_horde
 12z_roads
+12zv_vehicles

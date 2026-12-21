@@ -23,7 +23,8 @@ function drvSave() { try { const o = {}; for (const k of DRVK) o[k] = DRV[k]; lo
 /* the vehicles live in the lot too (05mt TRK.on / 05m BIKE.city are set from the URL at their own load: drive is added there) */
 
 // ---- SURFACES: patches {t: 'wet' | 'dirt', x, z, rx, rz (an ellipse) | w, d (a box), y}; the last one listed wins (a mud puddle inside the dirt is wet)
-function drvSurf(x, z) { let s = null; for (const P of DRV.patches) { const dx = x - P.x, dz = z - P.z; if (P.rx ? (dx * dx) / (P.rx * P.rx) + (dz * dz) / (P.rz * P.rz) < 1 : Math.abs(dx) < P.w / 2 && Math.abs(dz) < P.d / 2) s = P.t; } return s; }
+function drvSurf(x, z) { if (typeof rdSurf === 'function') { const r = rdSurf(x, z); if (r !== undefined) return r; }   /* (the road kit, 12z_roads: undefined = no opinion) */
+  let s = null; for (const P of DRV.patches) { const dx = x - P.x, dz = z - P.z; if (P.rx ? (dx * dx) / (P.rx * P.rx) + (dz * dz) / (P.rz * P.rz) < 1 : Math.abs(dx) < P.w / 2 && Math.abs(dz) < P.d / 2) s = P.t; } return s; }
 function drvGripK(s, bike) { return s === 'wet' ? (bike ? DRV.bikeWet : DRV.wetG) : s === 'dirt' ? (bike ? DRV.bikeDirt : DRV.dirtG) : 1; }
 
 // ---- THE TRUCK'S TYRES (called from 05mt tkPhys, the wheels on the ground): the sideways grip capped at latG, the yaw terms. Sets T._vl, T._vf, T._yrA; false = OFF (the old grip)
@@ -61,7 +62,7 @@ function drvBikeGrip(B) { if (!DRV.on) return 1; const s = drvSurf(B.pos.x, B.po
 function drvHB(B) { return DRV.on && DRV.hbOn && DRV.hb && !!B.ride; }
 
 // ---- THE HANDBRAKE INPUT: Shift, the pad's LB while riding, the DRIFT hex on touch
-function drvRiding() { return (typeof TRK !== 'undefined' && TRK.ride) || (typeof BIKE !== 'undefined' && BIKE.ride); }
+function drvRiding() { return (typeof TRK !== 'undefined' && TRK.ride) || (typeof BIKE !== 'undefined' && BIKE.ride) || (typeof VEH !== 'undefined' && VEH.list.some(V => V.ride)); }
 function drvInput() { let pad = false; if (drvRiding()) { try { const gp = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(g => g && g.connected); pad = !!(gp && gp.buttons[4] && gp.buttons[4].pressed); } catch (e) {} }
   DRV.hb = !!(keys.ShiftLeft || keys.ShiftRight || pad || DRV.hbTouch); DRV.padHB = pad; }
 function drvBtn() { if (DRV.hbBtn) return DRV.hbBtn; const b = document.createElement('div'); b.id = 'drvDrift';
@@ -113,7 +114,7 @@ function drvVehTick(dt) {
 // ---- CONES: knocked flying by whatever drives into them, then they settle where they land (reset with the lot)
 function drvConeTick(dt) { const C = DRV.cones; if (!C.length || !DRV.coneMesh) return; let dirty = false;
   const hitters = []; if (typeof TRK !== 'undefined' && TRK.root && TRK.root.visible) hitters.push([TRK.pos, TRK.vel, 2.3]); if (typeof BIKE !== 'undefined' && BIKE.root && BIKE.root.visible) hitters.push([BIKE.pos, BIKE.v, 1]);
-  if (typeof player !== 'undefined') hitters.push([player.pos, player.vel, .5]);
+  if (typeof player !== 'undefined') hitters.push([player.pos, player.vel, .5]); if (typeof VEH !== 'undefined') for (const V of VEH.list) if (V.root && V.root.visible) hitters.push([V.pos, V.vel, 1.7]);
   for (const c of C) { for (const [p, v, r] of hitters) { const dx = c.p.x - p.x, dz = c.p.z - p.z, d = Math.hypot(dx, dz), sp = Math.hypot(v.x, v.z); if (d > r + .35 || Math.abs(p.y - c.p.y) > 3 || sp < 1.5) continue;
       const k = Math.max(sp, 3); c.v.set(v.x * 1.05 + dx / (d || 1) * 2, 2 + k * .35, v.z * 1.05 + dz / (d || 1) * 2); c.w.set(rand(-8, 8), rand(-4, 4), rand(-8, 8)); if (!c.fly) DRV.stats.conesHit++; c.fly = true; c.p.y += .05;
       try { sfxSet('imp_plastic', Math.min(.6, .15 + sp * .02), 1.1, 1.3); } catch (e) {} }
@@ -171,9 +172,10 @@ function drvPuddle(G, C, x, z, rx, rz, y, mud) { if (!DRVPM.mat) { DRVPM.mat = n
   const g = new THREE.CircleGeometry(1, 28); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, mud ? DRVPM.mud : DRVPM.mat); m.scale.set(rx, 1, rz); m.position.set(C.x + x, C.y + y, C.z + z); m.receiveShadow = true; m.userData.noLook = true; G.add(m);
   DRV.patches.push({ t: 'wet', x: C.x + x, z: C.z + z, rx: rx * .92, rz: rz * .92, mud }); }
 /* park the truck + the bike at the start (and back there if one falls off the lot) */
-function drvParkAll() { const L = DRV.lot; if (!L) return; try { if (typeof TRK !== 'undefined' && TRK.on) { if (!TRK.root) tkModel(); TRK.root.visible = true; tkPlace(new THREE.Vector3(L.C.x - 7, L.Y, L.C.z - 98), 0); } } catch (e) { console.warn('drive truck', e); }
+function drvParkAll() { const L = DRV.lot; if (!L) return; if (typeof vehParkLot === 'function') vehParkLot(L); try { if (typeof TRK !== 'undefined' && TRK.on) { if (!TRK.root) tkModel(); TRK.root.visible = true; tkPlace(new THREE.Vector3(L.C.x - 7, L.Y, L.C.z - 98), 0); } } catch (e) { console.warn('drive truck', e); }
   try { const Bk = typeof BIKE !== 'undefined' ? BIKE : null; if (Bk && Bk.root) { for (const d of Bk.decoys) { d.root.visible = false; scene.remove(d.root); } Bk.decoys = []; if (Bk.ride) bikeOff(false); Bk.pos.set(L.C.x + 6, L.Y, L.C.z - 98); Bk.yaw = Bk.camYaw = 0; Bk.v.set(0, 0, 0); Bk.speed = 0; Bk.air = false; Bk.camSnap = true; } } catch (e) { console.warn('drive bike', e); } }
 function drvKeep() { const L = DRV.lot; if (!L) return; const P = player;
+  if (typeof VEH !== 'undefined') for (const V of VEH.list) if (V.root && V.pos.y < L.Y - 30) { if (V.ride) vehOff(V, P); vehParkLot(L); P.pos.copy(L.home); }
   if (P.pos.y < L.Y - 30 && !drvRiding()) { P.pos.copy(L.home); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); }
   if (typeof TRK !== 'undefined' && TRK.root && TRK.pos.y < L.Y - 30) { const r = TRK.ride; if (r) tkOff(P, false); tkPlace(new THREE.Vector3(L.C.x - 7, L.Y, L.C.z - 98), 0); P.pos.copy(L.home); }
   if (typeof BIKE !== 'undefined' && BIKE.root && BIKE.pos.y < L.Y - 30) { if (BIKE.ride) bikeOff(false); BIKE.pos.set(L.C.x + 6, L.Y, L.C.z - 98); BIKE.v.set(0, 0, 0); BIKE.speed = 0; BIKE.yaw = 0; P.pos.copy(L.home); } }
