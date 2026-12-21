@@ -13,8 +13,8 @@
 const TRK = { on: !/[?&]sb=/.test(location.search) || /[?&]sb=(citygrid|drive)\b/.test(location.search), root: null, ride: false, built: false, err: 0,
   pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, yr: 0, pitch: 0, pv: 0, roll: 0, rv: 0, hold: 0, near: false, offT: 0, speed: 0, camP: new THREE.Vector3(), camYaw: 0, camSnap: true,
   wheels: [], air: 0, landT: 0, smashes: 0, shoves: 0, shots: 0, gunT: 0, flipT: 0,
-  /* tuning */ top: 24, rev: 9, acc: 13, brake: 24, coast: 2.2, turn: 1.25, grip: 7, airGrip: .2, k: 62, c: 8, cR: 14, kick: 3, tyreK: .85, travel: .9, rest: .88, wR: .86, track: 1.75, base: 2.35, mountY: .05,
-  Ip: 3.2, Ir: 4.2, angD: 2.2, rollTurn: .003, pitchAcc: .018, g: 24, smashV: 7, mass: 2 };
+  /* tuning */ top: 24, rev: 9, acc: 13, brake: 24, coast: 2.2, turn: 1.25, grip: 7, airGrip: .2, k: 50, c: 5.5, cR: 9, kick: 4, tyreK: .85, travel: 1.1,   /* (2513) softer + longer + less damped (was 62 / 8 / 14, travel .9): a bounce that settles in a few wobbles */ rest: .88, wR: .86, track: 1.75, base: 2.35, mountY: .05,
+  Ip: 3.2, Ir: 4.2, angD: 1.7, rollTurn: .003, pitchAcc: .018, g: 24, smashV: 7, mass: 2 };
 const _tkA = new THREE.Vector3(), _tkB = new THREE.Vector3(), _tkC = new THREE.Vector3(), _tkQ = new THREE.Quaternion(), _tkE = new THREE.Euler(0, 0, 0, 'YXZ'), _tkF = new THREE.Vector3(), _tkR = new THREE.Vector3(), _tkU = new THREE.Vector3();
 const TKC = { PLUM: 0x6e3c78, PLUM2: 0x48294f, DK: 0x22182a, OCH: 0xe09a35, ORG: 0xe8742c, PINK: 0xff3aa0, TYRE: 0x4a3a50, CY: 0x22f0ff, STEEL: 0x6a6478 };
 /* (2124, his CONCEPT SHEET images/reference/offroad/offroad_4x4_concept.png) an open BUGGY on a pink tube ROLL CAGE, a cyan LED light bar on top; chunky bevelled plum
@@ -109,7 +109,7 @@ function tkRebuild() { const T = TRK; if (!T.root) return; const vis = T.root.vi
 /* a unit-Y mesh stretched from a to b (local), r thick */
 function tkLink(m, a, b, r) { const d = _tkC.copy(b).sub(a), L = d.length() || 1e-3; m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(_tkU.set(0, 1, 0), d.divideScalar(L)); m.scale.set(r, L, r); }
 const _tkL1 = new THREE.Vector3(), _tkL2 = new THREE.Vector3(), _tkL3 = new THREE.Vector3(), _tkL4 = new THREE.Vector3();
-function tkLinks() { const T = TRK; for (const W of T.wheels) { const hubY = W.g.position.y, hx = W.sx * (T.track - .32), z = W.lz;
+function tkLinks() { const T = TRK; for (const W of T.wheels) { const hubY = T.mountY - W.s, hx = W.sx * (T.track - .32), z = W.lz;
     tkLink(W.armU, _tkL1.set(W.sx * .7, T.mountY - .15, z), _tkL2.set(hx, hubY + .14, z), .06); tkLink(W.armL, _tkL1.set(W.sx * .65, T.mountY - .52, z), _tkL2.set(hx, hubY - .14, z), .055);
     /* the coilover: from its tower on the body (fixed) down to the lower arm near the hub -- its length IS the spring's */
     const top = _tkL3.set(W.sx * .98, T.mountY + .45, z - W.sz * .38), bot = _tkL4.set(W.sx * (T.track - .45), hubY - .05, z - W.sz * .2), d = _tkC.copy(top).sub(bot), L = d.length(); W.coil.position.copy(bot); W.coil.quaternion.setFromUnitVectors(_tkU.set(0, 1, 0), d.divideScalar(L)); W.coil.scale.set(1, L, 1); W.coilL = L; } }
@@ -141,13 +141,13 @@ function tkCourse() { const T = TRK, C = TKCRS; if (!T.root) return false; if (C
   G.position.copy(C.o); G.rotation.y = T.yaw; scene.add(G); C.grp = G; return true; }
 function tkCourseOff() { const C = TKCRS; C.on = false; if (C.grp) { scene.remove(C.grp); C.grp = null; } }
 function tkLocal(lx, ly, lz, out) { return out.set(lx, ly, lz).applyQuaternion(_tkQ).add(TRK.pos); }
-function tkInput() { const T = TRK, m = input.move; return { thr: T.ride ? clamp(m.y, -1, 1) : 0, steer: T.ride ? (typeof drvSteer === 'function' ? drvSteer(T, clamp(-m.x, -1, 1)) : clamp(-m.x, -1, 1)) : 0 }; }   /* (2262, Colin: 'steering is INVERTED') her yaw grows to the LEFT (+x is her left): the stick's right is -yaw */
+function tkInput() { const T = TRK, m = T.dbg ? { x: T.dbg[0], y: T.dbg[1] } : input.move;   /* (2513) T.dbg: a probe's stick */ return { thr: T.ride ? clamp(m.y, -1, 1) : 0, steer: T.ride ? (typeof drvSteer === 'function' ? drvSteer(T, clamp(-m.x, -1, 1)) : clamp(-m.x, -1, 1)) : 0 }; }   /* (2262, Colin: 'steering is INVERTED') her yaw grows to the LEFT (+x is her left): the stick's right is -yaw */
 function tkPhys(dt, I) { const T = TRK, n = Math.min(6, Math.max(1, Math.ceil(dt * 120))), h = dt / n;   /* (2474) substeps of <= 1/120 s: a stiff bump stop at a low frame rate no longer throws the body to its pitch / roll clamps */
   for (let s = 0; s < n; s++) { tkFrame(); let fy = 0, tp = 0, tr = 0, hits = 0;
     for (const W of T.wheels) { const m = tkLocal(W.lx, T.mountY, W.lz, _tkA), gh = tkFloor(m.x, m.z, m.y + .3), len = m.y - (gh + T.wR);   /* the spring's length to the ground under it */
-      W.sPrev = W.s; W.hit = len < T.rest + T.travel * .5; W.h = gh;
+      W.sPrev = W.s; W.hit = len < T.rest + T.travel * .5; W.h = gh; W.load = 0;   /* (2513, the buggy's pass 2) touching = within its droop; it GRIPS / drives only by its spring's load */
       if (W.hit) { const comp = clamp(T.rest - len, -T.travel * .5, T.travel), vs = (len - (W.lenPrev ?? len)) / h; let F = T.k * comp - (vs < 0 ? T.c : T.cR) * vs;   /* (2263) the damper: compression c, REBOUND cR (an extending spring is held back: no throw upward) */ if (len < .02) F += Math.min(.3, .02 - len) * 900; F = clamp(F, 0, 420);   /* (the bump stop is capped: a wheel shoved INTO a block must not launch it to the sky) */   /* the spring + the damper; a bump stop */
-        fy += F; tp += F * W.lz; tr += F * W.lx; hits++; W.s = clamp(len, .05, T.rest + T.travel * .5); }
+        fy += F; tp += F * W.lz; tr += F * W.lx; W.load = F; if (F > .5) hits++; W.s = clamp(len, .05, T.rest + T.travel * .5); }
       else W.s = Math.min(T.rest + T.travel * .5, W.s + 3 * h);   /* the wheel droops out */
       W.lenPrev = len; }
     /* the body: gravity + the springs (along world up: a small-angle body) */
@@ -168,20 +168,22 @@ function tkPhys(dt, I) { const T = TRK, n = Math.min(6, Math.max(1, Math.ceil(dt
     for (const ax of ['x', 'z']) { const d = T.vel[ax] * h; if (!d) continue; T.pos[ax] += d;
       let hitW = false; for (const [lx, lz] of [[1.3, 3.0], [-1.3, 3.0], [1.3, -3.0], [-1.3, -3.0], [0, 3.3], [0, -3.2], [1.3, 0], [-1.3, 0]]) { tkLocal(lx, .3, lz, _tkA); if (solidAt(_tkA)) { hitW = true; break; } }
       if (hitW) { let broke = 0; if (sp > T.smashV && typeof blockCarve === 'function') { tkFrame(); const dir = _tkF.clone().multiplyScalar(Math.sign(vf) || 1); dir.y = 0; dir.normalize(); const up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3().crossVectors(dir, up).normalize(), pw = T.pos.clone().addScaledVector(dir, 1.9); pw.y = T.pos.y - .6;
-          try { broke = blockCarve(pw, dir, up, right, 0, 1.6 + sp * h * 2, [-1.2, -.8, -.4, 0, .4, .8, 1.2], 2.4, h, MSB.st, 1.3); } catch (e) {} if (broke) { T.smashes += broke; T.vel[ax] *= .9; try { shake = Math.max(shake, .12); } catch (e) {} } }
+          try { broke = blockCarve(pw, dir, up, right, 0, 1.6 + sp * h * 2, [-1.2, -.8, -.4, 0, .4, .8, 1.2], 2.4, h, MSB.st, 1.3); } catch (e) {} if (broke) { T.smashes += broke; T.vel[ax] *= .9; try { shake = Math.max(shake, (.12) * (typeof DRV !== 'undefined' ? DRV.shakeK : 1)); } catch (e) {} } }
         if (!broke) { T.pos[ax] -= d; if (Math.abs(T.vel[ax]) > 6) { try { sfxSet('imp_metal', Math.min(.7, Math.abs(T.vel[ax]) * .04), .6, .75); } catch (e) {} } T.vel[ax] *= -.25; } } }
     T.pos.y += T.vel.y * h;
     /* never through the ground: the body's belly above the highest floor under it */
     { let top = -1e9; for (const W of T.wheels) top = Math.max(top, W.h); const belly = T.pos.y - .1; if (belly < top + .25) { T.pos.y = top + .35; if (T.vel.y < 0) T.vel.y *= -.15; } }
-    if (hits && T.air > .35) { T.landT = .3; try { sfxSet('land', Math.min(.8, .3 + T.air * .25), .55, .65); shake = Math.max(shake, Math.min(.25, T.air * .12)); } catch (e) {} } T.air = hits ? 0 : T.air + h; }
+    if (hits && T.air > .35) { T.landT = .3; try { sfxSet('land', Math.min(.8, .3 + T.air * .25), .55, .65); shake = Math.max(shake, (Math.min(.25, T.air * .12)) * (typeof DRV !== 'undefined' ? DRV.shakeK : 1)); } catch (e) {} } T.air = hits ? 0 : T.air + h; }
   /* the wheels as drawn: their spring length + spin + the front steer */
-  for (const W of T.wheels) { W.g.position.y = T.mountY - W.s; W.spin += T.speed * dt / T.wR; W.sp.rotation.x = W.spin; W.g.rotation.y = W.front ? (typeof drvWheelSteer === 'function' ? drvWheelSteer(T, W, tkInput().steer) : clamp(tkInput().steer, -1, 1) * .45) : 0; }   /* (2474) 12z: Ackermann + the lock by speed + the drift countersteer */
+  const L0 = T.mass * T.g / 4, sqK = typeof DRV !== 'undefined' ? DRV.squash : 0;
+  for (const W of T.wheels) { W.sq = (W.sq || 0) + (clamp(((W.load || 0) / L0 - 1.25) * .07, 0, sqK) - (W.sq || 0)) * Math.min(1, 22 * dt);   /* (2513) TYRE SQUASH on a hard landing (about the hub) */
+    W.g.scale.set(1, 1 - W.sq, 1 + W.sq * .6); W.g.position.y = T.mountY - W.s - T.wR * W.sq; W.spin += T.speed * dt / T.wR; W.sp.rotation.x = W.spin; W.g.rotation.y = W.front ? (typeof drvWheelSteer === 'function' ? drvWheelSteer(T, W, tkInput().steer) : clamp(tkInput().steer, -1, 1) * .45) : 0; }   /* (2474) 12z: Ackermann + the lock by speed + the drift countersteer */
   tkLinks(); if (T.glow) T.glow.material.color.setHex(T.ride ? TKC.CY : 0x0e5a66); }
 /* HEAVY: robots in its way are shoved + hurt */
 function tkShove(dt) { const T = TRK, sp = Math.hypot(T.vel.x, T.vel.z); if (sp < 3 || typeof golems === 'undefined') return;
   for (const G of golems) { if (!G.alive || !G.pos) continue; const dx = G.pos.x - T.pos.x, dz = G.pos.z - T.pos.z, d = Math.hypot(dx, dz); if (d > 2.9 || Math.abs(G.pos.y - T.pos.y) > 2.5) continue; const cd = G._tkCd || 0; if (performance.now() - cd < 400) continue; G._tkCd = performance.now();
     const nx = dx / (d || 1), nz = dz / (d || 1), push = new THREE.Vector3(nx * sp * .8 + T.vel.x * .5, Math.min(9, sp * .4), nz * sp * .8 + T.vel.z * .5); if (G.vel) { G.vel.x += push.x; G.vel.y = Math.max(G.vel.y || 0, push.y); G.vel.z += push.z; G.grounded = false; }
-    try { hurtGolem(G, sp * .25, push.clone().normalize(), G.pos.clone()); } catch (e) {} T.shoves++; try { sfxSet('imp_metal', .6, .7, .85); shake = Math.max(shake, .1); } catch (e) {} } }
+    try { hurtGolem(G, sp * .25, push.clone().normalize(), G.pos.clone()); } catch (e) {} T.shoves++; try { sfxSet('imp_metal', .6, .7, .85); shake = Math.max(shake, (.1) * (typeof DRV !== 'undefined' ? DRV.shakeK : 1)); } catch (e) {} } }
 /* guns: her fire input, from the roof gun, down the camera */
 function tkGuns(dt) { const T = TRK; T.gunT -= dt; if (!T.ride || !input.firing) return; if (T.gunT > 0) return; T.gunT = .11; const from = T.gun.getWorldPosition(new THREE.Vector3()); from.y += .1; const d = camera.getWorldDirection(new THREE.Vector3());
   try { fireBullet(from.addScaledVector(d, 1.1), d, GUNS.rifle || GUNS.pistol); T.shots++; } catch (e) {} }
@@ -246,7 +248,7 @@ function tkPose(P) { const T = TRK; if (!model || !T.seatL) return; T.root.updat
     try { bkIK(Lf ? bn.ul : bn.ur, Lf ? bn.ll : bn.lr, Lf ? bn.fl : bn.fr, ped, F.clone().addScaledVector(U, .6)); bkIK(Lf ? bn.al : bn.ar, Lf ? bn.fal : bn.far, Lf ? bn.hl : bn.hr, grip, U.clone().negate().addScaledVector(L, .5 * s)); } catch (e) {} } }
 function truckPost(cam, P, dt) { const T = TRK; if (!T.root || selecting || !T.on || !T.root.visible) return; tkPrompt(); if (T.ride && !T.board) tkPose(P); if (!T.ride || (typeof DBG !== 'undefined' && DBG.camHook)) return;
   T.camYaw += Math.atan2(Math.sin(T.yaw - T.camYaw), Math.cos(T.yaw - T.camYaw)) * (1 - Math.exp(-3 * dt)); camYaw = T.camYaw;
-  const d = 11 + Math.abs(T.speed) * .12, fx = Math.sin(T.camYaw), fz = Math.cos(T.camYaw), want = _tkB.set(T.pos.x - fx * d, T.pos.y + 4.6, T.pos.z - fz * d);
+  const d = 11 + Math.abs(T.speed) * .12 + (typeof DRVW !== 'undefined' && typeof DRV !== 'undefined' ? DRVW.fovK * DRV.boostCam : 0),   /* (2513) the boost CAMERA PUSH */ fx = Math.sin(T.camYaw), fz = Math.cos(T.camYaw), want = _tkB.set(T.pos.x - fx * d, T.pos.y + 4.6, T.pos.z - fz * d);
   { const fl = floorBelow(want.x, want.z, want.y + 1); if (want.y < fl + 1) want.y = fl + 1; }
   if (T.camSnap) { T.camP.copy(want); T.camSnap = false; } else T.camP.lerp(want, 1 - Math.exp(-5 * dt)); cam.position.copy(T.camP); cam.lookAt(T.pos.x + fx * 4, T.pos.y + 1.2, T.pos.z + fz * 4); }
 setTimeout(() => { if (window.JAX) window.JAX.truck = { TRK, spawn: (f = true) => truckSpawn(f), on: () => tkOn(player), off: () => tkOff(player, false), course: () => tkCourse(), courseOff: () => tkCourseOff(), TKCRS };
