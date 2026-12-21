@@ -21,12 +21,13 @@
 //   - the jittered-cell rain rings in the puddles (its glsl.js tt_ripples).
 //   Not used: its planar mirror render, its 3D light bake + fog march, its photoreal materials.
 var NA_READY = false;
-const NA = { sb: /[?&]sb=nightalley\b/.test(location.search), built: false, y: 600, err: null, t: 0, meshes: [], lamps: [], neons: [], screens: [], log: [], on: true };
+const NA = { q: (() => { try { const v = localStorage.getItem('jax.naq'); return v === 'HIGH' || v === 'LOW' ? v : 'AUTO'; } catch (e) { return 'AUTO'; } })(),   /* NIGHT ALLEY: QUALITY (AUTO = LOW when the memory-safe mode is low) */
+  sb: /[?&]sb=nightalley\b/.test(location.search), built: false, y: 600, err: null, t: 0, meshes: [], lamps: [], neons: [], screens: [], log: [], on: true };
 const NAL = 8, NAN = 10;   /* lamps, neon spills (uniform array sizes) */
 const NAU = { uT: { value: 0 }, uLp: { value: Array.from({ length: NAL }, () => new THREE.Vector4(0, -999, 0, 0)) }, uLc: { value: Array.from({ length: NAL }, () => new THREE.Vector3()) },
   uNp: { value: Array.from({ length: NAN }, () => new THREE.Vector4(0, -999, 0, 0)) }, uNc: { value: Array.from({ length: NAN }, () => new THREE.Vector3()) }, uNr: { value: new Array(NAN).fill(7) },
-  uFogC: { value: new THREE.Color(.025, .035, .05) }, uFogD: { value: .045 }, uCR: { value: new THREE.Vector3(1, 0, 0) }, uGY: { value: 600 }, uAtlas: { value: null } };
-const NAGL = `uniform float uT, uFogD, uGY; uniform vec4 uLp[${NAL}], uNp[${NAN}]; uniform vec3 uLc[${NAL}], uNc[${NAN}], uFogC, uCR; uniform float uNr[${NAN}];
+  uNcap: { value: NAN }, uFogC: { value: new THREE.Color(.025, .035, .05) }, uFogD: { value: .045 }, uCR: { value: new THREE.Vector3(1, 0, 0) }, uGY: { value: 600 }, uAtlas: { value: null } };
+const NAGL = `uniform float uT, uFogD, uGY; uniform vec4 uLp[${NAL}], uNp[${NAN}]; uniform vec3 uLc[${NAL}], uNc[${NAN}], uFogC, uCR; uniform float uNr[${NAN}], uNcap;
   float naHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float naNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(naHash(i), naHash(i + vec2(1, 0)), f.x), mix(naHash(i + vec2(0, 1)), naHash(i + vec2(1, 1)), f.x), f.y); }
   float naHG(float c, float g) { float g2 = g * g; return (1. - g2) / (12.566 * pow(max(1. + g2 - 2. * g * c, 1e-4), 1.5)); }   /* (Typhoon tt_hg, MIT) forward scatter */
@@ -73,7 +74,7 @@ function naAlleyMat() { return new THREE.ShaderMaterial({ uniforms: NAU, fog: fa
       bool wet = vK > .5; float pud = 0.;
       if (wet) { pud = smoothstep(.56, .6, naNoise(vW.xz * .28) * .65 + naNoise(vW.xz * .9 + 7.) * .35); }
       for (int i = 0; i < ${NAL}; i++) { vec3 toL; vec3 e = naLamp(i, vW, toL); light += e * (max(dot(N, toL), 0.) * .85 + .15); }
-      for (int j = 0; j < ${NAN}; j++) { vec4 S = uNp[j]; vec3 d = S.xyz - vW; float dd = length(d), f = S.w * clamp(1. - dd / uNr[j], 0., 1.); light += uNc[j] * f * f * (max(dot(N, d / max(dd, .001)), 0.) * .7 + .3); }
+      for (int j = 0; j < ${NAN}; j++) { if (float(j) >= uNcap) break; vec4 S = uNp[j]; vec3 d = S.xyz - vW; float dd = length(d), f = S.w * clamp(1. - dd / uNr[j], 0., 1.); light += uNc[j] * f * f * (max(dot(N, d / max(dd, .001)), 0.) * .7 + .3); }
       float lum = dot(light, vec3(.3, .59, .11)), band = lum < .05 ? lum * .6 : lum < .32 ? .16 + (lum - .05) * .2 : .3 + (lum - .32) * .9;   /* the TOON ramp: 3 bands, the darks stay dark */
       vec3 tint = light / max(lum, 1e-3), base = vC * (wet ? mix(.55, .25, pud) : 1.);
       vec3 c = base * tint * band * 3.2;
@@ -90,7 +91,7 @@ function naAlleyMat() { return new THREE.ShaderMaterial({ uniforms: NAU, fog: fa
         for (int i = 0; i < ${NAL}; i++) { vec4 L = uLp[i]; if (L.w < .01) continue; vec3 Lm = vec3(L.x, 2. * uGY - L.y, L.z), d = normalize(Lm - vW), df = R - d; float eh = dot(df, uCR), ev = dot(df, up);
           float s = exp(-eh * eh * kh) * exp(-ev * ev * kv) * smoothstep(.55, .9, dot(R, d)), brk = .35 + 1.3 * smoothstep(.3, .75, naNoise(vW.xz * vec2(1.6, 7.) + vec2(0., uT * 1.7)));
           refl += uLc[i] * L.w * s * mix(brk, 1., pud * .5) * (1. + rip * 2.); }
-        for (int j = 0; j < ${NAN}; j++) { vec4 S = uNp[j]; if (S.w < .01) continue; vec3 Lm = vec3(S.x, 2. * uGY - S.y, S.z), d = normalize(Lm - vW), df = R - d; float eh = dot(df, uCR), ev = dot(df, up);
+        for (int j = 0; j < ${NAN}; j++) { if (float(j) >= uNcap) break; vec4 S = uNp[j]; if (S.w < .01) continue; vec3 Lm = vec3(S.x, 2. * uGY - S.y, S.z), d = normalize(Lm - vW), df = R - d; float eh = dot(df, uCR), ev = dot(df, up);
           refl += uNc[j] * S.w * exp(-eh * eh * kh * .5) * exp(-ev * ev * kv * .6) * smoothstep(.55, .9, dot(R, d)) * (.4 + .8 * naNoise(vW.xz * vec2(2., 6.) - uT * .9)); }
         c += refl * mix(.35, .9, pud); }
       float fd = length(cameraPosition - vW); c = mix(c, uFogC, 1. - exp(-fd * uFogD));
@@ -125,7 +126,7 @@ function naLampsBuild() { const Y = NA.y, spots = [[-4.2, -30], [4.2, -18], [-4.
 // ---------------------------------------------------------------- RAIN: streaks in each lamp cone + a drizzle volume round the camera, one instanced draw
 function naRainBuild() { const nC = 140, nD = 900, n = NAL * nC + nD, g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); q.translate(0, .5, 0); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
   const a = new Float32Array(n * 4); for (let i = 0; i < n; i++) { const r = Math.sqrt(Math.random()), th = Math.random() * 6.2832; a.set(i < NAL * nC ? [Math.floor(i / nC), r * Math.cos(th), r * Math.sin(th), Math.random()] : [-1, Math.random(), Math.random(), Math.random()], i * 4); }
-  g.setAttribute('aR', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = n;
+  g.setAttribute('aR', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = n; NA.rainN = [n, NAL * nC + Math.round(nD * .4)];   /* [HIGH, LOW] */
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: NAU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false,
     vertexShader: NAGL + `attribute vec4 aR; varying float vA; varying vec2 vUv; varying vec3 vCol;
       void main() { vec3 p; float len, wid; vUv = uv; vec3 col = vec3(0.); float a = 0.;
@@ -139,7 +140,7 @@ function naRainBuild() { const nC = 140, nD = 900, n = NAL * nC + nD, g = new TH
         vec3 w = p + side * (position.x * max(wid, dist * .0016)) + vec3(.03, -1., 0.) * position.y * len * -1.; vA = a * clamp(wid / max(wid, dist * .0016), .15, 1.) * exp(-dist * .045) * smoothstep(1.2, 3.8, dist);   /* no giant streaks across the lens */ vCol = col;
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
     fragmentShader: `varying float vA; varying vec2 vUv; varying vec3 vCol; void main() { float e = (1. - pow(abs(vUv.x - .5) * 2., 2.)) * smoothstep(0., .3, vUv.y) * smoothstep(1., .7, vUv.y); gl_FragColor = vec4(vCol * vA * e * .55, 1.); }` }));
-  m.name = 'alley rain'; m.frustumCulled = false; m.renderOrder = 5; scene.add(m); NA.meshes.push(m); }
+  m.name = 'alley rain'; NA.rain = g; m.frustumCulled = false; m.renderOrder = 5; scene.add(m); NA.meshes.push(m); }
 // ---------------------------------------------------------------- NEON SIGNS: one canvas atlas (4 slots), one draw. SHAREABLE: naScreenDraw(slot, fn(ctx, w, h))
 function naAtlas() { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; NA.atlas = cv; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; NAU.uAtlas.value = t; return t; }
 const NASLOT = [[0, 0, 256, 256], [256, 0, 256, 256], [512, 0, 256, 256], [768, 0, 256, 256], [0, 256, 512, 256], [512, 256, 512, 256]];   /* [x, y, w, h] on the atlas: 0-3 signs, 4 the BILLBOARD, 5 a spare wide screen */
@@ -180,10 +181,10 @@ function naMistBuild() { const Y = NA.y, P = [], idx = []; for (const y of [.18,
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: NAU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false,
     vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: NAGL + `varying vec3 vW; void main() { vec3 toL, light = vec3(.004, .006, .01); for (int i = 0; i < ${NAL}; i++) light += naLamp(i, vW, toL);
-      for (int j = 0; j < ${NAN}; j++) { vec4 S = uNp[j]; float dd = length(S.xyz - vW), f = S.w * clamp(1. - dd / uNr[j], 0., 1.); light += uNc[j] * f * f; }
+      for (int j = 0; j < ${NAN}; j++) { if (float(j) >= uNcap) break; vec4 S = uNp[j]; float dd = length(S.xyz - vW), f = S.w * clamp(1. - dd / uNr[j], 0., 1.); light += uNc[j] * f * f; }
       float n = naNoise(vW.xz * .22 + vec2(uT * .05, -uT * .03)) * naNoise(vW.xz * .6 - vec2(uT * .07, uT * .02) + vW.y * 3.), fd = length(cameraPosition - vW);
       float k = smoothstep(.25, .75, n) * smoothstep(1.5, 5., fd) * exp(-fd * .03) * .4; gl_FragColor = vec4(light * k, 1.); }` }));
-  m.name = 'alley ground mist'; m.frustumCulled = false; m.renderOrder = 3; scene.add(m); NA.meshes.push(m); }
+  m.name = 'alley ground mist'; NA.mist = m; m.frustumCulled = false; m.renderOrder = 3; scene.add(m); NA.meshes.push(m); }
 function naBuild() { NA.built = true; try { ENEMY.on = false; enemyHide(); } catch (e) {} try { TIME.mode = 'NIGHT'; } catch (e) {} NAU.uGY.value = NA.y;
   const B = naBoxes(), m = new THREE.Mesh(naGeo(B), naAlleyMat()); m.name = 'night alley'; m.frustumCulled = false; scene.add(m); NA.meshes.push(m);
   for (const b of B) if (b.hi[1] - b.lo[1] > .25 || b.k === 1) { const S = { min: new THREE.Vector3(...b.lo), max: new THREE.Vector3(...b.hi) }; STATIC.push(S); }   /* she collides with the walls + the kit */
@@ -200,6 +201,9 @@ function naTick(dt) { if (!NA.built) return; const P = player; NA.t += dt; NAU.u
     else L.k = L.on ? .92 + .08 * Math.sin(NA.t * 13 + L.i * 2.1) * Math.sin(NA.t * 3.7 + L.i) : 0;   /* a faint hum */
     const U = NAU.uLp.value[L.i]; U.set(L.x, L.y, L.z, L.k); NAU.uLc.value[L.i].set(L.col[0] * 1.6, L.col[1] * 1.6, L.col[2] * 1.6);
     if (L.k > .3) { const d = Math.hypot(P.pos.x - L.x, P.pos.z - L.z); if (d < bd) { bd = d; best = L; } } }
+  const low = NA.q === 'LOW' || (NA.q === 'AUTO' && typeof MEMSAFE !== 'undefined' && !!MEMSAFE.low); NA.low = low;   /* LOW: no ground mist, 6 light spills (the signs + the billboard fixed, then the nearest cube light), a thinner drizzle */
+  NAU.uNcap.value = low ? 6 : NAN; if (NA.mist) NA.mist.visible = !low; if (NA.rain && NA.rainN) NA.rain.instanceCount = NA.rainN[low ? 1 : 0];
+  { const cp = camera.position, cubes = NA.neons.filter(S => S.cko).sort((a, b) => Math.hypot(a.x - cp.x, a.z - cp.z) - Math.hypot(b.x - cp.x, b.z - cp.z)); const base = NA.neons.length - cubes.length; cubes.forEach((S, k) => { S.i = base + k; }); }   /* cube spills by distance: the cap keeps the nearest */
   for (const S of NA.neons) { let fl = S.i === 2 ? (Math.sin(NA.t * 23) > -.3 || Math.sin(NA.t * 1.3) > .2 ? 1 : .15) : S.i === 3 ? .8 + .2 * Math.sin(NA.t * 2) : 1; if (S.cko) { S.on = S.cko.dead ? 0 : 1; fl = .85 + .15 * Math.sin(NA.t * 5 + S.i); } NAU.uNp.value[S.i].set(S.x, S.y, S.z, S.on * fl * (S.k || 1)); NAU.uNc.value[S.i].set(S.rgb[0] * 1.3, S.rgb[1] * 1.3, S.rgb[2] * 1.3); NAU.uNr.value[S.i] = S.r || 7; }
   try { if (best && bd < 6.5) { flash.color.setRGB(best.col[0], best.col[1], best.col[2]); flash.position.set(best.x, best.y - .6, best.z); flash.distance = 10; flash.intensity = Math.max(flash.intensity, 26 * best.k * (1 - bd / 6.5)); } } catch (e) {}   /* HER light: the nearest live lamp, no new light */
   if (P.pos.y < NA.y - 20) naHome(); }
@@ -214,5 +218,6 @@ function naRelight() { for (const L of NA.lamps) { L.on = 1; L.die = 0; } }
 if (typeof fireBullet === 'function') fireBullet = (fb => function (from, dir) { try { if (NA_READY && from && dir) naShoot(from, dir); } catch (e) {} return fb.apply(this, arguments); })(fireBullet);
 if (typeof ugFloor === 'function') ugFloor = (uf => function (x, z, y) { if (NA_READY && naIn(x, z) && y > NA.y - 4) return NA.y; return uf.apply(this, arguments); })(ugFloor);
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (NA.sb && !NA.built && model && !selecting) naBuild(); if (!selecting) naTick(Math.min(dt, .1)); } catch (e) { NA.err = String(e && e.message || e); } return r; })(update);
-setTimeout(() => { if (!NA.sb) return; try { const b = document.createElement('button'); b.textContent = 'NIGHT ALLEY: RELIGHT LAMPS'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); naRelight(); }); perfRow('MISC', b); } catch (e) {}
-  if (window.JAX) window.JAX.alley = { NA, NAU, screens: NA.screens, screenDraw: naScreenDraw, shoot: (f, d) => naShoot(new THREE.Vector3(...f), new THREE.Vector3(...d)), relight: naRelight, lamps: () => NA.lamps.map(L => ({ i: L.i, x: L.x, y: L.y, z: L.z, on: L.on, k: +L.k.toFixed(2) })), home: naHome }; }, 0);
+setTimeout(() => { if (!NA.sb) return; try { const b = document.createElement('button'); b.textContent = 'NIGHT ALLEY: RELIGHT LAMPS'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); naRelight(); }); perfRow('MISC', b);
+    const q = document.createElement('button'), ql = () => q.textContent = 'NIGHT ALLEY: QUALITY ' + NA.q + (NA.q === 'AUTO' ? (NA.low ? ' (LOW)' : ' (HIGH)') : ''); ql(); q.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NA.q = { AUTO: 'HIGH', HIGH: 'LOW', LOW: 'AUTO' }[NA.q]; try { localStorage.setItem('jax.naq', NA.q); } catch (er) {} setTimeout(ql, 50); }); perfRow('MISC', q); } catch (e) {}
+  if (window.JAX) window.JAX.alley = { NA, NAU, screens: NA.screens, screenDraw: naScreenDraw, shoot: (f, d) => naShoot(new THREE.Vector3(...f), new THREE.Vector3(...d)), relight: naRelight, quality: v => { NA.q = v; }, lamps: () => NA.lamps.map(L => ({ i: L.i, x: L.x, y: L.y, z: L.z, on: L.on, k: +L.k.toFixed(2) })), home: naHome }; }, 0);
