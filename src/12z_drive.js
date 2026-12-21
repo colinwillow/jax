@@ -135,7 +135,8 @@ function drvBuild() { DRV.built = true; ENEMY.on = false; try { enemyHide(); } c
   STATIC.push({ min: new THREE.Vector3(C.x - S / 2, Y - T, C.z - S / 2), max: new THREE.Vector3(C.x + S / 2, Y, C.z + S / 2), surf: 'metal' });
   const B = (w, h, d, x, y, z, hex, L = body, ry = 0) => L.push(bkBox(w, h, d, C.x + x, Y + y, C.z + z, hex, 0, ry, 0));
   /* the walls: 2.6 m, a neon rail on top, painted lane dashes round the edge */
-  for (const [x, z, w, d] of [[0, S / 2, S, 1.2], [0, -S / 2, S, 1.2], [S / 2, 0, 1.2, S], [-S / 2, 0, 1.2, S]]) { B(w, 2.6, d, x, 1.3, z, DRVC.DK); B(w + .01, .12, d + .01, x, 2.62, z, DRVC.KC, glow); B(w + .01, .08, d + .01, x, 1.2, z, DRVC.KP, glow); st(x, z, w, 2.6, d); }   /* 2.6 m: the truck's wall probes ride ~1.8 m up */
+  const gapE = typeof RD !== 'undefined' && RD.drive, gH = 8;   /* (12z_roads, build 2494) the ROAD KIT TEST TRACK switch on: a 16 m GAP in the east wall at the lot's centre z, where the track's spur comes in */
+  for (const [x, z, w, d] of [[0, S / 2, S, 1.2], [0, -S / 2, S, 1.2], ...(gapE ? [[S / 2, -(S / 2 + gH) / 2, 1.2, S / 2 - gH], [S / 2, (S / 2 + gH) / 2, 1.2, S / 2 - gH]] : [[S / 2, 0, 1.2, S]]), [-S / 2, 0, 1.2, S]]) { B(w, 2.6, d, x, 1.3, z, DRVC.DK); B(w + .01, .12, d + .01, x, 2.62, z, DRVC.KC, glow); B(w + .01, .08, d + .01, x, 1.2, z, DRVC.KP, glow); st(x, z, w, 2.6, d); }   /* 2.6 m: the truck's wall probes ride ~1.8 m up */
   for (let i = -110; i <= 110; i += 8) { B(4, .02, .3, i, .012, -S / 2 + 4, 0x8a84a0); B(4, .02, .3, i, .012, S / 2 - 4, 0x8a84a0); }
   /* painted lines: a centre dash down the start straight, the slalom lane edges, a box round the islands' side */
   for (let z = -100; z < 60; z += 6) B(.25, .02, 3, 0, .012, z, 0xe8e4f2); for (const x of [-9, 9]) B(.2, .02, 170, x, .012, -15, 0x9a94b0);
