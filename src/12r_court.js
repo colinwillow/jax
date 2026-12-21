@@ -28,7 +28,18 @@ if (CRT.on && typeof VCB !== 'undefined') VCB.world = true;
 // the story drop's pick held to the courtyard centre in single player
 if (CRT.on && typeof conDropPick === 'function') conDropPick = (orig => function () { if (crtSolo()) { const [x, z] = crtC(); CONDROP.pick = { i: 0, name: 'COURTYARD', x, z }; CONDROP.land = null; return CONDROP.pick; } return orig.apply(this, arguments); })(conDropPick);
 // ---- the courtyard's own pieces
-function crtPad(x, z, w, d, col, y = .03) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ color: col, toneMapped: false, transparent: true, opacity: .5, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 2; scene.add(m); CRT.meshes.push(m);
+/* (2449, the city frame cut: the courtyard's pads were 19 planes + 19 outlines = 38 draws a frame) PAD BATCH: every pad's plane and outline go into ONE plane
+   mesh and ONE line mesh, each pad's (HDR) colour as a vertex colour on a white material = the same colours, 2 draws. Perf PERFORMANCE: COURT PAD BATCH (jax.crtbatch). */
+const CRTB = { on: (() => { try { return localStorage.getItem('jax.crtbatch') !== '0'; } catch (e) { return true; } })(), pg: [], eg: [] };
+function crtPadB(x, z, w, d, col, y) { const g = new THREE.PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); g.translate(x, y, z); const e = new THREE.EdgesGeometry(new THREE.BoxGeometry(w, .01, d)); e.translate(x, y + .01, z);
+  for (const q of [g, e]) { const n = q.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { c[i * 3] = col.r; c[i * 3 + 1] = col.g; c[i * 3 + 2] = col.b; } q.setAttribute('color', new THREE.BufferAttribute(c, 3)); }
+  CRTB.pg.push(g); CRTB.eg.push(e); }
+function crtPadFlush() { if (!CRTB.pg.length) return; try { const strip = G => G.map(q => { for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'color') q.deleteAttribute(k); q.clearGroups(); return q.index ? q.toNonIndexed() : q; });
+    const pm = new THREE.Mesh(mergeGeometries(strip(CRTB.pg)), new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, toneMapped: false, transparent: true, opacity: .5, depthWrite: false })); pm.renderOrder = 2; pm.name = 'court pads'; scene.add(pm); CRT.meshes.push(pm);
+    const em = new THREE.LineSegments(mergeGeometries(strip(CRTB.eg)), new THREE.LineBasicMaterial({ color: 0xffffff, vertexColors: true, toneMapped: false })); em.name = 'court pad edges'; scene.add(em); CRT.meshes.push(em); } catch (e) { CRT.err = 'pads: ' + e.message; }
+  CRTB.pg.length = CRTB.eg.length = 0; }
+function crtPad(x, z, w, d, col, y = .03) { if (CRTB.on) return crtPadB(x, z, w, d, col, y);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ color: col, toneMapped: false, transparent: true, opacity: .5, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 2; scene.add(m); CRT.meshes.push(m);
   const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, .01, d)), new THREE.LineBasicMaterial({ color: col, toneMapped: false })); e.position.set(x, y + .01, z); scene.add(e); CRT.meshes.push(e); }
 function crtSign(txt, x, z, col) { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#120a1c'; g.fillRect(0, 0, 256, 64); g.strokeStyle = col; g.lineWidth = 6; g.strokeRect(3, 3, 250, 58);
   g.fillStyle = col; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 128, 34); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
@@ -53,6 +64,7 @@ function crtBuild() { CRT.built = true; const [cx, cz] = crtC(), H = CRT.hx, L =
   if (CRT.mega) crtPad(S.mega[0], S.mega[1], 2.6, 2.6, PK);
   /* the FLAMETHROWER + the WATER JET (12r_flame / 12r_water), loose on their own pads beside the mega pod (a pickup fills the tank), each with a lit sign */
   const FL = new THREE.Color(2.6, .9, .2), WA = new THREE.Color(.3, 1.3, 2.8); crtPad(S.flame[0], S.flame[1], 1.7, 1.7, FL); crtPad(S.water[0], S.water[1], 1.7, 1.7, WA);
+  crtPadFlush();   /* (2449) every pad above, as 2 draws */
   crtSign('FLAME', S.flame[0], S.flame[1] + 1.25, '#ff8a2a'); crtSign('WATER', S.water[0], S.water[1] + 1.25, '#4ab8ff'); if (CRT.mega) crtSign('MEGA', S.mega[0], S.mega[1] + 1.6, '#ff5fd2');
   for (const g of ['flame', 'water']) if (typeof WEAPONS !== 'undefined' && WEAPONS.indexOf(g) >= 0) try { const D = lootDrop('weapon', new THREE.Vector3(S[g][0], y0 + .3, S[g][1]), g); D.v.set(0, 1, 0); CRT.drops.push(D); } catch (e) { CRT.err = g + ': ' + e.message; }
   /* POWER-UPS (loose pickups when the loot crates are off; in the crate mode they come in crates, placed by the loadTick wrap below), GLOW CRATE stacks in the north corners (the city's breakable crate blocks) */
@@ -79,3 +91,4 @@ setTimeout(() => { if (window.JAX) window.JAX.court = { CRT, spots: crtSpots };
   if (typeof perfRow !== 'function') return; const tog = (lab, get, set) => { const b = document.createElement('button'), l = () => b.textContent = lab() + ': ' + get(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); l(); }); perfRow('MISC', b); };
   tog(() => 'COURTYARD START', () => CRT.on ? 'ON (the staging courtyard round her landing; next jack-in)' : 'OFF (the old scattered start)', () => { CRT.on = !CRT.on; try { localStorage.setItem('jax.court', CRT.on ? '1' : '0'); } catch (e) {} });
   tog(() => 'START MEGA', () => CRT.mega ? 'ON (a mega cannon pod in the courtyard)' : 'OFF', () => { CRT.mega = !CRT.mega; try { localStorage.setItem('jax.courtMega', CRT.mega ? 'ON' : 'OFF'); } catch (e) {} }); }, 0);
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'COURT PAD BATCH (the courtyard pads: 2 draws, not 38): ' + (CRTB.on ? 'ON' : 'OFF') + ' -- next load'; l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CRTB.on = !CRTB.on; l(); try { localStorage.setItem('jax.crtbatch', CRTB.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);   /* (2449) */

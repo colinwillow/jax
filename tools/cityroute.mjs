@@ -19,11 +19,11 @@ try { const dev = { ...devices['iPhone 13'] }; delete dev.defaultBrowserType; co
   for (let w = 0; w < 600; w++) { if (await page.evaluate(() => !!(window.JAX && JAX.sess && !JAX.sess.sel() && JAX.WARMUP && !JAX.WARMUP.hold && JAX.cprobe)).catch(() => false)) break; await W(1000); }
   await W(12000);
   const route = arg('quick') ? [[0, 0]] : [[0, 0], [40, 0], [80, -40], [40, -80], [0, -120], [-40, -80], [-60, -30], [-20, 20]];
-  await page.evaluate(() => { const P = JAX.player; window.__o = [P.pos.x, P.pos.z]; JAX.camHook = (c, Pl) => { Pl.vel.x = Pl.vel.z = 0; Pl.hp = 999; }; });
+  await page.evaluate((court) => { const P = JAX.player; window.__o = [P.pos.x, P.pos.z]; if (court && JAX.court) { const S = JAX.court.spots(); window.__o = [S.guns[0][0] + 4, S.guns[0][1] + 6]; } JAX.camHook = (c, Pl) => { Pl.vel.x = Pl.vel.z = 0; Pl.hp = 999; }; }, !!arg('court'));
   const rows = [];
   for (let i = 0; i < route.length; i++) { const [dx, dz] = route[i];
     await page.evaluate(([dx, dz]) => { const P = JAX.player; P.pos.set(__o[0] + dx, 30, __o[1] + dz); P.vel.set(0, 0, 0); }, [dx, dz]); await W(2500);
-    const S = []; for (let t = 0; t < 6; t++) { await page.evaluate(t => { JAX.player.yaw = t / 6 * Math.PI * 2; }, t); await W(500); S.push(await page.evaluate(() => JAX.frame())); }
+    const S = []; for (let t = 0; t < 6; t++) { await page.evaluate(t => { JAX.player.yaw = t / 6 * Math.PI * 2; }, t); await W(500); S.push(await page.evaluate(() => JAX.frame())); if (arg('shot') && (i === 0 || i === 2) && (t === 0 || t === 3)) { await page.evaluate(() => { for (const d of document.querySelectorAll('body div')) { const tx = (d.textContent || '').trim(); if (/^SPIKE CATCHER|^BUILD \d+ · \d+ FPS|FRAME/.test(tx)) d.style.visibility = 'hidden'; } }); await page.screenshot({ path: path.join(arg('shot'), `${label}_p${i}_y${t}.png`) }); } }
     const m = k => Math.round(S.reduce((a, s) => a + s[k], 0) / S.length), top = {}; for (const s of S) for (const [k, v] of s.top) top[k] = (top[k] || 0) + v / S.length;
     const r = { pt: i, draws: m('draws'), scene: m('scene'), shadow: m('shadow'), other: m('other'), ktris: Math.round(m('tris') / 1000), cpu: +(S.reduce((a, s) => a + s.cpu, 0) / S.length).toFixed(1), top };
     if (i === 0 || i === 2 || i === 5) { const w = await page.evaluate(() => JAX.frameWho()); r.who = w.slice(0, 25); console.log('  renders ' + JSON.stringify(await page.evaluate(() => JAX.frameRenders()))); console.log('  who pt ' + i + ' renders/frame ' + JSON.stringify(await page.evaluate(() => JAX.frame().renders)) + ' ' + JSON.stringify(w.slice(0, 25))); }
