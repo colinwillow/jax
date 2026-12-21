@@ -308,7 +308,7 @@ function updateAppear(dt) { layPump(); const n = appearing.length; if (!n) retur
   for (; k < n; k++) { if (k > 0 && performance.now() - t0 > APB.ms) break; const ch = appearing[(APB.i + k) % n], done = appearStep(ch, ch._pd); ch._pd = 0;
     if (done || !chunks.has(ch.cx + ',' + ch.cz)) fin.push([ch, done]); }
   APB.i = (APB.i + k) % n;
-  for (const [ch, done] of fin) { if (done) cullKeys(ch.keys); const j = appearing.indexOf(ch); if (j >= 0) appearing.splice(j, 1); } }
+  for (const [ch, done] of fin) { if (done) { cullKeys(ch.keys); try { stMerge(ch.statics); } catch (e) {} } /* (2490) its static boxes merged, the drop-in over */ const j = appearing.indexOf(ch); if (j >= 0) appearing.splice(j, 1); } }
 
 /* (1530) GENT: where a chunk's build time goes (the stress run's 418 / 311 ms "Chunks" frames); JAX.gent */
 const GENT = { last: null, log: [], unl: [] }; setTimeout(() => { if (window.JAX) window.JAX.gent = GENT; }, 0);

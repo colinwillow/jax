@@ -159,9 +159,29 @@ function addStatic(cx, cy, cz, sx, sy, sz, color = 0xb0aaa0, kind = 'stone') {
   const tint = new THREE.Color(color).lerp(new THREE.Color(0xffffff), .45);
   const m = new THREE.Mesh(bevTag(new THREE.BoxGeometry(sx, sy, sz)), new THREE.MeshStandardMaterial({ color: tint, map: tex, roughness: .85 }));
   m.position.set(cx, cy, cz); m.castShadow = m.receiveShadow = true; staticGroup.add(m);
-  const b = { min: new THREE.Vector3(cx - sx / 2, cy - sy / 2, cz - sz / 2), max: new THREE.Vector3(cx + sx / 2, cy + sy / 2, cz + sz / 2), m };
+  const b = { min: new THREE.Vector3(cx - sx / 2, cy - sy / 2, cz - sz / 2), max: new THREE.Vector3(cx + sx / 2, cy + sy / 2, cz + sz / 2), m, kind: kind === 'rock' ? 'rock' : 'cem' };
   STATIC.push(b); if (CUR) CUR.statics.push(b);
 }
+/* (2490, Colin's free merge #5) STATIC MERGE: every addStatic box was its own mesh, material AND texture copy (its repeat set by its size): ~8-10 draws + a
+   GPU texture each round her. Once a chunk's drop-in is over (02 updateAppear), its boxes become ONE mesh per kind (concrete / rock): each box's repeat
+   baked into its UVs, its tint a vertex colour, its bevel centre moved with it (look.js bevTag), on one shared material + texture per kind = the same
+   pixels. Every b.m points at the merged mesh, so the LOW draw budget's hiding, the accent / look sweeps and the chunk unload keep working. The hub's
+   boxes (no chunk) merge once after the play loader. Perf PERFORMANCE: STATIC MERGE (jax.stmerge; read at load). */
+const STM = { on: (() => { try { return localStorage.getItem('jax.stmerge') !== '0'; } catch (e) { return true; } })(), tex: {}, n: 0, boxes: 0, hub: false };
+function stMerge(list) { if (!STM.on || !list || !list.length) return; const by = {};
+  for (const b of list) { if (b.merged || b.hw || !b.m || !b.m.isMesh || b.m.parent !== staticGroup || !b.kind || !b.m.material || !b.m.material.map || b.m.rotation.x || b.m.rotation.y || b.m.rotation.z) continue; (by[b.kind] = by[b.kind] || []).push(b); }
+  for (const k in by) { const L = by[k]; if (L.length < 2) continue; try {
+      const G = L.map(b => { const m = b.m, g = m.geometry.clone(), r = m.material.map.repeat, uv = g.attributes.uv, c = m.material.color, n = g.attributes.position.count, col = new Float32Array(n * 3), C = g.attributes.aBoxC;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * r.x, uv.getY(i) * r.y);
+        for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        g.translate(m.position.x, m.position.y, m.position.z); if (C) for (let i = 0; i < C.count; i++) C.setXYZ(i, C.getX(i) + m.position.x, C.getY(i) + m.position.y, C.getZ(i) + m.position.z); return g; });
+      if (!STM.tex[k]) { const t = (k === 'rock' ? GTEX.dirt : GTEX.cem).clone(); t.repeat.set(1, 1); t.needsUpdate = true; STM.tex[k] = t; }
+      const M = new THREE.Mesh(mergeGeometries(G), new THREE.MeshStandardMaterial({ color: 0xffffff, map: STM.tex[k], roughness: .85, vertexColors: true })); G.forEach(g => g.dispose());
+      M.castShadow = M.receiveShadow = true; M.name = 'statics ' + k; M.userData.stm = 1; staticGroup.add(M);
+      for (const b of L) { const o = b.m; staticGroup.remove(o); o.geometry.dispose(); o.material.map.dispose(); o.material.dispose(); b.m = M; b.merged = true; } STM.n++; STM.boxes += L.length;
+    } catch (e) { console.warn('[stmerge]', e); } } }
+setTimeout(() => { if (window.JAX) window.JAX.STM = STM; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'STATIC MERGE (unbreakable boxes: one mesh per kind per chunk): ' + (STM.on ? 'ON (' + STM.boxes + ' boxes in ' + STM.n + ' meshes)' : 'OFF') + ' -- next load'; l(); setInterval(l, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); STM.on = !STM.on; l(); try { localStorage.setItem('jax.stmerge', STM.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 // (build 607, THE PLUS: his "think of this game from the stance of four players... one of four start spots... the ring platform in the centre is the
 // focal point") the old sandbox's parkour statics (the stepped jump tower + summit, its bridges, the hop pads, the cover blocks) are retired: the HUB
 // is authored now -- a centre dais under the arrival platform, four avenues (the plus), a loop road between the arms. HUB holds its numbers.
@@ -1355,7 +1375,7 @@ function* unloadChunkG(ch) { if (typeof CHSTG !== 'undefined' && CHSTG.g && CHST
   REMOVED.length = 0; // (an unloaded chunk is not a collapse)
   const frBefore = CFREE.on ? new Set(scene.children) : null;   /* (2003) CHUNK FREE: what this unload takes out of the scene (no yield from here to the end) */
   for (const sid of ch.sids) { structs.delete(sid); SIDHIT.delete(sid); rebuildQ.delete(sid); BSEAL.m.delete(sid); }
-  for (const b of ch.statics) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); staticGroup.remove(b.m); b.m.geometry.dispose(); b.m.material.map?.dispose(); b.m.material.dispose(); }
+  for (const b of ch.statics) { const i = STATIC.indexOf(b); if (i >= 0) STATIC.splice(i, 1); staticGroup.remove(b.m); if (b.merged) { if (!b.m.userData.gone) { b.m.userData.gone = 1; b.m.geometry.dispose(); b.m.material.dispose(); } continue; } /* (2490) a merged mesh: once, and never its shared kind texture */ b.m.geometry.dispose(); b.m.material.map?.dispose(); b.m.material.dispose(); }
   for (const b of ch.barrels) { b.alive = false; scene.remove(b.m); const i = barrels.indexOf(b); if (i >= 0) barrels.splice(i, 1); }
   for (const G of ch.golems) removeGolem(G);
   for (const J of ch.pickups) { scene.remove(J.m); scene.remove(J.ring); try { skelFree(J.m); } catch (e) {} /* (2007) its skinned jetpack's BONE TEXTURE (an 8x8 data texture each: +36 after one run) */ const i = jetPickups.indexOf(J); if (i >= 0) jetPickups.splice(i, 1); }

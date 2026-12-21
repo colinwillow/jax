@@ -1138,6 +1138,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       for (const o of culled) o.frustumCulled = true; for (const o of shown) o.visible = false; if (PLOAD.zoo) { scene.remove(PLOAD.zoo); ploadZooFree(PLOAD.zoo); PLOAD.zoo = null; } }
     setP(1); want = 1; p = 1; fill.style.width = '58.2%'; clearInterval(iv);
     try { patchPrune(); } catch (e) { console.warn('[pprune]', e); }   /* (2447) */
+    try { if (typeof stMerge === 'function' && !STM.hub) { STM.hub = true; const inCh = new Set(); for (const ch of chunks.values()) for (const b of ch.statics) inCh.add(b); stMerge(STATIC.filter(b => !inCh.has(b))); } } catch (e) { console.warn('[stmerge hub]', e); }   /* (2490) the hub's static boxes (no chunk) merged once */
     try { stageRelease(); } catch (e) { console.warn('[stgrel]', e); }   /* (2444) before PROGRAM KEEP starts holding (from the fade) */
     const p1 = renderer.info.programs.length; console.log('[pload] programs', p0, '->', p1, Math.round(performance.now() - t0) + ' ms'); PLOAD.fade = p1; PLOAD.ms = Math.round(performance.now() - t0);
     setTimeout(() => { PLOAD.after20 = renderer.info.programs.length; console.log('[pload] programs 20 s after the fade', PLOAD.after20, '(+' + (PLOAD.after20 - p1) + ')'); }, 20000);
