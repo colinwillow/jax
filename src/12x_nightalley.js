@@ -41,7 +41,8 @@ const NAGLC = NAGL + `
   vec3 naCrowdLight(vec3 p, vec3 n) { vec3 toL, l = vec3(.012, .016, .026);
     for (int i = 0; i < ${NAL}; i++) { vec3 e = naLamp(i, p, toL); l += e * (max(dot(n, toL), 0.) * .8 + .2); }
     for (int j = 0; j < ${NAN}; j++) { if (float(j) >= uNcap) break; vec4 S = uNp[j]; vec3 d = S.xyz - p; float dd = length(d), f = S.w * clamp(1. - dd / uNr[j], 0., 1.); float nd = dot(n, d / max(dd, .001)); l += uNc[j] * f * f * (max(nd, 0.) * .9 + .05 + .25 * pow(1. - abs(nd), 3.)); }   /* (M13b) little wrap: the side turned to the light lit, the back dark, a thin rim at the edge */
-    return l / (1. + dot(l, vec3(.3, .59, .11)) * .9); }   /* the highlights compressed: the white tank tops lit cyan, never clipped */`;
+    float ll = dot(l, vec3(.3, .59, .11)); l = mix(l, vec3(ll), .35);   /* (M13c) a little whiter: tan skin under the cyan board reads skin, not green */
+    return l / (1. + ll * .9); }   /* the highlights compressed: the white tank tops lit cyan, never clipped */`;
 // ---------------------------------------------------------------- THE ALLEY: a list of boxes (lo, hi, colour, kind) -> one merged mesh
 function naBoxes() { const B = [], Y = NA.y, add = (lo, hi, c, k = 0) => B.push({ lo: [lo[0], lo[1] + Y, lo[2]], hi: [hi[0], hi[1] + Y, hi[2]], c, k });
   const brick = [.27, .17, .2], teal = [.14, .17, .26], conc = [.21, .19, .27], dark = [.1, .09, .14], rust = [.36, .2, .14], ground = [.13, .11, .17];   /* (Colin's refs) purple-navy, warmer */
