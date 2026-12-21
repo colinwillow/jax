@@ -28,5 +28,8 @@ const [x0, x1, z0, z1] = K.box, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, span = M
 await cam([cx, Math.max(200, (z1 - z0) * 1.15 / 2 / Math.tan(25 * Math.PI / 180)), cz + .01], [cx, 0, cz], 50, [0, 0, -1]); void hgt; void span; await shot('top', 3000);
 const hi = (p, back, up, side) => [p[0] - p[3] * back - p[4] * side, p[1] + up, p[2] - p[4] * back + p[3] * side];
 for (const S of K.secs) { const p = S.m; await cam(hi(p, 22, 20, 16), [p[0], p[1], p[2]], 55); await shot('sec' + String(S.s + 1).padStart(2, '0'), 1200); }
+/* THE PIECES next to his: [name, plan x, y (a point on the piece), back, up, side] */
+for (const [n, x, y, bk, up, sd] of [['pc_hairpin', 1060, 146, 18, 16, 10], ['pc_square', 650, 250, 16, 15, -12], ['pc_switchback', 270, 383, 20, 17, 12], ['pc_mudU', 1560, 395, 16, 16, 12], ['pc_underpass', 1665, 650, 26, 16, 18], ['pc_gap', 1643, 1245, 20, 12, 14], ['pc_drift', 900, 1290, 24, 18, 18], ['pc_bridge', 345, 1035, 20, 12, 18]]) {
+  const p = await page.evaluate(([x, y]) => JAX.roads.plan(x, y), [x, y]); await cam(hi(p, bk, up, sd), [p[0], p[1], p[2]], 55); await shot(n, 1200); }
 await cam(hi(K.st, 9, 3.2, -2.1), [K.st[0] + K.st[3] * 30, K.st[1] + 1, K.st[2] + K.st[4] * 30], 62); await shot('chase_pit', 1500);
 await browser.close(); srv.kill(); console.log('end');

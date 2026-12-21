@@ -13,3 +13,14 @@ for k, f in enumerate(fs):
     im = Image.open(f).convert('RGB').resize((tw, th)); x, y = (k % cols) * tw, (k // cols) * th; sheet.paste(im, (x, y)); b = os.path.basename(f)[:-4]
     lab = names[int(b[3:5]) - 1] if b.startswith('sec') else 'CHASE CAM: PIT STRAIGHT'; dr.rectangle([x, y, x + 8 * len(lab) + 10, y + 18], fill=(0, 0, 0)); dr.text((x + 5, y + 3), lab, fill=(255, 255, 255))
 sheet.save(os.path.join(d, 'sections.jpg'), quality=82); print('ok')
+
+# THE PIECES: his video tile | ours (side_pc_*.jpg)
+RV = os.path.join(os.path.dirname(__file__), '..', 'images', 'reference', 'roads', 'racetrack_01')
+def tile(sheet, row, col):
+    im = Image.open(os.path.join(RV, 'sheet_%02d.jpg' % sheet)); y0 = [25, 296, 567][row]; return im.crop((col * 480, y0, col * 480 + 480, y0 + 218))
+for name, (sh, r, c) in { 'pc_hairpin': (1, 2, 1), 'pc_square': (5, 1, 0), 'pc_switchback': (3, 1, 0), 'pc_mudU': (2, 1, 2), 'pc_underpass': (4, 1, 2), 'pc_gap': (5, 2, 3), 'pc_drift': (4, 1, 0), 'pc_bridge': (6, 1, 2) }.items():
+    f = os.path.join(d, name + '.png')
+    if not os.path.exists(f): continue
+    ours = Image.open(f).convert('RGB').resize((960, 440)); his = tile(sh, r, c).resize((960, 440)); o = Image.new('RGB', (1920, 440)); o.paste(his, (0, 0)); o.paste(ours, (960, 0))
+    ImageDraw.Draw(o).rectangle([960, 0, 1180, 22], fill=(0, 0, 0)); ImageDraw.Draw(o).text((966, 5), name[3:].upper() + ' (ours)', fill=(255, 255, 255)); o.save(os.path.join(d, 'side_' + name + '.jpg'), quality=82)
+print('pieces ok')
