@@ -318,6 +318,8 @@ const INKFX = { L: 6, t: 0, on: true };
 KL.inkfx = INKFX;
 function inkFxMat(m) { return !!m && m.visible !== false && (m.transparent || m.depthWrite === false || (m.blending !== undefined && m.blending !== THREE.NormalBlending && m.blending !== THREE.NoBlending)); }
 function inkMask(R, S, cam, q, W, H, hi) { const L = INKFX.L;
+  /* (2463, the city frame cut) INKFX.every > 1: the mask is redrawn every Nth frame and the last one reused between (its draws / N; the ink round a moving FX card lags a frame). Set by 12f (LOW: 2) */
+  if ((INKFX.every || 1) > 1 && q.fm && q.fmOk && ((INKFX.fc = (INKFX.fc || 0) + 1) % INKFX.every)) { q.fmOn = true; return; }
   if ((INKFX.t -= 1) <= 0) { INKFX.t = 30; S.traverse(o => { if (!o.material || o.userData.noInkMask || !o.layers.isEnabled(0)) return; const g = o.geometry; if (g && !o.isSprite) { if (!g.boundingSphere) try { g.computeBoundingSphere(); } catch (e) { return; }
       const r = g.boundingSphere ? g.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) : 0; if (r > 60 || !isFinite(r)) return; }
     if (Array.isArray(o.material) ? o.material.some(inkFxMat) : inkFxMat(o.material)) o.layers.enable(L); }); }
@@ -328,7 +330,7 @@ function inkMask(R, S, cam, q, W, H, hi) { const L = INKFX.L;
   const zA = hi ? q.wr && q.wr.depthTexture : q.rt.depthTexture, zB = hi ? q.hr && q.hr.depthTexture : zA; if (!zA) { q.fmOn = false; return; }
   const mask = cam.layers.mask, ac = R.autoClear, bg = S.background, sau = R.shadowMap.autoUpdate, cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha(), fog = S.fog;
   try { R.setRenderTarget(q.fm); R.setClearColor(0x000000, 0); R.clear(true, true, false); q.idz.uniforms.tZ.value = zA; q.idz.uniforms.tZh.value = zB; q.me.material = q.idz; R.render(q.s, q.cam);
-    cam.layers.set(L); R.autoClear = false; S.background = null; R.shadowMap.autoUpdate = false; R.render(S, cam); q.fmOn = true; }
+    cam.layers.set(L); R.autoClear = false; S.background = null; R.shadowMap.autoUpdate = false; R.render(S, cam); q.fmOn = true; q.fmOk = true; }
   finally { cam.layers.mask = mask; R.autoClear = ac; S.background = bg; R.shadowMap.autoUpdate = sau; R.setClearColor(cc, ca); S.fog = fog; } }
 function fltPass(R, q, F, prevT, W, H, Wd, Hd, cam) { const PX = F.mode === 'PIXEL', TC = F.mode === 'TOON+CRT', def = PX ? 'PIXEL' : TC ? 'TOON+CRT' : F.mode === 'TOON' ? 'TOON' : 'CRT';
   if (!q.fl) q.fl = fltMat(); const m = q.fl, U = m.uniforms; if (q.fdef !== def) { q.fdef = def; m.defines = TC ? { TOON: 1, CRT: 1 } : { [def]: 1 }; m.needsUpdate = true; }

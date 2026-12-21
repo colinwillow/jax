@@ -9,7 +9,7 @@ import { DRACOLoader } from './vendor/DRACOLoader.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { clone as skClone } from './vendor/SkeletonUtils.js';
 import { makeGI } from './gi.js?v=102';
-import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js?v=2125';
+import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js?v=2463';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js?v=324';
 import { cbox, kitMats, kitBuild, kitTick, irisHatch } from './kit.js?v=64';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
@@ -245,7 +245,7 @@ document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
 // WHO MADE IT (12f 'draws max' labels): every object added straight to the scene is stamped with the function that added it (its caller, from the stack)
-{ const add0 = scene.add; scene.add = function (...o) { let by = ''; if (o.every(x => !x || !x.isObject3D || x.userData._by !== undefined)) return add0.apply(this, o); try { const L = new Error().stack.split('\n'); for (let i = 2; i < Math.min(L.length, 7); i++) { const m = /at (?:Object\.|Function\.)?([\w$.]+) /.exec(L[i]) || /^([\w$]+)@/.exec(L[i]); if (m && !/^(add|Object3D|Scene|scene\.add)$/.test(m[1])) { by = m[1]; break; } } if (!by) { const m = /:(\d+):\d+\)?$/.exec(L[2] || ''); if (m) by = 'L' + m[1]; } } catch (e) {}
+{ const add0 = scene.add; scene.add = function (...o) { let by = ''; if (o.every(x => !x || !x.isObject3D || x.userData._by !== undefined)) return add0.apply(this, o); try { const L = new Error().stack.split('\n'); for (let i = 2; i < Math.min(L.length, 7); i++) { const m = /at (?:Object\.|Function\.)?([\w$.]+) /.exec(L[i]) || /^([\w$]+)@/.exec(L[i]); if (m && !/^(add|Object3D|Scene|scene\.add)$/.test(m[1])) { if (/^(Array|Map|Set)\.|^new$/.test(m[1])) { const q = /:(\d+):\d+\)?$/.exec(L[2] || ''); by = q ? 'L' + q[1] : m[1]; } else by = m[1]; break; }   /* (2463) a .map / .forEach callback: its line, not 'Array.map' (one name for a dozen features) */ } if (!by) { const m = /:(\d+):\d+\)?$/.exec(L[2] || ''); if (m) by = 'L' + m[1]; } } catch (e) {}
     for (const x of o) if (x && x.isObject3D && !x.userData._by) x.userData._by = by; return add0.apply(this, o); }; }
 // NEW OBJECTS (frame-rate pass, his: "you get the jetpack... there's a hitch"): every object added anywhere is noted here, so the frame it is first drawn
 // the material patches (look / GI / enemy hit / accent) are applied to it FIRST (10 lookRender, newObjPatch) -- each material then compiles once with its
