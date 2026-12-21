@@ -173,7 +173,8 @@
     "^12c_drone",
     "^addJetPickup",
     "power",
-    "orb"
+    "orb",
+    "^drive"
    ],
    "js": [
     "^loot",
@@ -198,7 +199,8 @@
     "^power",
     "^powDraw",
     "^smashProp",
-    "^drone"
+    "^drone",
+    "^drv"
    ],
    "target": {
     "draws": 15,

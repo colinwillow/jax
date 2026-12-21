@@ -6,7 +6,7 @@
 // (her pose on the bike, the chase cam). Debug: JAX.bike.
 //   CONTROLS: walk up to it, the cyan ring shows -> HOLD (the right thumb still, G, or pad X) = get on; the same hold = get off.
 //   Riding: left stick = throttle + steer, relative to the camera like her run (pull back = brake, then reverse); jump (tap / Space / A) = BOOST.
-const BIKE = { on: /[?&]sb=bike\b/.test(location.search), city: !/[?&]sb=/.test(location.search) && (() => { try { return localStorage.getItem('jax.citybike') !== '0'; } catch (e) { return true; } })(), decoys: [], built: false, ride: false, err: 0, root: null, C: [-215, 0],   /* (track pass) out past the hub's authored cross: the oval needs ~200 x 100 m */
+const BIKE = { on: /[?&]sb=bike\b/.test(location.search), city: (!/[?&]sb=/.test(location.search) || /[?&]sb=drive\b/.test(location.search)) && (() => { try { return localStorage.getItem('jax.citybike') !== '0'; } catch (e) { return true; } })(), decoys: [], built: false, ride: false, err: 0, root: null, C: [-215, 0],   /* (track pass) out past the hub's authored cross: the oval needs ~200 x 100 m */
   pos: new THREE.Vector3(), v: new THREE.Vector3(), yaw: 0, speed: 0, yawRate: 0, bank: 0, pitch: 0, wheelie: 0, wheelieKick: 0, sq: 0, vy: 0, gvy: 0, air: false, airT: 0,
   gF: 0, gR: 0, drift: false, slip: 0, boostT: 0, boostCd: 0, steerVis: 0, spin: 0, thr: 0, camYaw: 0, cp: new THREE.Vector3(), camSnap: true,
   hold: 0, armT: 0, keyLock: false, near: false, hol0: false, dbgMove: null, dot: 0, hits: 0, rams: 0, crates: 0, ramCd: new Map(),
@@ -45,12 +45,13 @@ function bkDrive(B, c, dt) { const top = BK.top * (B.boostT > 0 ? BK.boost : 1) 
     else B.speed = bkToward(B.speed, 0, BK.coast * dt);
   } else B.speed *= 1 - .05 * dt;
   const as = Math.abs(B.speed);
-  if (BK.driftOn && B.ride && !B.air && as > BK.driftMin && Math.abs(c.steer) > .85 && c.mag > .7) B.drift = true;
-  else if (B.drift && (Math.abs(c.steer) < .4 || as < BK.driftMin * .7 || B.air || !B.ride)) B.drift = false;
+  const hb = typeof drvHB === 'function' && drvHB(B);   /* (2471) 12z: the handbrake starts a drift + holds it */
+  if ((BK.driftOn && B.ride && !B.air && as > BK.driftMin && Math.abs(c.steer) > .85 && c.mag > .7) || (hb && !B.air && as > 5)) B.drift = true;
+  else if (B.drift && !hb && (Math.abs(c.steer) < .4 || as < BK.driftMin * .7 || B.air || !B.ride)) B.drift = false;
   let rate = BK.steer * Math.min(1, as / 4) * (1 - BK.steerFall * Math.min(1, as / BK.top)); if (B.drift) rate *= BK.driftTurn; if (B.air) rate *= .35;
   { const cap = BK.latG * 9.8 / Math.max(4, as) * (B.drift ? BK.driftTurn : 1); rate = Math.min(rate, cap) * BK.turn / Math.max(.5, BK.stiff || 1); } /* the turn at speed limited by grip (was ~3 g at the top speed), x BIKE TURN */
   B.yawRate = damp(B.yawRate, c.steer * rate * (B.speed < 0 ? -1 : 1), BK.turnLag / Math.max(.5, BK.stiff || 1), dt); B.yaw = bkWrap(B.yaw + B.yawRate * dt);
-  const fx = Math.sin(B.yaw), fz = Math.cos(B.yaw), grip = B.air ? .3 : B.drift ? BK.driftGrip : BK.grip, k = 1 - Math.exp(-grip * dt);
+  const fx = Math.sin(B.yaw), fz = Math.cos(B.yaw), grip = (B.air ? .3 : B.drift ? BK.driftGrip : BK.grip) * (B.air || typeof drvBikeGrip !== 'function' ? 1 : drvBikeGrip(B)), k = 1 - Math.exp(-grip * dt);   /* (2471) x the surface (12z: wet / dirt) */
   B.v.x += (fx * B.speed - B.v.x) * k; B.v.z += (fz * B.speed - B.v.z) * k;
   if (B.drift) B.speed *= 1 - .12 * dt;
   const hs = Math.hypot(B.v.x, B.v.z); B.slip = hs > 1 ? Math.abs(bkWrap(Math.atan2(B.v.x, B.v.z) - B.yaw)) : 0; B.thr = thr; }

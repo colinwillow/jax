@@ -10,7 +10,7 @@
 //   static walls. Guns: the right pad / RT aims and fires as on foot -- from the cab's roof gun, down the camera (her normal fire input).
 //   IN / OUT: the interact HOLD near it (G / pad X / the right thumb held still), the shared EXIT button + Y hold (05l / 06), a double-tap jump.
 //   Where: the city and ?sb=citygrid (parked by her start); debug JAX.truck.spawn() (in front of her). Perf VEHICLES: TRUCK + its tuning.
-const TRK = { on: !/[?&]sb=/.test(location.search) || /[?&]sb=citygrid\b/.test(location.search), root: null, ride: false, built: false, err: 0,
+const TRK = { on: !/[?&]sb=/.test(location.search) || /[?&]sb=(citygrid|drive)\b/.test(location.search), root: null, ride: false, built: false, err: 0,
   pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, yr: 0, pitch: 0, pv: 0, roll: 0, rv: 0, hold: 0, near: false, offT: 0, speed: 0, camP: new THREE.Vector3(), camYaw: 0, camSnap: true,
   wheels: [], air: 0, landT: 0, smashes: 0, shoves: 0, shots: 0, gunT: 0, flipT: 0,
   /* tuning */ top: 24, rev: 9, acc: 13, brake: 24, coast: 2.2, turn: 1.25, grip: 7, airGrip: .2, k: 62, c: 8, cR: 14, kick: 3, tyreK: .85, travel: .9, rest: .88, wR: .86, track: 1.75, base: 2.35, mountY: .05,
@@ -156,8 +156,8 @@ function tkPhys(dt, I) { const T = TRK, n = dt > 1 / 45 ? 2 : 1, h = dt / n;
     /* drive (wheels on the ground only) */
     const f = _tkB.set(Math.sin(T.yaw), 0, Math.cos(T.yaw)), r = _tkC.set(Math.cos(T.yaw), 0, -Math.sin(T.yaw)); let vf = T.vel.x * f.x + T.vel.z * f.z, vl = T.vel.x * r.x + T.vel.z * r.z; const g = hits / 4;
     if (hits) { const thr = I.thr; if (thr > .05 || T.boosting) vf += (vf < -.5 ? T.brake : T.acc * (T.boosting ? TKB.acc : 1)) * Math.max(thr, T.boosting ? 1 : 0) * h * g; else if (thr < -.05) vf += (vf > .5 ? -T.brake : -T.acc * .7) * -thr * h * g; else vf -= Math.sign(vf) * Math.min(Math.abs(vf), T.coast * h * g);
-      vf = clamp(vf, -T.rev, T.top * (T.boosting ? TKB.top : 1)); vl *= Math.exp(-T.grip * g * h);
-      const yrT = I.steer * T.turn * clamp(vf / 7, -1, 1) * (1 - .35 * clamp(Math.abs(vf) / T.top, 0, 1)); T.yr += (yrT - T.yr) * Math.min(1, 6 * g * h);
+      vf = clamp(vf, -T.rev, T.top * (T.boosting ? TKB.top : 1)); if (typeof drvTk === 'function' && drvTk(T, vf, vl, g, h, I)) { vl = T._vl; vf = T._vf; } else vl *= Math.exp(-T.grip * g * h);   /* (2471) 12z FUN DRIVE: the grip capped (slides + catches), wet / dirt, the handbrake */
+      const yrT = I.steer * T.turn * clamp(vf / 7, -1, 1) * (1 - .35 * clamp(Math.abs(vf) / T.top, 0, 1)) + (T._yrA || 0); T.yr += (yrT - T.yr) * Math.min(1, 6 * g * h);
       T.rv += -T.yr * vf * T.rollTurn * g * 60 * h; T.pv += (vf - (T.vfPrev ?? vf)) / Math.max(h, 1e-4) * T.pitchAcc * g * 60 * h * .05; }   /* the body rolls OUT of the turn; squats under throttle, dives on the brake */
     else { vl *= Math.exp(-T.airGrip * h); T.yr *= Math.exp(-.6 * h); }
     T.vfPrev = vf; T.vel.x = f.x * vf + r.x * vl; T.vel.z = f.z * vf + r.z * vl; T.yaw += T.yr * h;
