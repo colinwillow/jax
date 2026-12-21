@@ -194,7 +194,11 @@ Draws, tris, programs and texture MB are the phone's numbers. **JS ms are swifts
 
 The gate passes today, so it can't be ignored, and no new feature can grow a system past its cap without failing it.
 
-### The table (b2456, headless; value / TARGET; caps in tools/sysbudget.json)
+**Agreed with the perf worker (Dec 21).** The targets stand as written. Sky 12 is realistic only after the shafts merge into one mesh and the backdrop layers into one mesh per material; the realistic range is 12-20. City 50 is plausible. The perf worker MERGES (same look, fewer draws); LEAN HIDES (the look changes, Colin's choice).
+
+**Re-measured on b2467**, after the court pad batch (2461) and the additive single pass (2462), caps ratcheted down: **232 draws** (was 352) · 448k tris · 293 programs · 137 MB. Sky **26** (was 94), courtyard **15** (was 54), city 66, enemies 45, props 28, fx 24, post 10, landing 6 draws but 97k tris.
+
+### The table (b2456, headless, before those cuts; value / TARGET; current caps in tools/sysbudget.json)
 
 | system | what's in it | draws | ktris | programs | tex MB | JS ms* | biggest owners |
 |---|---|---|---|---|---|---|---|

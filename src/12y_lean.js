@@ -24,12 +24,12 @@ const LEANF = [
   { id: 'post', name: 'POST EXTRAS (ink mask pass, FXAA)', ...(LNB.on ? (() => { const G = [leanGate('post.ink', KL.inkfx, 'on', false), leanGate('post.aa', KL, 'aa', 'OFF')];
     return { hold() { for (const g of G) g.hold(); }, give() { for (const g of G) g.give(); } }; })() : {}) },
   { id: 'shadows', name: 'SHADOWS', ...(LNB.on ? leanGate('shadows', renderer.shadowMap, 'enabled', false, leanMatsDirty) : {}) },
-  { id: 'shafts', name: 'SUN SHAFTS (7 cards)', hide: () => leanRefs(() => rays) },
+  { id: 'shafts', name: 'SUN SHAFTS', hide: () => [...leanRefs(() => rays), ...leanTop(/^sun shafts/)] },   /* the perf worker's merged mesh (2462+) by its name, the old cards by ref */
   { id: 'clouds', name: 'CLOUDS, SKY LIFE, SKY TRAFFIC, SKY SHIPS, FREIGHTER', hide: () => [...leanRefs(() => cldMesh, () => SKT.mesh, () => SKYLIFE.g), ...leanTop(/^(sky freighter|skylife|sky ship|arena sky ship)/)], ...leanFlag('clouds', () => SKYLIFE.on, v => { SKYLIFE.on = v; }, false) },
   { id: 'backdrop', name: 'FAR BACKDROP (mountains, horizon, backdrop layers, bluffs, skyline)', hide: () => [...leanRefs(() => mtnL, () => farG, () => cybL, () => TBD.g, () => blfMesh, () => Object.values(HZN.g)), ...leanTop(/^(tripo_backdrop|hzn\.)/)] },
   { id: 'night', name: 'NIGHT SKY (stars, moon, aurora)', hide: () => leanRefs(() => nightG) },
   { id: 'weather', name: 'WEATHER + PUDDLES', hide: () => leanTop(/^wet puddles/), ...leanFlag('weather', () => WXC.mode, v => { WXC.mode = v; }, 'CLEAR') },
-  { id: 'kit', name: 'CITY KIT + COURTYARD DRESSING (slm / cko kit, courtyard pads + signs, hub sump)', hide: () => [...leanTop(/^(slm |cko |crt|hubSump)/), ...leanRefs(() => (CKO.runs || []).map(r => r.m))] },
+  { id: 'kit', name: 'CITY KIT + COURTYARD DRESSING (slm / cko kit, courtyard pads + signs, hub sump)', hide: () => [...leanTop(/^(slm |cko |crt|hubSump|court pad)/), ...leanRefs(() => (CKO.runs || []).map(r => r.m))] },
   { id: 'landing', name: 'LANDING / BEAT 1 SET DRESSING', hide: () => [...leanTop(/^(b1Sky|b1Add)/), ...leanRefs(() => B1.meshes)] },
   { id: 'fxx', name: 'FX EXTRAS (skate streaks + dust, saber trail, sword ribbon)', hide: () => [...leanTop(/^skdMesh/), ...leanRefs(() => SKS.mesh, () => Object.values(SKX.sheets).map(s => s.m), () => TRAIL.mesh, () => SWRIB.mesh)] },
   { id: 'scatter', name: 'GRASS / GROUND SCATTER (pebbles, scrap, tufts, crystals)', hide: () => leanTop(/^gscat_|grass|ngrass/) },

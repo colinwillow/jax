@@ -40,7 +40,7 @@
    },
    "cap": {
     "draws": 5,
-    "ktris": 17.4,
+    "ktris": 17.3,
     "progs": 24,
     "texMB": 17.4,
     "jsMs": 0.3
@@ -102,7 +102,7 @@
    },
    "cap": {
     "draws": 74,
-    "ktris": 188.8,
+    "ktris": 186,
     "progs": 46,
     "texMB": 24,
     "jsMs": 10.6
@@ -112,6 +112,7 @@
    "id": "hub",
    "name": "HUB / COURTYARD (the staging courtyard's pads + signs, the hub sump / spire, hub pads)",
    "owners": [
+    "^court pad",
     "^crt",
     "^12r_court",
     "^hub",
@@ -132,9 +133,9 @@
     "texMB": 2
    },
    "cap": {
-    "draws": 64,
-    "ktris": 2,
-    "progs": 5,
+    "draws": 20,
+    "ktris": 1.8,
+    "progs": 4,
     "texMB": 1.3,
     "jsMs": 0.3
    }
@@ -206,7 +207,7 @@
     "texMB": 10
    },
    "cap": {
-    "draws": 36,
+    "draws": 35,
     "ktris": 53.2,
     "progs": 74,
     "texMB": 12.4,
@@ -281,10 +282,10 @@
    },
    "cap": {
     "draws": 52,
-    "ktris": 83.3,
+    "ktris": 79.3,
     "progs": 43,
     "texMB": 17.2,
-    "jsMs": 12.4
+    "jsMs": 10.3
    }
   },
   {
@@ -354,8 +355,8 @@
     "texMB": 4
    },
    "cap": {
-    "draws": 39,
-    "ktris": 19.2,
+    "draws": 30,
+    "ktris": 11.7,
     "progs": 16,
     "texMB": 3.9,
     "jsMs": 6.2
@@ -421,8 +422,8 @@
     "texMB": 4
    },
    "cap": {
-    "draws": 29,
-    "ktris": 115.6,
+    "draws": 9,
+    "ktris": 113,
     "progs": 8,
     "texMB": 1.7,
     "jsMs": 0.3
@@ -432,6 +433,7 @@
    "id": "sky",
    "name": "SKY (sky dome / pano, night sky, far mountains, sun shafts, horizon, backdrop, clouds, sky life, freighter, weather)",
    "owners": [
+    "^sun shafts",
     "^\\(unheld\\) .*Cubemap",
     "^\\(sky ",
     "^00_core:(3[0-9][0-9]|4[0-9][0-9]|5[0-9][0-9])",
@@ -469,11 +471,11 @@
     "texMB": 40
    },
    "cap": {
-    "draws": 114,
-    "ktris": 75,
-    "progs": 34,
-    "texMB": 22.6,
-    "jsMs": 5.2
+    "draws": 33,
+    "ktris": 40.7,
+    "progs": 24,
+    "texMB": 20,
+    "jsMs": 4.5
    }
   },
   {
@@ -502,11 +504,11 @@
     "texMB": 15
    },
    "cap": {
-    "draws": 16,
+    "draws": 14,
     "ktris": 1.1,
     "progs": 17,
-    "texMB": 17.4,
-    "jsMs": 32.7
+    "texMB": 16.1,
+    "jsMs": 19.6
    }
   },
   {
@@ -542,7 +544,7 @@
    "cap": {
     "draws": 2,
     "ktris": 1,
-    "progs": 71,
+    "progs": 70,
     "texMB": 1,
     "jsMs": 0.3
    }
@@ -556,11 +558,11 @@
    "texMB": 120
   },
   "cap": {
-   "draws": 414,
-   "ktris": 557.7,
+   "draws": 270,
+   "ktris": 516,
    "progs": 336,
    "texMB": 157.8,
-   "jsMs": 70
+   "jsMs": 55.4
   }
  },
  "other": {
@@ -575,8 +577,9 @@
    "ktris": 1,
    "progs": 20,
    "texMB": 61.1,
-   "jsMs": 0.8
+   "jsMs": 0.7
   }
  },
- "capsFrom": "b2456 caps (2026-12-21) (tex re-bucketed by hand: screen-size unheld -> post, cube map -> sky, wallrun -> her)"
+ "capsFrom": "b2467 ratchet (2026-12-21)",
+ "_agreed": "targets agreed with the perf worker (Dec 21); caps ratcheted on b2467 (court pad batch 2461, additive single pass 2462)"
 }
