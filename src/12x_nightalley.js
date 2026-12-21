@@ -47,15 +47,15 @@ function naBoxes() { const B = [], Y = NA.y, add = (lo, hi, c, k = 0) => B.push(
   { const R = (a, b) => { const v = Math.sin(a * 91.7 + b * 37.1) * 43758.5; return v - Math.floor(v); }; for (let i = 0; i < 14; i++) { const x = -42 + i * 6.2 + R(i, 1) * 2, z = 48 + R(i, 2) * 26, w = 5 + R(i, 3) * 3, h = 26 + R(i, 4) * 50; add([x, 0, z], [x + w, h, z + w], [.12, .1, .17], 2); }
     for (let i = 0; i < 10; i++) { const sd = i % 2 ? 1 : -1, x = sd * (22 + R(i, 5) * 14), z = -30 + i * 7 + R(i, 6) * 3, w = 5 + R(i, 7) * 3, h = 34 + R(i, 8) * 40; add([x, 0, z], [x + w, h, z + w], [.11, .1, .16], 2); } }   // kind 2 = SKYLINE (lit windows)   // the far end + the near wall (low: the city's glow over it)
   // the KIT on the walls: ledges, pipes, a fire escape, AC units, doors, steps
-  for (let z = -34; z < 34; z += 9) { add([-5, 3.2 + (z % 2) * .4, z], [-4.6, 3.5, z + 4], dark); add([-5, 6.5, z + 2], [-4.7, 7.6, z + 3.2], [.18, .19, .2]); }   // left: ledges + AC boxes
-  add([-5, 0, -39], [-4.8, 17, -38.8], rust); add([4.8, 0, 30], [5, 15, 30.2], rust); add([-5, 9, -39], [-4.8, 9.2, 30], rust);   // pipes
+  for (let z = -34; z < 16; z += 9) { add([-5, 3.2 + (z % 2) * .4, z], [-4.6, 3.5, z + 4], dark); add([-5, 6.5, z + 2], [-4.7, 7.6, z + 3.2], [.18, .19, .2]); }   // left: ledges + AC boxes
+  add([-5, 0, -39], [-4.8, 17, -38.8], rust); add([13.8, 0, 38.6], [14, 15, 38.8], rust); add([-5, 9, -39], [-4.8, 9.2, 20], rust);   // pipes   (M11: none past the wall's end at z 20: Colin's FLOATING BAR in the plaza)
   for (let y = 4; y < 14; y += 3.2) { add([4.2, y, -20], [5, y + .12, -12], [.15, .15, .17]); add([4.2, y, -20], [4.3, y + 1, -12], [.12, .12, .14]); }   // the FIRE ESCAPE (landings + rails)
   add([4.3, 1.5, -19.5], [4.4, 4, -19.3], dark); add([4.3, 1.5, -12.7], [4.4, 4, -12.5], dark);
   add([-5, 0, 10], [-4.7, 2.6, 11.6], [.3, .12, .1]); add([4.7, 0, 8.4], [5, 2.6, 9.8], [.1, .22, .25]); add([-5, 0, -26], [-4.7, 2.6, -24.6], [.24, .22, .1]);   // doors
   add([-4.6, 0, 9.8], [-3.6, .3, 11.8], conc); add([3.8, 0, 8.2], [4.7, .3, 10], conc);   // door steps
   add([-4.5, 0, -12], [-2.4, 1.5, -9], [.12, .25, .18]); add([11.6, 0, 25], [13.9, 1.5, 27.6], [.2, .14, .26]); add([14, 0, 3.6], [16.5, 1.5, 5.8], [.12, .25, .18]);   // DUMPSTERS
   add([-4.6, 0, -2], [-3.6, 1, -1], rust); add([-4.6, 0, -.9], [-3.8, .7, 0], rust); add([-3.9, 1, -1.8], [-3.2, 1.6, -1.2], rust);   // crates
-  for (let z = -30; z < 32; z += 12) add([-5, 12.5 + Math.sin(z) * .5, z], [5, 12.56 + Math.sin(z) * .5, z + .06], [.05, .05, .06]);   // overhead WIRES
+  for (let z = -30; z < 32; z += 12) { const w = z > 20 ? 14 : 5; add([-w, 12.5 + Math.sin(z) * .5, z], [w, 12.56 + Math.sin(z) * .5, z + .06], [.05, .05, .06]); }   // overhead WIRES
   // (build 2, Colin's mood ref) brackets for the CUBE LIGHTS on the right wall, AC STACKS, a PIPE BUNDLE, a second fire escape up the left wall
   for (const z of [-9, 13, 17.5]) add([4.4, 4, z - .35], [5, 4.12, z + .35], dark);
   // (M3) the PLAZA dressed: lantern brackets on both walls, a fire escape up the right wall, AC stacks, a pipe run, a balcony over the billboard
@@ -72,6 +72,33 @@ function naBoxes() { const B = [], Y = NA.y, add = (lo, hi, c, k = 0) => B.push(
   for (const [x, z] of [[1.6, -14], [-1.2, 12], [3, 30]]) { add([x - .7, 0, z - .45], [x + .7, .012, z + .45], [.03, .03, .035], 3); }   // kind 3 = a DRAIN GRATE (slots in the shader)
   for (const [x, z] of [[4.88, 13.2], [4.72, 13.55], [4.88, 13.9]]) { add([x - .08, 0, z - .08], [x + .08, 6.2, z + .08], x > 4.8 ? rust : [.17, .16, .2]); add([x - .3, 6.1, z - .08], [x + .08, 6.26, z + .08], rust); }   // (M8) the warm-lamp corner on the RIGHT wall (screen-left in the hero view, as in Colin's ref)   // (M5) by her spot: a PIPE bundle with elbows
   add([4.6, 0, 19], [4.95, .9, 20], [.2, .18, .24]); add([4.65, .9, 19.2], [4.9, 1.3, 19.8], [.17, .16, .2]);   // a lantern bracket, a utility box
+  // (M11, Colin's 2509 notes) GROUND DETAIL, AMBIENT CLUTTER, a bit of NATURE: all boxes in the one merged mesh (no new draws, no new shaders)
+  { const H = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+    const bag = [.05, .05, .07], card = [.32, .22, .13], card2 = [.25, .17, .1], paper = [.62, .6, .54], weed = [.16, .32, .1], moss = [.09, .19, .08], vine = [.11, .25, .08], cab = [.04, .04, .05];
+    for (const [x, z, sd] of [[-4.5, -35, 1], [-4.5, -21, 1], [4.4, -8, -1], [-4.5, 1.5, 1], [4.5, 16, -1], [-13.4, 30, 1], [13.4, 37.5, -1], [-13.4, 38.6, 1], [4.4, -36, -1]])
+      for (let k = 0; k < 3; k++) { const q = .7 + H(x + k, z) * .5, ox = sd * H(k, z) * .4, oz = (k - 1) * .78; add([x + ox - .42 * q, 0, z + oz - .38 * q], [x + ox + .42 * q, .7 * q, z + oz + .38 * q], bag); }   // TRASH BAGS piled at the wall foot
+    for (const [x, z, w, d] of [[-3.5, -33, 1, .7], [3.4, -24.5, .8, .9], [-3.8, 3.2, .9, .6], [-12.3, 31.6, 1.1, .8], [12.1, 36, .9, .9], [1.2, 27, .8, .6]]) add([x - w / 2, 0, z - d / 2], [x + w / 2, .02, z + d / 2], card2);   // flattened CARDBOARD
+    for (const [x, z, q] of [[-4.25, -32.3, .6], [4.15, -6.6, .5], [-13.1, 28.9, .7], [12.9, 39.1, .55], [4.2, 15, .45], [-13.2, 36.9, .5]]) { add([x - q / 2, 0, z - q / 2], [x + q / 2, q * .8, z + q / 2], card); add([x - q / 2 - .01, q * .8 - .02, z - q / 2], [x + q / 2 + .01, q * .8 + .01, z - q / 2 + .07], card2); }   // cardboard BOXES (a flap up)
+    for (let i = 0; i < 72; i++) { const pl = i > 46, z = pl ? 22.5 + H(i, 1) * 17 : -38 + H(i, 1) * 57, sd = H(i, 2) < .5 ? -1 : 1, x = pl ? H(i, 3) * 26 - 13 : sd * (4.7 - Math.pow(H(i, 3), 2) * 4), w = .08 + H(i, 4) * .2, d = .06 + H(i, 5) * .14;
+      const c = H(i, 6) < .45 ? paper : H(i, 6) < .75 ? card : [.42, .1, .16], f = .55 + .45 * H(i, 7); add([x - w / 2, 0, z - d / 2], [x + w / 2, .015, z + d / 2], c.map(v => v * f)); }   // LITTER: paper, cardboard scraps, wrappers
+    for (const [x, z] of [[-1.8, -20], [2.6, 4.5], [-6.5, 33], [8.4, 28.5], [-.8, 36.5]]) add([x - .14, 0, z - .05], [x + .14, .1, z + .05], [.82, .78, .7]);   // PAPER CUPS on their side
+    for (let i = 0; i < 28; i++) { const pl = i > 18, z = pl ? 22.6 + H(i, 11) * 17 : -38 + H(i, 11) * 57, sd = H(i, 12) < .5 ? -1 : 1, x = pl ? sd * 13.85 : sd * 4.85, h = .16 + H(i, 13) * .32;
+      for (let b = 0; b < 3; b++) { const ox = (b - 1) * .07, oz = (H(i, b + 20) - .5) * .2; add([x + ox - .016, 0, z + oz - .016], [x + ox + .016, h * (1 - Math.abs(b - 1) * .3), z + oz + .016], weed); } }   // WEEDS out of the wall-foot cracks
+    for (let i = 0; i < 16; i++) { const pl = i > 10, z = pl ? 23 + H(i, 31) * 16 : -37 + H(i, 31) * 54, sd = H(i, 32) < .5 ? -1 : 1, wx = pl ? 14 : 5, w = .6 + H(i, 33), h = .25 + H(i, 34) * .6;
+      if (!pl && sd > 0 && z > -5 && z < 7) continue; const x0 = sd < 0 ? -wx : wx - .03, x1 = sd < 0 ? -wx + .03 : wx; add([x0, 0, z - w / 2], [x1, h, z + w / 2], moss); add([x0, h, z - w * .3], [x1, h + .2, z + w * .15], moss); }   // MOSS at the damp wall feet
+    for (const [wx, sd, z0, y0, y1] of [[-14, -1, 26.5, 12, 2.4], [5, 1, 7.6, 15.6, 4], [-5, -1, -14.5, 17.6, 6.2], [14, 1, 33.8, 14.6, 5.5]]) { let z = z0;
+      const x0 = sd < 0 ? wx : wx - .05, x1 = sd < 0 ? wx + .05 : wx, xl0 = sd < 0 ? wx : wx - .08, xl1 = sd < 0 ? wx + .08 : wx;
+      for (let y = y0; y > y1; y -= .5) { const dz = (H(y, z0) - .5) * .3; add([x0, y - .55, z - .025], [x1, y, z + .025], vine); const lz = z + (H(y, 7) < .5 ? -.16 : .06); add([xl0, y - .3, lz], [xl1, y - .14, lz + .14], vine); z += dz; } }   // a VINE down the wall (stem + leaves)
+    const ladder = (x, z0, z1, y0, y1) => { add([x, y0, z0], [x + .05, y1, z0 + .05], dark); add([x, y0, z1 - .05], [x + .05, y1, z1], dark); for (let y = y0 + .2; y < y1; y += .3) add([x, y, z0], [x + .05, y + .04, z1], dark); };
+    ladder(12.95, 24, 24.55, .9, 3.6); ladder(12.95, 30, 30.55, 3.72, 6.7); ladder(12.95, 24, 24.55, 6.82, 9.8); ladder(4.25, -13.3, -12.75, 4.12, 7.2); ladder(4.25, -19.4, -18.85, 7.32, 10.4);   // FIRE-ESCAPE LADDERS (the drop + between landings)
+    const ropes = [[-14, 14, 25.5, 10.2, 1.6], [-14, 14, 34, 11.6, 2.1], [-14, 14, 28.7, 8.4, 1.1], [-5, 5, -24, 10.5, 1], [-5, 5, -10, 11.2, .9], [-5, 5, 9, 9.8, 1.2], [-5, 5, -34, 8.6, .8]];
+    ropes.forEach(([xa, xb, z, y, sg], r) => { const n = xb - xa > 12 ? 16 : 8, yy = t => y - sg * 4 * t * (1 - t);
+      for (let k = 0; k < n; k++) { const t0 = k / n, t1 = (k + 1) / n, ym = yy((t0 + t1) / 2); add([xa + (xb - xa) * t0, ym - .025, z - .025], [xa + (xb - xa) * t1 + .02, ym + .025, z + .025], cab); }   // ROPES + WIRES strung overhead (a sagging catenary)
+      for (const t of [.28 + H(r, 51) * .1, .62 + H(r, 52) * .1]) { const x = xa + (xb - xa) * t, yt = yy(t), L = .8 + H(r, t * 9) * 1.8; add([x - .02, yt - L, z - .02], [x + .02, yt, z + .02], cab); add([x - .05, yt - L - .12, z - .05], [x + .05, yt - L, z + .05], [.12, .1, .08]); } });   // HANGING CABLES (a plug / a dead bulb at the end)
+    add([-13.86, 0, 31.2], [-13.6, 11, 31.46], rust); add([-13.86, 10.75, 31.2], [-13.6, 11.01, 36], rust); add([-13.9, 3, 31.1], [-13.55, 3.2, 31.56], dark); add([-13.9, 7, 31.1], [-13.55, 7.2, 31.56], dark);   // a PIPE up the plaza wall, an elbow, its clamps
+    add([4.72, 0, -30.3], [4.98, 20, -30.04], rust); for (const y of [2.5, 7, 12, 17]) add([4.66, y, -30.38], [5, y + .2, -29.96], dark);   // a DOWNPIPE on the right alley wall
+    for (const [x0, x1, z, y] of [[13.05, 14, 32.3, 2.2], [-14, -13.05, 24.1, 1.6], [4.1, 5, -33.5, 5.2]]) { add([x0, y, z], [x1, y + .9, z + 1.3], [.18, .17, .21]); add(x0 > 0 ? [x0 - .02, y + .12, z + .12] : [x1, y + .12, z + .12], x0 > 0 ? [x0, y + .78, z + 1.18] : [x1 + .02, y + .78, z + 1.18], [.06, .06, .07]); }   // AC UNITS (+ a dark grille)
+  }
   return B; }
 function naGeo(B) { const P = [], N = [], C = [], K = [], U = [], S2 = [], idx = []; let v = 0;
   for (const b of B) { const [x0, y0, z0] = b.lo, [x1, y1, z1] = b.hi, F = [[[1, 0, 0], [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]], [[-1, 0, 0], [[x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0]]],
@@ -89,9 +116,9 @@ function naAlleyMat() { return new THREE.ShaderMaterial({ uniforms: NAU, fog: fa
       bool wet = vK > .5 && (vK < 1.5 || vK > 2.5), sky = vK > 1.5 && vK < 2.5; float pud = 0.;
       if (wet) { pud = smoothstep(.56, .6, naNoise(vW.xz * .28) * .65 + naNoise(vW.xz * .9 + 7.) * .35); }
       for (int i = 0; i < ${NAL}; i++) { vec3 toL; vec3 e = naLamp(i, vW, toL); light += e * (max(dot(N, toL), 0.) * .85 + .15); }
-      for (int j = 0; j < ${NAN}; j++) { if (float(j) >= uNcap) break; vec4 S = uNp[j]; vec3 d = S.xyz - vW; float dd = length(d), f = S.w * clamp(1. - dd / uNr[j], 0., 1.); light += uNc[j] * f * f * (max(dot(N, d / max(dd, .001)), 0.) * .7 + .3); }
-      float lum = dot(light, vec3(.3, .59, .11)), band = lum < .05 ? lum * .6 : lum < .32 ? .16 + (lum - .05) * .2 : .3 + (lum - .32) * .9;   /* the TOON ramp: 3 bands, the darks stay dark */
-      vec3 tint = light / max(lum, 1e-3), base = vC * (wet ? mix(.55, .25, pud) : 1.);
+      for (int j = 0; j < ${NAN}; j++) { if (float(j) >= uNcap) break; vec4 S = uNp[j]; vec3 d = S.xyz - vW; float dd = length(d), f = S.w * clamp(1. - dd / uNr[j], 0., 1.); light += uNc[j] * f * f * (max(dot(N, d / max(dd, .001)), 0.) * .7 + .3) * (j == 4 ? .3 : 1.); }   /* (M11) the BILLBOARD's spill held down: it washed the whole plaza pale */
+      float lum = dot(light, vec3(.3, .59, .11)), band = lum < .05 ? lum * .6 : lum < .32 ? .16 + (lum - .05) * .2 : .3 + .42 * (1. - exp(-(lum - .32) * 2.2));   /* (M11) the top band saturates: pools of light, never a pale sheet */   /* the TOON ramp: 3 bands, the darks stay dark */
+      vec3 tint = light / max(lum, 1e-3), base = vC * (wet ? mix(.34, .12, pud) : 1.);   /* (M11) the wet floor dark: its light is the reflections */
       vec3 c = base * tint * band * 3.2; c /= 1. + max(0., dot(c, vec3(.3, .59, .11)) - .62) * 1.4;   /* (M10) TOON: a soft shoulder on the highlights (no pale blow-out by the warm lamp) */
       // INK: face borders + panel lines (the illustrated read), only where there is light to see them by
       vec2 fw = fwidth(vU) + 1e-4, eb = smoothstep(fw * 1.2, fw * 2.4, min(vU, vS - vU));   /* both edges of every face */ float ink = 1. - min(eb.x, eb.y);
@@ -100,6 +127,8 @@ function naAlleyMat() { return new THREE.ShaderMaterial({ uniforms: NAU, fog: fa
       if (wet) { vec2 tq = vW.xz / .6, tf = abs(fract(tq) - .5), tw = fwidth(tq); float tl = max(1. - smoothstep(tw.x * .5, tw.x * 1.5, .5 - tf.x), 1. - smoothstep(tw.y * .5, tw.y * 1.5, .5 - tf.y)) * smoothstep(30., 8., length(cameraPosition - vW)); ink = max(ink, tl * .35 * (1. - pud)); }   /* WET TILES */
       if (vK > 2.5) { float sl = step(.5, fract(vW.x * 6.)); c *= .2 + .3 * sl; }   /* the DRAIN grate: slots */
       c *= 1. - ink * .75;
+      if (!wet && !sky && vK < .5) { float hy = vW.y - uGY, hz2 = abs(N.x) > .5 ? vW.z : vW.x, drip = naNoise(vec2(hz2 * 2.3, hy * .11)); c *= mix(.5, 1., smoothstep(0., 1.5, hy)) * (1. - .38 * smoothstep(.55, .82, drip)); }   /* (M11) GRIME: a dark damp wall foot + drip streaks */
+      if (wet) c *= .72 + .28 * naNoise(vW.xz * 1.3 + 3.);   /* (M11) grime on the ground */
       if (sky) { vec2 wq = vec2((abs(N.x) > .5 ? vW.z : vW.x) / 1.7, (vW.y - uGY) / 2.4), wc = floor(wq), wf = fract(wq); float lit = step(.66, naHash(wc + floor(vW.x * .1) * 7.)), win = step(.25, wf.x) * step(wf.x, .75) * step(.3, wf.y) * step(wf.y, .78);
         vec3 wcol = mix(vec3(1., .32, .72), vec3(1., .62, .3), step(.8, naHash(wc + 3.1))); c = vC * .25 + wcol * lit * win * 1.4 * (.75 + .25 * sin(uT * .3 + wc.x)); }   /* the SKYLINE: lit pink / warm windows */
       if (wet) {   /* WET GROUND: each light handed back as a long broken streak toward the viewer (analytic, per light; Typhoon's break-up noise idea) */
@@ -150,7 +179,7 @@ function naRainBuild() { const nC = 140, nD = 900, n = NAL * nC + nD, g = new TH
     vertexShader: NAGL + `attribute vec4 aR; varying float vA; varying vec2 vUv; varying vec3 vCol;
       void main() { vec3 p; float len, wid; vUv = uv; vec3 col = vec3(0.); float a = 0.;
         if (aR.x >= -.5) { vec4 L = vec4(0.); vec3 lc = vec3(0.); for (int i = 0; i < ${NAL}; i++) if (abs(float(i) - aR.x) < .5) { L = uLp[i]; lc = uLc[i]; }
-          float H = L.y - uGY, f = fract(aR.w - uT * (7.5 / max(H, 1.))), y = L.y - f * H, rr = mix(.25, 3.2, f); p = vec3(L.x + aR.y * rr, y, L.z + aR.z * rr); len = .85; wid = .018;
+          float H = L.y - uGY, f = fract(aR.w + uT * (7.5 / max(H, 1.))), y = L.y - f * H, rr = mix(.25, 3.2, f); p = vec3(L.x + aR.y * rr, y, L.z + aR.z * rr); len = .85; wid = .018;
           a = L.w * (1. - f * .7) * (1. - length(aR.yz) * .6); col = lc; }   /* inside its lamp's cone, dying with it */
         else { vec3 box = vec3(16., 12., 16.); vec3 s = vec3(aR.y, aR.z, aR.w) * box; s.y -= uT * 6.5; p = mod(s - cameraPosition + box * .5, box) - box * .5 + cameraPosition; p.y = max(p.y, uGY); len = .35; wid = .008;
           vec3 view = normalize(p - cameraPosition); for (int i = 0; i < ${NAL}; i++) { vec3 toL; vec3 e = naLamp(i, p, toL); float c = dot(view, toL); col += e * (naHG(c, .85) * 1.6 + .04); }   /* the DRIZZLE: lit only where a lamp reaches (forward scatter) */
