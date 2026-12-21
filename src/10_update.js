@@ -1609,6 +1609,7 @@ lookSet(LOOK.mode);
    SANDBOXES: one row per test level. A new sandbox = one row here (id = its ?sb= / query, name, one line of what it is). */
 const SANDBOXES = [
   { q: 'sb=neon01', name: 'NEON DISTRICT', d: 'World 1 remix · Clear the crossing, jump the pink rooftops and power the gravity launchers.' },
+  { q: 'sb=nightalley', name: 'NIGHT ALLEY', d: 'a dark, drizzly alley at night: street lamps you can SHOOT OUT, mist cones, rain only in the light, wet streak reflections, puddles, neon signs; perf MISC: RELIGHT LAMPS' },
   { q: 'sb=neonwater', name: 'NEON WATER', d: 'the future ocean: a neon-grid sea (waves in the shader), rings where you land / skate / shoot, blasts push a big ring + a glitch; perf MISC: WATER STYLE neon grid / real / mix' },
   { q: 'sb=jet', name: 'JET', d: 'the hover craft parked right in front of her: hold to get on; left stick = fly + turn, right thumb held = up (let go = sink), its x = strafe, push it up = guns; EXIT button to get off' },
   { q: 'sb=bike', name: 'MOTORCYCLE', d: 'the bike track: an oval with banked turns, quarter-pipes, a loop, crates to smash, golems' },
@@ -1705,6 +1706,7 @@ const SBF = {
   'sb=bike': ['VEHICLES', 'the bike track: banked turns, pipes, a loop'],
   'sb=nature': ['NATURE & LOOK', 'BACK TO NATURE: plant seeds, green the storm city'],
   'sb=neonwater': ['NATURE & LOOK', 'the neon-grid future ocean'],
+  'sb=nightalley': ['NATURE & LOOK', 'a dark drizzly alley: shoot-out lamps, wet streaks'],
   'sb=chamber': ['NATURE & LOOK', 'the start-screen assembly chamber set'],
   'sb=sigilpad': ['MECHANICS', 'the turning sigil platform: land, it dips + expands'],
   'sb=workshop': ['MECHANICS', 'deployables: turret, health station, shield pylon'],

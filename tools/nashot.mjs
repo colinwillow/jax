@@ -1,0 +1,30 @@
+// NIGHT ALLEY frames + cost: node tools/nashot.mjs <outdir>  -- wide, her under a lamp, the lamp shot out (flicker -> dark), the wet-floor streaks (low)
+import { createRequire } from 'module';
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+import { spawn } from 'child_process';
+import path from 'path';
+import fs from 'fs';
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const out = path.resolve(process.argv[2]); fs.mkdirSync(out, { recursive: true });
+const port = 9600 + Math.floor(Math.random() * 90), srv = spawn('python3', ['-m', 'http.server', String(port)], { cwd: root, stdio: 'ignore' }); await new Promise(r => setTimeout(r, 800));
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const dev = { ...devices['iPhone 13'] }; delete dev.defaultBrowserType; const page = await (await browser.newContext(dev)).newPage();
+page.on('pageerror', e => console.log('pageerror:', e.message)); page.on('console', m => { if (m.type() === 'error' && !/404|AudioContext/.test(m.text())) console.log('console:', m.text().slice(0, 300)); });
+await page.addInitScript(() => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); localStorage.setItem('jax.flt', 'OFF'); localStorage.setItem('jax.time2', 'NIGHT'); } catch (e) {} });
+await page.goto(`http://localhost:${port}/index.html?sb=nightalley&go=1&x=${Date.now()}`);
+for (let w = 0; w < 600; w++) { if (await page.evaluate(() => !!(window.JAX && JAX.sess && !JAX.sess.sel() && JAX.WARMUP && !JAX.WARMUP.hold && JAX.alley && JAX.alley.NA.built)).catch(() => false)) break; await new Promise(r => setTimeout(r, 1000)); }
+await page.waitForTimeout(6000);
+await page.evaluate(() => { for (const d of document.querySelectorAll('body div')) { const t = (d.textContent || '').trim(); if (/^SPIKE CATCHER|^BUILD \d+ · \d+ FPS/.test(t)) d.style.visibility = 'hidden'; } });
+const Y = await page.evaluate(() => JAX.alley.NA.y); console.log('err', await page.evaluate(() => JAX.alley.NA.err), 'lamps', JSON.stringify(await page.evaluate(() => JAX.alley.lamps())));
+const cam = (pos, look, her, fov = 60) => page.evaluate(([pos, look, her, fov]) => { JAX.camHook = (cam, P) => { P.hp = 999; if (her) { P.pos.set(...her); P.vel.set(0, 0, 0); } cam.position.set(...pos); cam.lookAt(...look); cam.fov = fov; cam.updateProjectionMatrix(); }; }, [pos, look, her, fov]);
+const stat = () => page.evaluate(() => new Promise(res => { const R = JAX.renderer.info.render, a = { calls: R.calls, tris: R.triangles, programs: JAX.renderer.info.programs ? JAX.renderer.info.programs.length : null }; let n = 0, t0 = performance.now(); const f = () => { if (++n < 40) requestAnimationFrame(f); else res({ ...a, frameMs: +((performance.now() - t0) / 40).toFixed(1), err: JAX.alley.NA.err }); }; requestAnimationFrame(f); }));
+const shot = async (n, w = 1500) => { await page.waitForTimeout(w); await page.screenshot({ path: path.join(out, n + '.png') }); console.log(n, JSON.stringify(await stat())); };
+await cam([1, Y + 7.5, -41], [0, Y + 2.5, 12], [0, Y + .05, -33], 62); await shot('a_wide', 2500);
+await cam([1.6, Y + 2.3, -10.8], [-2.4, Y + 1.5, -5.4], [-2.6, Y + .05, -6], 55); await shot('b_lamp');
+const P0 = await page.evaluate(() => JAX.renderer.info.programs.map(p => p.cacheKey));
+await page.evaluate(([Y]) => JAX.alley.shoot([-2.4, Y + 1.4, -6.6], [-2.8 - -2.4, Y + 5.6 - (Y + 1.4), -6 - -6.6]), [Y]); await shot('c_out_flicker', 120); await shot('d_out_dark', 1600);
+console.log('log', JSON.stringify(await page.evaluate(() => JAX.alley.NA.log))); console.log('new programs', JSON.stringify(await page.evaluate(P0 => JAX.renderer.info.programs.filter(p => !P0.includes(p.cacheKey)).map(p => p.name + ' :: ' + p.cacheKey.slice(0, 220)), P0)));
+await page.evaluate(() => JAX.alley.relight());
+await cam([.6, Y + 1.05, -38], [0, Y + .2, 4], [0, Y + .05, -33], 58); await shot('e_streaks');
+await page.evaluate(() => { for (const m of JAX.alley.NA.meshes) m.visible = false; }); await shot('f_alley_off', 800); await page.evaluate(() => { for (const m of JAX.alley.NA.meshes) m.visible = true; });
+await browser.close(); srv.kill(); console.log('end');
