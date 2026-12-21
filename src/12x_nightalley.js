@@ -22,11 +22,11 @@
 //   Not used: its planar mirror render, its 3D light bake + fog march, its photoreal materials.
 var NA_READY = false;
 const NA = { sb: /[?&]sb=nightalley\b/.test(location.search), built: false, y: 600, err: null, t: 0, meshes: [], lamps: [], neons: [], screens: [], log: [], on: true };
-const NAL = 8, NAN = 4;   /* lamps, neon spills (uniform array sizes) */
+const NAL = 8, NAN = 10;   /* lamps, neon spills (uniform array sizes) */
 const NAU = { uT: { value: 0 }, uLp: { value: Array.from({ length: NAL }, () => new THREE.Vector4(0, -999, 0, 0)) }, uLc: { value: Array.from({ length: NAL }, () => new THREE.Vector3()) },
-  uNp: { value: Array.from({ length: NAN }, () => new THREE.Vector4(0, -999, 0, 0)) }, uNc: { value: Array.from({ length: NAN }, () => new THREE.Vector3()) },
+  uNp: { value: Array.from({ length: NAN }, () => new THREE.Vector4(0, -999, 0, 0)) }, uNc: { value: Array.from({ length: NAN }, () => new THREE.Vector3()) }, uNr: { value: new Array(NAN).fill(7) },
   uFogC: { value: new THREE.Color(.025, .035, .05) }, uFogD: { value: .045 }, uCR: { value: new THREE.Vector3(1, 0, 0) }, uGY: { value: 600 }, uAtlas: { value: null } };
-const NAGL = `uniform float uT, uFogD, uGY; uniform vec4 uLp[${NAL}], uNp[${NAN}]; uniform vec3 uLc[${NAL}], uNc[${NAN}], uFogC, uCR;
+const NAGL = `uniform float uT, uFogD, uGY; uniform vec4 uLp[${NAL}], uNp[${NAN}]; uniform vec3 uLc[${NAL}], uNc[${NAN}], uFogC, uCR; uniform float uNr[${NAN}];
   float naHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float naNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(naHash(i), naHash(i + vec2(1, 0)), f.x), mix(naHash(i + vec2(0, 1)), naHash(i + vec2(1, 1)), f.x), f.y); }
   float naHG(float c, float g) { float g2 = g * g; return (1. - g2) / (12.566 * pow(max(1. + g2 - 2. * g * c, 1e-4), 1.5)); }   /* (Typhoon tt_hg, MIT) forward scatter */
@@ -51,6 +51,11 @@ function naBoxes() { const B = [], Y = NA.y, add = (lo, hi, c, k = 0) => B.push(
   add([-4.5, 0, -12], [-2.4, 1.5, -9], [.12, .25, .18]); add([2.6, 0, 26], [4.7, 1.4, 28.5], [.2, .14, .26]); add([14, 0, 3.6], [16.5, 1.5, 5.8], [.12, .25, .18]);   // DUMPSTERS
   add([-4.6, 0, -2], [-3.6, 1, -1], rust); add([-4.6, 0, -.9], [-3.8, .7, 0], rust); add([-3.9, 1, -1.8], [-3.2, 1.6, -1.2], rust);   // crates
   for (let z = -30; z < 32; z += 12) add([-5, 12.5 + Math.sin(z) * .5, z], [5, 12.56 + Math.sin(z) * .5, z + .06], [.05, .05, .06]);   // overhead WIRES
+  // (build 2, Colin's mood ref) brackets for the CUBE LIGHTS on the right wall, AC STACKS, a PIPE BUNDLE, a second fire escape up the left wall
+  for (const z of [-9, 13, 27]) add([4.4, 4, z - .35], [5, 4.12, z + .35], dark);
+  for (const [z, y] of [[19.5, 5], [19.5, 6.2], [24, 5.4], [-31, 6], [-31, 7.2]]) { add([4.25, y, z], [5, y + 1.05, z + 1.5], [.17, .18, .2]); add([4.2, y + .15, z + .15], [4.26, y + .9, z + 1.35], [.07, .07, .08]); }
+  for (const [x, z] of [[-4.9, 5], [-4.75, 5.35], [-4.9, 5.7], [-4.75, 6.05]]) add([x - .09, 0, z - .09], [x + .09, 17.5, z + .09], x < -4.8 ? rust : [.16, .16, .18]);
+  for (let y = 8; y < 16; y += 3) { add([-5, y, 12], [-4.2, y + .12, 20], [.15, .15, .17]); add([-4.3, y, 12], [-4.2, y + 1, 20], [.12, .12, .14]); }
   return B; }
 function naGeo(B) { const P = [], N = [], C = [], K = [], U = [], S2 = [], idx = []; let v = 0;
   for (const b of B) { const [x0, y0, z0] = b.lo, [x1, y1, z1] = b.hi, F = [[[1, 0, 0], [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]], [[-1, 0, 0], [[x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0]]],
@@ -68,13 +73,14 @@ function naAlleyMat() { return new THREE.ShaderMaterial({ uniforms: NAU, fog: fa
       bool wet = vK > .5; float pud = 0.;
       if (wet) { pud = smoothstep(.56, .6, naNoise(vW.xz * .28) * .65 + naNoise(vW.xz * .9 + 7.) * .35); }
       for (int i = 0; i < ${NAL}; i++) { vec3 toL; vec3 e = naLamp(i, vW, toL); light += e * (max(dot(N, toL), 0.) * .85 + .15); }
-      for (int j = 0; j < ${NAN}; j++) { vec4 S = uNp[j]; vec3 d = S.xyz - vW; float dd = length(d), f = S.w * clamp(1. - dd / 7., 0., 1.); light += uNc[j] * f * f * (max(dot(N, d / max(dd, .001)), 0.) * .7 + .3); }
+      for (int j = 0; j < ${NAN}; j++) { vec4 S = uNp[j]; vec3 d = S.xyz - vW; float dd = length(d), f = S.w * clamp(1. - dd / uNr[j], 0., 1.); light += uNc[j] * f * f * (max(dot(N, d / max(dd, .001)), 0.) * .7 + .3); }
       float lum = dot(light, vec3(.3, .59, .11)), band = lum < .05 ? lum * .6 : lum < .32 ? .16 + (lum - .05) * .2 : .3 + (lum - .32) * .9;   /* the TOON ramp: 3 bands, the darks stay dark */
       vec3 tint = light / max(lum, 1e-3), base = vC * (wet ? mix(.55, .25, pud) : 1.);
       vec3 c = base * tint * band * 3.2;
       // INK: face borders + panel lines (the illustrated read), only where there is light to see them by
       vec2 fw = fwidth(vU) + 1e-4, eb = smoothstep(fw * 1.2, fw * 2.4, min(vU, vS - vU));   /* both edges of every face */ float ink = 1. - min(eb.x, eb.y);
-      if (!wet && abs(N.y) < .5) { float py = abs(fract(vW.y / 1.6) - .5), fy = fwidth(vW.y / 1.6); ink = max(ink, (1. - smoothstep(fy * .6, fy * 1.6, .5 - py)) * .55); }
+      if (!wet && abs(N.y) < .5) { float py = abs(fract(vW.y / 1.6) - .5), fy = fwidth(vW.y / 1.6); ink = max(ink, (1. - smoothstep(fy * .6, fy * 1.6, .5 - py)) * .55);
+        float hz = (abs(N.x) > .5 ? vW.z : vW.x) / 2.4 + floor(vW.y / 1.6) * .5, px = abs(fract(hz) - .5), fx = fwidth(hz); ink = max(ink, (1. - smoothstep(fx * .6, fx * 1.6, .5 - px)) * .45); }   /* STONE BLOCKS: a running bond of ink joints */
       c *= 1. - ink * .75;
       if (wet) {   /* WET GROUND: each light handed back as a long broken streak toward the viewer (analytic, per light; Typhoon's break-up noise idea) */
         vec3 R = reflect(-V, vec3(0., 1., 0.)), up = normalize(cross(uCR, R)); vec3 refl = vec3(0.);
@@ -92,13 +98,14 @@ function naAlleyMat() { return new THREE.ShaderMaterial({ uniforms: NAU, fog: fa
         c += uLc[i] * L.w * ((atan((fd - t0) / h) - atan(-t0 / h)) / h) * .007; }   /* the lamp HALO in the mist: closed form along the view ray (Typhoon post.js, MIT) */
       gl_FragColor = vec4(c, 1.); }` }); }
 // ---------------------------------------------------------------- LAMPS: poles + heads (one merged mesh, the heads glow while lit), mist cones (one merged mesh)
-function naLampsBuild() { const Y = NA.y, spots = [[-4.2, -30], [4.2, -18], [-4.2, -6], [4.2, 9], [-4.2, 21], [18, 1], [4.2, 31], [-4.2, 34.5]], cols = [[1, .78, .45], [1, .72, .4], [.75, .9, 1], [1, .78, .45], [1, .6, .35], [.7, .95, .85], [1, .78, .45], [1, .7, .5]];
+function naLampsBuild() { const Y = NA.y, spots = [[-4.2, -30], [4.2, -18], [-4.2, -6], [4.2, 9], [-4.2, 21], [18, 1], [4.2, 31], [4.95, -26, 1]], cols = [[1, .78, .45], [1, .72, .4], [.75, .9, 1], [1, .78, .45], [1, .6, .35], [.7, .95, .85], [1, .78, .45], [1, .6, .3]];   /* the last: a WARM WALL LAMP on her side (Colin's ref) */
   const pp = [], pc = [], pl = [], ci = [], cp = [], cl = [], cv = []; let pv = 0, cvn = 0;
-  spots.forEach(([x, z], i) => { const side = x < 0 ? 1 : x > 10 ? 0 : -1, hx = x + side * 1.4, hy = Y + 5.6, L = { i, x: hx, y: hy, z, on: 1, k: 1, col: cols[i], die: 0 }; NA.lamps.push(L);
+  spots.forEach(([x, z, wall], i) => { const side = x < 0 ? 1 : x > 10 ? 0 : -1, hx = wall ? x - .55 : x + side * 1.4, hy = Y + (wall ? 3.7 : 5.6), L = { i, x: hx, y: hy, z, on: 1, k: 1, col: cols[i], die: 0 }; NA.lamps.push(L);
     const box = (x0, y0, z0, x1, y1, z1, lit) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); const a = g.attributes.position;
       for (let k = 0; k < a.count; k++) { pp.push(a.getX(k), a.getY(k), a.getZ(k)); pc.push(lit ? 1 : 0); pl.push(i); } const I = g.index.array; for (const q of I) pv >= 0 && pi.push(q + pvb.v); pvb.v += a.count; };
     const pi = NA._pi || (NA._pi = []), pvb = NA._pvb || (NA._pvb = { v: 0 });
-    box(x - .1, Y, z - .1, x + .1, Y + 6, z + .1, 0); box(Math.min(x, hx) - .06, Y + 5.9, z - .06, Math.max(x, hx) + .06, Y + 6.02, z + .06, 0); box(hx - .32, hy, z - .22, hx + .32, hy + .3, z + .22, 0); box(hx - .24, hy - .08, z - .16, hx + .24, hy + .02, z + .16, 1);
+    if (wall) { box(x - .12, hy + .1, z - .2, x, hy + .6, z + .2, 0); box(hx, hy + .3, z - .05, x - .1, hy + .38, z + .05, 0); }   /* the sconce: a plate on the wall + an arm */
+    else { box(x - .1, Y, z - .1, x + .1, Y + 6, z + .1, 0); box(Math.min(x, hx) - .06, Y + 5.9, z - .06, Math.max(x, hx) + .06, Y + 6.02, z + .06, 0); } box(hx - .32, hy, z - .22, hx + .32, hy + .3, z + .22, 0); box(hx - .24, hy - .08, z - .16, hx + .24, hy + .02, z + .16, 1);
     // the mist CONE: an open cone from the head down to the ground
     const seg = 18, R0 = .25, R1 = 3.4, H = hy - Y - .05; for (let s = 0; s <= seg; s++) { const a = s / seg * 6.2832; for (const [r, y, f] of [[R0, hy - .05, 0], [R1, Y + .02, 1]]) { cp.push(hx + Math.cos(a) * r, y, z + Math.sin(a) * r); cv.push(f, s / seg); cl.push(i); } }
     for (let s = 0; s < seg; s++) { const a = cvn + s * 2; ci.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } cvn += (seg + 1) * 2; });
@@ -129,21 +136,30 @@ function naRainBuild() { const nC = 140, nD = 900, n = NAL * nC + nD, g = new TH
           vec3 view = normalize(p - cameraPosition); for (int i = 0; i < ${NAL}; i++) { vec3 toL; vec3 e = naLamp(i, p, toL); float c = dot(view, toL); col += e * (naHG(c, .85) * 1.6 + .04); }   /* the DRIZZLE: lit only where a lamp reaches (forward scatter) */
           a = 1.; }
         vec3 V = normalize(cameraPosition - p), side = normalize(cross(vec3(0., 1., 0.), V)); float dist = length(cameraPosition - p);
-        vec3 w = p + side * (position.x * max(wid, dist * .0016)) + vec3(.03, -1., 0.) * position.y * len * -1.; vA = a * clamp(wid / max(wid, dist * .0016), .15, 1.) * exp(-dist * .045); vCol = col;
+        vec3 w = p + side * (position.x * max(wid, dist * .0016)) + vec3(.03, -1., 0.) * position.y * len * -1.; vA = a * clamp(wid / max(wid, dist * .0016), .15, 1.) * exp(-dist * .045) * smoothstep(1.2, 3.8, dist);   /* no giant streaks across the lens */ vCol = col;
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.); }`,
     fragmentShader: `varying float vA; varying vec2 vUv; varying vec3 vCol; void main() { float e = (1. - pow(abs(vUv.x - .5) * 2., 2.)) * smoothstep(0., .3, vUv.y) * smoothstep(1., .7, vUv.y); gl_FragColor = vec4(vCol * vA * e * .55, 1.); }` }));
   m.name = 'alley rain'; m.frustumCulled = false; m.renderOrder = 5; scene.add(m); NA.meshes.push(m); }
 // ---------------------------------------------------------------- NEON SIGNS: one canvas atlas (4 slots), one draw. SHAREABLE: naScreenDraw(slot, fn(ctx, w, h))
-function naAtlas() { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; NA.atlas = cv; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; NAU.uAtlas.value = t; return t; }
-function naScreenDraw(slot, fn) { const cv = NA.atlas, x = cv.getContext('2d'), w = 256, h = 256; x.save(); x.translate(slot * w, 0); x.clearRect(0, 0, w, h); x.beginPath(); x.rect(0, 0, w, h); x.clip(); try { fn(x, w, h); } catch (e) {} x.restore(); NAU.uAtlas.value.needsUpdate = true; }
+function naAtlas() { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; NA.atlas = cv; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; NAU.uAtlas.value = t; return t; }
+const NASLOT = [[0, 0, 256, 256], [256, 0, 256, 256], [512, 0, 256, 256], [768, 0, 256, 256], [0, 256, 512, 256], [512, 256, 512, 256]];   /* [x, y, w, h] on the atlas: 0-3 signs, 4 the BILLBOARD, 5 a spare wide screen */
+function naSlotUV(slot) { const [x, y, w, h] = NASLOT[slot]; return [x / 1024, 1 - (y + h) / 512, (x + w) / 1024, 1 - y / 512]; }
+function naScreenDraw(slot, fn) { const cv = NA.atlas, x = cv.getContext('2d'), [sx, sy, w, h] = NASLOT[slot]; x.save(); x.translate(sx, sy); x.clearRect(0, 0, w, h); x.beginPath(); x.rect(0, 0, w, h); x.clip(); try { fn(x, w, h); } catch (e) {} x.restore(); NAU.uAtlas.value.needsUpdate = true; }
 function naNeonText(txt, col, sub) { return (x, w, h) => { x.fillStyle = '#05060a'; x.fillRect(0, 0, w, h); x.strokeStyle = col; x.lineWidth = 6; x.shadowColor = col; x.shadowBlur = 18; x.strokeRect(14, 14, w - 28, h - 28);
   x.font = 'bold ' + (txt.length > 4 ? 56 : 84) + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = col; x.fillText(txt, w / 2, h * (sub ? .42 : .5)); if (sub) { x.font = 'bold 30px sans-serif'; x.fillText(sub, w / 2, h * .72); } }; }
+function naBillboard(x, w, h) { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0a3a48'); g.addColorStop(1, '#06202c'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.strokeStyle = '#7ff4ff'; x.lineWidth = 5; x.strokeRect(8, 8, w - 16, h - 16); x.fillStyle = '#a8f8ff';   /* an AD: a girl's silhouette, a big title, ticker lines, scanlines */
+  x.beginPath(); x.arc(w * .2, h * .38, 34, 0, 6.283); x.fill(); x.beginPath(); x.moveTo(w * .2 - 60, h * .95); x.quadraticCurveTo(w * .2, h * .42, w * .2 + 60, h * .95); x.fill();
+  x.fillRect(w * .2 - 44, h * .3, 88, 22); x.font = 'bold 64px sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText('DREAM 24/7', w * .38, h * .34);
+  x.font = 'bold 26px sans-serif'; x.fillText('ストリーム · STAY · WATCH', w * .38, h * .6); for (let i = 0; i < 6; i++) x.fillRect(w * .38, h * .72 + i * 9, 120 + ((i * 53) % 160), 4);
+  x.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 2); }
 function naSignsBuild() { naAtlas(); const Y = NA.y, S = [{ slot: 0, txt: 'NOODLE', sub: '24H', col: '#ff3fa8', rgb: [1, .25, .65], p: [-4.75, 4.8, -14], n: 1, w: 2.4, h: 2.4 }, { slot: 1, txt: 'BAR', col: '#3fe8ff', rgb: [.25, .9, 1], p: [4.75, 3.6, 16], n: -1, w: 2, h: 2 },
-  { slot: 2, txt: 'ホテル', col: '#ffd23f', rgb: [1, .8, .25], p: [-4.75, 8, 26], n: 1, w: 2, h: 2 }, { slot: 3, txt: 'EYE', sub: 'SEE YOU', col: '#a06bff', rgb: [.6, .4, 1], p: [11.75, 5, -1.2], n: 0, w: 2.6, h: 2.6 }];
-  const P = [], U = [], F = [], idx = []; S.forEach((s, i) => { naScreenDraw(s.slot, naNeonText(s.txt, s.col, s.sub)); const [x, y, z] = s.p, hw = s.w / 2, hh = s.h / 2, yy = Y + y, v = P.length / 3;
+  { slot: 2, txt: 'ホテル', col: '#ffd23f', rgb: [1, .8, .25], p: [-4.75, 8, 26], n: 1, w: 2, h: 2 }, { slot: 3, txt: 'EYE', sub: 'SEE YOU', col: '#a06bff', rgb: [.6, .4, 1], p: [11.75, 5, -1.2], n: 0, w: 2.6, h: 2.6 },
+    { slot: 4, bill: 1, col: '#3fe8ff', rgb: [.3, .95, 1.1], p: [0, 7.2, 35.9], n: 0, w: 7.6, h: 3.8, r: 16, k: 2.4 }];   /* the CYAN BILLBOARD: the big light at the end (Colin's ref) */
+  const P = [], U = [], F = [], idx = []; S.forEach((s, i) => { naScreenDraw(s.slot, s.bill ? naBillboard : naNeonText(s.txt, s.col, s.sub)); const [x, y, z] = s.p, hw = s.w / 2, hh = s.h / 2, yy = Y + y, v = P.length / 3;
     const C = s.n === 0 ? [[x - hw, yy - hh, z], [x + hw, yy - hh, z], [x + hw, yy + hh, z], [x - hw, yy + hh, z]] : [[x, yy - hh, z - hw * s.n], [x, yy - hh, z + hw * s.n], [x, yy + hh, z + hw * s.n], [x, yy + hh, z - hw * s.n]];
-    C.forEach((c, k) => { P.push(...c); U.push((s.slot + (k === 1 || k === 2 ? 1 : 0)) / 4, k >= 2 ? 1 : 0); F.push(i); }); idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
-    NA.neons.push({ i, slot: s.slot, x: x + (s.n || 0) * .8, y: yy, z: z + (s.n === 0 ? -1 : 0), rgb: s.rgb, on: 1 }); NA.screens.push({ slot: s.slot, pos: [x, yy, z], w: s.w, h: s.h, facing: s.n === 0 ? [0, 0, -1] : [s.n, 0, 0] }); });
+    const uv = naSlotUV(s.slot); C.forEach((c, k) => { P.push(...c); U.push(k === 1 || k === 2 ? uv[2] : uv[0], k >= 2 ? uv[3] : uv[1]); F.push(i); }); idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
+    NA.neons.push({ i, slot: s.slot, x: x + (s.n || 0) * .8, y: yy - (s.bill ? 1.5 : 0), z: z + (s.n === 0 ? (s.bill ? -2.5 : -1) : 0), rgb: s.rgb, on: 1, r: s.r || 7, k: s.k || 1 }); NA.screens.push({ slot: s.slot, pos: [x, yy, z], w: s.w, h: s.h, facing: s.n === 0 ? [0, 0, -1] : [s.n, 0, 0] }); });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('aF', new THREE.Float32BufferAttribute(F, 1)); g.setIndex(idx);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: NAU, fog: false, toneMapped: false, side: THREE.DoubleSide,
     vertexShader: `attribute float aF; varying vec2 vUv; varying float vF; varying vec3 vW; void main() { vUv = uv; vF = aF; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
@@ -151,10 +167,27 @@ function naSignsBuild() { naAtlas(); const Y = NA.y, S = [{ slot: 0, txt: 'NOODL
       vec3 c = texture2D(uAtlas, vUv).rgb * (.25 + on * 2.2); float fd = length(cameraPosition - vW); c = mix(c, uFogC, (1. - exp(-fd * uFogD)) * .6); gl_FragColor = vec4(c, 1.); }` }));
   m.name = 'alley signs'; m.frustumCulled = false; scene.add(m); NA.meshes.push(m); }
 // ---------------------------------------------------------------- BUILD + TICK
+// ---- the KIT from the city kit (12x_ckit, CKO): half-size CUBE LIGHTS (pink / cyan / purple; each spills its colour on the walls + the wet floor, dies when shot),
+//      torn WALL BANNERS, sagging CABLE LOOPS overhead. Shared pools (2 draws a kind), their programs warmed at load by CKO.
+function naKit() { if (typeof ckoPlace !== 'function') { NA.log.push('no CKO'); return; } const Y = NA.y, cols = ['pink', 'cyan', 'purple'], rgb = { pink: [1, .25, .8], cyan: [.25, .92, 1], purple: [.62, .38, 1] }; let n = 0;
+  const cube = (x, y, z, side) => { const col = cols[n % 3]; try { const R = ckoPlace('cubeLight', x, y, z, 0, { col }); if (R) NA.neons.push({ i: NA.neons.length, x: x + side * .7, y: y + .3, z, rgb: rgb[col], on: 1, r: 4.8, k: .95, cko: R }); } catch (e) { NA.err = 'cko cube: ' + e.message; } n++; };
+  cube(-4.8, Y + 3.5, -29, 1); cube(-4.8, Y + 3.9, -11, 1); cube(4.7, Y + 4.12, -9, -1); cube(4.7, Y + 4.12, 13, -1); cube(4.7, Y + 4.12, 27, -1);
+  for (const [x, y, z, ry] of [[-5, 10, -20, Math.PI / 2], [-5, 9.4, 3, Math.PI / 2], [-5, 10.5, 24, Math.PI / 2], [5, 9, 28.5, -Math.PI / 2], [5, 8.6, -14, -Math.PI / 2]]) try { ckoPlace('wallBanner', x, Y + y, z, ry, { col: 'pink' });   /* no per-piece seed: a seed makes a new CKO kind (= its own draws) */ } catch (e) { NA.err = 'cko banner: ' + e.message; }
+  for (const z of [-25, -3, 17, 31]) try { ckoPlace('cableLoop', 0, Y + 11 + (z % 3) * .3, z, 0, { span: 10 }); } catch (e) { NA.err = 'cko cable: ' + e.message; } }
+// ---- GROUND MIST: two low drifting layers, lit only by the lamps + neon they sit in (one draw)
+function naMistBuild() { const Y = NA.y, P = [], idx = []; for (const y of [.18, .62]) for (const [x0, z0, x1, z1] of [[-5, -40, 5, 36], [5, -1, 24, 3]]) { const v = P.length / 3; P.push(x0, Y + y, z0, x1, Y + y, z0, x1, Y + y, z1, x0, Y + y, z1); idx.push(v, v + 2, v + 1, v, v + 3, v + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: NAU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false,
+    vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: NAGL + `varying vec3 vW; void main() { vec3 toL, light = vec3(.004, .006, .01); for (int i = 0; i < ${NAL}; i++) light += naLamp(i, vW, toL);
+      for (int j = 0; j < ${NAN}; j++) { vec4 S = uNp[j]; float dd = length(S.xyz - vW), f = S.w * clamp(1. - dd / uNr[j], 0., 1.); light += uNc[j] * f * f; }
+      float n = naNoise(vW.xz * .22 + vec2(uT * .05, -uT * .03)) * naNoise(vW.xz * .6 - vec2(uT * .07, uT * .02) + vW.y * 3.), fd = length(cameraPosition - vW);
+      float k = smoothstep(.25, .75, n) * smoothstep(1.5, 5., fd) * exp(-fd * .03) * .4; gl_FragColor = vec4(light * k, 1.); }` }));
+  m.name = 'alley ground mist'; m.frustumCulled = false; m.renderOrder = 3; scene.add(m); NA.meshes.push(m); }
 function naBuild() { NA.built = true; try { ENEMY.on = false; enemyHide(); } catch (e) {} try { TIME.mode = 'NIGHT'; } catch (e) {} NAU.uGY.value = NA.y;
   const B = naBoxes(), m = new THREE.Mesh(naGeo(B), naAlleyMat()); m.name = 'night alley'; m.frustumCulled = false; scene.add(m); NA.meshes.push(m);
   for (const b of B) if (b.hi[1] - b.lo[1] > .25 || b.k === 1) { const S = { min: new THREE.Vector3(...b.lo), max: new THREE.Vector3(...b.hi) }; STATIC.push(S); }   /* she collides with the walls + the kit */
-  naLampsBuild(); naRainBuild(); naSignsBuild(); naHome(); NA_READY = true;
+  naLampsBuild(); naRainBuild(); naSignsBuild(); naMistBuild(); naKit(); naHome(); NA_READY = true;
   try { const q = new THREE.Vector3(0, NA.y - 30, 0); spark(q, new THREE.Vector3(0, 1, 0), .2, .2, 8, [3, 2.4, 1.4], { drag: 1.2, rise: -9 }); spawnDebris(q.x, q.y, q.z, 0, 0, 0, 0xcfe6ff, .05, .3, 8); } catch (e) {} }   /* PRE-WARM the shoot-out FX programs (under the floor): no compile in play */
 function naHome() { const P = player; P.pos.set(0, NA.y + .05, -33); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); camYaw = P.yaw = 0; }
 function naIn(x, z) { return NA_READY && x > -12 && x < 26 && z > -43 && z < 39; }
@@ -167,7 +200,7 @@ function naTick(dt) { if (!NA.built) return; const P = player; NA.t += dt; NAU.u
     else L.k = L.on ? .92 + .08 * Math.sin(NA.t * 13 + L.i * 2.1) * Math.sin(NA.t * 3.7 + L.i) : 0;   /* a faint hum */
     const U = NAU.uLp.value[L.i]; U.set(L.x, L.y, L.z, L.k); NAU.uLc.value[L.i].set(L.col[0] * 1.6, L.col[1] * 1.6, L.col[2] * 1.6);
     if (L.k > .3) { const d = Math.hypot(P.pos.x - L.x, P.pos.z - L.z); if (d < bd) { bd = d; best = L; } } }
-  for (const S of NA.neons) { const fl = S.i === 2 ? (Math.sin(NA.t * 23) > -.3 || Math.sin(NA.t * 1.3) > .2 ? 1 : .15) : S.i === 3 ? .8 + .2 * Math.sin(NA.t * 2) : 1; NAU.uNp.value[S.i].set(S.x, S.y, S.z, S.on * fl); NAU.uNc.value[S.i].set(S.rgb[0] * 1.3, S.rgb[1] * 1.3, S.rgb[2] * 1.3); }
+  for (const S of NA.neons) { let fl = S.i === 2 ? (Math.sin(NA.t * 23) > -.3 || Math.sin(NA.t * 1.3) > .2 ? 1 : .15) : S.i === 3 ? .8 + .2 * Math.sin(NA.t * 2) : 1; if (S.cko) { S.on = S.cko.dead ? 0 : 1; fl = .85 + .15 * Math.sin(NA.t * 5 + S.i); } NAU.uNp.value[S.i].set(S.x, S.y, S.z, S.on * fl * (S.k || 1)); NAU.uNc.value[S.i].set(S.rgb[0] * 1.3, S.rgb[1] * 1.3, S.rgb[2] * 1.3); NAU.uNr.value[S.i] = S.r || 7; }
   try { if (best && bd < 6.5) { flash.color.setRGB(best.col[0], best.col[1], best.col[2]); flash.position.set(best.x, best.y - .6, best.z); flash.distance = 10; flash.intensity = Math.max(flash.intensity, 26 * best.k * (1 - bd / 6.5)); } } catch (e) {}   /* HER light: the nearest live lamp, no new light */
   if (P.pos.y < NA.y - 20) naHome(); }
 // SHOOT OUT a lamp: the bullet's ray vs each lit lamp head

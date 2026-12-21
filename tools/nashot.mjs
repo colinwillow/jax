@@ -15,11 +15,12 @@ await page.goto(`http://localhost:${port}/index.html?sb=nightalley&go=1&x=${Date
 for (let w = 0; w < 600; w++) { if (await page.evaluate(() => !!(window.JAX && JAX.sess && !JAX.sess.sel() && JAX.WARMUP && !JAX.WARMUP.hold && JAX.alley && JAX.alley.NA.built)).catch(() => false)) break; await new Promise(r => setTimeout(r, 1000)); }
 await page.waitForTimeout(6000);
 await page.evaluate(() => { for (const d of document.querySelectorAll('body div')) { const t = (d.textContent || '').trim(); if (/^SPIKE CATCHER|^BUILD \d+ · \d+ FPS/.test(t)) d.style.visibility = 'hidden'; } });
-const Y = await page.evaluate(() => JAX.alley.NA.y); console.log('err', await page.evaluate(() => JAX.alley.NA.err), 'lamps', JSON.stringify(await page.evaluate(() => JAX.alley.lamps())));
+const Y = await page.evaluate(() => JAX.alley.NA.y); console.log('err', await page.evaluate(() => JAX.alley.NA.err), 'kit', await page.evaluate(() => JAX.alley.NA.neons.length + ' spills, log ' + JSON.stringify(JAX.alley.NA.log)), 'lamps', JSON.stringify(await page.evaluate(() => JAX.alley.lamps())));
 const cam = (pos, look, her, fov = 60) => page.evaluate(([pos, look, her, fov]) => { JAX.camHook = (cam, P) => { P.hp = 999; if (her) { P.pos.set(...her); P.vel.set(0, 0, 0); } cam.position.set(...pos); cam.lookAt(...look); cam.fov = fov; cam.updateProjectionMatrix(); }; }, [pos, look, her, fov]);
 const stat = () => page.evaluate(() => new Promise(res => { const R = JAX.renderer.info.render, a = { calls: R.calls, tris: R.triangles, programs: JAX.renderer.info.programs ? JAX.renderer.info.programs.length : null }; let n = 0, t0 = performance.now(); const f = () => { if (++n < 40) requestAnimationFrame(f); else res({ ...a, frameMs: +((performance.now() - t0) / 40).toFixed(1), err: JAX.alley.NA.err }); }; requestAnimationFrame(f); }));
 const shot = async (n, w = 1500) => { await page.waitForTimeout(w); await page.screenshot({ path: path.join(out, n + '.png') }); console.log(n, JSON.stringify(await stat())); };
 await cam([1, Y + 7.5, -41], [0, Y + 2.5, 12], [0, Y + .05, -33], 62); await shot('a_wide', 2500);
+await cam([4.1, Y + 1.7, -29.5], [-.6, Y + 3.6, 30], [3.1, Y + .05, -25.2], 58); await shot('g_ref', 1800);   /* Colin's ref framing: behind her at the warm wall lamp, down the alley to the billboard */
 await cam([1.6, Y + 2.3, -10.8], [-2.4, Y + 1.5, -5.4], [-2.6, Y + .05, -6], 55); await shot('b_lamp');
 const P0 = await page.evaluate(() => JAX.renderer.info.programs.map(p => p.cacheKey));
 await page.evaluate(([Y]) => JAX.alley.shoot([-2.4, Y + 1.4, -6.6], [-2.8 - -2.4, Y + 5.6 - (Y + 1.4), -6 - -6.6]), [Y]); await shot('c_out_flicker', 120); await shot('d_out_dark', 1600);
