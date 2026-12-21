@@ -141,8 +141,8 @@ function tkCourse() { const T = TRK, C = TKCRS; if (!T.root) return false; if (C
   G.position.copy(C.o); G.rotation.y = T.yaw; scene.add(G); C.grp = G; return true; }
 function tkCourseOff() { const C = TKCRS; C.on = false; if (C.grp) { scene.remove(C.grp); C.grp = null; } }
 function tkLocal(lx, ly, lz, out) { return out.set(lx, ly, lz).applyQuaternion(_tkQ).add(TRK.pos); }
-function tkInput() { const T = TRK, m = input.move; return { thr: T.ride ? clamp(m.y, -1, 1) : 0, steer: T.ride ? clamp(-m.x, -1, 1) : 0 }; }   /* (2262, Colin: 'steering is INVERTED') her yaw grows to the LEFT (+x is her left): the stick's right is -yaw */
-function tkPhys(dt, I) { const T = TRK, n = dt > 1 / 45 ? 2 : 1, h = dt / n;
+function tkInput() { const T = TRK, m = input.move; return { thr: T.ride ? clamp(m.y, -1, 1) : 0, steer: T.ride ? (typeof drvSteer === 'function' ? drvSteer(T, clamp(-m.x, -1, 1)) : clamp(-m.x, -1, 1)) : 0 }; }   /* (2262, Colin: 'steering is INVERTED') her yaw grows to the LEFT (+x is her left): the stick's right is -yaw */
+function tkPhys(dt, I) { const T = TRK, n = Math.min(6, Math.max(1, Math.ceil(dt * 120))), h = dt / n;   /* (2474) substeps of <= 1/120 s: a stiff bump stop at a low frame rate no longer throws the body to its pitch / roll clamps */
   for (let s = 0; s < n; s++) { tkFrame(); let fy = 0, tp = 0, tr = 0, hits = 0;
     for (const W of T.wheels) { const m = tkLocal(W.lx, T.mountY, W.lz, _tkA), gh = tkFloor(m.x, m.z, m.y + .3), len = m.y - (gh + T.wR);   /* the spring's length to the ground under it */
       W.sPrev = W.s; W.hit = len < T.rest + T.travel * .5; W.h = gh;
@@ -161,7 +161,7 @@ function tkPhys(dt, I) { const T = TRK, n = dt > 1 / 45 ? 2 : 1, h = dt / n;
       T.rv += -T.yr * vf * T.rollTurn * g * 60 * h; T.pv += (vf - (T.vfPrev ?? vf)) / Math.max(h, 1e-4) * T.pitchAcc * g * 60 * h * .05; }   /* the body rolls OUT of the turn; squats under throttle, dives on the brake */
     else { vl *= Math.exp(-T.airGrip * h); T.yr *= Math.exp(-.6 * h); }
     T.vfPrev = vf; T.vel.x = f.x * vf + r.x * vl; T.vel.z = f.z * vf + r.z * vl; T.yaw += T.yr * h;
-    T.pitch = clamp(T.pitch + T.pv * h, -1.1, 1.1); T.roll = clamp(T.roll + T.rv * h, -1.0, 1.0);
+    T.pv = clamp(T.pv, -4, 4); T.rv = clamp(T.rv, -4, 4); T.pitch = clamp(T.pitch + T.pv * h, -1.1, 1.1); T.roll = clamp(T.roll + T.rv * h, -1.0, 1.0);
     if (!hits) { T.pitch *= Math.exp(-.25 * h); T.roll *= Math.exp(-.4 * h); }   /* in the air it levels a little (the stick is not an air control: a blockout) */
     /* move, with the walls: a step at a time; at speed BLOCK walls break (the melee smash's carve), static walls stop it */
     const sp = Math.hypot(T.vel.x, T.vel.z); T.speed = vf;
@@ -175,7 +175,7 @@ function tkPhys(dt, I) { const T = TRK, n = dt > 1 / 45 ? 2 : 1, h = dt / n;
     { let top = -1e9; for (const W of T.wheels) top = Math.max(top, W.h); const belly = T.pos.y - .1; if (belly < top + .25) { T.pos.y = top + .35; if (T.vel.y < 0) T.vel.y *= -.15; } }
     if (hits && T.air > .35) { T.landT = .3; try { sfxSet('land', Math.min(.8, .3 + T.air * .25), .55, .65); shake = Math.max(shake, Math.min(.25, T.air * .12)); } catch (e) {} } T.air = hits ? 0 : T.air + h; }
   /* the wheels as drawn: their spring length + spin + the front steer */
-  for (const W of T.wheels) { W.g.position.y = T.mountY - W.s; W.spin += T.speed * dt / T.wR; W.sp.rotation.x = W.spin; W.g.rotation.y = W.front ? clamp(tkInput().steer, -1, 1) * .45 : 0; }
+  for (const W of T.wheels) { W.g.position.y = T.mountY - W.s; W.spin += T.speed * dt / T.wR; W.sp.rotation.x = W.spin; W.g.rotation.y = W.front ? (typeof drvWheelSteer === 'function' ? drvWheelSteer(T, W, tkInput().steer) : clamp(tkInput().steer, -1, 1) * .45) : 0; }   /* (2474) 12z: Ackermann + the lock by speed + the drift countersteer */
   tkLinks(); if (T.glow) T.glow.material.color.setHex(T.ride ? TKC.CY : 0x0e5a66); }
 /* HEAVY: robots in its way are shoved + hurt */
 function tkShove(dt) { const T = TRK, sp = Math.hypot(T.vel.x, T.vel.z); if (sp < 3 || typeof golems === 'undefined') return;
