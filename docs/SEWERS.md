@@ -1,0 +1,86 @@
+# SEWERS: a main system of the world (PLAN, for Colin to approve; nothing built yet)
+
+His go (Dec 21): "a long time ago we started working on a sewer system. I think we need to pick that back up and make it highly complex, one of the main aspects of the world and the dynamics of the game."
+His vibe (Dec 8): a little hole in the street leads to a whole hidden world. Arches, very cool lighting, HOMEY, as if someone lives there. Warm local lights in the dark. Go down in one place, pop up somewhere else.
+
+Sketches (top down): `images/feedback/sewer_plan_1_network.png`, `sewer_plan_2_first_descent.png`, `sewer_plan_3_junction.png`.
+
+## What exists
+- `01b_under.js` (build 958, `docs/TUNNELS.md`): the real subsurface under the street grid. Holes in the ground and road shaders, `ugHole` / `ugAir` / `ugFloor`, breakable manhole plugs, and a run planner keyed to chunks.
+- `01c_sewer.js` (build 1486, `?sb=sewer`): one authored section. A manhole drop of 13 m, 64 m of arched tunnel with a water channel, a junction chamber with the lived-in pocket and the crystal, an aimed exit pad 80 m away, the sewer camera, and lamp light in its own shader. 6 draws.
+
+## The big idea: the city has two layers
+Above is the machine's city: hives, screens, gawkers, cyan. Below is where the people who woke up went. The sewers are the city's wiring and its underground railroad at the same time.
+Three things make it a main system and not a side area.
+
+1. **THE ROOTS (what you do down there that you can't do above).**
+   - Every hive above already has cables that "elbow down into the ground" (HIVES.md). The goggles' wires already run under the streets (`gogRoute`, y −1.4).
+   - Below, those cables become fat cyan trunks along the arch ceiling. Each one ends at a ROOT node in a chamber under its hive.
+   - Kill the root and the hive above goes dark: its shield drops and it stops spawning. Then you go up through the nearest manhole and finish it.
+   - The kill method is the PLANT BOMB: vines burst out of the root, the cable dies, and that stretch of tunnel turns green. It is the World 1 "back to nature" reward, seen underground.
+   - Some cables also feed the gawkers' SCREENS. Cut a feed cable and a whole block of screens goes dark above.
+2. **THE BURROW (home).**
+   - The lived-in pocket grows into the home of the pink side: string lights, a couch, a resident who talks, a chalk map board of the network, heal and a stash, music from the boombox.
+   - It is a safe CALM beat. Pink and warm light always means safe down here.
+   - It grows as you play. Gawkers you wake up above (by killing their screens) walk off to a manhole and turn up later in the Burrow pockets. More people means more lights, more stalls and more shortcuts opened.
+3. **THE NETWORK (shortcuts and ambushes).**
+   - TRUNKS (big arches with water) run under the avenues, BRANCHES (small tunnels) run under the side streets, and a CHAMBER sits under each junction. OUTLETS are storm drains that open to the canal or the city edge.
+   - Go down in one place and pop up 100 m away behind a hive. You come up from below, so you get the first shot.
+   - Speed down there: a GRIND PIPE runs along the trunk wall (the 07c rail ride). The fastest way across town is under it.
+
+Picked to support those three, kept small:
+- **LIGHTS OUT (stealth).** The machine's lamps down here are cyan, the people's are warm. Shoot a cyan lamp out (the night alley's shoot-out lamps). Enemies only spot you in light. This is how you take a root room.
+- **WATER (one puzzle type).** A flood GATE in some chambers. Drain a flooded branch to open it, or flood a tunnel to wash the horde out. One gate per chamber at most.
+- **ENEMIES.** The HORDE (`?sb=horde`) in the root rooms and branches, where the tunnels make chokepoints. Spiders on the ceilings come later.
+
+Left out for now: food and water supply (folded into the screen feed), mutants (the horde covers it), and digging anywhere.
+
+## From her eye, beat by beat (the first time down, about 60–70 s; sketch 2)
+1. **The tell (CALM, ~5 s).** In the street, one manhole grate glows warm from below, with steam rising through it. It is the only warm light on a cyan street.
+2. **The drop (~5 s).** Shoot or stomp the plug and fall 13 m. The camera follows her down the shaft. Then the splash and the high landing. The city noise cuts to drips and echo.
+3. **The first tunnel (TRAVERSE, ~10 s).** Arches, bulkhead lamps every 8 m, the water running beside her. At the far end, warm string lights pull her forward.
+4. **The pipe (TRAVERSE, ~10 s).** A pipe on the wall: hop on and grind it down the trunk, sparks, the lamps flicking past. A fat cyan cable comes down through the ceiling and runs along the arch beside her.
+5. **The Burrow (CALM, ~15 s).** A chamber with a rug, a couch and a shack with a lit door. A resident waves: "they feed the hive from down here." The map board shows the network. Heal.
+6. **The root (FIGHT + PUZZLE, ~20 s).** Follow the cyan cable down a branch into a cold, cyan-lit room. The root pulses and 3 horde guard it. Shoot out the cyan lamps and they lose her in the dark. Plant bomb the root: vines burst, the cable dies down its whole length, the room goes green.
+7. **The way up (~5 s).** Chevrons on the floor lead to an aimed pad. It launches her up a hole onto the street right beside the hive. The hive is dark and its shield is down. Ambush.
+
+Rhythm: CALM, TRAVERSE, CALM, FIGHT, then up. There are never two fights in a row.
+
+## Built from our Lego set
+- The sewer section (01c): stone panels, ribs, the water shader, the lamp shader, the camera, the pads. It is cut into KIT PIECES: straight trunk, branch, bend, T, cross chamber, drop shaft, outlet.
+- The subsurface core (01b): holes, air boxes, floors, the planner on the street grid.
+- The night alley (12x): lamps you shoot out (ray against the lamp head, flicker, pop), rain cones under the open holes, wet streak reflections on the walkway floor.
+- The hives (05d) + the goggles' wire table (10c `gogLink`): the cables down to the roots.
+- The plant bomb + the 12m nature look: the root kill and the tunnel going green.
+- The gawkers (12z): screens, wake-ups, residents (the same body, standing up straight).
+- The horde (`?sb=horde`): the root guards.
+- The grind (07c): the wall pipe.
+- The camera handoff + pads (hubPad): ways up.
+
+## Perf: it must be cheap
+- **Stream by section.** A section is a kit piece on one 32 m chunk. It is built with its chunk and freed with it. Only sections within about one chunk of her are built.
+- **Shared draws.** All loaded sections share ONE set of instanced meshes (stone, floor, trim, props, glow, water). The draw count stays at about 6 however many sections are loaded; only instance ranges change as sections stream.
+- **Shown only when it matters.** Nothing is drawn above ground unless the camera is within about 16 m of an open hole, or the goggles are up (outline only). Below ground the city above is culled by the camera pitch and the ceiling mass (the TUNNELS §7 trick).
+- **Per pass.** The sewer meshes get real bounds (not `frustumCulled = false`), so the extra look passes don't draw them three times.
+- **Light.** The 12 nearest lamps as uniforms (the existing shader), with no scene lights and no recompiles. Every program is compiled at build.
+- **Collision.** Per-section box lists asked only near her, not pushed into the global STATIC list.
+- **Targets per frame underground:** ≤ 8 draws for the sewer, ≤ 60k tris, 0 programs compiled in play. Checked with `tools/cityperf.mjs` and a sewer route.
+- **Switches** (perf panel): WORLD > SEWERS > NETWORK / GRIND PIPE / ROOTS / LIGHTS OUT / WATER / BURROW. LOOK keeps SEWER LAMPS / DARK / CAM. The story city stays unchanged until SEWERS: CITY is switched on.
+
+## Order of builds (one slice ≈ 10 s of play, refined until he signs off)
+1. **KIT.** Cut 01c into kit pieces placed from a list. `?sb=sewer` looks the same at the same 6 draws. Frames before and after.
+2. **THE TELL + DROP (beats 1–2).** The warm glowing grate, steam, the fall cam, the splash, the sound cut.
+3. **THE PIPE (beat 4).** The grind pipe along the trunk wall.
+4. **A SMALL NETWORK (`?sb=sewernet`).** A 3 × 3 block patch: one trunk, 2 chambers, a branch, 4 manholes, streamed by section. Top-down map frame + perf numbers.
+5. **THE ROOT (beat 6).** A hive above, its cable down, the root room, plant bomb it, the hive goes dark.
+6. **LIGHTS OUT.** Cyan lamps you shoot out; the horde sees her only in light.
+7. **THE BURROW (beat 5).** The resident, the map board, heal and stash.
+8. **WATER.** One flood gate.
+9. **WAKE-UPS.** Freed gawkers move in below.
+10. **INTO THE CITY.** The network under the story city behind SEWERS: CITY, with a phone perf pass.
+
+## Questions for him
+1. Is the ROOT (kill the hive from below with a plant bomb) the right main reason to go down?
+2. Should the Burrow be one big home, or small pockets spread out that grow?
+3. Are the down-there lamps right: cyan = the machine's (shoot them out), warm = the people's?
+4. Should slice 1 (the kit, same look) come first, or should we start at slice 2 (the tell + the drop), which you can feel right away?
