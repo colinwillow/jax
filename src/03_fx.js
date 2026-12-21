@@ -39,6 +39,7 @@ function groundUnder(x, z, y) { // highest solid top at or below y (static boxes
   if (jkH) { const h = jkH(x, z, y); if (h !== null && h <= y + .3 && h > top) top = h; }   /* (12t) her y: a ramp stacked ABOVE her (a stair's next lap) no longer hides the one under her */
   top = Math.max(top, arrGround(x, z, y)); /* the ARRIVAL PIECE (03d) */
   top = Math.max(top, bkGroundAt(x, z, y)); /* (05m) the bike track's surface (?sb=bike) */
+  top = Math.max(top, rdGroundAt(x, z, y)); /* (12z_roads) the ROAD KIT: the spline road's exact surface (camber, kerbs) + its blended ground (?sb=roads; -1e9 when off) */
   return top;
 }
 /* (fight perf, Colin Dec 18: "big fights got hot and slow") FXOPT: the fight's FX cuts, one switch (perf MISC: FIGHT FX OPT ON / OFF).
@@ -55,7 +56,7 @@ function groundUnderFx(x, z, y) { if (!FXO.on || GF.local) return groundUnder(x,
   if (L) for (const b of L) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y <= y3 && b.max.y > top) top = b.max.y;
   for (const b of FXO.big) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y <= y3 && b.max.y > top) top = b.max.y;
   if (jkH) { const h = jkH(x, z, y); if (h !== null && h <= y3 && h > top) top = h; }
-  top = Math.max(top, arrGround(x, z, y)); top = Math.max(top, bkGroundAt(x, z, y)); return top; }
+  top = Math.max(top, arrGround(x, z, y)); top = Math.max(top, bkGroundAt(x, z, y)); top = Math.max(top, rdGroundAt(x, z, y)); return top; }
 setTimeout(() => { if (window.JAX) window.JAX.FXO = FXO; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'FIGHT FX OPT: ' + (FXO.on ? 'ON (grid ground for debris / bits, no per-death geometry copies, lean debris push)' : 'OFF (the old paths)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); FXO.on = !FXO.on; try { localStorage.setItem('jax.fxopt', FXO.on ? 'ON' : 'OFF'); } catch (er) {} lb(); }); perfRow('MISC', b); }, 1600);
 function floorBelowFx(x, z, y) { if (!FXO.on) return floorBelow(x, z, y); let top = groundUnderFx(x, z, y);

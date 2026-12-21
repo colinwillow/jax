@@ -412,6 +412,7 @@ function bkGround(x, z, y) { let g = 0; const lim = y + BKG.STEPUP;
   for (const R of BIKE.ramps) { const h = bkRampH(R, x, z); if (h !== null && h <= lim && h > g) g = h; }
   if (JK.ramps.length) { const h = jkRampH(x, z); if (h !== null && h <= lim && h > g) g = h; }   /* (1999) the city's jump kit */
   if (BKTRK) { const t = bkTrackAt(x, z, _bkTO); if (t && t.h <= y + 2.5 && t.h > g) g = t.h; }   /* the TRACK: one continuous surface, never a wall */
+  if (typeof rdGroundAt === 'function') { const h = rdGroundAt(x, z, y); if (h <= lim && h > g) g = h; }   /* (12z_roads) the ROAD KIT's surface + ground (-1e9 when off) */
   return g; }
 // one circle (x, z, r) against one box's footprint: the push out, or null
 function bkPush(cx, cz, r, x0, z0, x1, z1) { const qx = Math.max(x0, Math.min(x1, cx)), qz = Math.max(z0, Math.min(z1, cz)), dx = cx - qx, dz = cz - qz, d2 = dx * dx + dz * dz;
