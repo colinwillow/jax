@@ -34,6 +34,14 @@ const NAGL = `uniform float uT, uFogD, uGY; uniform vec4 uLp[${NAL}], uNp[${NAN}
   vec3 naLamp(int i, vec3 p, out vec3 toL) { vec4 L = uLp[i]; vec3 d = L.xyz - p; float dd = length(d); toL = d / max(dd, 1e-3);
     float cone = smoothstep(.4, .78, dot(-toL, vec3(0., -1., 0.))) * .85 + .15 * smoothstep(-.2, .4, dot(-toL, vec3(0., -1., 0.)));   /* the lamp shines DOWN: a soft cone */
     float fall = L.w * clamp(1. - dd / 14., 0., 1.); return uLc[i] * cone * fall * fall / (1. + dd * dd * .06); }`;
+/* (M13, the orchestrator: the CROWD gets the alley's light) THE ALLEY'S LIGHT FOR OTHER PARTS' SHADERS: NAGLC = NAGL + naCrowdLight(world pos, world normal) -> the light
+   on a surface (the lamps' cones + every neon spill, the billboard's own included: it lights faces turned up to it cyan). ONE WRITER: this part (naTick) writes
+   every NAU value each frame; a reader puts the SAME uniform objects in its material (Object.assign(mat.uniforms, NAU)) and never writes them. */
+const NAGLC = NAGL + `
+  vec3 naCrowdLight(vec3 p, vec3 n) { vec3 toL, l = vec3(.012, .016, .026);
+    for (int i = 0; i < ${NAL}; i++) { vec3 e = naLamp(i, p, toL); l += e * (max(dot(n, toL), 0.) * .8 + .2); }
+    for (int j = 0; j < ${NAN}; j++) { if (float(j) >= uNcap) break; vec4 S = uNp[j]; vec3 d = S.xyz - p; float dd = length(d), f = S.w * clamp(1. - dd / uNr[j], 0., 1.); l += uNc[j] * f * f * (max(dot(n, d / max(dd, .001)), 0.) * .75 + .25); }
+    return l; }`;
 // ---------------------------------------------------------------- THE ALLEY: a list of boxes (lo, hi, colour, kind) -> one merged mesh
 function naBoxes() { const B = [], Y = NA.y, add = (lo, hi, c, k = 0) => B.push({ lo: [lo[0], lo[1] + Y, lo[2]], hi: [hi[0], hi[1] + Y, hi[2]], c, k });
   const brick = [.27, .17, .2], teal = [.14, .17, .26], conc = [.21, .19, .27], dark = [.1, .09, .14], rust = [.36, .2, .14], ground = [.13, .11, .17];   /* (Colin's refs) purple-navy, warmer */
@@ -341,4 +349,4 @@ update = (up => function (dt) { const r = up.apply(this, arguments); try { if (N
 setTimeout(() => { if (!NA.sb || typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'NIGHT ALLEY: HOLD CITY STREAMING (no city chunks under the alley): ' + (NA.holdCity ? 'ON' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NA.holdCity = !NA.holdCity; try { localStorage.setItem('jax.nahold', NA.holdCity ? '1' : '0'); } catch (er) {} l(); }); perfRow('MISC', b); }, 60);
 setTimeout(() => { if (!NA.sb) return; try { const b = document.createElement('button'); b.textContent = 'NIGHT ALLEY: RELIGHT LAMPS'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); naRelight(); }); perfRow('MISC', b);
     const q = document.createElement('button'), ql = () => q.textContent = 'NIGHT ALLEY: QUALITY ' + NA.q + (NA.q === 'AUTO' ? (NA.low ? ' (LOW)' : ' (HIGH)') : ''); ql(); q.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NA.q = { AUTO: 'HIGH', HIGH: 'LOW', LOW: 'AUTO' }[NA.q]; try { localStorage.setItem('jax.naq', NA.q); } catch (er) {} setTimeout(ql, 50); }); perfRow('MISC', q); } catch (e) {}
-  if (window.JAX) window.JAX.alley = { NA, NAU, screens: NA.screens, screenDraw: naScreenDraw, shoot: (f, d) => naShoot(new THREE.Vector3(...f), new THREE.Vector3(...d)), relight: naRelight, quality: v => { NA.q = v; }, screenBreak: (slot, at) => naScreenBreak(slot, at), screenFix: slot => naScreenFix(slot), lamps: () => NA.lamps.map(L => ({ i: L.i, x: L.x, y: L.y, z: L.z, on: L.on, k: +L.k.toFixed(2) })), home: naHome }; }, 0);
+  if (window.JAX) window.JAX.alley = { NA, NAU, NAGLC, screens: NA.screens, screenDraw: naScreenDraw, shoot: (f, d) => naShoot(new THREE.Vector3(...f), new THREE.Vector3(...d)), relight: naRelight, quality: v => { NA.q = v; }, screenBreak: (slot, at) => naScreenBreak(slot, at), screenFix: slot => naScreenFix(slot), lamps: () => NA.lamps.map(L => ({ i: L.i, x: L.x, y: L.y, z: L.z, on: L.on, k: +L.k.toFixed(2) })), home: naHome }; }, 0);
