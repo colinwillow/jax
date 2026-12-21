@@ -15,8 +15,8 @@
 //   both caps) clicks into line (its switch + seam pink), else it stops where it is (amber: hit it again to free it). All in line: a chime, the armoured
 //   glass under the trench opens -- the shaft to the core. Movable: I.moveTo(p). Debug: JAX.w1sr.
 const W1SR = { on: false, R: 6, s: 1, chamber: 3, rc: 1.4, smash: 16, reach: [10, 4], I: null, layers: [], blocks: null, n: 0, groups: [], bands: [[-56, -19], [-19, 19], [19, 56]], dirty: true, stat: {},
-  puzzle: (() => { try { return localStorage.getItem('jax.w1spuz') || 'BANDS'; } catch (e) { return 'BANDS'; } })(), core: null };
-const W1SRP = { gap: [1.7, 2.5, 2.7], shell: [.56, .36, .84], shell2: [.46, .3, .72], mantle: [.34, .22, .52], seam: [.4, 2.1, 2.6], glass: [.25, 1.25, 1.55], armour: [.5, 1.6, 2.2] };
+  puzzle: (() => { try { return localStorage.getItem('jax.w1spuz2') || 'COLOUR'; } catch (e) { return 'COLOUR'; } })(), core: null };
+const W1SRP = { skin: [.96, .93, 1], gap: [1.7, 2.5, 2.7], shell: [.56, .36, .84], shell2: [.46, .3, .72], mantle: [.34, .22, .52], seam: [.4, 2.1, 2.6], glass: [.25, 1.25, 1.55], armour: [.5, 1.6, 2.2] };
 const _w1r1 = new THREE.Vector3(), _w1r2 = new THREE.Vector3(), _w1r3 = new THREE.Vector3(), _w1rq = new THREE.Quaternion(), _w1rm = new THREE.Matrix4(), _w1rs = new THREE.Vector3();
 // the planet's own axes: Y = the pole (the LANDING: she lands on the still north cap), X = the rule axis A; latitude / longitude of a unit direction (radians)
 function w1srLL(d) { const P = W1SR; return [Math.asin(Math.max(-1, Math.min(1, d.dot(P.Y)))), Math.atan2(d.dot(P.Z), d.dot(P.X))]; }
@@ -40,22 +40,22 @@ function w1srBuild(I) { const R = W1SR.R, s = W1SR.s; I.R = R; W1SR.I = I; W1SR.
     for (let i = 0; i < nr; i++) { const lat = -Math.PI / 2 + (i + .5) * Math.PI / nr, M = Math.max(3, Math.round(2 * Math.PI * rm * Math.cos(lat) / s)); rows.push({ lat, M, o }); o += M; }
     W1SR.layers.push({ k, ro: R - k * s, rm, rows, nr }); }
   const n = o, B = W1SR.blocks = { n, alive: new Uint8Array(n), style: new Uint8Array(n), armour: new Uint8Array(n), grp: new Uint8Array(n), c: new Float32Array(n * 3), q: new Float32Array(n * 4), sc: new Float32Array(n * 3), tint: new Float32Array(n), layer: new Uint8Array(n), lon: new Float32Array(n), row: new Uint16Array(n) };
-  const RNG = w1spRng(13), last = W1SR.layers.length - 1, nG = W1SR.bands.length + 2;
-  W1SR.groups = []; for (let gi = 0; gi < nG; gi++) W1SR.groups.push({ i: gi, band: gi > 0 && gi < nG - 1, ang: 0, w: 0, locked: false, ids: [] });
+  const RNG = w1spRng(13), last = W1SR.layers.length - 1, PZ = W1SPZ[W1SR.puzzle] || W1SPZ.NONE, nG = PZ.nGroups || W1SR.bands.length + 2;   /* a puzzle may group the blocks its own way (COLOUR: 8 sections) */
+  W1SR.groups = []; for (let gi = 0; gi < nG; gi++) W1SR.groups.push({ i: gi, band: !PZ.nGroups && gi > 0 && gi < nG - 1, ang: 0, w: 0, locked: false, ids: [] });
   for (const Ly of W1SR.layers) for (let ri = 0; ri < Ly.rows.length; ri++) { const Rw = Ly.rows[ri], cl = Math.cos(Rw.lat), sl = Math.sin(Rw.lat);
     for (let m = 0; m < Rw.M; m++) { const id = Rw.o + m, lon = (m + .5) / Rw.M * 2 * Math.PI, d = new THREE.Vector3().addScaledVector(W1SR.X, cl * Math.cos(lon)).addScaledVector(W1SR.Z, cl * Math.sin(lon)).addScaledVector(W1SR.Y, sl);
       const p = d.clone().multiplyScalar(Ly.rm), east = new THREE.Vector3().addScaledVector(W1SR.X, -Math.sin(lon)).addScaledVector(W1SR.Z, Math.cos(lon)), zz = new THREE.Vector3().crossVectors(east, d);
       _w1rq.setFromRotationMatrix(_w1rm.makeBasis(east, d, zz));
       const w = 2 * Math.PI * Ly.rm * cl / Rw.M, h = Math.PI * Ly.rm / Ly.rows.length;
       B.c.set([p.x, p.y, p.z], id * 3); B.q.set([_w1rq.x, _w1rq.y, _w1rq.z, _w1rq.w], id * 4); B.sc.set([Math.max(.35, w * 1.02), s * .97, h * 1.02], id * 3); B.layer[id] = Ly.k; B.tint[id] = .88 + RNG() * .24; B.lon[id] = lon; B.row[id] = ri;
-      B.style[id] = Ly.k === 0 ? (RNG() < .5 ? 1 : 2) : Ly.k === last ? 5 : 3; B.alive[id] = 1; B.grp[id] = w1srGroupOf(Rw.lat); W1SR.groups[B.grp[id]].ids.push(id); } }
+      B.style[id] = Ly.k === 0 ? (RNG() < .5 ? 1 : 2) : Ly.k === last ? 5 : 3; B.alive[id] = 1; B.grp[id] = PZ.groupOf ? PZ.groupOf(Rw.lat, lon) : w1srGroupOf(Rw.lat); W1SR.groups[B.grp[id]].ids.push(id); } }
   // the meshes: one group per band / cap at the centre, two InstancedMeshes in each (stone, lit)
   const root = new THREE.Group(); root.position.copy(I.c); scene.add(root); W1SR.g = root; const T = w1srTex(), box = new THREE.BoxGeometry(1, 1, 1);
   const mS = new THREE.MeshStandardMaterial({ map: T, roughness: .84, metalness: .05 }), mL = new THREE.MeshBasicMaterial({ map: T, toneMapped: false });
-  for (const G of W1SR.groups) { G.g = new THREE.Group(); root.add(G.g); G.stone = new THREE.InstancedMesh(box, mS, Math.max(1, G.ids.length)); G.lit = new THREE.InstancedMesh(box, mL, Math.max(1, G.ids.length));
+  for (const G of W1SR.groups) { G.g = new THREE.Group(); root.add(G.g); G.stone = new THREE.InstancedMesh(box, PZ.ownMats ? (G.mS = mS.clone()) : mS, Math.max(1, G.ids.length)); G.lit = new THREE.InstancedMesh(box, mL, Math.max(1, G.ids.length));
     for (const M of [G.stone, G.lit]) { M.instanceMatrix.setUsage(THREE.DynamicDrawUsage); M.frustumCulled = false; M.setColorAt(0, new THREE.Color(1, 1, 1)); G.g.add(M); } G.stone.castShadow = G.stone.receiveShadow = true; }
   // the puzzle it carries (BANDS / NONE): it may cut gaps, arm blocks, add switches + markers
-  W1SR.pz = W1SPZ[W1SR.puzzle] || W1SPZ.NONE; W1SR.pz.build(W1SR);
+  W1SR.pz = PZ; W1SR.pz.build(W1SR);
   // the TUNNEL (only with no puzzle: the bands make their own shaft): the world axis farthest from the landing / the socket
   if (!W1SR.pz.shaft) { const cand = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map(a => new THREE.Vector3(...a)); let best = null, bs = 9;
     for (const a of cand) { const v = Math.max(a.dot(I.land), a.dot(I.sockN), Math.abs(a.dot(I.A)) * .9); if (v < bs) { bs = v; best = a; } } I.tunnel = best;
@@ -72,7 +72,7 @@ function w1srBuild(I) { const R = W1SR.R, s = W1SR.s; I.R = R; W1SR.I = I; W1SR.
 function w1srUpload() { const B = W1SR.blocks, col = new THREE.Color(); let shown = 0;
   for (const G of W1SR.groups) { let a = 0, b = 0;
     for (const id of G.ids) { if (!B.alive[id]) continue; _w1rq.fromArray(B.q, id * 4); _w1rs.fromArray(B.sc, id * 3); _w1r2.fromArray(B.c, id * 3); _w1rm.compose(_w1r2, _w1rq, _w1rs);
-      const st = B.style[id], t = B.tint[id], P = B.armour[id] ? W1SRP.armour : st === 1 ? W1SRP.shell : st === 2 ? W1SRP.shell2 : st === 3 ? W1SRP.mantle : st === 4 ? (G.seamCol || W1SRP.seam) : st === 6 ? (G.seamCol || W1SRP.gap) : W1SRP.glass; col.setRGB(P[0] * t, P[1] * t, P[2] * t);
+      const st = B.style[id], t = B.tint[id], P = B.armour[id] ? W1SRP.armour : st === 1 ? W1SRP.shell : st === 2 ? W1SRP.shell2 : st === 3 ? W1SRP.mantle : st === 4 ? (G.seamCol || W1SRP.seam) : st === 6 ? (G.seamCol || W1SRP.gap) : st === 7 ? W1SRP.skin : W1SRP.glass; col.setRGB(P[0] * t, P[1] * t, P[2] * t);
       if (st >= 4 || B.armour[id]) { G.lit.setMatrixAt(b, _w1rm); G.lit.setColorAt(b, col); b++; } else { G.stone.setMatrixAt(a, _w1rm); G.stone.setColorAt(a, col); a++; } }
     for (const [M, k] of [[G.stone, a], [G.lit, b]]) { M.count = k; M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true; } shown += a + b; }
   W1SR.stat.shown = shown; W1SR.stat.tris = shown * 12; W1SR.dirty = false; }
@@ -105,9 +105,9 @@ function w1srCoreHit(p, dmg = 1) { const K = W1SR.core, I = W1SR.I; if (!K || K.
 function w1srClang(p) { if ((W1SR.clangT || 0) > clock) return; W1SR.clangT = clock + .09; W1SR.stat.clang = (W1SR.stat.clang || 0) + 1; const I = W1SR.I, n = _w1r3.subVectors(p, I.c).normalize().clone();
   for (let q = 0; q < 7; q++) try { spark(p.clone().addScaledVector(n, .1), n.clone().multiplyScalar(rand(2, 5)).add(new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), rand(.15, .3), rand(.06, .12), 8, q % 2 ? [2.4, 2.3, 2.6] : [.5, 2.1, 2.6], { drag: 3 }); } catch (e) {}
   try { puff(p.clone().addScaledVector(n, .15), n.clone(), .12, .35, .7, 0xffffff, 0x9fe8ff, true, .9, 6); sfxSet('imp_metal', .55, .9, 1.05); } catch (e) {} }
-function w1srSolidBlock(id) { const G = W1SR.groups[W1SR.blocks.grp[id]]; return !!(G && G.band && W1SR.pz && W1SR.pz.solidBands); }
+function w1srSolidBlock(id) { const G = W1SR.groups[W1SR.blocks.grp[id]], Z = W1SR.pz; return !!(Z && (Z.solidAll && !Z.solved || G && G.band && Z.solidBands)); }
 function w1srKill(id, push, force) { const B = W1SR.blocks; if (!B.alive[id] || (B.armour[id] && !force) || (!force && w1srSolidBlock(id))) return false; B.alive[id] = 0; W1SR.dirty = true; W1SR.stat.broken = (W1SR.stat.broken || 0) + 1;
-  const I = W1SR.I, w = w1srWorld(id, new THREE.Vector3()), st = B.style[id], P = st === 1 ? W1SRP.shell : st === 2 ? W1SRP.shell2 : st === 3 ? W1SRP.mantle : st === 4 || st === 6 ? W1SRP.seam : W1SRP.glass, hex = new THREE.Color(Math.min(1, P[0] * .55), Math.min(1, P[1] * .55), Math.min(1, P[2] * .55)).getHex();
+  const I = W1SR.I, w = w1srWorld(id, new THREE.Vector3()), st = B.style[id], P = st === 1 || st === 7 ? W1SRP.shell : st === 2 ? W1SRP.shell2 : st === 3 ? W1SRP.mantle : st === 4 || st === 6 ? W1SRP.seam : W1SRP.glass, hex = new THREE.Color(Math.min(1, P[0] * .55), Math.min(1, P[1] * .55), Math.min(1, P[2] * .55)).getHex();
   _w1r3.subVectors(w, I.c).normalize(); if (push) _w1r3.lerp(push, .5); const nc = Math.random() < .4 ? 2 : 1;
   for (let q = 0; q < nc; q++) { const f = rand(3, 7), d = spawnDebris(w.x, w.y, w.z, _w1r3.x * f + rand(-2, 2), _w1r3.y * f + rand(-2, 2), _w1r3.z * f + rand(-2, 2), hex, rand(.25, .42), rand(2.5, 4.5), 10, null); if (d) { d.vg = 1; d.w1r = 1; } }
   return st; }
@@ -136,8 +136,9 @@ function w1srHooks() { if (W1SR.hooked) return; W1SR.hooked = true;
   if (typeof slamImpact === 'function') slamImpact = (f => function (p, h = 1) { const pw = GF.local ? gfW(p.clone(), new THREE.Vector3()) : p.clone(); const r = f.apply(this, arguments);
     try { const k = Math.min(1, Math.max(0, (h - SLAM.lowH) / (SLAM.highH - SLAM.lowH))); w1srCarve(pw, SLAM.crater * (1 + k * .9) + .5, null, 90, 'slam'); } catch (e) {} return r; })(slamImpact);
   if (typeof voxDeb === 'function') voxDeb = (f => function (d, dt) { if (d.w1r) return w1srDeb(d, dt); return f.apply(this, arguments); })(voxDeb);
-  GF.pre.push((dt, P) => { if (!W1SR.on || !w1svOwner()) { W1SR.vr = 0; return; } const I = W1SR.I; _w1r2.subVectors(P.pos, I.c); const r = _w1r2.length(); _w1r2.divideScalar(r || 1); const vr = P.vel.dot(_w1r2);
+  GF.pre.push((dt, P) => { if (!W1SR.on || !w1svOwner()) { W1SR.vr = 0; W1SR.ownT = 0; return; } const I = W1SR.I; _w1r2.subVectors(P.pos, I.c); const r = _w1r2.length(); _w1r2.divideScalar(r || 1); const vr = P.vel.dot(_w1r2);
     if (P.grounded && !W1SR.wasG && W1SR.vr < -W1SR.smash) { w1srCarve(P.pos.clone().addScaledVector(_w1r2, -.4), 1.3, null, 40, 'slam'); try { shk('land', .5); sfxSet('crash', .6, .8, .95); } catch (e) {} W1SR.smashN = (W1SR.smashN || 0) + 1; }   /* SMASHED INTO IT */
+    W1SR.ownT = (W1SR.ownT || 0) + dt; if (P.grounded && !W1SR.wasG && W1SR.vr < -4 && W1SR.ownT > 1.5 && W1SR.pz.land) W1SR.pz.land(P.pos.clone(), W1SR.vr);   /* LANDING on it counts (COLOUR: a section locks) */
     W1SR.wasG = P.grounded; W1SR.vr = vr;
     // A TURNING BAND CARRIES HER: standing on it (on its blocks, not down in the core), she turns with it about the pole
     if (P.grounded && r > W1SR.chamber) { const G = W1SR.groups[w1srGroupOf(w1srLL(_w1r2)[0])]; if (G && G.band && G.w) { const a = G.w * dt; _w1r3.subVectors(P.pos, I.c).applyAxisAngle(W1SR.Y, a); P.pos.copy(I.c).add(_w1r3); P.vel.applyAxisAngle(W1SR.Y, a); W1SR.carried = (W1SR.carried || 0) + Math.abs(a); } } }); }
@@ -148,6 +149,52 @@ function w1srTick(dt) { if (!W1SR.on) return; if (W1SR.pz.tick) W1SR.pz.tick(dt,
 const W1SPZ = {
   NONE: { build(P) {}, tick() {}, hit() { return false; } },
   // SPINNING BANDS: the bands turn; each has a gap (its outer two layers) + a switch beside it; lock all three over the TARGET meridian -> the shaft opens
+  // THE COLOUR LOCK (Colin, Dec 21: 'quick 1-2-3 puzzles, EASY to do -- the challenge is figuring out what's going on'): the planet in 8 big SECTIONS (north / south x
+  // four quarters), each popped out a little, each cycling a soft colour about once a second. HIT one (slam / land on it / melee / shoot: anywhere on it) -> it LOCKS
+  // its colour: it sinks in, glows steady, clicks. The first lock sets the TARGET (the equator ring takes its colour) and starts the clock (a soft tick, faster at
+  // the end); a section hit on another colour: 'nope', it keeps cycling. All 8 on the target: a click + chimes, the sections part, an iris opens at the pole down
+  // to the core (the core pay-off as before). Time up: every lock lets go, the ring goes blank.
+  COLOUR: { nGroups: 8, ownMats: true, solidAll: true, solved: false, time: 30, period: 1, pop: 1.03,
+    pal: [[1, .5, .78], [.45, .92, 1], [1, .74, .32], [.55, 1, .6]],
+    groupOf(lat, lon) { const u = ((lon % 6.2832) + 6.2832) % 6.2832; return (lat >= 0 ? 0 : 4) + Math.min(3, Math.floor(u / (Math.PI / 2))); },
+    build(P) { const Z = this, B = P.blocks; Z.P = P; Z.solved = false; Z.t = 0; Z.target = -1; Z.left = 0; Z.tickT = 0; Z.openT = -1; Z.nopeN = 0; Z.locks = 0;
+      Z.secs = P.groups.map(G => ({ G, ph: (G.i * 1.37) % Z.pal.length, locked: false, col: -1, cd: 0, popK: Z.pop, nope: 0, mid: new THREE.Vector3() }));
+      for (const S of Z.secs) { for (const id of S.G.ids) if (B.layer[id] === 0) S.mid.add(_w1r1.fromArray(B.c, id * 3)); S.mid.normalize(); }
+      // the SKIN: every outer block white-ish (the section's colour is its material's), the blocks along the section borders darker -- the grooves
+      for (let id = 0; id < B.n; id++) { if (B.layer[id] !== 0) continue; B.style[id] = 7; const Ly = P.layers[0], lat = Ly.rows[B.row[id]].lat, cl = Math.cos(lat), a = B.lon[id] % (Math.PI / 2);
+        const dl = Math.min(a, Math.PI / 2 - a) * Ly.rm * cl, dz = Math.abs(lat) * Ly.rm; if ((cl > .3 && dl < B.sc[id * 3] * .55) || dz < B.sc[id * 3 + 2] * .55) B.tint[id] *= .42; }
+      // THE TARGET RING round the equator (blank until the first lock, then the target colour; it pulses with the clock)
+      const T = w1spNew(); w1spAdd(T, 'glow', new THREE.TorusGeometry(P.R + .12, .09, 4, 64).rotateX(Math.PI / 2), [1, 1, 1]); const RM = w1spMesh(T); const rm = RM.g.children.find(c => c.isMesh);
+      Z.ringMat = rm.material.clone(); rm.material = Z.ringMat; RM.g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), P.Y); P.g.add(RM.g); Z.ring = RM.g; Z.ringMat.color.setRGB(.35, .35, .4);
+      for (const S of Z.secs) S.G.g.scale.setScalar(Z.pop); },
+    shaft(P) { return P.Y.clone(); },   /* the iris opens at the north pole (the landing) */
+    idx(S) { return Math.floor(this.t / this.period + S.ph) % this.pal.length; },
+    tick(dt, P) { const Z = this; Z.t += dt; const C = new THREE.Color(), E = new THREE.Color();
+      for (const S of Z.secs) { S.cd = Math.max(0, S.cd - dt); S.nope = Math.max(0, S.nope - dt * 3); const M = S.G.mS; if (!M) continue;
+        let c; if (S.locked) c = Z.pal[S.col]; else { const x = Z.t / Z.period + S.ph, i = Math.floor(x) % Z.pal.length, f = x - Math.floor(x), j = (i + 1) % Z.pal.length, k = Math.max(0, (f - .82) / .18); c = Z.pal[i].map((v, q) => v + (Z.pal[j][q] - v) * k); }
+        C.setRGB(c[0], c[1], c[2]); M.color.copy(C); E.copy(C).multiplyScalar(S.locked ? .55 + (Z.solved ? .35 * Math.sin(clock * 6 + S.G.i) : 0) : .2); if (S.nope > 0) E.lerp(new THREE.Color(.9, .1, .15), S.nope); M.emissive.copy(E);
+        const want = S.locked ? 1 : Z.pop; S.popK += (want - S.popK) * (1 - Math.exp(-14 * dt)); let s = S.popK;
+        if (Z.openT >= 0) { const k = Math.min(1, Z.openT / .5), back = Math.max(0, (Z.openT - 1.6) / 1.2), out = Math.sin(Math.min(1, k) * Math.PI / 2) * (1 - Math.min(1, back)); S.G.g.position.copy(S.mid).multiplyScalar(.55 * out); }   /* THE SPHERE OPENS: the sections part */
+        S.G.g.scale.setScalar(s); }
+      // the clock: a soft tick a second (twice a second in the last 5 s), the ring pulsing with it; time up -> every lock lets go
+      if (Z.target >= 0 && !Z.solved) { Z.left -= dt; Z.tickT -= dt; if (Z.tickT <= 0) { Z.tickT = Z.left < 5 ? .5 : 1; Z.pulse = 1; try { sfxSet('hm_tick', Z.left < 5 ? .5 : .32, 1.1, 1.2); } catch (e) {} }
+        if (Z.left <= 0) { for (const S of Z.secs) { S.locked = false; S.col = -1; } Z.target = -1; Z.locks = 0; Z.fails = (Z.fails || 0) + 1; try { sfxSet('beep', .5, .5, .52); sfxSet('mech', .35, .8, .85); } catch (e) {} } }
+      Z.pulse = Math.max(0, (Z.pulse || 0) - dt * 4);
+      if (Z.target >= 0) { const c = Z.pal[Z.target], k = (Z.solved ? 1.6 + .5 * Math.sin(clock * 5) : 1.15 + .6 * Z.pulse) * 1.6; Z.ringMat.color.setRGB(c[0] * k, c[1] * k, c[2] * k); } else Z.ringMat.color.setRGB(.35, .35, .4);
+      if (Z.openT >= 0 && Z.openT < 2.8) { Z.openT += dt; const I = P.I; for (let q = 0; q < 2; q++) try { spark(I.c.clone().addScaledVector(P.Y, rand(1.5, 3)), P.Y.clone().multiplyScalar(rand(7, 14)).add(new THREE.Vector3(rand(-1.5, 1.5), rand(-1.5, 1.5), rand(-1.5, 1.5))), rand(.4, .8), rand(.1, .2), 8, Z.pal[Z.target], { drag: 1.2 }); } catch (e) {} } },
+    // a hit anywhere on a section (shot / melee / slam / blast / landing): lock it on its colour, or 'nope'
+    hit(kind, p, R) { const Z = this, P = Z.P; if (!P || Z.solved) return false; const d = p.clone().sub(P.I.c), r = d.length(); if (r > P.R + 1.8 || r < P.chamber) return false; d.divideScalar(r);
+      const [lat, lon] = w1srLL(d), S = Z.secs[Z.groupOf(lat, lon)]; if (!S) return false; if (S.cd > 0 || S.locked) return true; S.cd = .35; const i = Z.idx(S);
+      if (Z.target < 0) { Z.target = i; Z.left = Z.time; Z.tickT = 1; } else if (i !== Z.target) { S.nope = 1; Z.nopeN++; try { sfxSet('beep', .55, .42, .45); setTimeout(() => { try { sfxSet('beep', .5, .36, .38); } catch (e) {} }, 110); } catch (e) {} return true; }
+      S.locked = true; S.col = i; Z.locks++; try { sfxSet('pad_latch', .7, 1, 1.1); shk('misc', .12); } catch (e) {}
+      if (Z.secs.every(s => s.locked)) Z.solve(); return true; },
+    land(p, vr) { this.hit('slam', p, 1); },
+    solve() { const Z = this, P = Z.P; Z.solved = true; Z.openT = 0; W1SR.stat.solvedAt = +clock.toFixed(1);
+      try { sfxSet('pad_latch', .9, .8, .85); shk('misc', .6); sfxSet('boom', .6, .8, .85); sfxSet('pu_chime', .9, 1, 1); setTimeout(() => { try { sfxSet('pu_chime', .9, 1.3, 1.3); } catch (e) {} }, 200); setTimeout(() => { try { sfxSet('pu_chime', .9, 1.6, 1.6); } catch (e) {} }, 400); } catch (e) {}
+      // THE IRIS at the pole: the blocks round the pole axis go (every layer) -- a shaft straight down to the core
+      const B = P.blocks; for (let id = 0; id < B.n; id++) { if (!B.alive[id]) continue; _w1r1.fromArray(B.c, id * 3); const al = _w1r1.dot(P.Y); if (al <= 0) continue; if (_w1r1.clone().addScaledVector(P.Y, -al).length() < 1.25) w1srKill(id, null, true); }
+      P.dirty = true; },
+    reset() { const Z = this; if (Z.solved) return; for (const S of Z.secs) { S.locked = false; S.col = -1; } Z.target = -1; Z.locks = 0; } },
   BANDS: { snap: 12 * Math.PI / 180, speeds: [.85, -.65, 1.05], gapW: 1.3, slotW: 1.7, target: Math.PI, solved: false, solidBands: true,
     // a direction on the planet ON THE TARGET MERIDIAN at latitude lat (world, from the centre)
     tdir(P, lat) { return P.X.clone().applyAxisAngle(P.Y, this.target).multiplyScalar(Math.cos(lat)).addScaledVector(P.Y, Math.sin(lat)); },
