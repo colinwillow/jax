@@ -36,27 +36,34 @@ const NAGL = `uniform float uT, uFogD, uGY; uniform vec4 uLp[${NAL}], uNp[${NAN}
     float fall = L.w * clamp(1. - dd / 14., 0., 1.); return uLc[i] * cone * fall * fall / (1. + dd * dd * .06); }`;
 // ---------------------------------------------------------------- THE ALLEY: a list of boxes (lo, hi, colour, kind) -> one merged mesh
 function naBoxes() { const B = [], Y = NA.y, add = (lo, hi, c, k = 0) => B.push({ lo: [lo[0], lo[1] + Y, lo[2]], hi: [hi[0], hi[1] + Y, hi[2]], c, k });
-  const brick = [.24, .17, .17], teal = [.13, .2, .21], conc = [.2, .2, .22], dark = [.09, .09, .11], rust = [.33, .2, .13], ground = [.1, .1, .12];
-  add([-16, -1, -40], [24, 0, 36], ground, 1);                          // the wet floor (kind 1 = wet)
-  add([-12, 0, -40], [-5, 18, 36], brick); add([5, 0, -40], [12, 22, -4], teal); add([5, 0, 6], [12, 16, 36], conc);   // the two long walls (a gap: the side branch)
+  const brick = [.27, .17, .2], teal = [.14, .17, .26], conc = [.21, .19, .27], dark = [.1, .09, .14], rust = [.36, .2, .14], ground = [.13, .11, .17];   /* (Colin's refs) purple-navy, warmer */
+  add([-18, -1, -44], [26, 0, 44], ground, 1);                          // the wet floor (kind 1 = wet)
+  add([-12, 0, -40], [-5, 18, 20], brick); add([5, 0, -40], [12, 22, -4], teal); add([5, 0, 6], [12, 16, 20], conc);   // the two long walls (a gap: the side branch)
   add([12, 0, -4], [24, 14, -1], dark); add([12, 0, 3], [24, 19, 6], brick);   // the branch's walls
   add([24, 0, -4], [26, 14, 6], teal);                                   // the branch's dead end
-  add([-12, 0, 36], [12, 20, 39], dark); add([-12, 0, -43], [12, 9, -40], conc);   // the far end + the near wall (low: the city's glow over it)
+  add([-12, 0, -43], [12, 9, -40], conc);   // the near wall
+  // (Colin's NEURO BLISS refs) the alley OPENS into a small PLAZA: wider walls, the huge holo billboard on the far wall, a SKYLINE of lit towers beyond
+  add([-14, 0, 20], [-5, 12, 22], brick); add([5, 0, 20], [14, 12, 22], conc); add([-18, 0, 20], [-14, 13, 44], teal); add([14, 0, 20], [18, 15, 44], brick); add([-14, 0, 40], [14, 9, 43], dark);
+  { const R = (a, b) => { const v = Math.sin(a * 91.7 + b * 37.1) * 43758.5; return v - Math.floor(v); }; for (let i = 0; i < 14; i++) { const x = -42 + i * 6.2 + R(i, 1) * 2, z = 48 + R(i, 2) * 26, w = 5 + R(i, 3) * 3, h = 26 + R(i, 4) * 50; add([x, 0, z], [x + w, h, z + w], [.12, .1, .17], 2); }
+    for (let i = 0; i < 10; i++) { const sd = i % 2 ? 1 : -1, x = sd * (22 + R(i, 5) * 14), z = -30 + i * 7 + R(i, 6) * 3, w = 5 + R(i, 7) * 3, h = 34 + R(i, 8) * 40; add([x, 0, z], [x + w, h, z + w], [.11, .1, .16], 2); } }   // kind 2 = SKYLINE (lit windows)   // the far end + the near wall (low: the city's glow over it)
   // the KIT on the walls: ledges, pipes, a fire escape, AC units, doors, steps
   for (let z = -34; z < 34; z += 9) { add([-5, 3.2 + (z % 2) * .4, z], [-4.6, 3.5, z + 4], dark); add([-5, 6.5, z + 2], [-4.7, 7.6, z + 3.2], [.18, .19, .2]); }   // left: ledges + AC boxes
   add([-5, 0, -39], [-4.8, 17, -38.8], rust); add([4.8, 0, 30], [5, 15, 30.2], rust); add([-5, 9, -39], [-4.8, 9.2, 30], rust);   // pipes
   for (let y = 4; y < 14; y += 3.2) { add([4.2, y, -20], [5, y + .12, -12], [.15, .15, .17]); add([4.2, y, -20], [4.3, y + 1, -12], [.12, .12, .14]); }   // the FIRE ESCAPE (landings + rails)
   add([4.3, 1.5, -19.5], [4.4, 4, -19.3], dark); add([4.3, 1.5, -12.7], [4.4, 4, -12.5], dark);
-  add([-5, 0, 10], [-4.7, 2.6, 11.6], [.3, .12, .1]); add([4.7, 0, 22], [5, 2.6, 23.4], [.1, .22, .25]); add([-5, 0, -26], [-4.7, 2.6, -24.6], [.24, .22, .1]);   // doors
-  add([-4.6, 0, 9.8], [-3.6, .3, 11.8], conc); add([3.8, 0, 21.8], [4.7, .3, 23.6], conc);   // door steps
-  add([-4.5, 0, -12], [-2.4, 1.5, -9], [.12, .25, .18]); add([2.6, 0, 26], [4.7, 1.4, 28.5], [.2, .14, .26]); add([14, 0, 3.6], [16.5, 1.5, 5.8], [.12, .25, .18]);   // DUMPSTERS
+  add([-5, 0, 10], [-4.7, 2.6, 11.6], [.3, .12, .1]); add([4.7, 0, 15.2], [5, 2.6, 16.6], [.1, .22, .25]); add([-5, 0, -26], [-4.7, 2.6, -24.6], [.24, .22, .1]);   // doors
+  add([-4.6, 0, 9.8], [-3.6, .3, 11.8], conc); add([3.8, 0, 15], [4.7, .3, 16.8], conc);   // door steps
+  add([-4.5, 0, -12], [-2.4, 1.5, -9], [.12, .25, .18]); add([11.6, 0, 25], [13.9, 1.5, 27.6], [.2, .14, .26]); add([14, 0, 3.6], [16.5, 1.5, 5.8], [.12, .25, .18]);   // DUMPSTERS
   add([-4.6, 0, -2], [-3.6, 1, -1], rust); add([-4.6, 0, -.9], [-3.8, .7, 0], rust); add([-3.9, 1, -1.8], [-3.2, 1.6, -1.2], rust);   // crates
   for (let z = -30; z < 32; z += 12) add([-5, 12.5 + Math.sin(z) * .5, z], [5, 12.56 + Math.sin(z) * .5, z + .06], [.05, .05, .06]);   // overhead WIRES
   // (build 2, Colin's mood ref) brackets for the CUBE LIGHTS on the right wall, AC STACKS, a PIPE BUNDLE, a second fire escape up the left wall
-  for (const z of [-9, 13, 27]) add([4.4, 4, z - .35], [5, 4.12, z + .35], dark);
-  for (const [z, y] of [[19.5, 5], [19.5, 6.2], [24, 5.4], [-31, 6], [-31, 7.2]]) { add([4.25, y, z], [5, y + 1.05, z + 1.5], [.17, .18, .2]); add([4.2, y + .15, z + .15], [4.26, y + .9, z + 1.35], [.07, .07, .08]); }
+  for (const z of [-9, 13, 17.5]) add([4.4, 4, z - .35], [5, 4.12, z + .35], dark);
+  for (const [z, y] of [[18.2, 5], [18.2, 6.2], [10.5, 7.4], [-31, 6], [-31, 7.2]]) { add([4.25, y, z], [5, y + 1.05, z + 1.5], [.17, .18, .2]); add([4.2, y + .15, z + .15], [4.26, y + .9, z + 1.35], [.07, .07, .08]); }
   for (const [x, z] of [[-4.9, 5], [-4.75, 5.35], [-4.9, 5.7], [-4.75, 6.05]]) add([x - .09, 0, z - .09], [x + .09, 17.5, z + .09], x < -4.8 ? rust : [.16, .16, .18]);
   for (let y = 8; y < 16; y += 3) { add([-5, y, 12], [-4.2, y + .12, 20], [.15, .15, .17]); add([-4.3, y, 12], [-4.2, y + 1, 20], [.12, .12, .14]); }
+  for (const [x, z, s2] of [[-4.2, -18, 1], [-3.7, -17.2, .8], [3.9, 6.8, 1.1], [-13.2, 24, 1.2], [-12.5, 25.1, .9], [12.8, 33, 1], [13.2, 31.8, .8]]) add([x - .45 * s2, 0, z - .4 * s2], [x + .45 * s2, .75 * s2, z + .4 * s2], [.05, .05, .07]);   // TRASH BAGS
+  for (const [x, z, c] of [[-3.2, -16.8, [.85, .8, .7]], [3.4, 7.4, [.8, .25, .3]], [-11.8, 26, [.85, .8, .7]], [12, 32.4, [.75, .7, .2]], [-2.9, -2.5, [.3, .6, .8]], [11.4, 30.5, [.85, .8, .7]]]) add([x - .05, 0, z - .05], [x + .05, .14, z + .05], c);   // cups + cans
+  for (const [x, z] of [[1.6, -14], [-1.2, 12], [3, 30]]) { add([x - .7, 0, z - .45], [x + .7, .012, z + .45], [.03, .03, .035], 3); }   // kind 3 = a DRAIN GRATE (slots in the shader)
   return B; }
 function naGeo(B) { const P = [], N = [], C = [], K = [], U = [], S2 = [], idx = []; let v = 0;
   for (const b of B) { const [x0, y0, z0] = b.lo, [x1, y1, z1] = b.hi, F = [[[1, 0, 0], [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]], [[-1, 0, 0], [[x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [x0, y0, z0]]],
@@ -71,7 +78,7 @@ function naAlleyMat() { return new THREE.ShaderMaterial({ uniforms: NAU, fog: fa
   fragmentShader: NAGL + `
     varying vec3 vC, vN, vW; varying float vK; varying vec2 vU, vS;
     void main() { vec3 N = normalize(vN), V = normalize(cameraPosition - vW), light = vec3(.012, .016, .024);   /* near-black ambient: Caravaggio */
-      bool wet = vK > .5; float pud = 0.;
+      bool wet = vK > .5 && (vK < 1.5 || vK > 2.5), sky = vK > 1.5 && vK < 2.5; float pud = 0.;
       if (wet) { pud = smoothstep(.56, .6, naNoise(vW.xz * .28) * .65 + naNoise(vW.xz * .9 + 7.) * .35); }
       for (int i = 0; i < ${NAL}; i++) { vec3 toL; vec3 e = naLamp(i, vW, toL); light += e * (max(dot(N, toL), 0.) * .85 + .15); }
       for (int j = 0; j < ${NAN}; j++) { if (float(j) >= uNcap) break; vec4 S = uNp[j]; vec3 d = S.xyz - vW; float dd = length(d), f = S.w * clamp(1. - dd / uNr[j], 0., 1.); light += uNc[j] * f * f * (max(dot(N, d / max(dd, .001)), 0.) * .7 + .3); }
@@ -82,7 +89,11 @@ function naAlleyMat() { return new THREE.ShaderMaterial({ uniforms: NAU, fog: fa
       vec2 fw = fwidth(vU) + 1e-4, eb = smoothstep(fw * 1.2, fw * 2.4, min(vU, vS - vU));   /* both edges of every face */ float ink = 1. - min(eb.x, eb.y);
       if (!wet && abs(N.y) < .5) { float py = abs(fract(vW.y / 1.6) - .5), fy = fwidth(vW.y / 1.6); ink = max(ink, (1. - smoothstep(fy * .6, fy * 1.6, .5 - py)) * .55);
         float hz = (abs(N.x) > .5 ? vW.z : vW.x) / 2.4 + floor(vW.y / 1.6) * .5, px = abs(fract(hz) - .5), fx = fwidth(hz); ink = max(ink, (1. - smoothstep(fx * .6, fx * 1.6, .5 - px)) * .45); }   /* STONE BLOCKS: a running bond of ink joints */
+      if (wet) { vec2 tq = vW.xz / .6, tf = abs(fract(tq) - .5), tw = fwidth(tq); float tl = max(1. - smoothstep(tw.x * .5, tw.x * 1.5, .5 - tf.x), 1. - smoothstep(tw.y * .5, tw.y * 1.5, .5 - tf.y)) * smoothstep(30., 8., length(cameraPosition - vW)); ink = max(ink, tl * .35 * (1. - pud)); }   /* WET TILES */
+      if (vK > 2.5) { float sl = step(.5, fract(vW.x * 6.)); c *= .2 + .3 * sl; }   /* the DRAIN grate: slots */
       c *= 1. - ink * .75;
+      if (sky) { vec2 wq = vec2((abs(N.x) > .5 ? vW.z : vW.x) / 1.7, (vW.y - uGY) / 2.4), wc = floor(wq), wf = fract(wq); float lit = step(.66, naHash(wc + floor(vW.x * .1) * 7.)), win = step(.25, wf.x) * step(wf.x, .75) * step(.3, wf.y) * step(wf.y, .78);
+        vec3 wcol = mix(vec3(1., .32, .72), vec3(1., .62, .3), step(.8, naHash(wc + 3.1))); c = vC * .25 + wcol * lit * win * 1.4 * (.75 + .25 * sin(uT * .3 + wc.x)); }   /* the SKYLINE: lit pink / warm windows */
       if (wet) {   /* WET GROUND: each light handed back as a long broken streak toward the viewer (analytic, per light; Typhoon's break-up noise idea) */
         vec3 R = reflect(-V, vec3(0., 1., 0.)), up = normalize(cross(uCR, R)); vec3 refl = vec3(0.);
         float rip = 0.; if (pud > .01) { vec2 q = vW.xz * 3.; vec2 ci = floor(q); for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 c2 = ci + vec2(float(a), float(b)), h = vec2(naHash(c2), naHash(c2 + 3.1)); float ph = fract(uT * 1.1 + h.x * 7.), r = length(q - c2 - h), ring = ph * 1.1;
@@ -99,7 +110,7 @@ function naAlleyMat() { return new THREE.ShaderMaterial({ uniforms: NAU, fog: fa
         c += uLc[i] * L.w * ((atan((fd - t0) / h) - atan(-t0 / h)) / h) * .007; }   /* the lamp HALO in the mist: closed form along the view ray (Typhoon post.js, MIT) */
       gl_FragColor = vec4(c, 1.); }` }); }
 // ---------------------------------------------------------------- LAMPS: poles + heads (one merged mesh, the heads glow while lit), mist cones (one merged mesh)
-function naLampsBuild() { const Y = NA.y, spots = [[-4.2, -30], [4.2, -18], [-4.2, -6], [4.2, 9], [-4.2, 21], [18, 1], [4.2, 31], [4.95, -26, 1]], cols = [[1, .78, .45], [1, .72, .4], [.75, .9, 1], [1, .78, .45], [1, .6, .35], [.7, .95, .85], [1, .78, .45], [1, .6, .3]];   /* the last: a WARM WALL LAMP on her side (Colin's ref) */
+function naLampsBuild() { const Y = NA.y, spots = [[-4.2, -30], [4.2, -18], [-4.2, -6], [4.2, 9], [-4.2, 21], [18, 1], [12.6, 30], [4.95, -26, 1]], cols = [[1, .78, .45], [1, .72, .4], [.75, .9, 1], [1, .78, .45], [1, .6, .35], [.7, .95, .85], [1, .62, .28], [1, .55, .22]];   /* the last: a WARM WALL LAMP on her side (Colin's ref) */
   const pp = [], pc = [], pl = [], ci = [], cp = [], cl = [], cv = []; let pv = 0, cvn = 0;
   spots.forEach(([x, z, wall], i) => { const side = x < 0 ? 1 : x > 10 ? 0 : -1, hx = wall ? x - .55 : x + side * 1.4, hy = Y + (wall ? 3.7 : 5.6), L = { i, x: hx, y: hy, z, on: 1, k: 1, col: cols[i], die: 0 }; NA.lamps.push(L);
     const box = (x0, y0, z0, x1, y1, z1, lit) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); const a = g.attributes.position;
@@ -148,35 +159,45 @@ function naSlotUV(slot) { const [x, y, w, h] = NASLOT[slot]; return [x / 1024, 1
 function naScreenDraw(slot, fn) { const cv = NA.atlas, x = cv.getContext('2d'), [sx, sy, w, h] = NASLOT[slot]; x.save(); x.translate(sx, sy); x.clearRect(0, 0, w, h); x.beginPath(); x.rect(0, 0, w, h); x.clip(); try { fn(x, w, h); } catch (e) {} x.restore(); NAU.uAtlas.value.needsUpdate = true; }
 function naNeonText(txt, col, sub) { return (x, w, h) => { x.fillStyle = '#05060a'; x.fillRect(0, 0, w, h); x.strokeStyle = col; x.lineWidth = 6; x.shadowColor = col; x.shadowBlur = 18; x.strokeRect(14, 14, w - 28, h - 28);
   x.font = 'bold ' + (txt.length > 4 ? 56 : 84) + 'px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = col; x.fillText(txt, w / 2, h * (sub ? .42 : .5)); if (sub) { x.font = 'bold 30px sans-serif'; x.fillText(sub, w / 2, h * .72); } }; }
-function naBillboard(x, w, h) { const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#0a3a48'); g.addColorStop(1, '#06202c'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-  x.strokeStyle = '#7ff4ff'; x.lineWidth = 5; x.strokeRect(8, 8, w - 16, h - 16); x.fillStyle = '#a8f8ff';   /* an AD: a girl's silhouette, a big title, ticker lines, scanlines */
-  x.beginPath(); x.arc(w * .2, h * .38, 34, 0, 6.283); x.fill(); x.beginPath(); x.moveTo(w * .2 - 60, h * .95); x.quadraticCurveTo(w * .2, h * .42, w * .2 + 60, h * .95); x.fill();
-  x.fillRect(w * .2 - 44, h * .3, 88, 22); x.font = 'bold 64px sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText('DREAM 24/7', w * .38, h * .34);
-  x.font = 'bold 26px sans-serif'; x.fillText('ストリーム · STAY · WATCH', w * .38, h * .6); for (let i = 0; i < 6; i++) x.fillRect(w * .38, h * .72 + i * 9, 120 + ((i * 53) % 160), 4);
-  x.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < h; y += 4) x.fillRect(0, y, w, 2); }
+function naBillboard(x, w, h) { x.fillStyle = '#062a33'; x.fillRect(0, 0, w, h); const g = x.createRadialGradient(w * .3, h * .5, 10, w * .3, h * .5, w * .45); g.addColorStop(0, 'rgba(80,255,240,.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+  x.strokeStyle = '#8ff8ff'; x.lineWidth = 4; x.strokeRect(6, 6, w - 12, h - 12);   /* NEURO BLISS (our invented brand, Colin's ref): a smiling woman holding up a pill, the slogan, the checklist, scanlines */
+  const cx = w * .3, cy = h * .46; x.strokeStyle = '#b8fff8'; x.lineWidth = 3; x.fillStyle = 'rgba(120,255,240,.35)';
+  x.beginPath(); x.ellipse(cx, cy, 46, 56, -.25, 0, 6.283); x.fill(); x.stroke();   /* the face */
+  x.beginPath(); for (let k = 0; k < 9; k++) { const a = -2.6 + k * .42; x.moveTo(cx + Math.cos(a) * 44, cy + Math.sin(a) * 52); x.quadraticCurveTo(cx + Math.cos(a) * 80, cy + Math.sin(a) * 70 + 30, cx + Math.cos(a) * 70 - 10, cy + 90); } x.stroke();   /* the hair */
+  x.beginPath(); x.arc(cx - 14, cy - 6, 9, Math.PI * 1.1, Math.PI * 1.9); x.stroke(); x.beginPath(); x.arc(cx + 18, cy - 10, 9, Math.PI * 1.1, Math.PI * 1.9); x.stroke();   /* closed happy eyes */
+  x.beginPath(); x.arc(cx + 4, cy + 22, 18, .15, Math.PI - .15); x.stroke();   /* the smile */
+  x.beginPath(); x.moveTo(cx + 40, h * .95); x.quadraticCurveTo(cx + 70, cy + 40, cx + 92, cy - 10); x.lineTo(cx + 104, cy - 10); x.stroke();   /* her raised hand */
+  x.save(); x.translate(cx + 104, cy - 22); x.rotate(-.5); x.fillStyle = '#ff4fb8'; x.shadowColor = '#ff4fb8'; x.shadowBlur = 14; x.beginPath(); x.roundRect ? x.roundRect(-16, -7, 32, 14, 7) : x.rect(-16, -7, 32, 14); x.fill(); x.restore();   /* THE PILL */
+  x.fillStyle = '#c8fffa'; x.shadowColor = '#4ff'; x.shadowBlur = 10; x.font = 'bold italic 46px sans-serif'; x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillText('NEURO', w * .58, h * .3); x.fillText('BLISS™', w * .58, h * .5);
+  x.shadowBlur = 6; x.fillStyle = '#ff7fd0'; x.font = 'bold 20px sans-serif'; x.fillText('EAT.', 20, h * .7); x.fillText('DRIFT.', 20, h * .8); x.fillText('OBEY. ♡', 20, h * .9);
+  x.fillStyle = '#c8fffa'; x.font = 'bold 16px sans-serif'; ['HAPPIER', 'SLOWER', 'SIMPLER', 'ENOUGH™'].forEach((t, k) => x.fillText('✓ ' + t, w * .62, h * .64 + k * 20));
+  x.shadowBlur = 0; x.fillStyle = 'rgba(0,0,0,.2)'; for (let y = 0; y < h; y += 3) x.fillRect(0, y, w, 1); }
+function naPoster(x, w, h) { x.fillStyle = '#e8d6c8'; x.fillRect(0, 0, w, h); x.fillStyle = '#f4a6c8'; x.fillRect(16, 16, w - 32, h * .62); x.strokeStyle = '#3a2030'; x.lineWidth = 4;   /* a peeling poster: the same girl, laughing */
+  x.beginPath(); x.ellipse(w * .5, h * .34, 44, 54, .1, 0, 6.283); x.stroke(); x.beginPath(); x.arc(w * .5, h * .4, 22, .2, Math.PI - .2); x.stroke(); x.fillStyle = '#3a2030'; x.font = 'bold 28px sans-serif'; x.textAlign = 'center'; x.fillText('NEURO BLISS', w * .5, h * .82);
+  x.fillStyle = '#05060a'; x.beginPath(); x.moveTo(w, 0); x.lineTo(w * .55, 0); x.lineTo(w * .8, h * .12); x.lineTo(w * .7, h * .24); x.lineTo(w, h * .3); x.fill(); x.beginPath(); x.moveTo(0, h); x.lineTo(w * .3, h); x.lineTo(w * .12, h * .86); x.lineTo(0, h * .9); x.fill(); }   /* torn corners */
 function naSignsBuild() { naAtlas(); const Y = NA.y, S = [{ slot: 0, txt: 'NOODLE', sub: '24H', col: '#ff3fa8', rgb: [1, .25, .65], p: [-4.75, 4.8, -14], n: 1, w: 2.4, h: 2.4 }, { slot: 1, txt: 'BAR', col: '#3fe8ff', rgb: [.25, .9, 1], p: [4.75, 3.6, 16], n: -1, w: 2, h: 2 },
-  { slot: 2, txt: 'ホテル', col: '#ffd23f', rgb: [1, .8, .25], p: [-4.75, 8, 26], n: 1, w: 2, h: 2 }, { slot: 3, txt: 'EYE', sub: 'SEE YOU', col: '#a06bff', rgb: [.6, .4, 1], p: [11.75, 5, -1.2], n: 0, w: 2.6, h: 2.6 },
-    { slot: 4, bill: 1, col: '#3fe8ff', rgb: [.3, .95, 1.1], p: [0, 7.2, 35.9], n: 0, w: 7.6, h: 3.8, r: 16, k: 2.4 }];   /* the CYAN BILLBOARD: the big light at the end (Colin's ref) */
-  const P = [], U = [], F = [], idx = []; S.forEach((s, i) => { naScreenDraw(s.slot, s.bill ? naBillboard : naNeonText(s.txt, s.col, s.sub)); const [x, y, z] = s.p, hw = s.w / 2, hh = s.h / 2, yy = Y + y, v = P.length / 3;
+  { slot: 2, txt: 'ホテル', col: '#ffd23f', rgb: [1, .8, .25], p: [-4.75, 8, 17], n: 1, w: 2, h: 2 }, { slot: 3, txt: 'EYE', sub: 'SEE YOU', col: '#a06bff', rgb: [.6, .4, 1], p: [11.75, 5, -1.2], n: 0, w: 2.6, h: 2.6 },
+    { slot: 4, bill: 1, col: '#3fe8ff', rgb: [.3, .95, 1.1], p: [0, 6.6, 39.9], n: 0, w: 17, h: 8.5, r: 26, k: 3.2 }, { slot: 5, poster: 1, p: [-4.95, 2.4, 6.5], n: 1, w: 1.3, h: 1.8 }];   /* the CYAN BILLBOARD: the big light at the end (Colin's ref) */
+  const P = [], U = [], F = [], idx = []; S.forEach((s, i) => { naScreenDraw(s.slot, s.bill ? naBillboard : s.poster ? naPoster : naNeonText(s.txt, s.col, s.sub)); const [x, y, z] = s.p, hw = s.w / 2, hh = s.h / 2, yy = Y + y, v = P.length / 3;
     const C = s.n === 0 ? [[x - hw, yy - hh, z], [x + hw, yy - hh, z], [x + hw, yy + hh, z], [x - hw, yy + hh, z]] : [[x, yy - hh, z - hw * s.n], [x, yy - hh, z + hw * s.n], [x, yy + hh, z + hw * s.n], [x, yy + hh, z - hw * s.n]];
-    const uv = naSlotUV(s.slot); C.forEach((c, k) => { P.push(...c); U.push(k === 1 || k === 2 ? uv[2] : uv[0], k >= 2 ? uv[3] : uv[1]); F.push(i); }); idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
-    NA.neons.push({ i, slot: s.slot, x: x + (s.n || 0) * .8, y: yy - (s.bill ? 1.5 : 0), z: z + (s.n === 0 ? (s.bill ? -2.5 : -1) : 0), rgb: s.rgb, on: 1, r: s.r || 7, k: s.k || 1 }); NA.screens.push({ slot: s.slot, pos: [x, yy, z], w: s.w, h: s.h, facing: s.n === 0 ? [0, 0, -1] : [s.n, 0, 0] }); });
+    const uv = naSlotUV(s.slot), fl = s.n === 0; C.forEach((c, k) => { P.push(...c); U.push((k === 1 || k === 2) !== fl ? uv[2] : uv[0], k >= 2 ? uv[3] : uv[1]);   /* a quad facing -z is seen from the alley side: flip u, or it reads mirrored */ F.push(s.poster ? 99 : i); }); idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
+    if (s.poster) return; NA.neons.push({ i, slot: s.slot, x: x + (s.n || 0) * .8, y: yy - (s.bill ? 1.5 : 0), z: z + (s.n === 0 ? (s.bill ? -2.5 : -1) : 0), rgb: s.rgb, on: 1, r: s.r || 7, k: s.k || 1 }); NA.screens.push({ slot: s.slot, pos: [x, yy, z], w: s.w, h: s.h, facing: s.n === 0 ? [0, 0, -1] : [s.n, 0, 0] }); });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('aF', new THREE.Float32BufferAttribute(F, 1)); g.setIndex(idx);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: NAU, fog: false, toneMapped: false, side: THREE.DoubleSide,
     vertexShader: `attribute float aF; varying vec2 vUv; varying float vF; varying vec3 vW; void main() { vUv = uv; vF = aF; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `uniform sampler2D uAtlas; uniform vec4 uNp[${NAN}]; uniform vec3 uFogC; uniform float uFogD; varying vec2 vUv; varying float vF; varying vec3 vW; void main() { float on = 0.; for (int j = 0; j < ${NAN}; j++) if (abs(float(j) - vF) < .5) on = uNp[j].w;
-      vec3 c = texture2D(uAtlas, vUv).rgb * (.25 + on * 2.2); float fd = length(cameraPosition - vW); c = mix(c, uFogC, (1. - exp(-fd * uFogD)) * .6); gl_FragColor = vec4(c, 1.); }` }));
+      vec3 c = texture2D(uAtlas, vUv).rgb * (vF > 50. ? .55 : .25 + on * 2.2);   /* the POSTER: paper, lit by nothing of its own */ float fd = length(cameraPosition - vW); c = mix(c, uFogC, (1. - exp(-fd * uFogD)) * .6); gl_FragColor = vec4(c, 1.); }` }));
   m.name = 'alley signs'; m.frustumCulled = false; scene.add(m); NA.meshes.push(m); }
 // ---------------------------------------------------------------- BUILD + TICK
 // ---- the KIT from the city kit (12x_ckit, CKO): half-size CUBE LIGHTS (pink / cyan / purple; each spills its colour on the walls + the wet floor, dies when shot),
 //      torn WALL BANNERS, sagging CABLE LOOPS overhead. Shared pools (2 draws a kind), their programs warmed at load by CKO.
 function naKit() { if (typeof ckoPlace !== 'function') { NA.log.push('no CKO'); return; } const Y = NA.y, cols = ['pink', 'cyan', 'purple'], rgb = { pink: [1, .25, .8], cyan: [.25, .92, 1], purple: [.62, .38, 1] }; let n = 0;
   const cube = (x, y, z, side) => { const col = cols[n % 3]; try { const R = ckoPlace('cubeLight', x, y, z, 0, { col }); if (R) NA.neons.push({ i: NA.neons.length, x: x + side * .7, y: y + .3, z, rgb: rgb[col], on: 1, r: 4.8, k: .95, cko: R }); } catch (e) { NA.err = 'cko cube: ' + e.message; } n++; };
-  cube(-4.8, Y + 3.5, -29, 1); cube(-4.8, Y + 3.9, -11, 1); cube(4.7, Y + 4.12, -9, -1); cube(4.7, Y + 4.12, 13, -1); cube(4.7, Y + 4.12, 27, -1);
-  for (const [x, y, z, ry] of [[-5, 10, -20, Math.PI / 2], [-5, 9.4, 3, Math.PI / 2], [-5, 10.5, 24, Math.PI / 2], [5, 9, 28.5, -Math.PI / 2], [5, 8.6, -14, -Math.PI / 2]]) try { ckoPlace('wallBanner', x, Y + y, z, ry, { col: 'pink' });   /* no per-piece seed: a seed makes a new CKO kind (= its own draws) */ } catch (e) { NA.err = 'cko banner: ' + e.message; }
-  for (const z of [-25, -3, 17, 31]) try { ckoPlace('cableLoop', 0, Y + 11 + (z % 3) * .3, z, 0, { span: 10 }); } catch (e) { NA.err = 'cko cable: ' + e.message; } }
+  cube(-4.8, Y + 3.5, -29, 1); cube(-4.8, Y + 3.9, -11, 1); cube(4.7, Y + 4.12, -9, -1); cube(4.7, Y + 4.12, 13, -1); cube(4.7, Y + 4.12, 17.5, -1);
+  for (const [x, y, z, ry] of [[-5, 10, -20, Math.PI / 2], [-5, 9.4, 3, Math.PI / 2], [-14, 9.5, 30, Math.PI / 2], [14, 9, 33, -Math.PI / 2], [5, 8.6, -14, -Math.PI / 2]]) try { ckoPlace('wallBanner', x, Y + y, z, ry, { col: 'pink' });   /* no per-piece seed: a seed makes a new CKO kind (= its own draws) */ } catch (e) { NA.err = 'cko banner: ' + e.message; }
+  for (const [z, sp] of [[-25, 10], [-3, 10], [12, 10], [31, 28]]) try { ckoPlace('cableLoop', 0, Y + 11 + (z % 3) * .3, z, 0, { span: sp }); } catch (e) { NA.err = 'cko cable: ' + e.message; } }
 // ---- GROUND MIST: two low drifting layers, lit only by the lamps + neon they sit in (one draw)
-function naMistBuild() { const Y = NA.y, P = [], idx = []; for (const y of [.18, .62]) for (const [x0, z0, x1, z1] of [[-5, -40, 5, 36], [5, -1, 24, 3]]) { const v = P.length / 3; P.push(x0, Y + y, z0, x1, Y + y, z0, x1, Y + y, z1, x0, Y + y, z1); idx.push(v, v + 2, v + 1, v, v + 3, v + 2); }
+function naMistBuild() { const Y = NA.y, P = [], idx = []; for (const y of [.18, .62]) for (const [x0, z0, x1, z1] of [[-5, -40, 5, 21], [-14, 21, 14, 40], [5, -1, 24, 3]]) { const v = P.length / 3; P.push(x0, Y + y, z0, x1, Y + y, z0, x1, Y + y, z1, x0, Y + y, z1); idx.push(v, v + 2, v + 1, v, v + 3, v + 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(idx);
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: NAU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false,
     vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
@@ -185,13 +206,24 @@ function naMistBuild() { const Y = NA.y, P = [], idx = []; for (const y of [.18,
       float n = naNoise(vW.xz * .22 + vec2(uT * .05, -uT * .03)) * naNoise(vW.xz * .6 - vec2(uT * .07, uT * .02) + vW.y * 3.), fd = length(cameraPosition - vW);
       float k = smoothstep(.25, .75, n) * smoothstep(1.5, 5., fd) * exp(-fd * .03) * .4; gl_FragColor = vec4(light * k, 1.); }` }));
   m.name = 'alley ground mist'; NA.mist = m; m.frustumCulled = false; m.renderOrder = 3; scene.add(m); NA.meshes.push(m); }
+// ---- DRAIN STEAM (Colin's ref): crossed quads over each grate, a rising curl of noise, lit only by the lamps + neon round it (one draw)
+function naSteamBuild() { const Y = NA.y, P = [], U = [], idx = []; for (const [x, z] of [[1.6, -14], [-1.2, 12], [3, 30]]) for (let k = 0; k < 3; k++) { const a = k * 1.047, c = Math.cos(a) * .9, sn = Math.sin(a) * .9, v = P.length / 3;
+    P.push(x - c, Y, z - sn, x + c, Y, z + sn, x + c, Y + 2.6, z + sn, x - c, Y + 2.6, z - sn); U.push(0, 0, 1, 0, 1, 1, 0, 1); idx.push(v, v + 1, v + 2, v, v + 2, v + 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: NAU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, toneMapped: false,
+    vertexShader: 'varying vec3 vW; varying vec2 vUv; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: NAGL + `varying vec3 vW; varying vec2 vUv; void main() { vec3 toL, light = vec3(.01, .012, .02); for (int i = 0; i < ${NAL}; i++) light += naLamp(i, vW, toL);
+      for (int j = 0; j < ${NAN}; j++) { if (float(j) >= uNcap) break; vec4 S = uNp[j]; float dd = length(S.xyz - vW), f = S.w * clamp(1. - dd / uNr[j], 0., 1.); light += uNc[j] * f * f; }
+      float y = vUv.y, n = naNoise(vec2(vUv.x * 3. + sin(y * 4. + uT) * .4, y * 2.5 - uT * .8)) * naNoise(vec2(vUv.x * 7. - uT * .2, y * 5. - uT * 1.3));
+      float k = smoothstep(.2, .7, n) * (1. - abs(vUv.x - .5) * 2.) * smoothstep(0., .15, y) * (1. - y) * smoothstep(1., 4., length(cameraPosition - vW)) * .5; gl_FragColor = vec4(light * k + vec3(.03, .03, .04) * k, 1.); }` }));
+  m.name = 'alley drain steam'; m.frustumCulled = false; m.renderOrder = 4; scene.add(m); NA.meshes.push(m); }
 function naBuild() { NA.built = true; try { ENEMY.on = false; enemyHide(); } catch (e) {} try { TIME.mode = 'NIGHT'; } catch (e) {} NAU.uGY.value = NA.y;
   const B = naBoxes(), m = new THREE.Mesh(naGeo(B), naAlleyMat()); m.name = 'night alley'; m.frustumCulled = false; scene.add(m); NA.meshes.push(m);
   for (const b of B) if (b.hi[1] - b.lo[1] > .25 || b.k === 1) { const S = { min: new THREE.Vector3(...b.lo), max: new THREE.Vector3(...b.hi) }; STATIC.push(S); }   /* she collides with the walls + the kit */
-  naLampsBuild(); naRainBuild(); naSignsBuild(); naMistBuild(); naKit(); naHome(); NA_READY = true;
+  naLampsBuild(); naRainBuild(); naSignsBuild(); naMistBuild(); naSteamBuild(); naKit(); naHome(); NA_READY = true;
   try { const q = new THREE.Vector3(0, NA.y - 30, 0); spark(q, new THREE.Vector3(0, 1, 0), .2, .2, 8, [3, 2.4, 1.4], { drag: 1.2, rise: -9 }); spawnDebris(q.x, q.y, q.z, 0, 0, 0, 0xcfe6ff, .05, .3, 8); } catch (e) {} }   /* PRE-WARM the shoot-out FX programs (under the floor): no compile in play */
 function naHome() { const P = player; P.pos.set(0, NA.y + .05, -33); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); camYaw = P.yaw = 0; }
-function naIn(x, z) { return NA_READY && x > -12 && x < 26 && z > -43 && z < 39; }
+function naIn(x, z) { return NA_READY && x > -18 && x < 26 && z > -44 && z < 44; }
 function naTick(dt) { if (!NA.built) return; const P = player; NA.t += dt; NAU.uT.value = NA.t; try { WXC.mode = 'CLEAR'; SKYLIFE.on = false; } catch (e) {}   /* the alley's own rain only: the city weather off */
   try { camera.updateMatrixWorld(); NAU.uCR.value.setFromMatrixColumn(camera.matrixWorld, 0).normalize(); } catch (e) {}
   scene.fog.color.copy(NAU.uFogC.value); scene.fog.near = 4; scene.fog.far = 48;   /* the game's own fog (her, the fx) in the alley's colour */
