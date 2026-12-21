@@ -514,3 +514,12 @@ try { const R = renderer, rbd = R.renderBufferDirect, SM = R.shadowMap, s1 = SM.
     return rbd.apply(this, arguments); };
 } catch (e) { console.warn('[frame who]', e); }
 setTimeout(() => { if (window.JAX) window.JAX.frameRenders = () => FWHO.rs; window.JAX.frameWho = () => new Promise(res => { FWHO.m = new Map(); FWHO.rt = new Set(); FWHO.rs = []; FWHO.on = 1; requestAnimationFrame(() => requestAnimationFrame(() => { FWHO.on = 0; FWHO.nRT = FWHO.rt.size; res([...FWHO.m].sort((a, b) => b[1][0] - a[1][0]).map(([k, [d, t, o, ex]]) => [k, d / 2, Math.round(t / 2000), o.size, ex])); })); }); }, 0);
+/* (2462, the city frame cut) ADDITIVE SINGLE PASS: three draws a TRANSPARENT DOUBLE-SIDED material twice (back faces, then front) so normal blending sorts
+   right. With ADDITIVE blending the order changes nothing (a + b = b + a), so every additive double-sided material in the scene is drawn in one pass
+   (material.forceSinglePass): the sun shafts, holo cards, glows ... the same pixels, half their draws in every pass they are in. Swept every 2 s.
+   Perf PERFORMANCE: ADDITIVE SINGLE PASS (jax.addsp). */
+const ADDSP = { on: (() => { try { return localStorage.getItem('jax.addsp') !== '0'; } catch (e) { return true; } })(), n: 0, seen: new WeakSet() };
+setInterval(() => { if (!ADDSP.on || selecting) return; scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m || ADDSP.seen.has(m)) continue; ADDSP.seen.add(m);
+  if (m.transparent && m.side === THREE.DoubleSide && m.blending === THREE.AdditiveBlending && !m.forceSinglePass) { m.forceSinglePass = true; ADDSP.n++; } } }); }, 2000);
+setTimeout(() => { if (window.JAX) window.JAX.ADDSP = ADDSP; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'ADDITIVE SINGLE PASS (additive double-sided cards drawn once, not twice): ' + (ADDSP.on ? 'ON (' + ADDSP.n + ' materials)' : 'OFF'); l(); setInterval(l, 3000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ADDSP.on = !ADDSP.on; l(); try { localStorage.setItem('jax.addsp', ADDSP.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
