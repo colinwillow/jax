@@ -118,9 +118,9 @@ function naAlleyMat() { return new THREE.ShaderMaterial({ uniforms: NAU, fog: fa
         c += uLc[i] * L.w * ((atan((fd - t0) / h) - atan(-t0 / h)) / h) * .007; }   /* the lamp HALO in the mist: closed form along the view ray (Typhoon post.js, MIT) */
       gl_FragColor = vec4(c, 1.); }` }); }
 // ---------------------------------------------------------------- LAMPS: poles + heads (one merged mesh, the heads glow while lit), mist cones (one merged mesh)
-function naLampsBuild() { const Y = NA.y, spots = [[-4.2, -30], [4.2, -18], [-4.2, -6], [4.2, 9], [4.95, 18.6, 1], [18, 1], [12.6, 30], [4.95, -26, 1]], cols = [[1, .78, .45], [1, .72, .4], [.75, .9, 1], [1, .78, .45], [1, .5, .18], [.7, .95, .85], [1, .62, .28], [1, .55, .22]];   /* the last: a WARM WALL LAMP on her side (Colin's ref) */
+function naLampsBuild() { const Y = NA.y, spots = [[-4.2, -30], [4.2, -18], [-4.2, -6], [4.2, 9], [4.95, 18.6, 1], [18, 1], [12.6, 30], [4.95, -26, 1]], cols = [[1, .78, .45], [1, .72, .4], [.75, .9, 1], [1, .78, .45], [1, .46, .12], [.7, .95, .85], [1, .62, .28], [1, .55, .22]];   /* the last: a WARM WALL LAMP on her side (Colin's ref) */
   const pp = [], pc = [], pl = [], ci = [], cp = [], cl = [], cv = []; let pv = 0, cvn = 0;
-  spots.forEach(([x, z, wall], i) => { const side = x < 0 ? 1 : x > 10 ? 0 : -1, hx = wall ? x + (x < 0 ? .55 : -.55) : x + side * 1.4, hy = Y + (wall ? 3.7 : 5.6), L = { i, x: hx, y: hy, z, on: 1, k: 1, col: cols[i], die: 0 }; NA.lamps.push(L);
+  spots.forEach(([x, z, wall], i) => { const side = x < 0 ? 1 : x > 10 ? 0 : -1, hx = wall ? x + (x < 0 ? .55 : -.55) : x + side * 1.4, hy = Y + (wall ? 3.7 : 5.6), L = { i, x: hx, y: hy, z, on: 1, k: 1, col: cols[i], die: 0, gain: i === 4 ? 1.9 : 1 };   /* (M9) the corner SODIUM lamp by her hero spot: the warm key light */ NA.lamps.push(L);
     const box = (x0, y0, z0, x1, y1, z1, lit) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); const a = g.attributes.position;
       for (let k = 0; k < a.count; k++) { pp.push(a.getX(k), a.getY(k), a.getZ(k)); pc.push(lit ? 1 : 0); pl.push(i); } const I = g.index.array; for (const q of I) pv >= 0 && pi.push(q + pvb.v); pvb.v += a.count; };
     const pi = NA._pi || (NA._pi = []), pvb = NA._pvb || (NA._pvb = { v: 0 });
@@ -276,7 +276,7 @@ function naTick(dt) { if (!NA.built) return; const P = player; NA.t += dt; NAU.u
   let best = null, bd = 1e9;
   for (const L of NA.lamps) { if (L.die > 0) { L.die -= dt; L.k = L.die > 0 ? (Math.sin(L.die * 90) > .2 ? 1 : .05) : 0; if (L.die <= 0) L.on = 0; }   /* the death FLICKER */
     else L.k = L.on ? .92 + .08 * Math.sin(NA.t * 13 + L.i * 2.1) * Math.sin(NA.t * 3.7 + L.i) : 0;   /* a faint hum */
-    const U = NAU.uLp.value[L.i]; U.set(L.x, L.y, L.z, L.k); NAU.uLc.value[L.i].set(L.col[0] * 1.6, L.col[1] * 1.6, L.col[2] * 1.6);
+    const U = NAU.uLp.value[L.i]; U.set(L.x, L.y, L.z, L.k); const gn = 1.6 * (L.gain || 1); NAU.uLc.value[L.i].set(L.col[0] * gn, L.col[1] * gn, L.col[2] * gn);
     if (L.k > .3) { const d = Math.hypot(P.pos.x - L.x, P.pos.z - L.z); if (d < bd) { bd = d; best = L; } } }
   const low = NA.q === 'LOW' || (NA.q === 'AUTO' && typeof MEMSAFE !== 'undefined' && !!MEMSAFE.low); NA.low = low;   /* LOW: no ground mist, 6 light spills (the signs + the billboard fixed, then the nearest cube light), a thinner drizzle */
   NAU.uNcap.value = low ? 6 : NAN; if (NA.mist) NA.mist.visible = !low; if (NA.rain && NA.rainN) NA.rain.instanceCount = NA.rainN[low ? 1 : 0];
