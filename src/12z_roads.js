@@ -13,7 +13,7 @@
 //   DRAWS: the road (1), its neon edge strips (1, the bike's glow material), the ground (1): no new programs (MeshStandard vertex colours = BKM.body's program).
 //   SANDBOX ?sb=roads (DEV PLACES: ROAD KIT): a demo loop high over the city -- a crest on the start straight, a long banked sweeper, a dip, a chicane, a banked
 //   corner -- in her time of day (the game's DREAM night by default), the truck + the bike at the start. Perf VEHICLES/ROADS: ROAD KIT ON / OFF, BANK x, the readout. Debug: JAX.roads.
-var RD = { sb: /[?&]sb=roads\b/.test(location.search), on: false, built: false, roads: [], hash: null, terr: null, O: null, G: null, err: 0, buildMs: 0, draws: 0, tris: 0, q: 0, qMs: 0,
+var RD = { sb: /[?&]sb=roads\b/.test(location.search), drive: /[?&]sb=drive\b/.test(location.search) && (() => { try { return localStorage.getItem('jax.rdtrack') === 'ON'; } catch (e) { return false; } })(), on: false, built: false, roads: [], hash: null, terr: null, O: null, G: null, err: 0, buildMs: 0, draws: 0, tris: 0, q: 0, qMs: 0,
   bankK: (() => { try { const v = parseFloat(localStorage.getItem('jax.rdbank')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })() };
 const RDK = { ds: 1.5, hw: 5, kw: 1.2, lip: .15, kh: .04, apron: 1.6, drop: .44, bankR: 45, verge: 4, slope: 2.5, blendMin: 8, blendMax: 36, gs: 2, cell: 8,
   C: { asph: 0x57516a, asph2: 0x4a4560, line: 0xf2eeff, kerbA: 0xff2f8a, kerbB: 0xf4f0ff, apron: 0x6a6276, gravel: 0x6e6676, grass: 0x2c4a3e, grass2: 0x3a5440, glow: 0xa05cff } };
@@ -100,7 +100,8 @@ function rdRoadAt(x, z, y, out = _rdHit) { if (!RD.hash) return null; const L = 
 // ---- THE GROUND: a heightfield over the roads' box + a margin; every node takes the nearest road's pull (rasterised per segment)
 function rdTerrain() { const M = 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const r of RD.roads) for (let i = 0; i < r.n; i++) { x0 = Math.min(x0, r.X[i]); x1 = Math.max(x1, r.X[i]); z0 = Math.min(z0, r.Z[i]); z1 = Math.max(z1, r.Z[i]); }
-  x0 -= M; x1 += M; z0 -= M; z1 += M; const nx = Math.ceil((x1 - x0) / gs) + 1, nz = Math.ceil((z1 - z0) / gs) + 1, N = nx * nz;
+  x0 -= M; x1 += M; z0 -= M; z1 += M; if (RD.flushW != null) x0 = RD.flushW - 4;   /* at the drive lot: the ground starts 4 m under the lot's floor */
+  const nx = Math.ceil((x1 - x0) / gs) + 1, nz = Math.ceil((z1 - z0) / gs) + 1, N = nx * nz;
   const nat = (x, z) => O.y + 1.3 * Math.sin((x - O.x) * .031 + 1.3) * Math.cos((z - O.z) * .027) + .6 * Math.sin((x - O.x) * .07 + (z - O.z) * .05) - .4;
   const Hh = new Float32Array(N), D = new Float32Array(N).fill(1e9), EH = new Float32Array(N), US = new Float32Array(N);
   for (const r of RD.roads) for (let i = 0; i < r.segs; i++) { const b = (i + 1) % r.n; if (r.BR[i] && r.BR[b]) continue;   /* a deck: the ground runs on under it */
@@ -121,7 +122,8 @@ function rdTerrain() { const M = 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -
       else { const bw = Math.max(RDK.blendMin, Math.min(RDK.blendMax, Math.abs(eh - n0) * RDK.slope * 1.5))   /* (smoothstep's steepest is 1.5x its mean: x 1.5 keeps it to 1 : slope) */, f = Math.min(1, (d - kE - RDK.apron - RDK.verge) / bw), s = f * f * (3 - 2 * f); h = eh + (n0 - eh) * s; }
       gr = d <= kE + RDK.apron + RDK.verge ? 1 : Math.max(0, 1 - (d - kE - RDK.apron - RDK.verge) / 3); }
     FX[id] = d >= 1e8 || d <= kE + RDK.apron + .25 || (d > kE + RDK.apron + RDK.verge && h === n0) ? 1 : 0;   /* pinned: the road's footprint, the far hills */
-    if (j === 0 || k === 0 || j === nx - 1 || k === nz - 1) { h = n0 - 30; FX[id] = 1; }   /* the plateau's rim: a drop (she resets if she falls) */
+    if (RD.flushW != null && x < RD.flushW + 8 && d > kE + RDK.apron + .25) { const f = Math.max(0, Math.min(1, (x - RD.flushW - 2) / 6)); h = RD.lotY - .05 + (h - RD.lotY + .05) * f * f * (3 - 2 * f); FX[id] = x < RD.flushW + 2 ? 1 : FX[id]; }   /* flush with the lot's floor */
+    if ((j === 0 && RD.flushW == null) || k === 0 || j === nx - 1 || k === nz - 1) { h = n0 - 30; FX[id] = 1; }   /* the plateau's rim: a drop (she resets if she falls) */
     Hh[id] = h; const nn = Math.sin(j * 12.9898 + k * 78.233) * 43758.5453, r1 = nn - Math.floor(nn), m = .8 + r1 * .35, patch = .5 + .5 * Math.sin(x * .09) * Math.cos(z * .11);
     cg.setHex(C.grass).lerp(cv.setHex(C.grass2), patch); cc.setHex(C.gravel); cg.lerp(cc, gr); col[id * 3] = cg.r * m; col[id * 3 + 1] = cg.g * m; col[id * 3 + 2] = cg.b * m; }
   /* RELAX the free ground (the runoff + the blends) between the pinned nodes (SOR on Laplace): where two roads at different heights come close (an overpass's ramp
@@ -162,6 +164,8 @@ function rdPath(x, z, hdeg, y = 0, w = RDK.hw) { const T = { pts: [], x, z, h: h
     for (let k = 1; k <= N; k++) { const s = len * k / N, l = off * dir * Math.pow(Math.sin(Math.PI * k / N), 2); T.x = bx + fx * s + nx * l; T.z = bz + fz * s + nz * l; T.y += (o.dy || 0) / N; T.pt(o.bank ?? 6, f); } T.len += len; return T; };
   T.crest = (len, hgt, o = {}) => { const y0 = T.y, N = 6, f = flags(o, 0); for (let k = 1; k <= N; k++) { T.x += Math.sin(T.h) * len / N; T.z += Math.cos(T.h) * len / N; T.y = y0 + hgt * Math.pow(Math.sin(Math.PI * k / N), o.sharp || 1) + (o.dy || 0) * k / N; T.pt(o.bank ?? T.b, f); } T.len += len; return T; };
   T.dip = (len, d, o = {}) => T.crest(len, -d, o);
+  T.jump = (up, down, hgt, o = {}) => { const y0 = T.y, f = flags(o, 0), prof = [[.3, .22], [.65, .62], [1, 1], [1.25, .86], [1.55, .5], [1.85, .16], [2, 0]];   /* a KICKER: a steepening ramp up to a lip, a long landing down (airtime at speed) */
+    let d0 = 0; for (const [q, k] of prof) { const d = q <= 1 ? up * q : up + down * (q - 1); T.x += Math.sin(T.h) * (d - d0); T.z += Math.cos(T.h) * (d - d0); d0 = d; T.y = y0 + hgt * k; T.pt(0, f); } T.len += up + down; return T; };
   T.close = () => { const P = T.pts, L = P[P.length - 1], ex = P[0][0] - L[0], ez = P[0][1] - L[1], ey = P[0][2] - L[2]; T.miss = Math.hypot(ex, ez); let tot = 0; const cum = [0];
     for (let k = 1; k < P.length; k++) { tot += Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]); cum.push(tot); }
     for (let k = 0; k < P.length; k++) { const f = cum[k] / tot; P[k][0] += ex * f; P[k][1] += ez * f; P[k][2] += ey * f; } if (Math.hypot(P[0][0] - L[0], P[0][1] - L[1]) < 1) P.pop(); return P; };
@@ -249,18 +253,29 @@ function rdWalls() { const P = player; if (!(typeof drvRiding === 'function' && 
 // ---- THE SANDBOX'S TRACK (piece 2: every piece on one loop) -- a FIGURE 8: lobe A turns +270 (the start straight + a crest, the long banked sweeper, a chicane,
 //      a hairpin), lobe B turns -270 (an S-bend, a dip, two banked corners); its second pass over the middle is the OVERPASS; a spur road T-joins lobe B.
 function rdLayout() { const T = rdPath(0, 0, 45, 0);
-  T.go(36).crest(44, 2.4, { sharp: 1.6 }).go(18)
+  T.go(30).jump(16, 30, 2.6, { nolamp: 1 }).go(16)
    .sweeper(46, 125).go(16).chicane(56, 5.5, 1).go(14)
    .hairpin(15, 1, { dy: .5 }).go(10).arc(40, -35, { bank: 6 }).go(60)   /* -> back over the middle (the overpass lifts this pass) */
    .sbend(34, 38, -1).dip(40, 2.2).go(10)
    .sweeper(40, -95).go(24).arc(26, -100, { bank: 10, tyres: 'out' }).go(30).arc(44, -75, { bank: 10, wall: 'out' }).go(20);
   return { pts: T.close(), T }; }
-function rdBuild() { RD.built = true; const t0 = performance.now(); ENEMY.on = false; try { enemyHide(); } catch (e) {}   /* (her own time of day: the game's DREAM night by default) */
-  const P = player, Y = groundUnder(P.pos.x, P.pos.z, P.pos.y + 1) + 140; RD.O = new THREE.Vector3(P.pos.x, Y, P.pos.z); RD.roads.length = 0; RD.hash = null; RD.terr = null; RD.on = false;
+/* the loop + its overpass at origin O; the spur's sample + side (a straight, level bit with free ground out: in the sandbox lobe B's, at the drive lot the one facing WEST) */
+function rdLoopAt(O, west) { RD.O = O; RD.roads.length = 0; RD.hash = null; RD.terr = null; RD.on = false;
   const Lay = rdLayout(), A = rdRoad(Lay.pts, { closed: true, name: 'loop' }); RD.layout = { miss: +Lay.T.miss.toFixed(1), turn: Lay.T.turn, ctrl: Lay.pts.length }; RD.over = rdOverpass(A); rdHash();
-  { let bi = -1, bs = -1; for (let i = 0; i < A.n; i += 3) { if (A.BR[i] || Math.abs(A.G[i]) > .01 || A.WL[i] || Math.abs(A.Y[(i + 4) % A.n] - A.Y[(i - 4 + A.n) % A.n]) > .25) continue; for (const sd of [-1, 1]) { let ok = 1;   /* the spur: a straight bit of lobe B with free ground 50 m out */
-        for (let d = 10; d <= 60 && ok; d += 5) { const x = A.X[i] - A.TZ[i] * sd * d, z = A.Z[i] + A.TX[i] * sd * d; if (rdRoadAt(x, z, 1e6)) ok = 0; } if (ok && i > A.n * .66 && i < A.n * .95 && bi < 0) { bi = i; bs = sd; } } }
-    if (bi >= 0) { RD.spur = rdJunction(A, bi, bs, 46); RD.spurAt = bi; } }
+  let bi = -1, bs = -1, bx = 1e9; for (let i = 0; i < A.n; i += 3) { if (A.BR[i] || Math.abs(A.G[i]) > .01 || A.WL[i] || Math.abs(A.Y[(i + 4) % A.n] - A.Y[(i - 4 + A.n) % A.n]) > .25) continue;
+    for (const sd of [-1, 1]) { const nx = -A.TZ[i] * sd, nz = A.TX[i] * sd; if (west && nx > -.92) continue; let ok = 1;
+      for (let d = 10; d <= 60 && ok; d += 5) if (rdRoadAt(A.X[i] + nx * d, A.Z[i] + nz * d, 1e6)) ok = 0; if (!ok) continue;
+      if (west) { if (A.X[i] < bx) { bx = A.X[i]; bi = i; bs = sd; } } else if (i > A.n * .66 && i < A.n * .95 && bi < 0) { bi = i; bs = sd; } } }
+  return { A, bi, bs }; }
+function rdBuild(mode = 'sb') { RD.built = true; RD.mode = mode; const t0 = performance.now(), P = player;
+  if (mode === 'sb') { ENEMY.on = false; try { enemyHide(); } catch (e) {} }   /* (her own time of day: the game's DREAM night by default) */
+  let L0 = null; if (mode === 'drive') { const L = DRV.lot; L0 = L; RD.flushW = L.C.x + L.S / 2; RD.lotY = L.Y;
+    /* a first lay at a guess, then the whole track moved so the spur's end meets the lot's east wall gap (its centre) at the lot's floor height */
+    let q = rdLoopAt(new THREE.Vector3(RD.flushW + 160, L.Y, L.C.z), true); if (q.bi < 0) { RD.err++; console.warn('roads: no west spur'); return; }
+    const A = q.A, u0 = A.W[q.bi] - 1.2, nx = -A.TZ[q.bi] * q.bs, nz = A.TX[q.bi] * q.bs, mx = A.X[q.bi] + nx * u0, mz = A.Z[q.bi] + nz * u0, my = A.Y[q.bi] + q.bs * u0 * A.G[q.bi] - .012;
+    const len = 34, ex = mx + nx * len, ez = mz + nz * len; RD.spurLen = len;   /* a short spur: the track is moved to it */
+    q = rdLoopAt(new THREE.Vector3(RD.O.x + (RD.flushW - 3 - ex), RD.O.y + (L.Y - .012 - my), RD.O.z + (L.C.z - ez)), true); RD.spur = rdJunction(q.A, q.bi, q.bs, len); RD.spurAt = q.bi; }
+  else { RD.flushW = null; const Y = groundUnder(P.pos.x, P.pos.z, P.pos.y + 1) + 140, q = rdLoopAt(new THREE.Vector3(P.pos.x, Y, P.pos.z), false); if (q.bi >= 0) { RD.spur = rdJunction(q.A, q.bi, q.bs, 46); RD.spurAt = q.bi; } }
   rdHash(); rdLampPlan();
   const G = new THREE.Group(); G.name = 'road kit'; G.userData.noLook = true; RD.mat = RD.mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: .12 });
   const side = rdRoadside(), bodyL = [], glowL = side.glow.slice(); for (const r of RD.roads) { const [g, h] = rdRoadGeo(r); bodyL.push(g); if (h.index.count) glowL.push(h.toNonIndexed()); h.dispose(); }
@@ -270,9 +285,9 @@ function rdBuild() { RD.built = true; const t0 = performance.now(); ENEMY.on = f
   RD.on = true; const tg = rdTerrain(), tm = new THREE.Mesh(tg, RD.mat); tm.receiveShadow = true; tm.name = 'road ground'; G.add(tm);
   scene.add(G); RD.G = G; RD.draws = G.children.length; RD.tris = 0; RD.trisBy = {}; G.traverse(o => { if (o.geometry) { const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; RD.tris += n; RD.trisBy[o.name] = n; } });
   const r = RD.roads[0], s0 = 6; RD.home = new THREE.Vector3(r.X[s0], r.Y[s0] + .3, r.Z[s0]); RD.homeYaw = Math.atan2(r.TX[s0], r.TZ[s0]);
-  P.pos.copy(RD.home); P.vel.set(0, 0, 0); P.yaw = RD.homeYaw; try { camYaw = RD.homeYaw; } catch (e) {} P.safe = P.pos.clone(); P.grounded = true; rdPark();
+  if (mode === 'sb') { P.pos.copy(RD.home); P.vel.set(0, 0, 0); P.yaw = RD.homeYaw; try { camYaw = RD.homeYaw; } catch (e) {} P.safe = P.pos.clone(); P.grounded = true; rdPark(); }
   RD.buildMs = Math.round(performance.now() - t0); try { for (const o of G.children) if (typeof pickWarm === 'function') pickWarm(o); } catch (e) {}
-  try { lootToast('ROAD KIT: A FIGURE 8 -- HAIRPIN, CHICANE, BANKED SWEEPERS, A CREST, THE OVERPASS; SHIFT / LB = HANDBRAKE', 0xc79bff); } catch (e) {} }
+  if (mode === 'sb') try { lootToast('ROAD KIT: A FIGURE 8 -- HAIRPIN, CHICANE, BANKED SWEEPERS, A JUMP, THE OVERPASS; SHIFT / LB = HANDBRAKE', 0xc79bff); } catch (e) {} }
 /* the truck + the bike on the start straight (and back there if one falls off) */
 function rdSpot(i, u) { const r = RD.roads[0], nx = -r.TZ[i], nz = r.TX[i]; return new THREE.Vector3(r.X[i] + nx * u, r.Y[i] + u * r.G[i], r.Z[i] + nz * u); }
 function rdParkTruck() { try { if (typeof TRK !== 'undefined' && TRK.on) { if (!TRK.root) tkModel(); TRK.root.visible = true; tkPlace(rdSpot(14, -2.6), RD.homeYaw); } } catch (e) { console.warn('roads truck', e); } }
@@ -285,13 +300,17 @@ function rdKeep() { const P = player, lo = RD.O.y - 25;   /* whoever fell off th
 function rdShow(on) { RD.on = on; if (RD.G) RD.G.visible = on; }
 
 update = (up => function (dt) { const r = up.apply(this, arguments);
-  try { if (RD.sb && !RD.built && model && !selecting && !document.getElementById('load')) rdBuild(); if (RD.built && RD.on && !selecting) { rdWalls(); rdKeep(); } }
+  try { if (RD.sb && !RD.built && model && !selecting && !document.getElementById('load')) rdBuild('sb');
+    if (RD.drive && !RD.built && typeof DRV !== 'undefined' && DRV.lot) rdBuild('drive');   /* (piece 3) the TEST TRACK east of the drive lot, once the lot is made */
+    if (RD.built && RD.on && !selecting) { rdWalls(); if (RD.mode === 'sb') rdKeep(); } }
   catch (e) { if (RD.err++ < 3) console.warn('roads', e); } return r; })(update);
 
 setTimeout(() => { if (window.JAX) window.JAX.roads = { RD, RDK, RDS, truck: () => TRK, gu: (x, z, y) => groundUnder(x, z, y), fb: (x, z, y) => floorBelow(x, z, y), at: (x, z, y = 1e6) => { const r = rdRoadAt(x, z, y); return r ? { ...r } : null; }, ground: rdGroundAt, terr: rdTerrAt, surf: rdSurf, park: rdPark, spot: rdSpot,
     truckAt: (i, u = 0) => { const r = RD.roads[0], p = rdSpot(i, u); tkPlace(p, Math.atan2(r.TX[i], r.TZ[i])); return p.toArray(); }, truckPose: () => ({ px: TRK.pos.x - RD.O.x, pz: TRK.pos.z - RD.O.z, py: TRK.pos.y - RD.O.y, gq: rdGroundAt(TRK.pos.x, TRK.pos.z, TRK.pos.y + 3) - RD.O.y, fb: floorBelow(TRK.pos.x, TRK.pos.z, TRK.pos.y + 3) - RD.O.y, on: TRK.on, built: TRK.built, vis: TRK.root.visible, gf: GF.local, sel: selecting, pause: typeof PAUSE !== 'undefined' && PAUSE.on, frames: RD.q, err: TRK.err, hits: TRK.wheels.map(W => W.hit ? 1 : 0).join(''), wh: TRK.wheels.map(W => +(W.h - RD.O.y).toFixed(2)), roll: TRK.roll, pitch: TRK.pitch, y: TRK.pos.y, e: (() => { const e = new THREE.Euler().setFromQuaternion(TRK.root.quaternion, 'YXZ'); return [e.x, e.y, e.z]; })() }),
     probe: () => { const q = RD.q, ms = RD.qMs; return { queries: q, usPer: q ? +(ms / q * 1000).toFixed(2) : 0 }; } };
-  if (typeof perfRow !== 'function' || !RD.sb) return;
+  if (typeof perfRow !== 'function' || !(RD.sb || /[?&]sb=drive\b/.test(location.search))) return;
+  { const b = document.createElement('button'), lb = () => b.textContent = 'DRIVE LOT TEST TRACK: ' + (RD.drive ? 'ON (the road kit\'s figure 8 east of the lot; next load)' : 'OFF (next load)'); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RD.drive = !RD.drive; try { localStorage.setItem('jax.rdtrack', RD.drive ? 'ON' : 'OFF'); } catch (er) {} lb(); }); perfRow('VEHICLES/ROADS', b); }
   { const b = document.createElement('button'), lb = () => b.textContent = 'ROAD KIT: ' + (RD.on ? 'ON (the spline road + its ground: drawn + solid)' : 'OFF (hidden, not solid)'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); rdShow(!RD.on); lb(); }); perfRow('VEHICLES/ROADS', b); }
   perfStep('ROAD BANK x (rebuilds the road: 0 = flat)', () => RD.bankK, v => { RD.bankK = v; try { localStorage.setItem('jax.rdbank', String(v)); } catch (e) {} if (RD.built) { scene.remove(RD.G); RD.G.traverse(o => o.geometry && o.geometry.dispose()); RD.built = false; } }, .1, 0, 2.5, v => v.toFixed(1), 'VEHICLES/ROADS');
