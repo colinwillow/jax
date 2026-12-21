@@ -237,6 +237,7 @@ function naTick(dt) { if (!NA.built) return; const P = player; NA.t += dt; NAU.u
   NAU.uNcap.value = low ? 6 : NAN; if (NA.mist) NA.mist.visible = !low; if (NA.rain && NA.rainN) NA.rain.instanceCount = NA.rainN[low ? 1 : 0];
   { const cp = camera.position, cubes = NA.neons.filter(S => S.cko).sort((a, b) => Math.hypot(a.x - cp.x, a.z - cp.z) - Math.hypot(b.x - cp.x, b.z - cp.z)); const base = NA.neons.length - cubes.length; cubes.forEach((S, k) => { S.i = base + k; }); }   /* cube spills by distance: the cap keeps the nearest */
   for (const S of NA.neons) { let fl = S.i === 2 ? (Math.sin(NA.t * 23) > -.3 || Math.sin(NA.t * 1.3) > .2 ? 1 : .15) : S.i === 3 ? .8 + .2 * Math.sin(NA.t * 2) : 1; if (S.cko) { S.on = S.cko.dead ? 0 : 1; fl = .85 + .15 * Math.sin(NA.t * 5 + S.i); } NAU.uNp.value[S.i].set(S.x, S.y, S.z, S.on * fl * (S.k || 1)); NAU.uNc.value[S.i].set(S.rgb[0] * 1.3, S.rgb[1] * 1.3, S.rgb[2] * 1.3); NAU.uNr.value[S.i] = S.r || 7; }
+  try { const U = HLGROUND.material.uniforms; U.uK.value *= best && bd < 5 ? .15 + .85 * (bd / 5) : 1; } catch (e) {}   /* under a lamp her ground glow dims: the lamp's light + her SHADOW read */
   try { if (best && bd < 6.5) { flash.color.setRGB(best.col[0], best.col[1], best.col[2]); flash.position.set(best.x, best.y - .6, best.z); flash.distance = 10; flash.intensity = Math.max(flash.intensity, 26 * best.k * (1 - bd / 6.5)); } } catch (e) {}   /* HER light: the nearest live lamp, no new light */
   if (P.pos.y < NA.y - 20) naHome(); }
 // SHOOT OUT a lamp: the bullet's ray vs each lit lamp head

@@ -59,10 +59,12 @@ function naRealMat() { const m = new THREE.MeshStandardMaterial({ vertexColors: 
             uv += ro * .006 * pud + vec2(naNoise(vWp.xz * 6.) - .5, naNoise(vWp.xz * 6. + 9.) - .5) * .004 * (1. - pud);
             float st = mix(.12, .015, pud) * (.6 + .8 * naNoise(vWp.xz * vec2(3., .8))); vec3 mm = vec3(0.); for (int k = 0; k < 8; k++) { float o = (float(k) / 7. - .35) * st; mm += texture2D(uMir, uv + vec2(0., o)).rgb; } mm /= 8.;
             mm *= mix(.35 + 1.3 * smoothstep(.3, .75, naNoise(vWp.xz * vec2(1.6, 7.) + vec2(0., uT * 1.7))), 1., pud);
-            outgoingLight += mm / max(uExp, .05) * mix(.35, 1., max(pud, film)) * (.25 + fr) * .8; }
-          else outgoingLight += refl * mix(.25, 1., max(pud, film)) * (.35 + fr); }   /* the analytic wet streaks (the fallback until R3's mirror) */
+            outgoingLight += mm / max(uExp, .05) * mix(.35, 1., max(pud, film)) * (.25 + fr) * (uMixK > .5 ? 2.6 : .8); }
+          if (uMirOn < .5 || uMixK > .5) outgoingLight += refl * mix(.25, 1., max(pud, film)) * (.35 + fr) * (uMixK > .5 ? 1.8 : 1.); }   /* MIX: the neon streaks over the (reduced) mirror */   /* the analytic wet streaks (the fallback until R3's mirror) */
         { float fd = length(cameraPosition - vWp); outgoingLight = mix(outgoingLight, uFogC * .6 / max(uExp, .05), 1. - exp(-fd * uFogD * .8)); }
-        outgoingLight = narACES(outgoingLight * uExp);
+        if (uMixK > .5) outgoingLight += diffuseColor.rgb * vec3(.05, .035, .1) / max(uExp, .05) * .5;   /* MIX: a purple-navy NIGHT FILL -- the darks go deep navy, never black (Colin's refs) */
+        outgoingLight = narACES(outgoingLight * uExp * (uMixK > .5 ? 1.35 : 1.));
+        if (uMixK > .5) { float l0 = dot(outgoingLight, vec3(.3, .59, .11)); outgoingLight = max(mix(vec3(l0), outgoingLight, 1.3), 0.); }   /* + saturation */
         if (vKr > 2.5) outgoingLight *= .25 + .35 * step(.5, fract(vWp.x * 6.));   /* the DRAIN grate */
         if (skyF) { vec2 wq = vec2((abs(Nw.x) > .5 ? vWp.z : vWp.x) / 1.7, (vWp.y - uGY) / 2.4), wc = floor(wq), wf = fract(wq); float lit = step(.66, naHash(wc + floor(vWp.x * .1) * 7.)), win = step(.25, wf.x) * step(wf.x, .75) * step(.3, wf.y) * step(wf.y, .78);
           outgoingLight += mix(vec3(1., .32, .72), vec3(1., .62, .3), step(.8, naHash(wc + 3.1))) * lit * win * .85; }   /* the SKYLINE windows */
@@ -94,14 +96,19 @@ function narShadowTick() { if (!NAR.sh || !model) return; if (!NAR.layered) { mo
 //   (no feedback loop). An OBLIQUE near plane clips at the floor -- no clipping planes (they would recompile every material). Warmed once at load.
 function narMirInit() { const sz = renderer.getDrawingBufferSize(new THREE.Vector2()); NAR.mir = { rt: new THREE.WebGLRenderTarget(Math.max(64, sz.x >> 1), Math.max(64, sz.y >> 1), { type: THREE.HalfFloatType }), cam: new THREE.PerspectiveCamera(),
     dummy: new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, THREE.RGBAFormat) }; NAR.mir.dummy.needsUpdate = true; NARU.uMir.value = NAR.mir.dummy; }
+function narReflLayer() { NAR.reflLayered = true; const add = o => o && o.traverse(q => { if (q.isMesh || q.isPoints) q.layers.enable(8); });
+  for (const m of NA.meshes) if (/lamps|signs|cones|rain/.test(m.name)) add(m); add(model); try { for (const K of Object.values(CKO.K)) if (/cubeLight|cubeLamp/.test(K.id)) for (const m of Object.values(K.meshes)) add(m); } catch (e) {}
+  try { scene.traverse(q => { if (q.isMesh && /sky|backdrop|star/i.test(q.name || '')) q.layers.enable(8); }); } catch (e) {} }
 function narMirTick() { const M = NAR.mir; if (!M) return; const cam = camera, n = new THREE.Vector3(0, 1, 0), rp = new THREE.Vector3(0, NA.y + .01, 0), cw = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
-  const sz = renderer.getDrawingBufferSize(new THREE.Vector2()); if (M.rt.width !== Math.max(64, sz.x >> 1) || M.rt.height !== Math.max(64, sz.y >> 1)) M.rt.setSize(Math.max(64, sz.x >> 1), Math.max(64, sz.y >> 1));
+  const sz = renderer.getDrawingBufferSize(new THREE.Vector2()), dv = M.div || 2; if (M.rt.width !== Math.max(64, Math.floor(sz.x / dv)) || M.rt.height !== Math.max(64, Math.floor(sz.y / dv))) M.rt.setSize(Math.max(64, Math.floor(sz.x / dv)), Math.max(64, Math.floor(sz.y / dv)));
   const view = rp.clone().sub(cw); if (view.dot(n) > 0) { NARU.uMirOn.value = 0; return; } view.reflect(n).negate().add(rp);
   const rot = new THREE.Matrix4().extractRotation(cam.matrixWorld), look = new THREE.Vector3(0, 0, -1).applyMatrix4(rot).add(cw), tgt = rp.clone().sub(look); tgt.reflect(n).negate().add(rp);
   const v = M.cam; v.position.copy(view); v.up.set(0, 1, 0).applyMatrix4(rot).reflect(n); v.lookAt(tgt); v.far = cam.far; v.updateMatrixWorld(); v.projectionMatrix.copy(cam.projectionMatrix);
   NARU.uMirTM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(v.projectionMatrix).multiply(v.matrixWorldInverse);
   const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n, rp).applyMatrix4(v.matrixWorldInverse), cp = new THREE.Vector4(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant), e = v.projectionMatrix.elements, q = new THREE.Vector4();
   q.x = (Math.sign(cp.x) + e[8]) / e[0]; q.y = (Math.sign(cp.y) + e[9]) / e[5]; q.z = -1; q.w = (1 + e[10]) / e[14]; cp.multiplyScalar(2 / cp.dot(q)); e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w; v.projectionMatrixInverse.copy(v.projectionMatrix).invert();
+  const red = NAR.look === 'MIX', want2 = red ? 4 : 2; if (M.div !== want2) { M.div = want2; M.rt.setSize(Math.max(64, Math.floor(sz.x / want2)), Math.max(64, Math.floor(sz.y / want2))); }
+  if (red) { if (!NAR.reflLayered) narReflLayer(); v.layers.set(8); } else v.layers.set(0);   /* MIX: a REDUCED mirror -- quarter res, only the lamps, signs, lanterns, her */
   const prevT = renderer.getRenderTarget(); NARU.uMir.value = M.dummy; NARU.uMirOn.value = 0; renderer.setRenderTarget(M.rt); renderer.clear(); renderer.render(scene, v); renderer.setRenderTarget(prevT);
   NARU.uMir.value = M.rt.texture; NARU.uMirOn.value = 1; }
 // R4 THE AIR (Typhoon's volumetric air light, re-done without a depth texture): the alley's interior as two back-faced boxes (the alley + the branch, inset
@@ -141,7 +148,7 @@ function narTick(dt) { if (!NA.built || !NAR.mesh) return; const want = NAR.look
   if (NAR.mirror) try { narMirTick(); } catch (e) { NAR.err = 'mirror: ' + e.message; } else NARU.uMirOn.value = 0; }
 // wire it in: build the REAL material with the alley, compile it once at load (no compile in play), the switch, the tick
 if (typeof naBuild === 'function') naBuild = (nb => function () { const r = nb.apply(this, arguments); try { NAR.mesh = NA.meshes.find(m => m.name === 'night alley'); NAR.toon = NAR.mesh.material; NAR.mat = naRealMat(); narBake(); narShadowInit(); narMirInit(); narAirBuild(); NAR.airM.visible = true; renderer.compile(NAR.airM, camera, scene); NAR.airM.visible = false;
-    NAR.mesh.material = NAR.mat; try { narShadowTick(); } catch (e) {} try { narMirTick(); } catch (e) {}   /* WARM: the mirror pass's (no-tone-mapping) program variants compile here, at load */ renderer.compile(NAR.mesh, camera, scene);   /* just the alley's REAL program, with the scene's lights */ NAR.mesh.material = NAR.look !== 'TOON' ? NAR.mat : NAR.toon; NAR.warm = true; } catch (e) { NAR.err = 'real: ' + e.message; } return r; })(naBuild);
+    NAR.mesh.material = NAR.mat; try { narShadowTick(); } catch (e) {} try { narMirTick(); const lk = NAR.look; NAR.look = 'MIX'; narMirTick(); NAR.look = lk; if (NAR.mir) NAR.mir.div = 0; } catch (e) {}   /* WARM (both mirrors: REAL's full one + MIX's reduced reflect-layer one): the mirror pass's (no-tone-mapping) program variants compile here, at load */ renderer.compile(NAR.mesh, camera, scene);   /* just the alley's REAL program, with the scene's lights */ NAR.mesh.material = NAR.look !== 'TOON' ? NAR.mat : NAR.toon; NAR.warm = true; } catch (e) { NAR.err = 'real: ' + e.message; } return r; })(naBuild);
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (!selecting) narTick(Math.min(dt, .1)); } catch (e) { NAR.err = String(e && e.message || e); } return r; })(update);
 setTimeout(() => { if (!NA.sb) return; try { const b = document.createElement('button'), l = () => b.textContent = 'NIGHT ALLEY: LOOK ' + NAR.look; l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NAR.look = { TOON: 'REAL', REAL: 'MIX', MIX: 'TOON' }[NAR.look]; try { localStorage.setItem('jax.nalook', NAR.look); } catch (er) {} l(); }); perfRow('MISC', b);
