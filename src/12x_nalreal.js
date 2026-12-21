@@ -11,10 +11,17 @@
 //   (https://skillbay.dev): the lamp-in-candela spot term + cookie through the material's own BRDF (its lights.js tt_lightAt), the wet ground's roughness
 //   recipe (base -> a patchy water film -> near-mirror puddles, its ground.js), the adaptive exposure idea (its post.js). Re-written, not copied wholesale.
 const NAR = { look: (() => { try { return localStorage.getItem('jax.nalook') === 'REAL' ? 'REAL' : 'TOON'; } catch (e) { return 'TOON'; } })(), mat: null, toon: null, mesh: null, exp: .5, warm: false, err: null,
-  cdPole: 420, cdWall: 260, cdNeon: 60, cdBill: 520 };
+  shadows: (() => { try { return localStorage.getItem('jax.nalshadow') !== 'OFF'; } catch (e) { return true; } })(), cdPole: 420, cdWall: 260, cdNeon: 60, cdBill: 520 };
 const NARU = { uLv: { value: Array.from({ length: NAL }, () => new THREE.Vector4()) }, uLcd: { value: Array.from({ length: NAL }, () => new THREE.Vector3()) }, uLdv: { value: new THREE.Vector3(0, -1, 0) },
-  uNv: { value: Array.from({ length: NAN }, () => new THREE.Vector4()) }, uNcd: { value: Array.from({ length: NAN }, () => new THREE.Vector3()) }, uExp: { value: .5 } };
-const NARGL = `uniform vec4 uLv[${NAL}], uNv[${NAN}]; uniform vec3 uLcd[${NAL}], uNcd[${NAN}], uLdv; uniform float uExp; varying vec3 vWp; varying float vKr;
+  uNv: { value: Array.from({ length: NAN }, () => new THREE.Vector4()) }, uNcd: { value: Array.from({ length: NAN }, () => new THREE.Vector3()) }, uExp: { value: .5 },
+  uHM: { value: null }, uHMo: { value: new THREE.Vector4() }, uShM0: { value: null }, uShM1: { value: null }, uShVP: { value: [new THREE.Matrix4(), new THREE.Matrix4()] }, uShI: { value: new THREE.Vector2(-1, -1) }, uShOn: { value: 1 } };
+const NARSM = `  float narSM(int s, vec3 p) { vec4 c = uShVP[s] * vec4(p, 1.); c.xyz /= c.w; vec2 uv = c.xy * .5 + .5; if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1. || c.z > 1.) return 1.; float z = c.z * .5 + .5, sh = 0.;
+    vec2 tx = vec2(1. / 512.); for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec4 pk = s == 0 ? texture2D(uShM0, uv + vec2(float(a), float(b)) * tx * 1.5) : texture2D(uShM1, uv + vec2(float(a), float(b)) * tx * 1.5); sh += step(z - .0015, unpackRGBAToDepth(pk)); }
+    return sh / 9.; }   /* a live SHADOW MAP of her, 3x3 PCF */`;   /* after three's <packing> (it needs unpackRGBAToDepth) */
+const NARGL = `uniform vec4 uLv[${NAL}], uNv[${NAN}]; uniform vec3 uLcd[${NAL}], uNcd[${NAN}], uLdv; uniform float uExp, uShOn; uniform sampler2D uHM, uShM0, uShM1; uniform vec4 uHMo; uniform mat4 uShVP[2]; uniform vec2 uShI; varying vec3 vWp; varying float vKr;
+  float narHM(vec3 p, vec3 L) { vec3 d = L - p; float vis = 1.; for (int k = 1; k <= 14; k++) { float t = float(k) / 15.; vec3 q = p + d * t * t; vec2 uv = (q.xz - uHMo.xy) * uHMo.zw;   /* (Typhoon hmshadow idea) march the baked height map toward the lamp */
+      float h = texture2D(uHM, uv).r * 25. + uGY; vis *= 1. - smoothstep(-.05, .25, h - q.y) * (1. - t * .5); } return clamp(vis, 0., 1.); }
+
   vec3 narBump(vec3 sp, vec3 sn, float h, float k) { vec3 sx = dFdx(sp), sy = dFdy(sp), r1 = cross(sy, sn), r2 = cross(sn, sx); float det = dot(sx, r1); vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); return normalize(abs(det) * sn - g * k); }
   vec3 narACES(vec3 x) { x *= .6; return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }   /* ACES filmic (Narkowicz fit) */
   float narBrick(vec3 w, vec3 n) { float u = (abs(n.x) > .5 ? w.z : w.x), r = floor(w.y / .32), bx = fract((u + r * .5 * .9) / .9), by = fract(w.y / .32);
@@ -22,7 +29,7 @@ const NARGL = `uniform vec4 uLv[${NAL}], uNv[${NAN}]; uniform vec3 uLcd[${NAL}],
 function naRealMat() { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9, metalness: 0 }); m.toneMapped = false; m.fog = false; m.name = 'night alley REAL';
   m.onBeforeCompile = sh => { Object.assign(sh.uniforms, NAU, NARU);
     sh.vertexShader = 'attribute float aK; varying vec3 vWp; varying float vKr;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vWp = (modelMatrix * vec4(transformed, 1.)).xyz; vKr = aK;');
-    sh.fragmentShader = NAGL + NARGL + sh.fragmentShader
+    sh.fragmentShader = NAGL + NARGL + sh.fragmentShader.replace('#include <packing>', '#include <packing>\n' + NARSM)
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 Nw = normalize(cross(dFdx(vWp), dFdy(vWp))); bool wetF = vKr > .5; float pud = wetF ? smoothstep(.56, .6, naNoise(vWp.xz * .28) * .65 + naNoise(vWp.xz * .9 + 7.) * .35) : 0.;
         float grime = naNoise(vec2(vWp.x * 2.1 + vWp.z * 2.1, vWp.y * .25)) * .6 + naNoise(vWp.xz * 1.3 + vWp.y) * .4;   /* streaks of grime running DOWN the walls */
@@ -36,7 +43,8 @@ function naRealMat() { const m = new THREE.MeshStandardMaterial({ vertexColors: 
       .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
         for (int i = 0; i < ${NAL}; i++) { vec4 L = uLv[i]; if (L.w < .01) continue; vec3 lv = L.xyz - geometryPosition; float d2 = max(dot(lv, lv), .3); IncidentLight dl; dl.direction = lv * inversesqrt(d2);
           float sp = smoothstep(.42, .8, dot(-dl.direction, uLdv)); vec3 wd = normalize(vWp - uLp[i].xyz); sp *= .78 + .22 * sin(atan(wd.z, wd.x) * 7. + float(i)) * smoothstep(.95, .7, -wd.y);   /* a soft cone + a COOKIE (the lamp's cage) */
-          dl.color = uLcd[i] * L.w * sp / d2; dl.visible = true; RE_Direct(dl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }   /* candela / d^2 through three's own BRDF */
+          float shv = 1.; if (uShOn > .5 && sp > .001) { shv = narHM(vWp + Nw * sign(dot(Nw, uLp[i].xyz - vWp)) * .22, uLp[i].xyz); if (float(i) == uShI.x) shv *= narSM(0, vWp); else if (float(i) == uShI.y) shv *= narSM(1, vWp); }
+          dl.color = uLcd[i] * L.w * sp * shv / d2; dl.visible = true; RE_Direct(dl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }   /* candela / d^2 through three's own BRDF */
         for (int j = 0; j < ${NAN}; j++) { if (float(j) >= uNcap) break; vec4 S = uNv[j]; if (S.w < .01) continue; vec3 lv = S.xyz - geometryPosition; float d2 = max(dot(lv, lv), .3), rr = uNr[j] * 1.6, f = clamp(1. - d2 * d2 / (rr * rr * rr * rr), 0., 1.);
           IncidentLight dl; dl.direction = lv * inversesqrt(d2); dl.color = uNcd[j] * S.w * f * f / d2; dl.visible = true; RE_Direct(dl, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight); }`)
       .replace('#include <opaque_fragment>', `
@@ -48,6 +56,21 @@ function naRealMat() { const m = new THREE.MeshStandardMaterial({ vertexColors: 
         outgoingLight = narACES(outgoingLight * uExp);
         #include <opaque_fragment>`); };
   return m; }
+// R2 SHADOWS. BAKED: one height map of the alley's boxes (top-down, 0.2 m, 25 m range, R8), marched from each lit point toward its lamp -- the walls + the kit
+//   cast soft shadows for every lamp from ONE texture, baked once at load. LIVE: real shadow maps of HER on the 2 lamps nearest her (a 512^2 RGBA depth render
+//   of her model only, through layer 7, from each lamp looking down), 3x3 PCF; the 2 slots follow her from lamp to lamp. 3 textures in the shader in all.
+function narBake() { const B = naBoxes(), x0 = -12, z0 = -43, x1 = 26, z1 = 39, cs = .2, W = Math.ceil((x1 - x0) / cs), D = Math.ceil((z1 - z0) / cs), a = new Uint8Array(W * D * 4);
+  for (const b of B) { if (b.k === 1) continue; const i0 = Math.max(0, Math.floor((b.lo[0] - x0) / cs)), i1 = Math.min(W - 1, Math.ceil((b.hi[0] - x0) / cs) - 1), j0 = Math.max(0, Math.floor((b.lo[2] - z0) / cs)), j1 = Math.min(D - 1, Math.ceil((b.hi[2] - z0) / cs) - 1), h = Math.min(255, Math.round((b.hi[1] - NA.y) / 25 * 255));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = (j * W + i) * 4; if (h > a[k]) a[k] = h; } }
+  const t = new THREE.DataTexture(a, W, D, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; NARU.uHM.value = t; NARU.uHMo.value.set(x0, z0, 1 / (x1 - x0), 1 / (z1 - z0)); NAR.hmWH = [W, D]; }
+function narShadowInit() { NAR.sh = [0, 1].map(() => { const rt = new THREE.WebGLRenderTarget(512, 512), cam = new THREE.PerspectiveCamera(110, 1, .3, 14); cam.layers.set(7); return { rt, cam, L: null }; });
+  NARU.uShM0.value = NAR.sh[0].rt.texture; NARU.uShM1.value = NAR.sh[1].rt.texture; NAR.depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); }
+function narShadowTick() { if (!NAR.sh || !model) return; if (!NAR.layered) { model.traverse(o => { if (o.isMesh) o.layers.enable(7); }); NAR.layered = true; }
+  const P = player.pos, live = NA.lamps.filter(L => L.k > .2).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)).slice(0, 2);
+  const prevT = renderer.getRenderTarget(), prevO = scene.overrideMaterial, prevBg = scene.background, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(); scene.overrideMaterial = NAR.depthMat; scene.background = null; renderer.setClearColor(0xffffff, 1);
+  NAR.sh.forEach((S, k) => { const L = NAR.smOff ? null : live[k]; NARU.uShI.value.setComponent(k, L ? L.i : -1); if (!L) return; S.cam.position.set(L.x, L.y - .1, L.z); S.cam.lookAt(L.x, NA.y, L.z + .001); S.cam.updateMatrixWorld(); S.cam.updateProjectionMatrix();
+    NARU.uShVP.value[k].multiplyMatrices(S.cam.projectionMatrix, S.cam.matrixWorldInverse); renderer.setRenderTarget(S.rt); renderer.clear(); renderer.render(scene, S.cam); });
+  renderer.setRenderTarget(prevT); scene.overrideMaterial = prevO; scene.background = prevBg; renderer.setClearColor(cc, ca); }
 // the TICK (after the alley's): lamps + neon into view space, candela, the adapting exposure
 function narTick(dt) { if (!NA.built || !NAR.mesh) return; const want = NAR.look === 'REAL'; if (want !== (NAR.mesh.material === NAR.mat)) NAR.mesh.material = want ? NAR.mat : NAR.toon; if (!want) return;
   const V = camera.matrixWorldInverse, v = new THREE.Vector3(), cp = camera.position; NARU.uLdv.value.set(0, -1, 0).transformDirection(V);
@@ -56,11 +79,12 @@ function narTick(dt) { if (!NA.built || !NAR.mesh) return; const want = NAR.look
   for (const S of NA.neons) { const U = NARU.uNv.value[S.i], P = NAU.uNp.value[S.i]; v.set(P.x, P.y, P.z).applyMatrix4(V); U.set(v.x, v.y, v.z, P.w); const cd = S.slot === 4 ? NAR.cdBill : NAR.cdNeon;
     NARU.uNcd.value[S.i].set(S.rgb[0] * cd, S.rgb[1] * cd, S.rgb[2] * cd); const d2 = Math.max(3, (cp.x - P.x) ** 2 + (cp.z - P.z) ** 2); lum += P.w * cd / d2 * .06; }
   const target = Math.min(1.6, Math.max(.12, .9 / lum)), up = target < NAR.exp; NAR.exp += (target - NAR.exp) * (1 - Math.exp(-dt * (up ? 2.2 : .7)));   /* the EYE: quick into light, slow into the dark */
-  NARU.uExp.value = NAR.exp; }
+  NARU.uExp.value = NAR.exp; NARU.uShOn.value = NAR.shadows ? 1 : 0; if (NAR.shadows) try { narShadowTick(); } catch (e) { NAR.err = 'shadow: ' + e.message; } }
 // wire it in: build the REAL material with the alley, compile it once at load (no compile in play), the switch, the tick
-if (typeof naBuild === 'function') naBuild = (nb => function () { const r = nb.apply(this, arguments); try { NAR.mesh = NA.meshes.find(m => m.name === 'night alley'); NAR.toon = NAR.mesh.material; NAR.mat = naRealMat();
-    NAR.mesh.material = NAR.mat; renderer.compile(NAR.mesh, camera, scene);   /* just the alley's REAL program, with the scene's lights */ NAR.mesh.material = NAR.look === 'REAL' ? NAR.mat : NAR.toon; NAR.warm = true; } catch (e) { NAR.err = 'real: ' + e.message; } return r; })(naBuild);
+if (typeof naBuild === 'function') naBuild = (nb => function () { const r = nb.apply(this, arguments); try { NAR.mesh = NA.meshes.find(m => m.name === 'night alley'); NAR.toon = NAR.mesh.material; NAR.mat = naRealMat(); narBake(); narShadowInit();
+    NAR.mesh.material = NAR.mat; try { narShadowTick(); } catch (e) {} renderer.compile(NAR.mesh, camera, scene);   /* just the alley's REAL program, with the scene's lights */ NAR.mesh.material = NAR.look === 'REAL' ? NAR.mat : NAR.toon; NAR.warm = true; } catch (e) { NAR.err = 'real: ' + e.message; } return r; })(naBuild);
 update = (up => function (dt) { const r = up.apply(this, arguments); try { if (!selecting) narTick(Math.min(dt, .1)); } catch (e) { NAR.err = String(e && e.message || e); } return r; })(update);
 setTimeout(() => { if (!NA.sb) return; try { const b = document.createElement('button'), l = () => b.textContent = 'NIGHT ALLEY: LOOK ' + NAR.look; l();
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NAR.look = NAR.look === 'REAL' ? 'TOON' : 'REAL'; try { localStorage.setItem('jax.nalook', NAR.look); } catch (er) {} l(); }); perfRow('MISC', b); } catch (e) {}
-  if (window.JAX && window.JAX.alley) Object.assign(window.JAX.alley, { NAR, look: v => { NAR.look = v; } }); }, 50);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NAR.look = NAR.look === 'REAL' ? 'TOON' : 'REAL'; try { localStorage.setItem('jax.nalook', NAR.look); } catch (er) {} l(); }); perfRow('MISC', b);
+    const s2 = document.createElement('button'), l2 = () => s2.textContent = 'NIGHT ALLEY: REAL SHADOWS ' + (NAR.shadows ? 'ON' : 'OFF'); l2(); s2.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); NAR.shadows = !NAR.shadows; try { localStorage.setItem('jax.nalshadow', NAR.shadows ? 'ON' : 'OFF'); } catch (er) {} l2(); }); perfRow('MISC', s2); } catch (e) {}
+  if (window.JAX && window.JAX.alley) Object.assign(window.JAX.alley, { NAR, look: v => { NAR.look = v; }, shadows: v => { NAR.shadows = !!v; } }); }, 50);
