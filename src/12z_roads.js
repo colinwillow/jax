@@ -300,10 +300,12 @@ function rdBuild(mode = 'sb') { RD.built = true; RD.mode = mode; const t0 = perf
 function rdSpot(i, u) { const r = RD.roads[0], nx = -r.TZ[i], nz = r.TX[i]; return new THREE.Vector3(r.X[i] + nx * u, r.Y[i] + u * r.G[i], r.Z[i] + nz * u); }
 function rdParkTruck() { try { if (typeof TRK !== 'undefined' && TRK.on) { if (!TRK.root) tkModel(); TRK.root.visible = true; tkPlace(rdSpot(14, -2.6), RD.homeYaw); } } catch (e) { console.warn('roads truck', e); } }
 function rdParkBike() { try { const B = typeof BIKE !== 'undefined' ? BIKE : null; if (B && B.root) { for (const d of B.decoys) { d.root.visible = false; scene.remove(d.root); } B.decoys = []; if (B.ride) bikeOff(false); B.pos.copy(rdSpot(14, 2.6)); B.yaw = B.camYaw = RD.homeYaw; B.v.set(0, 0, 0); B.speed = 0; B.air = false; B.camSnap = true; } } catch (e) { console.warn('roads bike', e); } }
-function rdPark() { if (!RD.roads.length) return; rdParkTruck(); rdParkBike(); }
+function rdParkBuggy() { try { if (typeof vehSpawn === 'function' && typeof VEH !== 'undefined' && VEH.on) vehSpawn('buggy', rdSpot(22, 0), RD.homeYaw); } catch (e) { console.warn('roads buggy', e); } }   /* (12zv) the buggy, a car length ahead on the grid */
+function rdPark() { if (!RD.roads.length) return; rdParkTruck(); rdParkBike(); rdParkBuggy(); }
 function rdKeep() { const P = player, lo = RD.O.y - 25;   /* whoever fell off the plateau goes back to the start (only that one) */
   if (P.pos.y < lo && !(typeof drvRiding === 'function' && drvRiding())) { P.pos.copy(RD.home); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); }
   if (typeof TRK !== 'undefined' && TRK.root && TRK.pos.y < lo) { const rode = TRK.ride; if (rode) tkOff(P, false); rdParkTruck(); if (rode) P.pos.copy(RD.home); RD.falls = (RD.falls || 0) + 1; }
+  try { const V = typeof VEH !== 'undefined' && VEH.byId.buggy; if (V && V.pos && V.pos.y < lo) { rdParkBuggy(); RD.falls = (RD.falls || 0) + 1; } } catch (e) {}
   if (typeof BIKE !== 'undefined' && BIKE.root && BIKE.pos.y < lo) { const rode = BIKE.ride; if (rode) bikeOff(false); rdParkBike(); if (rode) P.pos.copy(RD.home); RD.falls = (RD.falls || 0) + 1; } }
 function rdShow(on) { RD.on = on; if (RD.G) RD.G.visible = on; }
 
