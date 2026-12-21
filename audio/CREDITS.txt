@@ -121,3 +121,6 @@ Real-sample swaps (build 1808+, tools/sfx_real.py; all CC0, OpenGameArt)
   "Mechanical sounds" clank1, lightclunk1-2, squeakyclick1-2, mechanical2, rattle1 by BMacZero: https://opengameart.org/content/mechanical-sounds
   "10 clicks and switches" by StarNinjas: https://opengameart.org/content/10-clicks-and-switches
 - gwk_moan_1..4 (the GAWKER hit moan): synthesised in tools/sfx_real.py (group gawker) -- a glottal pulse train through moving vowel formants + a nasal murmur + a wet gurgle; no recordings, no licence needed
+- drv_eng_idle / drv_eng_rev (the DRIVING engine loops, 12zw_drivesnd): "Racing car engine sound loops" loop_0 / loop_4 by domasx2 (CC0): https://opengameart.org/content/racing-car-engine-sound-loops
+- drv_eng_start / drv_eng_off: "Car sound effects pack (low quality)" car_engine_start_up / car_engine_turning_off by GGBotNet (CC0): https://opengameart.org/content/car-sound-effects-pack-low-quality
+  (the tyre squeal / grass rustle / wet spray and the suspension spring are synthesised; the gravel crunch is sk_scrape, the thuds / hits existing CC0 sets)

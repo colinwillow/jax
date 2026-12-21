@@ -20,6 +20,9 @@
 #                   (seamless, PAD-padded), mech_conv_start / _stop, mech_lever, mech_servo_1..3.
 #   group gawker  : gwk_moan_1..4 -- SYNTHESISED (no source files; pass any dir): the GAWKER's hit moan, a slow nasal dopey "mmmuuhhh": a glottal pulse train
 #                   sagging in pitch (with a lazy wobble) through vowel formants that open from a closed nasal 'mm' to an 'uh', + a wet gurgle; 0.65-1.15 s each
+#   group drive   : drv_eng_idle / drv_eng_rev (LOOPS, PAD-padded) <- "Racing car engine sound loops" loop_0 / loop_4 by domasx2 (CC0,
+#                   https://opengameart.org/content/racing-car-engine-sound-loops); drv_eng_start / drv_eng_off <- "Car sound effects pack (low quality)"
+#                   car_engine_start_up / car_engine_turning_off by GGBotNet (CC0, https://opengameart.org/content/car-sound-effects-pack-low-quality)
 import sys, os, subprocess
 import numpy as np
 FS = 44100
@@ -196,3 +199,11 @@ if GROUP == 'gawker':
         y += biq_bp(g * bub, 420 + 200 * rng.random(), 6) * wet * 2.2
         env = np.minimum(1, t / .09) * np.clip((T - t) / (.35 * T), 0, 1) ** 1.6 * (1 + .12 * np.sin(2 * np.pi * 2.2 * t))
         save(shape(y * env, T, .05, hp=55), f'gwk_moan_{i}', None, target=.07)
+
+if GROUP == 'drive':
+    R = lambda n: os.path.join(SRC, 'race', n); Cc = lambda n: os.path.join(SRC, 'car', n)
+    for nm, f in (('drv_eng_idle', 'loop_0.wav'), ('drv_eng_rev', 'loop_4_0.wav')):
+        x = load(R(f)); x = x - x.mean(); x2 = np.concatenate([x, x]); xf = int(.04 * FS); L = loopify(x2[:len(x) + xf], .04)   # a tiny equal-power seam over its own wrap
+        save(padloop(L), nm, None, target=.12); print('  loop', nm, round(len(L) / FS, 4))
+    save(shape(load(Cc('car_engine_start_up_0.ogg')), 1.9, .35, hp=30), 'drv_eng_start', None, target=.12)
+    save(shape(load(Cc('car_engine_turning_off_0.ogg')), 1.9, .5, hp=30), 'drv_eng_off', None, target=.08)
