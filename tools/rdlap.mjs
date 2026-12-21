@@ -39,6 +39,15 @@ for (let q = 0; q < 2; q++) { const C = await page.evaluate(q => { const L = JAX
   if (C) { await cam([C[0] + C[3] * 14, C[1] + 1.5, C[2] + C[4] * 14], [C[0], C[1], C[2]], 55); await shot('cliff' + q, 1200); } }
 if (!process.env.ONLY || process.env.ONLY.split(',').includes('tk_hairpin')) { const q = RAD.at, b = 14; await page.evaluate(q => JAX.roads.tkAt(q[0] - q[3] * 9, q[1] + .3, q[2] - q[4] * 9, Math.atan2(q[3], q[4])), q); await page.waitForTimeout(800);
   await cam([q[0] - q[3] * b, q[1] + 22, q[2] - q[4] * b], [q[0], q[1], q[2]], 60); await shot('tk_hairpin', 1400); }
+if (!process.env.ONLY || process.env.ONLY.split(',').includes('leaves')) { const T = await page.evaluate(() => { const M = JAX.roads.RD.maples || [], O = JAX.roads.RD.O, t = M[Math.floor(M.length / 3)]; return t ? [t.x - O.x, t.y - O.y, t.z - O.z] : null; });
+  if (T) { await cam([T[0] + 7, T[1] - .5, T[2] + 7], [T[0], T[1] - 2.5, T[2]], 55); await page.waitForTimeout(6000); await shot('leaves', 100); console.log('leafN', await page.evaluate(() => { const F = JAX.roads.RDLF; return { on: F.on, near: F.near.length, count: F.mesh ? F.mesh.count : -1, vis: F.mesh ? F.mesh.visible : null, maples: (JAX.roads.RD.maples || []).length, cam: F.cam, near0: F.near[0], leaves: F.L.filter(l => !l.dead).slice(0, 4).map(l => [l.x, l.y, l.z, l.gy].map(v => +v.toFixed(1))) }; })); } }
+/* SURFACE FX: the truck rolled at 13 m/s into a wet patch, then onto the mud: the splash / spray / roost counters + a frame each */
+for (const [n, want] of [['fx_wet', 'wet'], ['fx_dirt', 'dirt']]) { if (process.env.ONLY && !process.env.ONLY.split(',').includes(n)) continue;
+  const q = await page.evaluate(want => { const r = JAX.roads.RD.roads[0], O = JAX.roads.RD.O, f = JAX.roads.surf; for (let i = 10; i < r.n - 10; i++) { const j = i + 2; if (f(r.X[j], r.Z[j]) === want && f(r.X[i], r.Z[i]) !== want && !r.BR[i] && !r.GP[i]) return [r.X[i] - O.x, r.Y[i] - O.y, r.Z[i] - O.z, r.TX[i], r.TZ[i]]; } return null; }, want);
+  if (!q) { console.log(n, 'none'); continue; } const s0 = await page.evaluate(() => ({ ...JAX.drive.DRV.stats }));
+  await page.evaluate(q => { JAX.roads.tkAt(q[0], q[1] + .2, q[2], Math.atan2(q[3], q[4])); const T = JAX.roads.truck(); T.vel.set(q[3] * 13, 0, q[4] * 13); }, q);
+  await cam([q[0] - q[3] * 4 - q[4] * 9, q[1] + 4, q[2] - q[4] * 4 + q[3] * 9], [q[0] + q[3] * 12, q[1] + .5, q[2] + q[4] * 12], 60); await page.waitForTimeout(900);
+  await page.screenshot({ path: path.join(out, n + '.png') }); const s1 = await page.evaluate(() => ({ ...JAX.drive.DRV.stats })); console.log(n, JSON.stringify({ s0, s1 })); }
 /* CLOSE SCALE: the truck parked on the line, a near cam (kerb / wall / puddle vs his close frames) */
 for (const [n, x, y, off, bk, up, sd] of [['cl_kerb', 650, 250, 2.2, 9, 4.5, 5], ['cl_wall', 1060, 146, 2.4, 8, 3, -4], ['cl_puddle', 345, 1035, 0, 11, 4, 3]]) {
   if (process.env.ONLY && !process.env.ONLY.split(',').includes(n)) continue;
