@@ -1,0 +1,34 @@
+// NIGHT ALLEY TOON vs REAL: node tools/nareal.mjs <outdir>  -- the 4 views in both looks, a per-piece COST LADDER at Colin's framing (REAL R1 -> +shadows ->
+// +mirror -> +air -> +camera), the camera on / off. Exposure settles before each frame.
+import { createRequire } from 'module';
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+import { spawn } from 'child_process';
+import path from 'path';
+import fs from 'fs';
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const out = path.resolve(process.argv[2]); fs.mkdirSync(out, { recursive: true });
+const port = 9600 + Math.floor(Math.random() * 90), srv = spawn('python3', ['-m', 'http.server', String(port)], { cwd: root, stdio: 'ignore' }); await new Promise(r => setTimeout(r, 800));
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const dev = { ...devices['iPhone 13'] }; delete dev.defaultBrowserType; const page = await (await browser.newContext(dev)).newPage();
+page.on('pageerror', e => console.log('pageerror:', e.message)); page.on('console', m => { if (/Shader Error/.test(m.text())) console.log('SHADER', m.text().split('\n').filter(l => /ERROR/.test(l)).slice(0, 3).join(' | ')); });
+await page.addInitScript(() => { try { localStorage.setItem('jax.nalook', 'REAL'); localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); localStorage.setItem('jax.flt', 'OFF'); localStorage.setItem('jax.time2', 'NIGHT'); } catch (e) {} });
+await page.goto(`http://localhost:${port}/index.html?sb=nightalley&go=1&x=${Date.now()}`);
+for (let w = 0; w < 600; w++) { if (await page.evaluate(() => !!(window.JAX && JAX.sess && !JAX.sess.sel() && JAX.WARMUP && !JAX.WARMUP.hold && JAX.alley && JAX.alley.NA.built && JAX.alley.NAR)).catch(() => false)) break; await new Promise(r => setTimeout(r, 1000)); }
+await page.waitForTimeout(5000);
+await page.evaluate(() => { for (const d of document.querySelectorAll('body div')) { const t = (d.textContent || '').trim(); if (/^SPIKE CATCHER|^BUILD \d+ · \d+ FPS/.test(t)) d.style.visibility = 'hidden'; } });
+const Y = await page.evaluate(() => JAX.alley.NA.y);
+const cam = (pos, look, her, fov = 60) => page.evaluate(([pos, look, her, fov]) => { JAX.camHook = (cam, P) => { P.hp = 999; if (her) { P.pos.set(...her); P.vel.set(0, 0, 0); } cam.position.set(...pos); cam.lookAt(...look); cam.fov = fov; cam.updateProjectionMatrix(); }; }, [pos, look, her, fov]);
+const stat = () => page.evaluate(() => new Promise(res => { const R = JAX.renderer.info.render, a = { calls: R.calls, tris: R.triangles, programs: JAX.renderer.info.programs.length }; let n = 0, t0 = performance.now(); const f = () => { if (++n < 30) requestAnimationFrame(f); else res({ ...a, frameMs: +((performance.now() - t0) / 30).toFixed(1), err: JAX.alley.NAR.err }); }; requestAnimationFrame(f); }));
+const shot = async (n, w = 1500) => { await page.waitForTimeout(w); await page.screenshot({ path: path.join(out, n + '.png') }); console.log(n, JSON.stringify(await stat())); };
+const set = o => page.evaluate(o => { const A = JAX.alley; if ('look' in o) A.look(o.look); for (const k of ['shadows', 'mirror', 'air', 'cam']) if (k in o) A[k](o[k]); }, o);
+const V = { wide: [[1, Y + 7.5, -41], [0, Y + 2.5, 12], [0, Y + .05, -33], 62], ref: [[4.1, Y + 1.7, -29.5], [-.6, Y + 3.6, 30], [3.1, Y + .05, -25.2], 58], lamp: [[1.6, Y + 2.3, -10.8], [-2.4, Y + 1.5, -5.4], [-2.6, Y + .05, -6], 55], floor: [[.6, Y + 1.05, -38], [0, Y + .2, 4], [0, Y + .05, -33], 58] };
+const ALL = { shadows: true, mirror: true, air: true, cam: true };
+// the COST LADDER at Colin's framing
+await cam(...V.ref); await page.waitForTimeout(3000);
+for (const [n, o] of [['toon', { look: 'TOON' }], ['r1', { look: 'REAL', shadows: false, mirror: false, air: false, cam: false }], ['r2', { shadows: true }], ['r3', { mirror: true }], ['r4', { air: true }], ['r5', { cam: true }]]) { await set(o); await shot('ladder_' + n, 3000); }
+// the 4 views, TOON | REAL (all pieces)
+for (const v of ['wide', 'ref', 'lamp', 'floor']) { await cam(...V[v]); await set({ look: 'TOON' }); await shot(v + '_toon', 2500); await set({ look: 'REAL', ...ALL }); await shot(v + '_real', 3500); }
+// the lamp SHOT OUT, REAL
+await cam(...V.lamp); await page.waitForTimeout(2000); await page.evaluate(([Y]) => JAX.alley.shoot([-2.4, Y + 1.4, -6.6], [-.4, 4.2, .6]), [Y]); await shot('out_real', 1800); await set({ look: 'TOON' }); await shot('out_toon', 1500);
+console.log('flt', await page.evaluate(() => JAX.KL ? JAX.KL.flt.mode : 'n/a'));
+await browser.close(); srv.kill(); console.log('end');

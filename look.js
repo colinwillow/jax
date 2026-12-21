@@ -332,7 +332,32 @@ function inkMask(R, S, cam, q, W, H, hi) { const L = INKFX.L;
   try { R.setRenderTarget(q.fm); R.setClearColor(0x000000, 0); R.clear(true, true, false); q.idz.uniforms.tZ.value = zA; q.idz.uniforms.tZh.value = zB; q.me.material = q.idz; R.render(q.s, q.cam);
     cam.layers.set(L); R.autoClear = false; S.background = null; R.shadowMap.autoUpdate = false; R.render(S, cam); q.fmOn = true; q.fmOk = true; }
   finally { cam.layers.mask = mask; R.autoClear = ac; S.background = bg; R.shadowMap.autoUpdate = sau; R.setClearColor(cc, ca); S.fog = fog; } }
-function fltPass(R, q, F, prevT, W, H, Wd, Hd, cam) { const PX = F.mode === 'PIXEL', TC = F.mode === 'TOON+CRT', def = PX ? 'PIXEL' : TC ? 'TOON+CRT' : F.mode === 'TOON' ? 'TOON' : 'CRT';
+/* FILTER CAM (the night alley's REAL look, R5 -- an experiment): a photographic camera in two passes. (1) TAA: the current frame resolved with its OWN
+   history (not the filtered output, so the lens never compounds), the history clamped to the 3x3 neighbourhood (no ghosts), the camera jittered by the
+   caller (12x_nalreal, Halton subpixel offsets). (2) LENS: a little barrel distortion, radial chromatic aberration, a GLARE streak from the bright
+   pixels (horizontal + a faint cross), film GRAIN, a soft vignette. The bloom is the composite's own. F.camK scales the lens. */
+function fltCam(R, q, F, prevT, Wd, Hd) { const Q = q.ca || (q.ca = { rt: [0, 1].map(() => new THREE.WebGLRenderTarget(Wd, Hd, { type: THREE.HalfFloatType })), i: 0, t: 0, valid: 0 });
+  if (Q.rt[0].width !== Wd || Q.rt[0].height !== Hd) { Q.rt.forEach(r => r.setSize(Wd, Hd)); Q.valid = 0; }
+  const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  if (!Q.taa) Q.taa = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VS, uniforms: { tC: { value: null }, tH: { value: null }, uRes: { value: new THREE.Vector2() }, uV: { value: 0 } },
+    fragmentShader: `uniform sampler2D tC, tH; uniform vec2 uRes; uniform float uV; varying vec2 vUv;
+      void main() { vec2 px = 1. / uRes; vec3 c = texture2D(tC, vUv).rgb, mn = c, mx = c; for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec3 s = texture2D(tC, vUv + vec2(float(a), float(b)) * px).rgb; mn = min(mn, s); mx = max(mx, s); }
+        vec3 h = clamp(texture2D(tH, vUv).rgb, mn, mx); gl_FragColor = vec4(mix(c, h, .86 * uV), 1.); }` });
+  if (!Q.lens) Q.lens = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VS, uniforms: { tA: { value: null }, uRes: { value: new THREE.Vector2() }, uT: { value: 0 }, uK: { value: 1 } },
+    fragmentShader: `uniform sampler2D tA; uniform vec2 uRes; uniform float uT, uK; varying vec2 vUv;
+      vec3 A(vec2 u) { return texture2D(tA, u).rgb; }
+      void main() { vec2 q = vUv * 2. - 1.; float r2 = dot(q, q); vec2 uv = (q * (1. - .045 * uK * r2)) * .5 + .5;   /* a little BARREL distortion */
+        vec2 dir = (uv - .5) * .006 * uK * r2; vec3 c = vec3(A(uv + dir).r, A(uv).g, A(uv - dir).b);   /* radial CHROMATIC ABERRATION */
+        vec2 px = 1. / uRes; vec3 g = vec3(0.); for (int k = 1; k <= 10; k++) { float o = float(k) * 3.; float w = exp(-float(k) * .32); g += (max(A(uv + vec2(o, 0.) * px) - .78, 0.) + max(A(uv - vec2(o, 0.) * px) - .78, 0.)) * w; g += (max(A(uv + vec2(0., o * .6) * px) - .85, 0.) + max(A(uv - vec2(0., o * .6) * px) - .85, 0.)) * w * .3; }
+        c += g * vec3(.75, .85, 1.1) * .22 * uK;   /* GLARE: a streak off the bright pixels (+ a faint cross) */
+        float n = fract(sin(dot(gl_FragCoord.xy + fract(uT * 37.) * 91.7, vec2(12.9898, 78.233))) * 43758.5453) - .5; c += n * .045 * uK * (1. - dot(c, vec3(.3, .59, .11)) * .6);   /* film GRAIN, stronger in the darks */
+        c *= 1. - .22 * uK * r2; gl_FragColor = vec4(c, 1.); }` });
+  const T = Q.taa.uniforms; T.tC.value = q.ft[q.fi].texture; T.tH.value = Q.rt[Q.i ^ 1].texture; T.uRes.value.set(Wd, Hd); T.uV.value = Q.valid ? 1 : 0;
+  q.me.material = Q.taa; R.setRenderTarget(Q.rt[Q.i]); R.render(q.s, q.cam); Q.valid = 1;
+  const L = Q.lens.uniforms; L.tA.value = Q.rt[Q.i].texture; L.uRes.value.set(Wd, Hd); L.uT.value = (Q.t += 1 / 60); L.uK.value = F.camK != null ? F.camK : 1;
+  q.me.material = Q.lens; R.setRenderTarget(prevT); R.render(q.s, q.cam); Q.i ^= 1; q.fi ^= 1; }
+function fltPass(R, q, F, prevT, W, H, Wd, Hd, cam) { if (F.mode === 'CAM') { fltCam(R, q, F, prevT, Wd, Hd); return; }
+  const PX = F.mode === 'PIXEL', TC = F.mode === 'TOON+CRT', def = PX ? 'PIXEL' : TC ? 'TOON+CRT' : F.mode === 'TOON' ? 'TOON' : 'CRT';
   if (!q.fl) q.fl = fltMat(); const m = q.fl, U = m.uniforms; if (q.fdef !== def) { q.fdef = def; m.defines = TC ? { TOON: 1, CRT: 1 } : { [def]: 1 }; m.needsUpdate = true; }
   U.tC.value = q.ft[q.fi].texture; U.tP.value = q.ft[q.fi ^ 1].texture; U.uRes.value.set(Wd, Hd); U.uLo.value.set(W, H);
   if (PX) { U.uPx.value = F.px; U.uOff.value.set(F.off ? F.off[0] : 0, F.off ? F.off[1] : 0); }
