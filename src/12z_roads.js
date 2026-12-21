@@ -312,7 +312,7 @@ function rdShow(on) { RD.on = on; if (RD.G) RD.G.visible = on; }
 update = (up => function (dt) { const r = up.apply(this, arguments);
   try { if (RD.sb && !RD.built && model && !selecting && !document.getElementById('load')) rdBuild('sb');
     if (RD.drive && !RD.built && typeof DRV !== 'undefined' && DRV.lot) rdBuild('drive');   /* (piece 3) the TEST TRACK east of the drive lot, once the lot is made */
-    if (RD.built && !RD.parked && (typeof TRK === 'undefined' || TRK.built) && (typeof BIKE === 'undefined' || BIKE.root || !BIKE.city)) { RD.parked = true; rdPark(); }
+    if (RD.built && !RD.parked && (typeof TRK === 'undefined' || TRK.built) && (typeof BIKE === 'undefined' || BIKE.root || !BIKE.city)) { RD.parked = true; if (!RD.drive) rdPark(); }   /* (drive worker, 2508: Colin found the drive lot EMPTY -- this moved every vehicle 220 m east onto the track grid; in the lot, 12z parks them at her start) */
     if (RD.built && RD.on && !selecting) { rdWalls(); if (RD.mode === 'sb') rdKeep(); } }
   catch (e) { if (RD.err++ < 3) console.warn('roads', e); } return r; })(update);
 

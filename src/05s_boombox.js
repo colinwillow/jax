@@ -428,7 +428,7 @@ function vcbBuild() { if (VCB.g) return VCB.g; const g = new THREE.Group(), C = 
   g.visible = false; scene.add(g); scene.add(ring); return (VCB.g = g); }
 function vcbLids(k1, k2) { for (const L of VCB.lids) { const r = L.userData.rot; L.rotation.set(r[0] * k1, r[1] * k1, r[2] * k1); const top = L.parent !== VCB.g; if (!top) { L.scale.setScalar(Math.max(.001, 1 - k2)); L.position.y = -k2 * .05; } } }
 /* the world's parked bikes: hidden (and the live one out of reach) unless WORLD VEHICLES, or once a cube has brought it */
-function vcbWorld() { if (typeof BIKE === 'undefined' || !BIKE.built || !BIKE.root) return; const B = BIKE;
+function vcbWorld() { if (typeof BIKE === 'undefined' || !BIKE.built || !BIKE.root) return; if (typeof DRV !== 'undefined' && DRV.sb) return;   /* (2508, drive worker) the DRIVE LOT keeps its bike out on the start line */ const B = BIKE;
   if (!VCB.world && !VCB.hid) { VCB.hid = true; VCB.decoys = B.decoys; B.decoys = []; for (const d of VCB.decoys) d.root.visible = false; if (!VCB.spawned && !B.ride) { B.root.visible = false; vcbPark(B); } }
   else if (VCB.world && VCB.hid) { VCB.hid = false; if (VCB.decoys) { B.decoys = VCB.decoys; for (const d of B.decoys) d.root.visible = true; } B.root.visible = true; if (B.pos.y < -20 || Math.abs(B.pos.x) > 3000) { const P = player; B.pos.set(P.pos.x + Math.sin(P.yaw) * 2.5, P.pos.y, P.pos.z + Math.cos(P.yaw) * 2.5); B.v.set(0, 0, 0); } }
   if (VCB.hid && !VCB.spawned && !B.ride && B.root.visible) B.root.visible = false;

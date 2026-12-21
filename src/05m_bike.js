@@ -6,7 +6,7 @@
 // (her pose on the bike, the chase cam). Debug: JAX.bike.
 //   CONTROLS: walk up to it, the cyan ring shows -> HOLD (the right thumb still, G, or pad X) = get on; the same hold = get off.
 //   Riding: left stick = throttle + steer, relative to the camera like her run (pull back = brake, then reverse); jump (tap / Space / A) = BOOST.
-const BIKE = { on: /[?&]sb=bike\b/.test(location.search), city: (!/[?&]sb=/.test(location.search) || /[?&]sb=drive\b/.test(location.search)) && (() => { try { return localStorage.getItem('jax.citybike') !== '0'; } catch (e) { return true; } })(), decoys: [], built: false, ride: false, err: 0, root: null, C: [-215, 0],   /* (track pass) out past the hub's authored cross: the oval needs ~200 x 100 m */
+const BIKE = { on: /[?&]sb=bike\b/.test(location.search), city: /[?&]sb=drive\b/.test(location.search) || (!/[?&]sb=/.test(location.search) && (() => { try { return localStorage.getItem('jax.citybike') !== '0'; } catch (e) { return true; } })()),   /* (2508) the drive lot ALWAYS has its bike (his CITY BIKES: OFF had left it empty) */ decoys: [], built: false, ride: false, err: 0, root: null, C: [-215, 0],   /* (track pass) out past the hub's authored cross: the oval needs ~200 x 100 m */
   pos: new THREE.Vector3(), v: new THREE.Vector3(), yaw: 0, speed: 0, yawRate: 0, bank: 0, pitch: 0, wheelie: 0, wheelieKick: 0, sq: 0, vy: 0, gvy: 0, air: false, airT: 0,
   gF: 0, gR: 0, drift: false, slip: 0, boostT: 0, boostCd: 0, steerVis: 0, spin: 0, thr: 0, camYaw: 0, cp: new THREE.Vector3(), camSnap: true,
   hold: 0, armT: 0, keyLock: false, near: false, hol0: false, dbgMove: null, dot: 0, hits: 0, rams: 0, crates: 0, ramCd: new Map(),
