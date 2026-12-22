@@ -1,4 +1,4 @@
-# The long drive: city to race track (SHELVED, Dec 22: Colin wants more city first, see docs/CITY_GROWS.md; nothing was built)
+# The long drive: city to race track (LATER: the last phase of docs/CITY_GROWS.md, leaving from the bigger city's far edge, not from today's flyover; nothing built)
 
 Sketch: `images/feedback/long_drive/plan.png` (to scale; both maps are the real roads).
 
