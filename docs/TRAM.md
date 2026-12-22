@@ -29,6 +29,16 @@ One loop, 1.2 km, over the city we already have. About 2 min 50 s round, stops i
 - **Her:** in or on the car she moves in the car's own frame, so nothing shakes. Jump off and you keep its speed. In its way on the rail, it knocks you aside.
 - **For the puzzle (nothing shows yet):** `JAX.tram.power(on)`, `.stopAt(i)`, `.reverse()`, `.hold(on)`.
 
+## The look (`src/12zj_tramlook.js`)
+
+- **Car:** one rounded shell, painted in its own shader (pink over rust, acid belt, drips), stickers and boards from one 1024 x 512 sheet drawn in `tmSheet`. Straps hang from a pendulum driven by the car's speed and turns. Colin's ads sit along the ceiling and in both noses.
+- **Hits:** 16 marks kept in the car's own frame. Tin gets a hole, glass a star; the third shot takes the pane out.
+- **Stops:** folded tin roof, name signs, a screen with the next stop and a time bar, benches, a broken ticket gate.
+- **Grinding:** the beam is a rail for the grind system (swipe down near it).
+- **Riders:** the crowd session, `src/12z_tramjaws.js`. They read `TRM.m` and `TRM.S` (st, door, v, at): keep those names, and tell them if the floor (y .75), the benches or the doorway move.
+
+- **Sounds:** `src/12zh_tramsnd.js` (CC0 recordings), driven by `tmHear`.
+
 ## Not done
 
-The look (rusted car, stickers, seat ads, slackjaws with phones), sounds of its own, grinding along the rail, bullets hitting the car.
+The rest of the loop.
