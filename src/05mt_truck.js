@@ -148,6 +148,7 @@ function tkCourse() { const T = TRK, C = TKCRS; if (!T.root) return false; if (C
 function tkCourseOff() { const C = TKCRS; C.on = false; if (C.grp) { scene.remove(C.grp); C.grp = null; } }
 function tkLocal(lx, ly, lz, out) { return out.set(lx, ly, lz).applyQuaternion(_tkQ).add(TRK.pos); }
 function tkInput() { const T = TRK, m = T.dbg ? { x: T.dbg[0], y: T.dbg[1] } : input.move;   /* (2513) T.dbg: a probe's stick */ if (T.ride && typeof drvCamSteer === 'function') { const c = drvCamSteer(T, m); if (c) return { thr: c.thr, steer: drvSteer(T, c.steer) }; }   /* (2540) CAR STEER: CAMERA (12z) */
+  if (T.ride && typeof drvDirect === 'function' && DRV.on) { const c = drvDirect(m); return { thr: c.thr, steer: drvSteer(T, c.steer) }; }   /* (2552) the direct stick (12z) */
   return { thr: T.ride ? clamp(m.y, -1, 1) : 0, steer: T.ride ? (typeof drvSteer === 'function' ? drvSteer(T, clamp(-m.x, -1, 1)) : clamp(-m.x, -1, 1)) : 0 }; }   /* (2262, Colin: 'steering is INVERTED') her yaw grows to the LEFT (+x is her left): the stick's right is -yaw */
 function tkPhys(dt, I) { const T = TRK, n = Math.min(6, Math.max(1, Math.ceil(dt * 120))), h = dt / n;   /* (2474) substeps of <= 1/120 s: a stiff bump stop at a low frame rate no longer throws the body to its pitch / roll clamps */
   for (let s = 0; s < n; s++) { tkFrame(); let fy = 0, tp = 0, tr = 0, hits = 0;
@@ -166,8 +167,8 @@ function tkPhys(dt, I) { const T = TRK, n = Math.min(6, Math.max(1, Math.ceil(dt
     const f = _tkB.set(Math.sin(T.yaw), 0, Math.cos(T.yaw)), r = _tkC.set(Math.cos(T.yaw), 0, -Math.sin(T.yaw)); let vf = T.vel.x * f.x + T.vel.z * f.z, vl = T.vel.x * r.x + T.vel.z * r.z; const g = hits / 4;
     if (hits) { const thr = I.thr; if (thr > .05 || T.boosting) vf += (vf < -.5 ? T.brake : T.acc * (T.boosting ? TKB.acc : 1) * (typeof drvAccK === 'function' ? drvAccK(T, vf) : 1)) * Math.max(thr, T.boosting ? 1 : 0) * h * g; else if (thr < -.05) vf += (vf > .5 ? -T.brake : -T.acc * .7) * -thr * h * g; else vf -= Math.sign(vf) * Math.min(Math.abs(vf), T.coast * h * g);
       vf = clamp(vf, -T.rev, T.top * (T.boosting ? TKB.top : 1)); if (typeof drvTk === 'function' && drvTk(T, vf, vl, g, h, I)) { vl = T._vl; vf = T._vf; } else vl *= Math.exp(-T.grip * g * h);   /* (2471) 12z FUN DRIVE: the grip capped (slides + catches), wet / dirt, the handbrake */
-      let yrT = I.steer * T.turn * clamp(vf / 7, -1, 1) * (1 - .35 * clamp(Math.abs(vf) / T.top, 0, 1)) + (T._yrA || 0); if (T._yrCap) yrT = clamp(yrT, -T._yrCap, T._yrCap);   /* (2543) PLANTED: no faster than the tyres hold (12z) */ T.yr += (yrT - T.yr) * Math.min(1, 6 * g * h);
-      T.rv += -T.yr * vf * T.rollTurn * g * 60 * h; T.pv += (vf - (T.vfPrev ?? vf)) / Math.max(h, 1e-4) * T.pitchAcc * g * 60 * h * .05; }   /* the body rolls OUT of the turn; squats under throttle, dives on the brake */
+      let yrT = I.steer * T.turn * clamp(vf / 7, -1, 1) * (1 - .35 * clamp(Math.abs(vf) / T.top, 0, 1)) + (T._yrA || 0); const arc = T._arcYr !== null && T._arcYr !== undefined; if (arc) yrT = T._arcYr; else if (T._yrCap) yrT = clamp(yrT, -T._yrCap, T._yrCap);   /* (2543) PLANTED: no faster than the tyres hold (12z) */ T.yr += (yrT - T.yr) * Math.min(1, (arc ? DRV.arcBite * Math.max(g, .75) : 6 * g) * h);
+      T.rv += -(typeof drvRollA === 'function' ? drvRollA(T.yr * vf) : T.yr * vf) * T.rollTurn * g * 60 * h; T.pv += (vf - (T.vfPrev ?? vf)) / Math.max(h, 1e-4) * T.pitchAcc * g * 60 * h * .05; }   /* the body rolls OUT of the turn; squats under throttle, dives on the brake */
     else { vl *= Math.exp(-T.airGrip * h); T.yr *= Math.exp(-.6 * h); }
     T.vfPrev = vf; T.vel.x = f.x * vf + r.x * vl; T.vel.z = f.z * vf + r.z * vl; T.yaw += T.yr * h;
     T.pv = clamp(T.pv, -4, 4); T.rv = clamp(T.rv, -4, 4); T.pitch = clamp(T.pitch + T.pv * h, -1.1, 1.1); T.roll = clamp(T.roll + T.rv * h, -1.0, 1.0);
@@ -175,7 +176,7 @@ function tkPhys(dt, I) { const T = TRK, n = Math.min(6, Math.max(1, Math.ceil(dt
     /* move, with the walls: a step at a time; at speed BLOCK walls break (the melee smash's carve), static walls stop it */
     const sp = Math.hypot(T.vel.x, T.vel.z); T.speed = vf;
     for (const ax of ['x', 'z']) { const d = T.vel[ax] * h; if (!d) continue; T.pos[ax] += d;
-      let hitW = false; for (const [lx, lz] of [[1.3, 3.0], [-1.3, 3.0], [1.3, -3.0], [-1.3, -3.0], [0, 3.3], [0, -3.2], [1.3, 0], [-1.3, 0]]) { tkLocal(lx, .3, lz, _tkA); if (solidAt(_tkA)) { hitW = true; break; } }
+      let hitW = false; for (const [lx, lz] of [[1.3, 3.0], [-1.3, 3.0], [1.3, -3.0], [-1.3, -3.0], [0, 3.3], [0, -3.2], [1.3, 0], [-1.3, 0]]) { tkLocal(lx, .3, lz, _tkA); if (solidAt(_tkA)) { hitW = true; T.wallN = (T.wallN || 0) + 1; break; } }
       if (hitW) { let broke = 0; if (sp > T.smashV && typeof blockCarve === 'function') { tkFrame(); const dir = _tkF.clone().multiplyScalar(Math.sign(vf) || 1); dir.y = 0; dir.normalize(); const up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3().crossVectors(dir, up).normalize(), pw = T.pos.clone().addScaledVector(dir, 1.9); pw.y = T.pos.y - .6;
           try { broke = blockCarve(pw, dir, up, right, 0, 1.6 + sp * h * 2, [-1.2, -.8, -.4, 0, .4, .8, 1.2], 2.4, h, MSB.st, 1.3); } catch (e) {} if (broke) { T.smashes += broke; T.vel[ax] *= .9; try { shake = Math.max(shake, (.12) * (typeof DRV !== 'undefined' ? DRV.shakeK : 1)); } catch (e) {} } }
         if (!broke) { T.pos[ax] -= d; if (Math.abs(T.vel[ax]) > 6) { try { sfxSet('imp_metal', Math.min(.7, Math.abs(T.vel[ax]) * .04), .6, .75); } catch (e) {} } T.vel[ax] *= -.25; } } }
@@ -235,7 +236,8 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
    (x TKB.top top speed, x TKB.acc drive) while its meter lasts (TKB.drain / s, refills TKB.fill / s, re-arms at .2), the LED bar + underglow flare, the tail flames, a
    whoosh; the double tap still gets her out (05l). Perf: TRUCK HOP ON / OFF, TRUCK BOOST power. */
 var TKB = { top: 1.45, acc: 2.2, drain: .4, fill: .22, tapT: .22, hop: (() => { try { return localStorage.getItem('jax.tkhop') !== 'OFF'; } catch (e) { return true; } })(), hopV: 10.5,   /* (2530, Colin: 'it barely leaves the ground') 6.5 -> 10.5: ~0.9 m -> ~2.3 m */ hops: 0, boosts: 0 };
-function tkJumpBtn(dt, edge) { const T = TRK, held = !!keys.Space || (typeof hoverHeldNow === 'function' && hoverHeldNow()) || (typeof padA !== 'undefined' && !!padA.held); T.bst = T.bst ?? 1;
+function tkJumpBtn(dt, edge) { const T = TRK, tb = typeof DRVCAM !== 'undefined' && DRVCAM.boost, held = !!keys.Space || tb || (typeof padA !== 'undefined' && !!padA.held); T.bst = T.bst ?? 1;   /* (2552) tb: the right thumb's boost (12z drvInput) */
+  if (tb && !T.jArm) { T.jArm = true; T.jT = TKB.tapT; } if (edge && drvHopWait(T, held)) edge = false; if (drvHopDue(T)) edge = true;
   if (edge) { T.jT = 0; T.jArm = true; }
   if (T.jArm && held) { T.jT += dt; if (T.jT >= TKB.tapT && !T.boosting && T.bst > .2) { T.boosting = true; TKB.boosts++; try { sfxSet('whoosh', .55, .7, .85); } catch (e) {} } }
   if (T.jArm && !held) { T.jArm = false; if (T.jT < TKB.tapT && TKB.hop) tkHop(); }
