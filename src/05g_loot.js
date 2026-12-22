@@ -1159,7 +1159,7 @@ function eqPromptTick(best) { const show = !!best && !selecting; if (eqP.style.d
   const u = clamp(LOAD.hold / LOAD.holdT, 0, 1); if (eqP._u !== u) { eqP._u = u; eqRing.setAttribute('stroke-dashoffset', (402.1 * (1 - u)).toFixed(1)); }
   eqP.style.borderColor = u > 0 ? '#ffe27a' : '#ffc23a';
   if (eqIcon !== best.sub) { eqIcon = best.sub; const sv = document.querySelector(`#wswap [data-w="${best.sub}"] svg`); eqIc.innerHTML = sv ? sv.outerHTML : ''; const s2 = eqIc.firstChild; if (s2) { s2.style.width = '46px'; s2.style.height = '24px'; s2.style.fill = '#ffd770'; } }
-  const pw = TPS.pad ? '' : 'none'; if (eqPb.style.display !== pw) eqPb.style.display = pw; }
+  const pw = TPS.pad ? '' : 'none'; if (eqPb.style.display !== pw) eqPb.style.display = pw; if (TPS.pad && eqPb.textContent !== gpIxKey()) eqPb.textContent = gpIxKey(); }
 // THE OUTLINE (build 375, his: "the outline around the gun should be a little THICKER"): an inverted hull -- each gun mesh drawn again, back faces only,
 // pushed out along its normals by OUTL.w metres in WORLD space (so every gun gets the same thickness whatever its scale), flat gold, pulsing; shown only
 // on the gun in reach (the fresnel rim stays on top of it). One shared material (warmed at boot).

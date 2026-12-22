@@ -77,6 +77,7 @@
 05zo_w1cube
 05zp_w1ckit
 06_audio_input
+06b_padfoot
 07_player
 07b_wallrun
 07c_grind
