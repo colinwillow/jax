@@ -52,7 +52,7 @@ function vehBuggyModel() { const R = new THREE.Group(); R.name = 'buggy'; const 
   /* the ROLL HOOP behind her (pink tube), braced back to the deck */
   for (const sx of [-1, 1]) { tube([sx * .5, -.15, -.62], [sx * .44, 1.05, -.68], .045, C.PK); tube([sx * .44, 1.05, -.68], [sx * .48, .05, -1.32], .035, C.PK); }
   tube([-.44, 1.05, -.68], [.44, 1.05, -.68], .045, C.PK); box(.9, .04, .05, 0, .78, -.66, C.CY, 0, 0, 0, G);
-  /* the dash + the steering column */ box(.7, .14, .16, 0, .12, .62, C.DK, -.4); box(.22, .06, .02, 0, .2, .56, C.CY, -.4, 0, 0, G); tube([0, .12, .66], [0, .38, .46], .025, C.DK);
+  /* the dash + the steering column */ box(.7, .14, .16, 0, .12, .62, C.DK, -.4); box(.22, .06, .02, 0, .2, .56, C.CY, -.4, 0, 0, G); /* (the column goes with the wheel: 12zze hgFace) */
   /* THE ENGINE behind the seat: a block, cyan cooling fins, twin pipes out the back (the flames come out of them) */
   box(.62, .34, .46, 0, .14, -1.08, C.PL); for (let i = 0; i < 4; i++) box(.64, .025, .04, 0, .22 + i * .045, -.86, C.CY, 0, 0, 0, G);
   for (const sx of [-1, 1]) tube([sx * .22, .12, -1.25], [sx * .26, .22, -1.62], .055, 0x6a6478);
@@ -178,7 +178,7 @@ function vehPose(V) { if (!model || !V.seatL) return; V.root.updateMatrixWorld(t
   for (const s of [1, -1]) { const Lf = s > 0, ped = V.root.localToWorld(V.pedL[Lf ? 0 : 1].clone()), grip = V.root.localToWorld(V.gripL[Lf ? 0 : 1].clone());
     try { bkIK(Lf ? bn.ul : bn.ur, Lf ? bn.ll : bn.lr, Lf ? bn.fl : bn.fr, ped, F.clone().addScaledVector(U, .6)); bkIK(Lf ? bn.al : bn.ar, Lf ? bn.fal : bn.far, Lf ? bn.hl : bn.hr, grip, U.clone().negate().addScaledVector(L, .5 * s)); } catch (e) {} } }
 const VEHSW = { ax: new THREE.Vector3(0, Math.sin(1), Math.cos(1)), q: new THREE.Quaternion() };
-function vehWheelTurn(V, dt) { const sw = V.wheelPt; if (!sw) return; const k = typeof DRV !== 'undefined' ? DRV.swTurn : 2.4, a = V.ride ? -(V._wd !== undefined && V.drift ? V._wd / Math.max(.1, DRV.steerMax) : vehInput(V).steer) * k : 0;
+function vehWheelTurn(V, dt) { const sw = V.wheelPt; if (!sw) return; const k = typeof DRV !== 'undefined' ? DRV.swTurn : 2.4, a = V.ride ? (V._wd !== undefined && V.drift ? V._wd / Math.max(.1, DRV.steerMax) : vehInput(V).steer) * k : 0;
   sw.rotation.z += (a - sw.rotation.z) * Math.min(1, 14 * dt); VEHSW.q.setFromAxisAngle(VEHSW.ax, clamp(sw.rotation.z, -1.3, 1.3)); for (let i = 0; i < 2; i++) V.gripL[i].copy(V.gripB[i]).sub(V.swC).applyQuaternion(VEHSW.q).add(V.swC); }
 function vehCam(V, cam, dt) { V.camYaw += typeof drvCamYaw === 'function' ? drvCamYaw(V, dt, 3.2) : Math.atan2(Math.sin(V.yaw - V.camYaw), Math.cos(V.yaw - V.camYaw)) * (1 - Math.exp(-3.2 * dt)); camYaw = V.camYaw;
   const kP = carPortrait(V), d = (V.camD + Math.abs(V.speed) * V.camSpd) * kP + (V.boostCam || 0) * (V.fovK || 0),   /* (pass 2) THE CAMERA PUSH: it falls back on a boost (no shake) */ fx = Math.sin(V.camYaw), fz = Math.cos(V.camYaw), want = _vhB.set(V.pos.x - fx * d, V.pos.y + V.camH * kP, V.pos.z - fz * d);

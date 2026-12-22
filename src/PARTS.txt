@@ -191,4 +191,5 @@
 12zz_carbody
 12zzc_caraim
 12zzd_rideon
+12zze_hands
 12zz_sbiso
