@@ -103,3 +103,8 @@ Running through them costs her speed by how many bellies press on her (`GWK.slow
 - **The walk** is authored, on his own bones, at load (`gen` in `gwkBakeRig`; the three walks and the steps back and aside are the `add(...)` lines in `gwkClips`): `shuf0` a waddle, `shuf1` drags the left foot with the arms out, `shuf2` drags the right one. The old one was her run legs, lifted every frame to keep the lowest foot on the floor: the head went 12 cm up and down. Now 1 to 2 cm.
 - **Feet stay planted:** a clip covers `L` metres a loop and `gwkBodyStep` turns the loop by the ground really covered.
 - Pace: `gwkPace` (about .65 to 1.2 m/s).
+
+## Self-light (Colin: everything has a subtle self-illumination)
+
+- `GWK.self` (1.15; Perf DEBUG: SLACKJAW SELF-LIT) x the heroes' share (`HLU.uHLum`), x the paint, with the dark paint getting more than the light paint (`GWK.uSelfG` .42), so shorts, packs and hair are never crushed to black. The mart's four take half of it (`MWK.selfK`), as the shop is lit.
+- Measured in the darkest corner (skin, of 255): 67 before, 89 now, KURO 90; the whole body 30 before, 47 to 52 now.

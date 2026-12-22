@@ -23,6 +23,10 @@
 #   group drive   : drv_eng_idle / drv_eng_rev (LOOPS, PAD-padded) <- "Racing car engine sound loops" loop_0 / loop_4 by domasx2 (CC0,
 #                   https://opengameart.org/content/racing-car-engine-sound-loops); drv_eng_start / drv_eng_off <- "Car sound effects pack (low quality)"
 #                   car_engine_start_up / car_engine_turning_off by GGBotNet (CC0, https://opengameart.org/content/car-sound-effects-pack-low-quality)
+#   group rain    : THE RAIN (Colin: "like ASMR, rain therapy"), all CC0 OpenGameArt: rn_bed <- "Amb rain loop 1" (Kresiek The Furry), rn_bed2 <- "Amb rain
+#                   loop 2" (Kresiek The Furry), rn_gutter <- "Rain gutter loop" (Ogrebane), rn_thunder <- "Rain long thunder" (WuxiaScrub), rn_drop / rn_tick <- single
+#                   drops cut from "Water drops" (CeoxBlackj), rn_plop <- "40 CC0 water splash / slime SFX" splashes (rubberduck); BUILT from those: rn_plink (a
+#                   drop + the ring of a real metal tap, "100 CC0 metal and wood SFX": an awning / dumpster), rn_pat (a drop's dull front: cloth / a bag), rn_roof (a dense roof-patter loop), rn_drum (a car body drumming loop)
 import sys, os, subprocess
 import numpy as np
 FS = 44100
@@ -231,3 +235,47 @@ if GROUP == 'drive2':   # (Dec 22, Colin on his iPhone: "it doesn't make any noi
     th = drive(lp(th, 900), 2.2, .1) * np.minimum(1, np.exp(-(t - .12) * 9)); fl = load(R('flame_0.ogg')); f2 = np.zeros(len(t)); q = int(.03 * FS); f2[q:q + len(fl)] = N(fl)[:len(t) - q]
     j2 = N(jet)[:len(t)] * np.minimum(1, (t / .16) ** 1.5) * np.exp(-np.maximum(0, t - .22) * 4.2); x = 1.5 * hpf(th, 45) + .8 * drive(f2, 2, .1) * np.exp(-t * 5) + 1.0 * j2
     save(shape(x, 1.15, .5, hp=40), 'drv2_ignite', None, target=.2)
+
+def scatter(L, events, rng, dens, seg):   # a seamless loop of length L s: one-shots dropped at random (wrapping round the end)
+    n = int(L * FS); y = np.zeros(n)
+    for k in range(int(dens * L)):
+        e = events[rng.integers(len(events))] * rng.uniform(.25, 1); i = rng.integers(n); m = len(e); j = np.arange(m); y[(i + j) % n] += e
+    return y
+
+
+if GROUP == 'rain':
+    rng = np.random.default_rng(11); RN = lambda *a: os.path.join(SRC, *a); n1 = lambda x: x / max(1e-9, np.abs(x).max())
+    lp2 = lambda x, fc: lp(lp(x, fc), fc); crest = lambda x: np.abs(x).max() / np.sqrt((x ** 2).mean())
+    def calm(x, L):   # the steadiest L-second window: no loud drip that would give the loop away each time round
+        n = int(L * FS); return min((x[k:k + n] for k in range(0, len(x) - n, FS // 2)), key=crest)
+    for nm, f, L, xf, fc in (('rn_bed', 'amb_rain_loop_1.ogg', 9.0, 1.2, 3000), ('rn_bed2', 'amb_rain2.ogg', 7.3, 1.2, 3600), ('rn_gutter', 'rain-gutter-loop_0.mp3', 5.7, .8, 4200)):
+        x = load(RN(f), 1, 58); y = calm(lp2(x - x.mean(), fc), L + xf); y = loopify(y, xf); g = np.abs(y).max() / (5.0 * np.sqrt((y ** 2).mean()))
+        if g > 1: k = 5.0 * np.sqrt((y ** 2).mean()) * .8; y = k * np.tanh(y / k)   # the last peaks leaned on
+        save(padloop(y), nm, None, target=.09); print('  loop', nm, round(len(y) / FS, 3), 'crest %.1f' % crest(y))
+    th = lp2(load(RN('rain-thunder.ogg'), 21, 8), 700); save(shape(th, 8, 4, hp=45), 'rn_thunder', None, target=.08)
+    w = load(RN('water%20drops.mp3'), 0, 170); a = np.abs(w); ev = np.convolve(a, np.ones(64) / 64, 'same'); thr = np.percentile(ev, 99.2); hits = []; last = -1e9
+    for i in np.nonzero((ev[1:] > thr) & (ev[:-1] <= thr))[0]:
+        if i - last > .3 * FS: hits.append(i)
+        last = i
+    drops = []
+    for i in hits:
+        g = w[max(0, i - int(.004 * FS)): i + int(.24 * FS)]
+        if len(g) < int(.2 * FS): continue
+        head, tail = np.sqrt((g[:int(.05 * FS)] ** 2).mean()), np.sqrt((g[-int(.05 * FS):] ** 2).mean())
+        if tail > head * .22: continue   # only a clean single drop that dies away
+        Sx = np.abs(np.fft.rfft(g)) ** 2; f = np.fft.rfftfreq(len(g), 1 / FS); drops.append((float((Sx * f).sum() / Sx.sum()), g))
+    drops.sort(key=lambda t: t[0]); m = len(drops); print('  clean drops', m, [int(d[0]) for d in drops[::max(1, m // 8)]])
+    pick = lambda a, b, k: [drops[min(m - 1, int(j))][1] for j in np.linspace(a * m, b * m - 1, k)]
+    soft = [d for d in drops if 700 < d[0] < 5000]; bright = [d for d in drops if 4000 < d[0] < 8000]; of = lambda L, k: [L[int(j)][1] for j in np.linspace(0, len(L) - 1, k)]
+    D = [shape(lp2(x, 4200), .24, .12, hp=250) for x in of(soft, 5)]; T = [shape(lp2(x, 5000), .12, .06, hp=1500) for x in of(bright, 4)]   # no crackle: the top rolled off
+    A = [shape(lp2(x, 1500), .1, .07, hp=220) for x in pick(.1, .6, 4)]   # a drop into cloth / a bag: only its dull front
+    P = [shape(lp2(load(RN('sp', f'splash_{k:02d}.ogg')), 3600), .3, .2, hp=180) for k in (2, 6, 11, 14)]
+    MT = [load(RN('mw', f)) for f in ('metal_hit_01.ogg', 'metal_hit_04.ogg', 'metal_hit_05.ogg', 'metal_sheet_02.ogg')]
+    K = []
+    for i, x in enumerate(MT):   # a plink: a real drop + the thin ring of a real metal tap
+        y = shape(rate(lp2(onset(x), 4000), (1.45, 1.3, 1.6, 1.25)[i]), .34, .28, hp=700); n = int(.34 * FS); K.append(n1(at(D[i % len(D)], n)) * .55 + n1(at(y, n)) * .5)
+    for nm, L, tg, T0 in (('drop', D, .06, .24), ('tick', T, .035, .12), ('pat', A, .05, .1), ('plop', P, .05, .3), ('plink', K, .045, .34)):
+        for i, x in enumerate(L, 1): save(x, f'rn_{nm}_{i}', None, target=tg)
+    sc = lambda L, E, dens: scatter(L, [n1(x) for x in E], rng, dens, 0)
+    save(padloop(lp2(sc(6.1, A + D, 42) + .35 * sc(6.1, A, 60), 3000)), 'rn_roof', None, target=.07)
+    save(padloop(lp2(sc(5.3, A + A + K, 38), 3200)), 'rn_drum', None, target=.07); print('  loops rn_roof 6.1, rn_drum 5.3')

@@ -200,6 +200,7 @@
 12zc_robocook
 12zd_boards
 12ze_parked
+12zg_plants
 12zv_vehicles
 12zw_drivesnd
 12zx_cartricks
@@ -224,8 +225,10 @@
 12zmd_fridges
 12zme_mess
 12zn_out
+12zo_rain
 12z_gawkcarry
 12z_alleyads
 12z_alleybuddy
 12z_alleyweigh
 12z_martjaws
+12xi_doors
