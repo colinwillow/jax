@@ -1,0 +1,18 @@
+// tools/adpack.mjs -- THE ALLEY'S ADS: every ad of images/ads/ads.json -> ONE compressed texture (ads_atlas.ktx2, with mips), its fallback (ads_atlas.webp) and the table the game
+// reads (atlas.json: where each frame sits, how long it shows, its main colour for the light it throws). A new ad: its sheet in images/ads, one line in ads.json, then
+//   cd tools && npm i ;  node tools/adpack.mjs      (docs/ADS.md)
+import sharp from 'sharp'; import { encodeToKTX2 } from 'ktx2-encoder'; import { readFileSync, writeFileSync } from 'fs'; import { join, dirname } from 'path'; import { fileURLToPath } from 'url';
+const DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'images/ads'), ADS = JSON.parse(readFileSync(join(DIR, 'ads.json'), 'utf8')), W = 2048;
+const cells = []; for (const [name, A] of Object.entries(ADS)) { const f = join(DIR, A.sheet + '.webp'), m = await sharp(f).metadata(), w = m.width / A.cols, h = m.height / A.rows; for (let i = 0; i < A.n; i++) { const c = A.from + i; cells.push({ name, i, f, w, h, x: (c % A.cols) * w, y: Math.floor(c / A.cols) * h }); } }
+/* shelves: the tallest first; every size a multiple of 4 */
+cells.sort((a, b) => b.h - a.h || b.w - a.w); let x = 0, y = 0, row = 0; for (const c of cells) { if (x + c.w > W) { x = 0; y += row; row = 0; } c.X = x; c.Y = y; x += c.w; row = Math.max(row, c.h); } const H = Math.ceil((y + row) / 4) * 4;
+const out = { W, H, ads: {} }, parts = [];
+for (const c of cells) { const im = await sharp(c.f).extract({ left: c.x, top: c.y, width: c.w, height: c.h }).removeAlpha().raw().toBuffer(); parts.push({ input: im, raw: { width: c.w, height: c.h, channels: 3 }, left: c.X, top: c.Y });
+  /* its light: the strongest neon hue (12 bins; skin tones hardly count), as a linear colour with its top channel at 1 */
+  const bin = Array.from({ length: 12 }, () => [0, 0, 0, 0]); for (let i = 0; i < im.length; i += 12) { const R = im[i] / 255, G = im[i + 1] / 255, B = im[i + 2] / 255, mx = Math.max(R, G, B), d = mx - Math.min(R, G, B), S = mx ? d / mx : 0; if (d < .15) continue; let h = mx === R ? ((G - B) / d + 6) % 6 : mx === G ? (B - R) / d + 2 : (R - G) / d + 4; const skin = (h < .6 || h > 5.75) && S < .86, w = S ** 3 * mx * (skin ? .04 : 1), q = bin[Math.floor((h * 2 + .5) % 12)]; q[0] += R ** 2.2 * w; q[1] += G ** 2.2 * w; q[2] += B ** 2.2 * w; q[3] += w; }
+  const [r, g, b] = bin.sort((p, q) => q[3] - p[3])[0], m = Math.max(r, g, b) || 1;
+  const A = out.ads[c.name] || (out.ads[c.name] = { w: c.w, h: c.h, times: ADS[c.name].times, at: [], glow: [] }); A.at[c.i] = [c.X, c.Y]; A.glow[c.i] = [r / m, g / m, b / m].map(v => +v.toFixed(2)); }
+const png = await sharp({ create: { width: W, height: H, channels: 3, background: '#000' } }).composite(parts).png().toBuffer(); await sharp(png).webp({ quality: 86 }).toFile(join(DIR, 'ads_atlas.webp'));
+const imageDecoder = async buf => { const { data, info } = await sharp(Buffer.from(buf)).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { data: new Uint8Array(data), width: info.width, height: info.height }; };
+const etc = !process.argv.includes('--uastc'), k = await encodeToKTX2(new Uint8Array(png), etc ? { isUASTC: false, generateMipmap: true, qualityLevel: 255, compressionLevel: 2, imageDecoder } : { isUASTC: true, generateMipmap: true, needSupercompression: true, imageDecoder });
+writeFileSync(join(DIR, 'ads_atlas.ktx2'), k); writeFileSync(join(DIR, 'atlas.json'), JSON.stringify(out) + '\n'); process.stdout.write('\n'); console.log(`ads: ${Object.keys(out.ads).length} ads, ${cells.length} frames, ${W} x ${H}, ktx2 ${(k.length / 1024) | 0}k (${etc ? 'ETC1S' : 'UASTC'})`); for (const n in out.ads) console.log(' ', n, JSON.stringify(out.ads[n].glow));

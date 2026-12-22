@@ -36,7 +36,7 @@ One table for the models and the logic: `NAPS` in `src/12xb_alleypuzzle.js` (pla
 | vending machine | 9 | right wall, z -11 |
 | square wall screen 'last' | 10 | back wall, over the plate (z -40) |
 
-**Colin's ads:** each small screen shows 4 stills, cross-cut with a glitch by the shader (no texture upload while playing). A still is 128 x 128 px. `JAX.alp.stills(k, [url, url, url, url])`, k 0-3 in the table's order. The billboard keeps its one picture.
+**Colin's ads** play on all of them: docs/ADS.md. The light each one throws takes the colour of its frame.
 
 ## Easy to swap
 

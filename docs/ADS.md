@@ -1,20 +1,28 @@
 # Ads on the night alley's screens
 
-Colin's art. Code: `src/12z_alleyads.js`. Sheets: `images/ads/`.
+Colin's art. Player: `src/12z_alleyads.js`. Art, table and the packed texture: `images/ads/`.
 
-**A new ad is one line** in `ALADS`:
+## A new ad
 
-    name: adSheet('its_sheet.webp', columns, rows, [seconds for each frame]),
+1. Put its sheet in `images/ads/` (a .webp: frames of one size, read left to right, top to bottom, no gaps). 2:1 frames (512 x 256) for the billboard, square ones (256) for the small screens.
+2. One line in `images/ads/ads.json`: `"name": { "sheet": "file without .webp", "cols": 4, "rows": 5, "from": first cell, "n": how many, "times": [seconds for each frame] }`. Hold the last frame about 2 s, so the punchline reads.
+3. `cd tools && npm i`, then `node tools/adpack.mjs` (about 40 s). It packs every ad into `ads_atlas.ktx2` and works out each frame's main colour.
+4. Its name in `ALSHOW` (`12z_alleyads.js`) for each screen that should play it: `['name', loops]`. `['', seconds]` is the billboard's own NEURO BLISS picture.
 
-then its name in `ALSHOW` for each screen that should play it: `[ad, 'wide' or 'tall', loops]`. A screen goes through its list in turn. `['', '', seconds]` is the screen's own picture.
+## What plays where
 
-- **The sheet:** frames of one size, read left to right, top to bottom, no gaps. 2:1 frames (512 x 256) fit the billboard with 11% trimmed off one side; 16:9 frames fit it whole.
-- **Never stretched.** `keep`: 1 trims the left (default, for type on the right), -1 trims the right, 0 both.
-- **tall** (optional): cuts for the upright vending machine screen, `[frame, seconds, centre x from 0 to 1]`.
-- **glow** (optional): the colour the billboard then throws on the floor and the crowd.
-- Screens: 4 the billboard, 7 TV on the crate, 8 shop window, 9 vending machine, 10 the TV over the plate.
-- All sheets go into one texture at load (about 4 MB of graphics memory for a 1536 x 512 sheet). Nothing is uploaded while they play.
+| screen | slot | plays |
+|---|---|---|
+| the billboard | 4 | BLINK LESS, CHEW-FREE, THINK LITE (him), THINK LITE (her), with NEURO BLISS for 5 s between them |
+| 'pillar', left wall, z 14.5 | 7 | SIT PRO MAX (orange) |
+| 'big', left wall, z 3.6 | 8 | SIT PRO MAX (her) |
+| vending machine | 9 | CHEW-FREE, the square one |
+| 'last', over the plate | 10 | SIT PRO MAX (pink): "a chair you never have to leave" |
 
-| ad | sheet | frames | where |
-|---|---|---|---|
-| BLINK LESS | `blinkless_sheet.webp` | 3 x 2 | the billboard, 3 loops, then NEURO BLISS for 7 s; the vending machine (face, bottle, checklist) |
+## How it works
+
+- **Never stretched.** The billboard shows the whole 2:1 frame, as wide as the alley's mouth lets her see it, so a whole ad reads from her start; it grows as she walks up (`adBoardFit`). The upright vending screen trims the left edge (the type sits right).
+- **Memory:** all 36 frames in one 2048 x 1792 compressed texture: 4.7 MB with mips. The same picture uncompressed would be 18.7 MB. If KTX2 fails to load, it uses `ads_atlas.webp` (uncompressed).
+- **No work while playing:** the shader picks a rectangle; nothing is uploaded.
+- **Light:** the board's light on the floor, the mist and the crowd takes the frame's main colour; so does the nearest small screen's.
+- Perf DEBUG: ALLEY ADS ON / OFF. Debug: `JAX.ads.at(slot, item, frame)`.
