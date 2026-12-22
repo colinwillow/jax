@@ -1537,6 +1537,7 @@ const XH = { mode: 'SHOOTING', hold: .6, k: 0, last: -1e9, tgt: null, pt: new TH
 try { const v = localStorage.getItem('jax.xhair'); if (v === 'ALWAYS' || v === 'OFF' || v === 'SHOOTING') XH.mode = v; else if (matchMedia('(pointer: fine)').matches) XH.mode = 'ALWAYS'; /* (build 559) desktop: always */ } catch (e) {}
 function xhTick() { requestAnimationFrame(xhTick); const el = XH.el; if (!el) return; const P = player, now = performance.now(), dt = Math.min(.1, (now - (XH.t0 || now)) / 1000); XH.t0 = now;
   xhair.style.visibility = 'hidden';
+  if (carXh(el, dt)) return;   /* (12zz) riding a car that can fire: the same crosshair, at the screen centre */
   const gun = !selecting && typeof isGun === 'function' && isGun() && !P.down;
   if (gun && (input.firing || input.tpsAim || ADS.on || (input.aiming && !TPS.on) || P.holdUp || RF.hold)) XH.last = now;
     airNadeTick(dt); const an = AIRNADE.on; /* (build 677) the air grenade's drop aim */
