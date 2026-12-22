@@ -114,7 +114,10 @@ if (typeof naScreenFix === 'function') naScreenFix = (nf => function (slot) { co
 function gwkAlley() { GWK.alleyDone = true; const L = NA.screens || []; GWK.fixY = NA.y; let big = null;
   L.forEach((s, k) => { const S = { ext: true, slot: s.slot, x: s.pos[0], y: s.pos[1], z: s.pos[2], w: s.w, h: s.h, yaw: Math.atan2(s.facing[0], s.facing[2]), alive: true, k, col: [.35, 1.4, 2] };
     if (s.slot === 4) { Object.assign(S, { r0: 3, r1: 12.5, ang: .5 }); big = S; } else Object.assign(S, { r0: 1.2, r1: 2.8, ang: .7 }); GWK.screens.push(S); });
-  if (big) gwkHuddle(big, 30); GWK.log.push(['alley', L.length]); }
+  if (big) { gwkHuddle(big, 30);
+    /* (2557) three PHONE-STARERS stand at the crowd's near edge, side-on to the alley: their lit faces show from its mouth (inside the pack the bodies hide them) */
+    const L3 = GWK.list.filter(G => G.S === big).sort((a, b) => (b.phone ? 1 : 0) - (a.phone ? 1 : 0)).slice(0, 3);
+    L3.forEach((G, i) => { const a = big.yaw + [-.24, .04, .27][i], r = 12.2; G.phone = true; G.x = big.x + Math.sin(a) * r; G.z = big.z + Math.cos(a) * r; G.slot = [G.x, G.z]; G.yaw = big.yaw + [.95, -1.05, -.8][i]; G.glow = 0; G.look = -.75; G.dirty = true; }); } GWK.log.push(['alley', L.length]); }
 /* ---- a gawker */
 function gwkAdd(x, z, S, type) { const M = gwkMesh(type), i = M.userData.n; if (i >= GWK.cap) return null; M.userData.n++; M.count = M.userData.n;
   const G = { type, i, x, z, y: groundUnder(x, z, player.pos.y + 20), yaw: 0, st: 'idle', t: 0, S, slot: null, ph: Math.random(), phone: Math.random() < .25, look: 1, hy: 0, gl: 0, glT: 0, around: 0, walk: 0, stx: 0, stz: 0, sta: 0, glow: S ? 1 : 0, moanT: 0, vx: 0, vz: 0, dirty: true };
