@@ -70,8 +70,11 @@ Running through them costs her speed by how many bellies press on her (`GWK.slow
 
 - `name.json`: one merged body on the crowd's 20 bones, a NEAR and a FAR (900 triangle) index list sharing the vertices, the rest joints, the mean colour of each part.
 - `name.ktx2`: one 1K atlas of all its textures (compressed), edges bled so nothing seams.
+  Several meshes with their own UVs are fine: the UVs are cut into islands, triangles hidden inside another mesh are dropped (what is left of an old head), and only what is used is repacked, the face at twice the size (`--face 2`), the back of the head smaller (`--hair .7`).
 - `name_mask.ktx2`: which texel is skin, shirt, shorts or accent (cap, pack, straps), found by colour and by where it sits on the body.
 
 **In the game:** still instanced, no skeletons, no mixers: one draw for the near bodies, one for the far ones (past `GWK.lodD` = 10 m), one material, one program. Self-lit with the heroes' own term (SLACKJAW SELF-LIT in perf DEBUG). Tints per person come from `GWKP` through the mask; height .92 to 1.05, belly .93 to 1.1. The lowest point of every pose is measured on the real body at load, so soles and fallen bodies meet the floor. The carry fits itself to the belly's depth.
 
 **Cost, 30 in the alley, KURO, LOW (box people -> the drooler):** her start 135.6k -> 122.2k triangles, 89 -> 89 draws; the plaza 117.2k -> 104.5k, 87 -> 86 draws; in the pack 109.8k -> 100.2k.
+
+**Swapping heads between bodies** would work: head and body are separate meshes on the same skeleton and the neck overlaps by about 20 cm. It needs heads and bodies made to the same neck size and place, and the tool taught to take a body from one file and a head from another; each pair is then its own body type (up to 2 draws).
