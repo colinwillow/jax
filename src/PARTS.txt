@@ -192,4 +192,5 @@
 12zzc_caraim
 12zzd_rideon
 12zze_hands
+12zzf_carpaint
 12zz_sbiso
