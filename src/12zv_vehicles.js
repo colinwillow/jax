@@ -29,7 +29,7 @@ const VEHD = {
       ['TURN: TIGHTEST CIRCLE (m)', 'arcR', .25, 2, 15], ['TURN: SIDE PULL AT SPEED (m/s2)', 'arcA', 1, 8, 80], ['DRIFT TYRE GRIP (g, handbrake)', 'latG', .05, .3, 5], ['DRIFT ANGLE', 'driftAng', .05, .1, 1.3], ['DRIFT ANGLE HOLD', 'driftK', .25, 0, 14], ['DRIFT GRIP x', 'driftGrip', .02, .3, 1.5], ['HANDBRAKE GRIP x', 'hbGrip', .02, .05, 1], ['HANDBRAKE YAW', 'hbYaw', .1, 0, 5],
       ['STEER SPEED', 'steerRate', .5, 1, 30], ['STEER LOCK', 'steerMax', .02, .2, .9], ['BOOST KICK', 'boostKick', .1, 0, 6], ['BOOST SHOVE', 'boostPunch', .25, 0, 10], ['BOOST FOV PUNCH', 'boostFov', .5, 0, 25], ['BOOST CAM PUSH (m)', 'boostCam', .1, 0, 6],
       ['AIR SELF-LEVEL', 'airLevel', .1, 0, 8], ['AIR PITCH (stick)', 'airPitch', .25, 0, 8], ['AIR ROLL (stick)', 'airRoll', .25, 0, 8], ['TYRE SQUASH', 'squash', .02, 0, .4], ['SCREEN SHAKE x (0 = none)', 'shakeK', .1, 0, 2]] } };
-const VEH = { list: [], byId: {}, err: 0, on: /[?&]sb=(drive|roads)\b/.test(location.search), pr: null, prf: null, prt: null, flameM: null };
+const VEH = { list: [], byId: {}, err: 0, on: /[?&]sb=(drive|roads)\b/.test(location.search), pr: null, prf: null, prt: null };
 const _vhA = new THREE.Vector3(), _vhB = new THREE.Vector3(), _vhC = new THREE.Vector3(), _vhD = new THREE.Vector3(), _vhE = new THREE.Euler(0, 0, 0, 'YXZ'), _vhU = new THREE.Vector3(0, 1, 0), _vhQ = new THREE.Quaternion();
 function vehTuneLoad(id) { const D = VEHD[id], o = {}; for (const k in D) if (typeof D[k] === 'number') o[k] = D[k]; try { const s = JSON.parse(localStorage.getItem('jax.veh3.' + id) || '{}'); for (const k in s) if (typeof o[k] === 'number' && typeof s[k] === 'number') o[k] = s[k]; } catch (e) {} return o; }
 function vehTuneSave(V) { try { const D = VEHD[V.id], o = {}; for (const [, k] of D.tune) o[k] = V[k]; localStorage.setItem('jax.veh3.' + V.id, JSON.stringify(o)); } catch (e) {} }
@@ -78,8 +78,8 @@ function vehMake(id) { const D = VEHD[id], V = Object.assign({ id, D, name: D.na
     V.wheels.push({ g: w, sp, lx: sx * V.track, lz: sz * V.base, sx, sz, front: sz > 0, s: V.rest, hit: false, h: 0, spin: 0, armU, armL, coil }); }
   /* the steering wheel (its own mesh: it turns) + a spoke + a cyan top mark */
   if (!D.closed) { const sw = new THREE.Mesh(bkCol(new THREE.TorusGeometry(V.D.swR, .022, 6, 16), VBC.DK), BKM.body); sw.position.set(...V.D.sw); sw.rotation.x = -1.0; sw.add(new THREE.Mesh(bkBox(V.D.swR * 2, .025, .02, 0, 0, 0, VBC.DK), BKM.body)); sw.add(new THREE.Mesh(bkBox(.04, .04, .035, 0, V.D.swR, 0, VBC.CY), BKM.glow)); R.add(sw); V.wheelPt = sw; }
-  /* the boost flames out of the pipes */ if (!VEH.flameM) VEH.flameM = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.3, .35), toneMapped: false, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false });
-  for (const sx of [-1, 1]) { const f = new THREE.Mesh(new THREE.ConeGeometry(.09, .6, 8), VEH.flameM), pp = D.pipe || [.26, .22, -1.92]; f.rotation.x = -Math.PI / 2; f.position.set(sx * pp[0], pp[1], pp[2]); f.visible = false; R.add(f); V.flames.push(f); }
+  /* the boost flames out of the pipes */
+  for (const sx of [-1, 1]) { const f = carFlame(.8, 1.3), pp = D.pipe || [.26, .22, -1.92]; f.rotation.x = -Math.PI / 2; f.position.set(sx * pp[0], pp[1], pp[2] + .3); f.visible = false; R.add(f); V.flames.push(f); }
   V.seatL = new THREE.Vector3(...D.seat); V.pedL = D.ped.map(p => new THREE.Vector3(...p)); V.swC = new THREE.Vector3(...D.sw); V.gripB = [new THREE.Vector3(D.sw[0] + D.swR * .85, D.sw[1] + .02, D.sw[2] - .01), new THREE.Vector3(D.sw[0] - D.swR * .85, D.sw[1] + .02, D.sw[2] - .01)]; V.gripL = V.gripB.map(v => v.clone());
   scene.add(R); VEH.list.push(V); VEH.byId[id] = V; try { if (typeof pickWarm === 'function') pickWarm(R); } catch (e) {} return V; }
 function vehFrame(V) { _vhE.set(-V.pitch, V.yaw, -V.roll); V.q.setFromEuler(_vhE); }
@@ -109,7 +109,7 @@ function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 12
       V.rv += -(typeof drvRollA === 'function' ? drvRollA(V.yr * vf) : V.yr * vf) * V.rollTurn * g * 60 * h; V.pv += (vf - (V.vfPrev ?? vf)) / Math.max(h, 1e-4) * V.pitchAcc * g * 60 * h * .05; }
     else { vl *= Math.exp(-V.airGrip * h); V.yr *= Math.exp(-.6 * h); }
     V.vfPrev = vf; V.vel.x = f.x * vf + r.x * vl; V.vel.z = f.z * vf + r.z * vl; V.yaw += V.yr * h;
-    V.pv = clamp(V.pv, -5, 5); V.rv = clamp(V.rv, -5, 5); V.pitch = clamp(V.pitch + V.pv * h, -1.2, 1.2); V.roll = clamp(V.roll + V.rv * h, -1.1, 1.1);
+    V.pv = clamp(V.pv, -5, 5); V.rv = clamp(V.rv, -5, 5); V.pitch = clamp(V.pitch + V.pv * h, -1.35, 1.35); V.roll = clamp(V.roll + V.rv * h, -1.1, 1.1);
     const sp = Math.hypot(V.vel.x, V.vel.z); V.speed = vf;
     for (const ax of ['x', 'z']) { const d = V.vel[ax] * h; if (!d) continue; V.pos[ax] += d; let hitW = false; for (const [lx, lz] of V.D.probes) { vehLocal(V, lx, .1, lz, _vhA); if (solidAt(_vhA)) { hitW = true; V.wallN = (V.wallN || 0) + 1; break; } }
       if (hitW) { V.pos[ax] -= d; if (Math.abs(V.vel[ax]) > 5) { try { sfxSet('imp_metal', Math.min(.6, Math.abs(V.vel[ax]) * .04), .8, 1); shake = Math.max(shake, Math.min(.2, Math.abs(V.vel[ax]) * .01) * (V.shakeK || 0)); } catch (e) {} } V.vel[ax] *= -.3; } }
@@ -140,12 +140,12 @@ function vehJumpBtn(V, dt, edge) { const tb = typeof DRVCAM !== 'undefined' && D
   if (V.boosting && (!held || V.bst <= 0)) V.boosting = false;
   V.bst = clamp(V.bst + (V.boosting ? -V.boostDrain : V.boostFill) * dt, 0, 1);
   for (const f of V.flames) { f.visible = V.boosting; if (V.boosting) f.scale.set(1, .7 + .6 * Math.random(), 1); }
-  if (V.boosting && typeof DRV !== 'undefined' && DRV.boostFx > 0) for (const f of V.flames) if (Math.random() < .5 * DRV.boostFx) { f.getWorldPosition(_vhA); puff(_vhD.copy(_vhA), new THREE.Vector3(-Math.sin(V.yaw) * 6 + rand(-.6, .6), rand(.2, 1), -Math.cos(V.yaw) * 6 + rand(-.6, .6)), rand(.15, .3), .15, .7, 0xfff0c0, 0xff4fb0, true, .7, 3, .5); } }
+  if (V.boosting && typeof DRV !== 'undefined' && DRV.boostFx > 0) carExhaust(V, .8 * DRV.boostFx); }
 function vehKick(V) { V.stats.boosts++; const K = typeof DRV !== 'undefined' ? DRV : { boostKick: 3, boostPunch: 3, boostFx: 1 }, q = k => typeof V[k] === 'number' ? V[k] : K[k]; V.pv += q('boostKick'); const f = _vhA.set(Math.sin(V.yaw), 0, Math.cos(V.yaw)); V.vel.addScaledVector(f, q('boostPunch')); V.fovK = 1;
   try { shake = Math.max(shake, .16 * (V.shakeK || 0)); sfxSet('launch', .5, .9, 1.05); sfxSet('whoosh', .45, .8, .95); } catch (e) {}
-  for (const fl of V.flames) { fl.getWorldPosition(_vhB); for (let i = 0; i < 6 * K.boostFx; i++) puff(_vhD.copy(_vhB), new THREE.Vector3(-f.x * rand(4, 9) + rand(-1, 1), rand(.5, 2), -f.z * rand(4, 9) + rand(-1, 1)), rand(.25, .45), .25, rand(.9, 1.6), 0xffe8a0, 0xff3aa0, true, .9, 3, 1); } }
+  carExhaust(V, 6 * K.boostFx); }
 function vehAir(V, dt) { const air = V.wheels.every(w => !w.hit), K = typeof DRV !== 'undefined' ? DRV : null; if (!K || !K.on) return; const q = k => typeof V[k] === 'number' ? V[k] : (K[k] || 0);
-  if (air && V.ride) { const th = V._thr || 0, st = V._st || 0; V.pv += (-V.pitch * q('airLevel') - V.pv * .9) * dt * 2 - th * q('airPitch') * dt; V.rv += (-V.roll * q('airLevel') - V.rv * .9) * dt * 2 + st * q('airRoll') * dt; }   /* the stick: forward = the nose down, sideways = roll that way */
+  if (air && V.ride && !AIRF.on) { const th = V._thr || 0, st = V._st || 0; V.pv += (-V.pitch * q('airLevel') - V.pv * .9) * dt * 2 - th * q('airPitch') * dt; V.rv += (-V.roll * q('airLevel') - V.rv * .9) * dt * 2 + st * q('airRoll') * dt; }   /* the stick: forward = the nose down, sideways = roll that way */
   if (!air && Math.hypot(V.vel.x, V.vel.z) < 4 && (Math.abs(V.pitch) > .45 || Math.abs(V.roll) > .5)) { V._stuck = (V._stuck || 0) + dt; if (V._stuck > .6) { V.pv += -Math.sign(V.pitch) * Math.min(1, Math.abs(V.pitch)) * K.selfRight * dt; V.rv += -Math.sign(V.roll) * Math.min(1, Math.abs(V.roll)) * K.selfRight * dt; if (V.vel.y < 1.5) V.vel.y += 6 * dt; } } else V._stuck = 0; }
 /* the tyres' marks + spray (12z's shared skid buffer + puffs) */
 function vehFx(V, dt) { if (typeof drvMark !== 'function') return; const sp = Math.hypot(V.vel.x, V.vel.z), brake = V.ride && (V._thr || 0) < -.5 && V.speed > 6;

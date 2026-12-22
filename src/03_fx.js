@@ -183,11 +183,18 @@ const puffTex = canvasTex(64, 64, (g2, w, h) => {
 // sorted far-to-near every frame exactly as the sprites were, with the same texture, colour fade, opacity, growth, spin and fog. Normal and additive
 // puffs share it through premultiplied blending (ONE, ONE_MINUS_SRC_ALPHA): a normal puff writes (rgb * a, a), an additive one (rgb * a, 0) -- which
 // is SrcAlpha + One -- so smoke and fire still interleave by depth like the sprites did.
+/* SMOKE (Colin's cars: 'the tyre smoke is see-through balls'): 4 painted billows, lobes lit from above, in the same one draw. rgb = the light on it, a = its thickness: it is EATEN AWAY from the edges as it
+   fades instead of going see-through. puffS(...) = puff(...) with one of them */
+const smokeTex = (() => { const C = 96, c = document.createElement('canvas'); c.width = c.height = C * 2; const g = c.getContext('2d'), I = g.createImageData(C * 2, C * 2), D = I.data; let sd = 7; const rn = (a, b) => { sd = (sd * 16807) % 2147483647; return a + (b - a) * sd / 2147483647; };
+  for (let k = 0; k < 4; k++) { const L = [[.5, .52, .27]]; for (let i = 0; i < 13; i++) { const a = i / 13 * 6.283 + rn(-.2, .2), r = rn(.14, .26); L.push([.5 + Math.cos(a) * r, .52 + Math.sin(a) * r * .9, rn(.1, .19)]); }
+    for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) { const u = (x + .5) / C, v = (y + .5) / C; let h = 0, s = 0; for (const [lx, ly, lr] of L) { const dx = (u - lx) / lr, dy = (v - ly) / lr, d = dx * dx + dy * dy; if (d >= 1) continue; const z = Math.sqrt(1 - d) * lr; if (z > h) { h = z; s = .62 + .38 * Math.max(-1, Math.min(1, (-dx * .35 - dy * .9) * 1.1 + Math.sqrt(1 - d) * .35)); } }
+      s = s > .82 ? 1 : s > .6 ? .84 : .64; const o = ((k >> 1) * C + y) * C * 2 * 4 + ((k & 1) * C + x) * 4; D[o] = D[o + 1] = D[o + 2] = 255 * s; D[o + 3] = Math.min(255, 255 * h / .24); } }
+  g.putImageData(I, 0, 0); const t = new THREE.CanvasTexture(c); t.premultiplyAlpha = false; return t; })();
 const PARTS = [], PUFFB = (() => {
   const pl = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = pl.index; g.setAttribute('position', pl.attributes.position); g.setAttribute('uv', pl.attributes.uv);
   const n = 340, ip = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3), ic = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), isr = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
   for (const a of [ip, ic, isr]) a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iPos', ip); g.setAttribute('iCol', ic); g.setAttribute('iSR', isr); g.instanceCount = 0;
-  const m = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: puffTex } }]), fog: true, transparent: true, depthWrite: false,
+  const m = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: puffTex }, uSmk: { value: smokeTex } }]), fog: true, transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     vertexShader: `attribute vec3 iPos; attribute vec4 iCol; attribute vec3 iSR; varying vec2 vUv; varying vec4 vCol; varying float vAdd;
       #include <fog_pars_vertex>
@@ -195,13 +202,14 @@ const PARTS = [], PUFFB = (() => {
         mvPosition.xy += vec2(co * c.x - s * c.y, s * c.x + co * c.y); gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
-    fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying vec4 vCol; varying float vAdd;
+    fragmentShader: `uniform sampler2D map, uSmk; varying vec2 vUv; varying vec4 vCol; varying float vAdd;
       #include <fog_pars_fragment>
       void main() { vec4 t = texture2D(map, vUv); gl_FragColor = vec4(vCol.rgb * t.rgb, vCol.a * t.a);
+        if (vAdd > 1.5) { float k = floor(vAdd - 1.5); vec4 q = texture2D(uSmk, (vUv + vec2(mod(k, 2.), floor(k * .5))) * .5); float e = 1. - min(1., vCol.a * 1.5); gl_FragColor = vec4(vCol.rgb * q.rgb, smoothstep(e * .9, e * .9 + .22, q.a) * min(1., vCol.a * 2.6)); }   // a smoke billow
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
-        gl_FragColor = vec4(gl_FragColor.rgb * gl_FragColor.a, vAdd > .5 ? 0.0 : gl_FragColor.a);
+        gl_FragColor = vec4(gl_FragColor.rgb * gl_FragColor.a, vAdd > .5 && vAdd < 1.5 ? 0.0 : gl_FragColor.a);
       }` });
   const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.visible = false; scene.add(me); return { me, g, ip, ic, isr, order: [] }; })();
 for (let i = 0; i < 340; i++) PARTS.push({ s: { position: new THREE.Vector3(), sc: 1, rot: 0, add: false, col: new THREE.Color(), op: 0 }, v: new THREE.Vector3(), age: 0, life: 1, s0: 1, s1: 2, c0: new THREE.Color(), c1: new THREE.Color(), a: 1, drag: 1, rise: 0, live: false });
@@ -210,8 +218,9 @@ function puff(p, v, life, s0, s1, c0, c1, add, a = 1, drag = 2, rise = 0) {
   if (GF.fx) { p = gfW(p, new THREE.Vector3()); v = gravDir(v.clone()); } // (build 235) made from her local frame (gravFx)
   const P = PARTS[partHead]; partHead = (partHead + 1) % PARTS.length;
   P.s.position.copy(p); P.v.copy(v); P.age = 0; P.life = life; P.s0 = s0; P.s1 = s1; P.c0.setHex(c0); P.c1.setHex(c1);
-  P.a = a; P.drag = drag; P.rise = rise; P.live = true; P.s.add = !!add; P.s.rot = rand(0, 6.28);
+  P.a = a; P.drag = drag; P.rise = rise; P.live = true; P.s.add = !!add; P.s.cell = 0; P.s.rot = rand(0, 6.28);
 }
+function puffS(p, v, life, s0, s1, c0, c1, add, a, drag, rise) { puff(p, v, life, s0, s1, c0, c1, false, a, drag, rise); PARTS[(partHead + PARTS.length - 1) % PARTS.length].s.cell = 1 + (Math.random() * 4 | 0); }
 function updateParts(dt) {
   for (const P of PARTS) {
     if (!P.live) continue;
@@ -230,7 +239,7 @@ const _pfv = new THREE.Vector3();
 function puffBatch() { const B = PUFFB, cp = camera.position, ord = B.order; ord.length = 0;
   for (const P of PARTS) if (P.live) { P._d = _pfv.copy(P.s.position).sub(cp).lengthSq(); ord.push(P); }
   ord.sort((a, b) => b._d - a._d);
-  for (let i = 0; i < ord.length; i++) { const S = ord[i].s; B.ip.setXYZ(i, S.position.x, S.position.y, S.position.z); B.ic.setXYZW(i, S.col.r, S.col.g, S.col.b, S.op); B.isr.setXYZ(i, S.sc, S.rot, S.add ? 1 : 0); }
+  for (let i = 0; i < ord.length; i++) { const S = ord[i].s; B.ip.setXYZ(i, S.position.x, S.position.y, S.position.z); B.ic.setXYZW(i, S.col.r, S.col.g, S.col.b, S.op); B.isr.setXYZ(i, S.sc, S.rot, S.cell ? S.cell + 1 : S.add ? 1 : 0); }
   const n = ord.length; B.g.instanceCount = n; B.me.visible = n > 0; if (n) for (const a of [B.ip, B.ic, B.isr]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } }
 
 // blast light + ground scorch ring

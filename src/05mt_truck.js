@@ -92,7 +92,7 @@ function tkModel() { const R = new THREE.Group(); R.name = 'truck'; const B = []
   const sw = new THREE.Mesh(new THREE.TorusGeometry(.19, .028, 6, 16), new THREE.MeshStandardMaterial({ color: C.DK })); sw.position.set(.48, .98, .36); sw.rotation.x = -1.0; R.add(sw); T.wheelPt = sw;
   const ug = new THREE.Mesh(new THREE.BoxGeometry(1.4, .03, 4.6), nc); ug.position.set(0, -.52, 0); R.add(ug); T.glow = ug;
   /* the roof GUN (on the cage, rear) */ const gun = new THREE.Group(); gun.position.set(0, TOP + .15, -1.1); gun.add(bkMesh([bkBox(.32, .2, .32, 0, 0, 0, C.DK), bkBox(.09, .09, .85, 0, .02, .48, C.STEEL)], BKM.body, true)); R.add(gun); T.gun = gun;
-  /* (2262) the BOOST flames: two orange cones out of the tail pods (shown while boosting) */ T.flames = []; for (const sx of [-.95, .95]) { const f = new THREE.Mesh(new THREE.ConeGeometry(.16, .9, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.3, .3), toneMapped: false, transparent: true, opacity: .85, depthWrite: false, blending: THREE.AdditiveBlending })); f.rotation.x = -Math.PI / 2; f.position.set(sx, .35, -3.7); f.visible = false; R.add(f); T.flames.push(f); }
+  /* (2262) the BOOST flames: two orange cones out of the tail pods (shown while boosting) */ T.flames = []; for (const sx of [-.95, .95]) { const f = carFlame(1.3, 2); f.rotation.x = -Math.PI / 2; f.position.set(sx, .35, -3.3); f.visible = false; R.add(f); T.flames.push(f); }
   /* the driver's anchors: the seat, the pedals, the wheel's grips (local) */ T.seatL = new THREE.Vector3(.48, .6, -.5); T.pedL = [new THREE.Vector3(.62, .3, 1.0), new THREE.Vector3(.34, .3, 1.0)]; T.gripL = [new THREE.Vector3(.66, 1.02, .4), new THREE.Vector3(.3, 1.02, .4)];
   /* the WHEELS: huge knobby tyres on PINK rims; the A-ARMS + the COILOVERS (stretched each frame between the body and the hub) */
   /* (2171) the TYRES: fat (.8), big square TREAD BLOCKS in two staggered rows + SHOULDER LUGS down each sidewall; the RIMS: a dark dish, 6 spokes, 8 bolts, a pink hub cap */
@@ -171,7 +171,7 @@ function tkPhys(dt, I) { const T = TRK, n = Math.min(6, Math.max(1, Math.ceil(dt
       T.rv += -(typeof drvRollA === 'function' ? drvRollA(T.yr * vf) : T.yr * vf) * T.rollTurn * g * 60 * h; T.pv += (vf - (T.vfPrev ?? vf)) / Math.max(h, 1e-4) * T.pitchAcc * g * 60 * h * .05; }   /* the body rolls OUT of the turn; squats under throttle, dives on the brake */
     else { vl *= Math.exp(-T.airGrip * h); T.yr *= Math.exp(-.6 * h); }
     T.vfPrev = vf; T.vel.x = f.x * vf + r.x * vl; T.vel.z = f.z * vf + r.z * vl; T.yaw += T.yr * h;
-    T.pv = clamp(T.pv, -4, 4); T.rv = clamp(T.rv, -4, 4); T.pitch = clamp(T.pitch + T.pv * h, -1.1, 1.1); T.roll = clamp(T.roll + T.rv * h, -1.0, 1.0);
+    T.pv = clamp(T.pv, -4, 4); T.rv = clamp(T.rv, -4, 4); T.pitch = clamp(T.pitch + T.pv * h, -1.35, 1.35); T.roll = clamp(T.roll + T.rv * h, -1.0, 1.0);
     if (!hits) { T.pitch *= Math.exp(-.25 * h); T.roll *= Math.exp(-.4 * h); }   /* in the air it levels a little (the stick is not an air control: a blockout) */
     /* move, with the walls: a step at a time; at speed BLOCK walls break (the melee smash's carve), static walls stop it */
     const sp = Math.hypot(T.vel.x, T.vel.z); T.speed = vf;
