@@ -14,6 +14,7 @@
 //   SANDBOX ?sb=roads (DEV PLACES: ROAD KIT): a demo loop high over the city -- a crest on the start straight, a long banked sweeper, a dip, a chicane, a banked
 //   corner -- in her time of day (the game's DREAM night by default), the truck + the bike at the start. Perf VEHICLES/ROADS: ROAD KIT ON / OFF, BANK x, the readout. Debug: JAX.roads.
 var RD = { night: (() => { try { return localStorage.getItem('jax.rdnight') === '1'; } catch (e) { return false; } })(), sb: /[?&]sb=roads\b/.test(location.search), drive: /[?&]sb=drive\b/.test(location.search) && (() => { try { return localStorage.getItem('jax.rdtrack') !== 'OFF'; } catch (e) { return true; } })(), on: false, built: false, roads: [], hash: null, terr: null, O: null, G: null, err: 0, buildMs: 0, draws: 0, tris: 0, q: 0, qMs: 0,
+  meet: (() => { try { return localStorage.getItem('jax.rdmeet') !== 'OFF'; } catch (e) { return true; } })(), meetY: .1,
   bankK: (() => { try { const v = parseFloat(localStorage.getItem('jax.rdbank')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })() };
 const RDK = { ds: 3, hw: 8, cellM: 12, kw: .35, kin: 1.0, lip: .15, kh: .3, apron: .2, drop: .55, bankR: 45, verge: 3, slope: 2.5, blendMin: 8, blendMax: 36, gs: 6, cell: 10,
   /* (pass 1 of THE LOOK, Colin's video) a RAISED grey slab .55 m over the grass: chunky ROUNDED red / white kerbs straddling each edge (.2 m tall), a concrete lip, a vertical side face */
@@ -92,7 +93,7 @@ function rdHash() { const M = new Map(), c = RDK.cell; RD.roads.forEach((r, ri) 
 /* the road surface under (x, z): the highest one at or below y + .3 (an overpass over a road: the right deck); out = { h, u, w, ri, i, t } or null */
 const _rdHit = { h: 0, u: 0, w: 0, ri: 0, i: 0, t: 0 };
 function rdRoadAt(x, z, y, out = _rdHit) { if (!RD.hash) return null; const L = RD.hash.get(Math.floor(x / RDK.cell) * 73856093 ^ Math.floor(z / RDK.cell) * 19349663); if (!L) return null;
-  let best = -1e9, got = false; const lim = y + .3;
+  let best = -1e9, got = false, bk = false; const lim = y + .3;
   for (let q = 0; q < L.length; q += 2) { const r = RD.roads[L[q]], i = L[q + 1]; if (r.GP[i]) continue; const b = (i + 1) % r.n, sx = r.X[b] - r.X[i], sz = r.Z[b] - r.Z[i], l2 = sx * sx + sz * sz || 1;
     /* t: where (x, z) sits on the lateral line through the INTERPOLATED frame (c(t) = A + S t, tangent T0 + dT t): (p - c(t)) . T(t) = 0, a quadratic --
        the mesh's rows lie on those lines, and on a curve's outside the fanned normals cover the wedge between two segments */
@@ -101,10 +102,23 @@ function rdRoadAt(x, z, y, out = _rdHit) { if (!RD.hash) return null; const L = 
     if (!(t >= -1e-3 && t <= 1.001)) continue; void l2;
     const nx = -(r.TZ[i] + dtz * t), nz = r.TX[i] + dtx * t, nl = Math.hypot(nx, nz) || 1, cx = r.X[i] + sx * t, cz = r.Z[i] + sz * t, u = ((x - cx) * nx + (z - cz) * nz) / nl;
     const w = r.W[i] + (r.W[b] - r.W[i]) * t, au = Math.abs(u); if (au > w + RDK.kw + RDK.apron) continue;
-    const h = r.Y[i] + (r.Y[b] - r.Y[i]) * t + u * (r.G[i] + (r.G[b] - r.G[i]) * t) + rdProf(au, w, rdNK(r, i, u)); if (h > lim || h <= best) continue;
+    const h = r.Y[i] + (r.Y[b] - r.Y[i]) * t + u * (r.G[i] + (r.G[b] - r.G[i]) * t) + rdProf(au, w, rdNK(r, i, u)); let bank = false; if (h > lim) { if ((got && !bk) || !RD.meet || h > lim + 3.8 || (r.BR[i] && r.BR[b]) || rdTerrAt(x, z) < h - 4) continue; bank = true; }   /* under a road that lies on its bank there is no way through: the road itself is the ground, unless a real one is found below (a deck's underside stays open) */ else if (bk) { bk = false; best = -1e9; } if (h <= best) continue; bk = bank;
     best = h; got = true; out.h = h; out.u = u; out.w = w; out.ri = L[q]; out.i = i; out.t = t; }
   return got ? out : null; }
 
+// ---- THE GROUND MEETS THE ROAD (Colin, 2595: 'if I drive onto the street from the side I'll be halfway through the street'). It stood .55 m below the slab all along,
+//      1-3 m where the relax pulled a bank down: every crossing was a ledge, and past ~1.2 m a wheel's query missed the road and drove on the ground UNDER it. Now the
+//      6 m grid is fitted to the road: beside every edge but a deck's + a pond's, up to RD.meetY under the lip, and nowhere above the asphalt (that one has the last word)
+function rdMeet(H, T) { const P = [], O = RD.O; const tri = (x, z) => { const fx = (x - T.x0) / T.gs, fz = (z - T.z0) / T.gs, j = Math.floor(fx), k = Math.floor(fz); if (j < 1 || k < 1 || j >= T.nx - 2 || k >= T.nz - 2) return null; const u = fx - j, v = fz - k, a = k * T.nx + j;
+    return u + v <= 1 ? [a, a + 1, a + T.nx, 1 - u - v, u, v] : [a + T.nx + 1, a + T.nx, a + 1, u + v - 1, 1 - u, 1 - v]; };
+  const add = (x, z, y, up) => { const t = tri(x, z); if (t) P.push(t[0], t[1], t[2], t[3], t[4], t[5], y, up, 1 / (t[3] * t[3] + t[4] * t[4] + t[5] * t[5])); };
+  for (const pass of [1, 0]) for (const r of RD.roads) for (let i = 0; i < r.n; i++) { const b = Math.min(r.n - 1, i + 1); if ((r.BR[i] && r.BR[b]) || r.GP[i]) continue; const E = r.E(i), nx = -r.TZ[i], nz = r.TX[i];
+    for (const h of [0, .5]) { if (h && (b === i || r.BR[b] || r.GP[b])) continue; const X = r.X[i] + (r.X[b] - r.X[i]) * h, Z = r.Z[i] + (r.Z[b] - r.Z[i]) * h, Y = r.Y[i] + (r.Y[b] - r.Y[i]) * h, G = r.G[i] + (r.G[b] - r.G[i]) * h;
+      if (pass) { for (const sd of [-1, 1]) { for (const [o, dy] of [[.15, 0], [1.4, .06]]) { const u = sd * (E + o), x = X + nx * u, z = Z + nz * u; if (rdLapWater(x, z) > .3) continue; const q = rdRoadAt(x, z, 1e5, _rdMt); if (q) continue; add(x, z, Y + sd * E * G - RD.meetY - dy, 1); } } }
+      else { const n = Math.ceil(E * 2 / 1.1); for (let q = 0; q <= n; q++) { const u = -E + 2 * E * q / n; add(X + nx * u, Z + nz * u, Y + u * G - (Math.abs(u) > E - .5 ? .06 : .12), 0); } } } }
+  for (let k = 2; k < T.nz - 2; k++) for (let j = 2; j < T.nx - 2; j++) { const x = T.x0 + j * T.gs, z = T.z0 + k * T.gs, q = rdRoadAt(x, z, 1e5, _rdMt); if (!q) continue; const r = RD.roads[q.ri]; if (r.BR[q.i] && r.BR[(q.i + 1) % r.n]) continue; add(x + 1e-3, z + 1e-3, q.h - .14, 0); }   /* + the grid's own corners: a peak between two samples */
+  const n = P.length / 9; for (let it = 0; it < 60; it++) { const last = it >= 42; for (let q = 0; q < n; q++) { const o = q * 9, up = P[o + 7]; if (last && up) continue; const h = H[P[o]] * P[o + 3] + H[P[o + 1]] * P[o + 4] + H[P[o + 2]] * P[o + 5], e = P[o + 6] - h; if (up ? e <= 0 : e >= 0) continue; const k = e * P[o + 8]; H[P[o]] += k * P[o + 3]; H[P[o + 1]] += k * P[o + 4]; H[P[o + 2]] += k * P[o + 5]; } } void O; }
+const _rdMt = { h: 0, u: 0, w: 0, ri: 0, i: 0, t: 0 };
 // ---- THE GROUND: a heightfield over the roads' box + a margin; every node takes the nearest road's pull (rasterised per segment)
 function rdTerrain() { const M = 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const r of RD.roads) for (let i = 0; i < r.n; i++) { x0 = Math.min(x0, r.X[i]); x1 = Math.max(x1, r.X[i]); z0 = Math.min(z0, r.Z[i]); z1 = Math.max(z1, r.Z[i]); }
@@ -140,6 +154,7 @@ function rdTerrain() { const M = 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -
   /* RELAX the free ground (the runoff + the blends) between the pinned nodes (SOR on Laplace): where two roads at different heights come close (an overpass's ramp
      by the road below) the ground slopes smoothly between them instead of stepping where the nearest road changes */
   for (let it = 0; it < 90; it++) for (let k = 1; k < nz - 1; k++) for (let j = 1, id = k * nx + 1; j < nx - 1; j++, id++) { if (FX[id]) continue; const avg = (Hh[id - 1] + Hh[id + 1] + Hh[id - nx] + Hh[id + nx]) * .25; Hh[id] += 1.7 * (avg - Hh[id]); }
+  if (RD.meet) { const t0 = performance.now(); rdMeet(Hh, { x0, z0, nx, nz, gs }); RD.meetMs = Math.round(performance.now() - t0); }
   { const cs = new THREE.Color(C.sand); for (let id = 0; id < N; id++) { const f = Math.max(0, Math.min(1, (O.y - 1.05 - Hh[id]) / .4), rdLapBeach(x0 + (id % nx) * gs, z0 + Math.floor(id / nx) * gs));   /* SAND: a wide pale beach round the ponds + channels (his sandy rims), and down to the sea */ if (f > 0) { col[id * 3] += (cs.r - col[id * 3]) * f; col[id * 3 + 1] += (cs.g - col[id * 3 + 1]) * f; col[id * 3 + 2] += (cs.b - col[id * 3 + 2]) * f; } } }
   const pos = new Float32Array(N * 3); for (let k = 0; k < nz; k++) for (let j = 0; j < nx; j++) { const id = k * nx + j; pos[id * 3] = x0 + j * gs; pos[id * 3 + 1] = Hh[id]; pos[id * 3 + 2] = z0 + k * gs; }
   const idx = new Uint32Array((nx - 1) * (nz - 1) * 6); let q = 0;
@@ -168,7 +183,7 @@ function rdTerrAt(x, z) { const T = RD.terr; if (!T) return -1e9; const fx = (x 
 
 // ---- THE HOOKS: groundUnder (03_fx) + the drive part's surfaces
 function rdGroundAt(x, z, y) { if (!RD || !RD.on) return -1e9; const t0 = performance.now(); RD.q++; let top = -1e9; const r = rdRoadAt(x, z, y); if (r) top = r.h;
-  const g = rdTerrAt(x, z); if (g <= y + .3 && g > top) top = g; RD.qMs += performance.now() - t0; return top; }
+  const g = rdTerrAt(x, z); if (g > top && (g <= y + .3 || (RD.meet && top < -1e8 && y > g - 8))) top = g;   /* (a wheel or a foot that dipped INTO the ground is still on it: this answered the city street, 120 m down, and a car stayed buried) */ RD.qMs += performance.now() - t0; return top; }
 /* her body's box (07 overlaps): the highest road / ground top under its 4 corners, up to her head + 1 m (a deck overhead is not it), as one column */
 function rdOverlaps(minx, miny, minz, maxx, maxy, maxz, out) { if (!RD || !RD.on) return; let h = -1e9; for (const x of [minx, maxx]) for (const z of [minz, maxz]) { const g = rdGroundAt(x, z, maxy + 1); if (g > h) h = g; }
   if (h > miny + .005) out.push(minx, RD.O.y - 60, minz, maxx, h, maxz); }
@@ -514,7 +529,8 @@ function rdLookTick() { if (typeof KL === 'undefined' || !KL.cg) return; const T
    you. Hidden while the camera is over the lap (0 draws saved is the bonus); hznTick turns them back on by itself the frame you leave */
 function rdOverLap(m = 0) { const T = RD.terr, cp = RDLF.cam || camera.position; return !!(RD.built && RD.on && T && cp.x > T.x0 - m && cp.x < T.x0 + T.nx * T.gs + m && cp.z > T.z0 - m && cp.z < T.z0 + T.nz * T.gs + m); }
 function rdHorizon() { const over = !selecting && rdOverLap(); if (typeof PUFFB !== 'undefined' && PUFFB.uNear) PUFFB.uNear.value = over || (RD.built && rdOverLap(140)) ? 1 : 0;   /* smoke + spray thin out right in front of the lens here (03 puff): never a white screen */ if (typeof farG !== 'undefined') { if (over && farG.visible) { farG.visible = false; RD.farHid = true; } else if (!over && RD.farHid) { farG.visible = true; RD.farHid = false; } }   /* (the violet mist rings) */
-  if (over && typeof cldU !== 'undefined') for (const u of [cldU.uOff0, cldU.uOff1, cldU.uOff2]) u.value.y = RDLK.U.uReal.value > .4 && !RD.night ? 5000 : RD.O.y;   /* (LAP LOOK REAL has its own grey clouds: these go out of sight) the weather CLOUDS hang at a fixed height and the lap is 120 m up: from a high camera they drifted BELOW you (the violet streak). Raised with the ground here; their own tick sets them back */
+  if (typeof cldU !== 'undefined') cldU.uLap.value = over ? 1 : 0;
+  if (over && typeof cldU !== 'undefined') for (const u of [cldU.uOff0, cldU.uOff1, cldU.uOff2]) u.value.y = RDLK.U.uReal.value > .4 && !RD.night ? 5000 : RD.O.y;   /* (+ no LOW banks here, 00c: 150 m wide cards 13-26 m up that follow the camera, they cut the lap's hills in a straight line + filled the screen: his 'fog', then 'all white') */    /* (LAP LOOK REAL has its own grey clouds: these go out of sight) the weather CLOUDS hang at a fixed height and the lap is 120 m up: from a high camera they drifted BELOW you (the violet streak). Raised with the ground here; their own tick sets them back */
   if (typeof HZN === 'undefined' || !over) return; for (const id of ['city', 'cnear', 'cmid', 'cmark']) if (HZN.g[id]) HZN.g[id].visible = false; }
 /* LAP LOOK REAL, the LIGHT: BAKED AMBIENT OCCLUSION on the ground (aAO, used only while uReal > 0): a dark band at the slab / wall / tyre feet (the grass
    tucked under the kerb's apron), soft shade under every maple, hedge + cliff; and his grass tone (a little less green, more straw) */
@@ -804,6 +820,8 @@ setTimeout(() => { if (window.JAX) window.JAX.roads = { lotStart: () => RD.lotSt
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RDLK.look = { GAME: 'REAL', REAL: 'MIX', MIX: 'GAME' }[RDLK.look]; try { localStorage.setItem('jax.rdlook', RDLK.look); } catch (er) {} lb(); }); perfRow('VEHICLES/ROADS', b); }
   { const b = document.createElement('button'), lb = () => b.textContent = 'LAP SURFACES: ' + (RDT.on ? 'NEW (worn asphalt: stones, repairs, cracks, the rubbered racing line, edge dust; puddles with a damp rim + ripples; water with depth, foam + waves: 0 draws, 2 small textures)' : 'OLD (flat tarmac + flat water)'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RDT.on = !RDT.on; try { localStorage.setItem('jax.rdsurf', RDT.on ? 'NEW' : 'OLD'); } catch (er) {} lb(); }); perfRow('VEHICLES/ROADS', b); }
+  { const b = document.createElement('button'), lb = () => b.textContent = 'LAP GROUND: ' + (RD.meet ? 'MEETS THE ROAD (no ledge at the edge; a bank is solid)' : 'OLD (.5-3 m below it)') + ' (next load)'; lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RD.meet = !RD.meet; try { localStorage.setItem('jax.rdmeet', RD.meet ? 'ON' : 'OFF'); } catch (er) {} lb(); }); perfRow('VEHICLES/ROADS', b); }
   { const b = document.createElement('button'), lb = () => b.textContent = 'LAP CAMERA: ' + (RDCM.on ? 'KEEPS A CLEAR VIEW (comes in / goes up instead of into the hills)' : 'OLD (can swing inside the hills)'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RDCM.on = !RDCM.on; try { localStorage.setItem('jax.rdcam', RDCM.on ? 'ON' : 'OFF'); } catch (er) {} lb(); }); perfRow('VEHICLES/ROADS', b); }
   { const b = document.createElement('button'), lb = () => b.textContent = 'ROAD LEAVES: ' + (RDLF.on ? 'ON (red + pink drifts on the road near you, thrown by wheels + feet, afloat on the puddles; a few falling from the maples: 1 draw, 3.9k tris)' : 'OFF'); lb();
