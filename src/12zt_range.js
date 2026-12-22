@@ -6,7 +6,7 @@
 // are painted into each facet, one small rock texture sticks to it, and the air (toward the sky, more with distance, mist at the feet) is baked per corner.
 // One draw, unlit, no shadows, no per-frame work but the camera follow. Perf VEHICLES/ROADS: FAR MOUNTAINS (LAP = new on the lap only, the default / NEW / OLD).
 const RNG = { mode: (() => { try { const v = localStorage.getItem('jax.farmtn'); return v === 'OLD' || v === 'NEW' ? v : 'LAP'; } catch (e) { return 'LAP'; } })(), mesh: null, tris: 0, on: false,
-  U: { map: { value: null }, uN: { value: 0 }, uE: { value: 0 }, uAir: { value: new THREE.Color() }, uMist: { value: new THREE.Color() } },
+  U: { map: { value: null }, uN: { value: 0 }, uE: { value: 0 }, uAir: { value: new THREE.Color() }, uMist: { value: new THREE.Color() }, uOn: { value: 0 } },
   air: [0x9284c8, 0xb47a9e, 0x2b2558], mist: [0xb4a6da, 0xcf97ae, 0x352c66],   /* day / dusk / night */
   /* the three ranges: [foot m, back m, columns, rows, air at the crest, texture tiles round the ring] */
   L: [{ r0: 1650, r1: 2350, n: 330, m: 6, air: .5, tiles: 40 }, { r0: 960, r1: 1420, n: 270, m: 6, air: .24, tiles: 30 }, { r0: 540, r1: 800, n: 230, m: 5, air: .06, tiles: 22 }],
@@ -56,11 +56,12 @@ function rngBuild() { const P = [], UV = [], C = [], c0 = new THREE.Color(), mk 
     for (let i = 0; i < L.n; i++) { const A = cols[i], B = cols[(i + 1) % L.n], w = i === L.n - 1; for (let j = 0; j < L.m; j++) if ((i + j) % 2) { tri(A[j], B[j], A[j + 1], w); tri(B[j], B[j + 1], A[j + 1], w); } else { tri(A[j], B[j], B[j + 1], w); tri(A[j], B[j + 1], A[j + 1], w); } } });
   rngCastles(P, UV, C); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute('aC', new THREE.BufferAttribute(new Uint8Array(C), 4, true)); RNG.tris = P.length / 9;
   RNG.U.map.value = rngTex(); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ fog: false, transparent: true, depthWrite: true, side: THREE.DoubleSide, uniforms: RNG.U,
-    vertexShader: 'attribute vec4 aC; varying vec4 vC; varying vec2 vU; varying float vE; void main() { vC = vec4(aC.rgb * aC.rgb, aC.a); vU = uv; vE = position.y / length(position.xz); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform sampler2D map; uniform float uN, uE; uniform vec3 uAir, uMist; varying vec4 vC; varying vec2 vU; varying float vE;
-      void main() { float al = smoothstep(-.014, .012, vE); if (al < .01) discard; float t = texture2D(map, vU).g * 1.9; float gl = step(500., vU.y); vec3 c = vC.rgb * mix(1., t, .85 * (1. - gl));
+    vertexShader: `attribute vec4 aC; varying vec4 vC; varying vec2 vU; varying float vE, vM; void main() { vC = vec4(aC.rgb * aC.rgb, aC.a); vU = uv; vec2 b = normalize(position.xz); vE = position.y / length(position.xz);
+      vM = clamp(.5 + .3 * sin(b.x * 9. + 1.3) * cos(b.y * 7.) + .22 * sin(b.x * 23. + b.y * 17.) + .14 * sin(b.y * 51. - b.x * 38.), 0., 1.);   /* the mist's own height, round the ring: banks and gaps, never a ruled line */ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    fragmentShader: `uniform sampler2D map; uniform float uN, uE; uniform vec3 uAir, uMist; varying vec4 vC; varying vec2 vU; varying float vE, vM;
+      void main() { float al = smoothstep(-.022 + .024 * vM, .004 + .046 * vM, vE); if (al < .01) discard; float t = texture2D(map, vU).g * 1.9; float gl = step(500., vU.y); vec3 c = vC.rgb * mix(1., t, .85 * (1. - gl));
         c *= mix(mix(vec3(1.), vec3(1.12, .8, .84), uE), vec3(.17, .19, .36), uN);                       /* dusk warms it, night turns it blue */
-        c = mix(c, mix(uMist, uAir, smoothstep(.0, .07, vE)), vC.a * mix(1., .9, uN)); c = mix(c, vC.rgb * 1.5, gl * (1. - vC.a * .45) * max(uN, max(uE * .75, .12))); gl_FragColor = vec4(c, al);
+        c = mix(c, mix(uMist, uAir, smoothstep(.0, .035 + .075 * vM, vE)), vC.a * mix(1., .9, uN)); c = mix(c, vC.rgb * 1.5, gl * (1. - vC.a * .45) * max(uN, max(uE * .75, .12))); gl_FragColor = vec4(c, al);
         #include <colorspace_fragment>
       }` }));
   m.name = 'far range'; m.onBeforeRender = function (rr, sc, cam) { const x = cam.position.x, z = cam.position.z, d = Math.hypot(x, z), k = Math.min(.03, d ? 14 / d : 0); this.position.set(x - x * k, cam.position.y, z - z * k); this.updateMatrixWorld(true); };   /* on the eye of the frame being drawn; a calm hair of parallax */ m.frustumCulled = false; m.renderOrder = -4.8; m.castShadow = m.receiveShadow = false; m.userData.noLook = true; m.visible = false; scene.add(m); return RNG.mesh = m; }
@@ -97,7 +98,7 @@ function rngCastles(P, UV, C) { const T0 = P.length, mk = h => { const c = new T
   RNG.ctris = (P.length - T0) / 9; }
 const _rnA = new THREE.Color();
 function rngTick() { const G = typeof HZN !== 'undefined' && HZN.g, lap = !selecting && typeof rdOverLap === 'function' && rdOverLap(), was = G && G.terr && G.terr.visible, on = !!(was && (RNG.mode === 'NEW' || (RNG.mode === 'LAP' && lap)));
-  if (!on) { if (RNG.mesh) RNG.mesh.visible = false; RNG.on = false; return; } const m = RNG.mesh || rngBuild(); G.terr.visible = G.edge.visible = G.cfar.visible = false; m.visible = RNG.on = true;
+  RNG.U.uOn.value = on ? 1 : 0; if (!on) { if (RNG.mesh) RNG.mesh.visible = false; RNG.on = false; return; } const m = RNG.mesh || rngBuild(); G.terr.visible = G.edge.visible = G.cfar.visible = false; m.visible = RNG.on = true;
   const U = RNG.U, n = typeof RD !== 'undefined' && RD.night === true && lap ? 1 : TIME.f, e = TIME.e; U.uN.value = n; U.uE.value = e; const set = (c, T) => c.setHex(T[0]).lerp(_rnA.setHex(T[1]), e).lerp(_rnA.setHex(T[2]), n); set(U.uAir.value, RNG.air); set(U.uMist.value, RNG.mist);
   if (lap && typeof RDLK !== 'undefined' && n < .5) { const r = RDLK.U.uReal.value; if (r > 0) { U.uAir.value.lerp(_rnA.setHex(0xb9c0c8), r); U.uMist.value.lerp(_rnA.setHex(0xccd2d6), r); } } }   /* under the REAL look's grey sky the air is grey too */
 hznTick = (h => function () { h(); try { rngTick(); } catch (e) { if (!RNG.err) { RNG.err = 1; console.warn('far range', e); } } })(hznTick);

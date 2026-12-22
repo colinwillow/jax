@@ -607,10 +607,10 @@ function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1;
 /* THE WATER (ponds, channels, the sea): the one plane, its material patched. The bed's real height under every pixel (tD: the terrain grid, read on the
    ground's own triangles, so the shoreline is exact) gives the depth: wet sand -> his turquoise -> deep teal; a thin breathing foam line at the edge; two
    drifting wave layers; the sky + trees reflected from the ROAD's mirror (looked up by direction: the plane is 1.65 m lower), stronger at a glance. 0 passes */
-function rdWaterMat(mat) { if (mat.userData.wat) return mat; mat.userData.wat = 1; rdTable(); mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, RDM.U, RDT.U);
+function rdWaterMat(mat) { if (mat.userData.wat) return mat; mat.userData.wat = 1; rdTable(); mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, RDM.U, RDT.U, { uMist: RNG.U.uMist, uSeaM: RNG.U.uOn });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWq;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvWq = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      ${SRF.glsl} uniform sampler2D tMir, tD; uniform vec3 uSky; uniform mat4 mirMat; uniform float mirOn, uSt, uSea; uniform vec4 uDb; varying vec3 vWq;
+      ${SRF.glsl} uniform sampler2D tMir, tD; uniform vec3 uSky; uniform mat4 mirMat; uniform float mirOn, uSt, uSea; uniform vec4 uDb; uniform vec3 uMist; uniform float uSeaM; varying vec3 vWq;
       float rdBed(vec2 p) { ivec2 n = textureSize(tD, 0); vec2 q = clamp((p - uDb.xy) / uDb.z, vec2(0.), vec2(n) - 1.001), f = fract(q); ivec2 i = ivec2(q); float b = texelFetch(tD, i + ivec2(1, 0), 0).r, c = texelFetch(tD, i + ivec2(0, 1), 0).r;
         return f.x + f.y <= 1. ? texelFetch(tD, i, 0).r * (1. - f.x - f.y) + b * f.x + c * f.y : texelFetch(tD, i + 1, 0).r * (f.x + f.y - 1.) + b * (1. - f.y) + c * (1. - f.x); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -621,8 +621,13 @@ function rdWaterMat(mat) { if (mat.userData.wat) return mat; mat.userData.wat = 
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (uSt > .5) normal = normalize(normal + (viewMatrix * vec4(wv.x * .22, 0., wv.y * .22, 0.)).xyz);')
       .replace('#include <opaque_fragment>', `if (uSt > .5) { vec3 C = cameraPosition; vec3 D = vWq - vec3(C.x, 2. * uSea - C.y, C.z); vec4 q = mirMat * vec4(D, 0.); vec3 m = mirOn > .5 ? texture2D(tMir, q.xy / q.w + wv * .045).rgb : uSky; float lm = dot(m, vec3(.299, .587, .114)); m = mix(vec3(lm), m, .6);
           float ndv = clamp(dot(normal, normalize(vViewPosition)), 0., 1.); outgoingLight = mix(outgoingLight, m, (.07 + .75 * pow(1. - ndv, 3.)) * (1. - clamp(foam, 0., 1.)) * smoothstep(0., .12, dp)); }
-        #include <opaque_fragment>`); };
-  mat.customProgramCacheKey = () => 'rdwat4'; mat.needsUpdate = true; return mat; }
+        #include <opaque_fragment>`)
+      /* THE HORIZON SEAM (Colin: the mountains float, a straight bar under them): the sea mirrored the bright sky right out to its far edge, so it read as open sky below the mist. It
+         goes into the mountains' own mist (12zt) with distance, in uneven banks: ground, hazy water, mist, foothills. Only while the far range is on */
+      .replace('#include <fog_fragment>', `#include <fog_fragment>
+        if (uSeaM > .5) { float sd = length(vWq.xz - cameraPosition.xz), mb = texture2D(srfTN, vWq.xz / 310. + srfT * .0011).r * .65 + texture2D(srfTN, vWq.zx / 97. - srfT * .0017).r * .35;
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, linearToOutputTexel(vec4(uMist, 1.)).rgb, max(smoothstep(35., 300., sd * (.55 + .9 * mb)), smoothstep(260., 420., sd))); }`); };
+  mat.customProgramCacheKey = () => 'rdwat5'; mat.needsUpdate = true; return mat; }
 /* THE KERBS UNDER WATER (his frame: a puddle lies over the tarmac AND the kerb foot, the red showing through washed out): the asset modeler's kerb blocks get the same field + mirror.
    Their texture's top three rows are the blocks (v > .25); the concrete walls below stay dry */
 function rdKerbFilm(mat) { if (!mat || mat.userData.film) return; mat.userData.film = 1; const ob = mat.onBeforeCompile, ok = mat.customProgramCacheKey; mat.onBeforeCompile = function (sh, r) { if (ob) ob.call(this, sh, r); Object.assign(sh.uniforms, RDM.U, RDT.U);
