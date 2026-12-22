@@ -33,6 +33,17 @@ Code: `src/12z_gawkers.js`. Sandboxes: `?sb=gawkers`, `?sb=nightalley`.
 - No cap on flyers: they are the same 2 draws. The whole crowd's work with 17 in the air: 0.3 ms average, headless.
 - Perf DEBUG: GAWKERS: THROW THE ONES NEAR HER.
 
+## Pick one up and throw it (2618)
+
+- `src/12z_gawkcarry.js`. Close and facing one: hold the interact (right thumb held still, G, the pad's button; the pickup's gold ring). It hangs limp over her head, its head still turning to the nearest screen. The melee flick or fire throws it, along the flick or the way she faces; hold the interact again to put it down. Guns holstered, no melee / grenade / roll while she carries; 22% slower. Hurt or on a ride, she drops it.
+- The throw is `gwkLaunch`: about 7 m, further off a run; it bowls others over, lands, gets up and takes the nearest screen from there.
+- None of them can go through the puzzle's door, so none can be shut in or hold it open.
+- Perf DEBUG: CARRY GAWKERS, GAWKER THROW POWER. Reuse: `gkcLift(G)`, `gkcThrow(dx, dz, power)`, `gkcDrop(soft)`.
+
+## Who is standing on this?
+
+`massIn({ x0, x1, z0, z1, y0, y1 }, { air, pad })` -> `{ w, n, by: { gawker, her, prop }, list }`: the one query for anything that weighs or counts bodies (the pressure plate uses it). A gawker weighs 1, she 8 (9 with one over her head). Add other things with `MASSQ.push(add => add(kind, x, y, z, weight, ref, inAir))`.
+
 ## The rig
 
 - `tools/gwkbake.py` takes the clips off `cybergirl2.glb`, and Colin's six knock clips off Korajin's `models/characters/forged/samurai_game.glb` (pass its path), -> `models/anims/gawker_clips.json` (106 KB: idle, walk, 3 steps, 2 hits, a sit, 2 flying poses, 2 falls, 2 get-ups). `gwkBakeRig` poses them on the body's own skeleton at load, into one float texture per body type (60 x 640). The vertex shader skins each instance from it. The phone idle is made at rows 101-201; the numbers 100 and 101 in the shader only change if the idle's length does.

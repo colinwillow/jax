@@ -70,7 +70,8 @@ const alpEaseIO = u => u * u * (3 - 2 * u);
 // ---------------------------------------------------------------- THE RULES
 const alpOn = (x, z, m = 0) => Math.abs(x - ALP.plate.x) < ALP.plate.hx + m && Math.abs(z - ALP.plate.z) < ALP.plate.hz + m, alpAt = (x, y, z) => new THREE.Vector3(x, NA.y + y, z);
 const alpSfx = (k, v, a, b, p) => { try { sfxSet(k, v, a, b, p); } catch (e) {} };
-function alpWeigh() { const P = player; let g = 0; for (const G of GWK.list) if (G.h < .3 && alpOn(G.x, G.z, .1)) g++; let p = 0; for (const q of ALP.props) if (q.h < .1 && alpOn(q.x, q.z)) p++; const her = P.grounded && alpOn(P.pos.x, P.pos.z, .12) && Math.abs(P.pos.y - NA.y) < .6; ALP.gawk = g; ALP.herOn = her; ALP.load = g + p * ALP.prop + (her ? ALP.her : 0); }
+MASSQ.push(add => { if (ALP.built) for (const q of ALP.props) add('prop', q.x, NA.y + q.h, q.z, ALP.prop, q, q.h >= .1); });
+function alpWeigh() { const P = ALP.plate, Y = NA.y, m = massIn({ x0: P.x - P.hx, x1: P.x + P.hx, z0: P.z - P.hz, z1: P.z + P.hz, y0: Y - .5, y1: Y + .6 }, { pad: .1 }); ALP.gawk = m.by.gawker || 0; ALP.herOn = !!m.by.her; ALP.load = m.w; }
 function alpScreens(dt) { const T = ALP.t; let any = false; for (const S of GWK.screens) { const was = ALP.dark[S.slot]; if (!S.alive && was === undefined) { ALP.dark[S.slot] = T; ALP.tShot = T; } if (S.alive && was !== undefined) delete ALP.dark[S.slot]; if (!S.alive) any = true;
     if (S.tv !== undefined) { let v = S.alive ? 1 : 0; if (ALP.fl[S.tv] > 0) { ALP.fl[S.tv] -= dt; v = S.alive && Math.sin(ALP.fl[S.tv] * 61) + Math.sin(ALP.fl[S.tv] * 23) > -.2 ? 1 : .05; } NAU.uTv.value[S.tv].x = v; } }
   if (ALP.flB > 0) { ALP.flB -= dt; for (const N of NA.neons) if (N.slot === 4 && !(NA.broken || {})[4]) N.on = ALP.flB <= 0 || Math.sin(ALP.flB * 57) > -.3 ? 1 : 0; }
