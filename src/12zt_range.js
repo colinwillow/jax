@@ -11,7 +11,7 @@ const RNG = { mode: (() => { try { const v = localStorage.getItem('jax.farmtn');
   /* the three ranges: [foot m, back m, columns, rows, air at the crest, texture tiles round the ring] */
   L: [{ r0: 1650, r1: 2350, n: 330, m: 6, air: .5, tiles: 40 }, { r0: 960, r1: 1420, n: 270, m: 6, air: .24, tiles: 30 }, { r0: 540, r1: 800, n: 230, m: 5, air: .06, tiles: 22 }],
   /* what stands in them: [bearing, distance, height, half-width, kind (0 peak, 1 mesa, 2 broken shoulder), spurs] -- composed: a few heroes, room between them */
-  P: [[ [.35, 2000, 520, 560, 0, 7], [.72, 2060, 330, 460, 0, 5], [1.55, 1980, 300, 520, 2, 6], [2.35, 2040, 590, 620, 0, 8], [2.72, 1960, 360, 420, 2, 5], [3.5, 2020, 280, 560, 0, 6], [4.3, 1990, 480, 520, 0, 7], [4.62, 2080, 350, 480, 0, 5], [5.45, 2000, 310, 560, 2, 6] ],
+  P: [[ [.35, 2000, 520, 560, 0, 7], [.72, 2060, 330, 460, 0, 5], [1.55, 1980, 300, 520, 2, 6], [2.35, 2040, 650, 660, 0, 8, .8], [2.72, 1960, 360, 420, 2, 5], [3.5, 2020, 280, 560, 0, 6], [4.3, 1990, 590, 560, 0, 7, .8], [4.62, 2080, 350, 480, 0, 5], [5.45, 2000, 310, 560, 2, 6] ],
       [ [.05, 1190, 170, 290, 2, 6], [.95, 1200, 235, 330, 0, 7], [1.22, 1160, 130, 260, 2, 5], [1.95, 1180, 150, 270, 1, 0], [2.95, 1200, 205, 310, 0, 6], [3.2, 1150, 120, 270, 2, 5], [3.95, 1180, 160, 280, 1, 0], [4.95, 1200, 225, 330, 0, 8], [5.75, 1170, 145, 280, 2, 6] ],
       [ [.5, 670, 62, 150, 1, 0], [.72, 660, 38, 120, 2, 5], [1.7, 680, 48, 170, 2, 6], [2.55, 670, 70, 150, 1, 0], [3.7, 670, 52, 170, 2, 6], [4.45, 680, 44, 160, 2, 5], [5.25, 670, 66, 160, 1, 0], [6.0, 660, 40, 150, 2, 6] ]] };
 function rngHash(x, y) { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
@@ -20,10 +20,10 @@ function rngRidged(x, y) { let v = 0, a = .5, s = 0; for (let o = 0; o < 4; o++)
 const rngSm = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 /* the height of range li at a real-size spot */
 function rngH(li, x, z) { const L = RNG.L[li], sc = L.r0, wx = x + (rngNoise(x / sc * 5, z / sc * 5) - .5) * sc * .16, wz = z + (rngNoise(x / sc * 5 + 40, z / sc * 5) - .5) * sc * .16; let h = 0;
-  for (const [a, r, H, R, kind, sp] of RNG.P[li]) { const dx = wx - Math.sin(a) * r, dz = wz - Math.cos(a) * r; let d = Math.hypot(dx, dz) / R; if (d > 1.7) continue;
+  for (const [a, r, H, R, kind, sp, lv] of RNG.P[li]) { const dx = wx - Math.sin(a) * r, dz = wz - Math.cos(a) * r; let d = Math.hypot(dx, dz) / R; if (d > 1.7) continue;
     if (sp) { const g = Math.atan2(dx, dz) / 6.2832 * sp + a * 3 + d * .35, t = Math.abs(g - Math.floor(g) - .5) * 2; d *= 1 + (t - .45) * .62 * Math.min(1, d * 2.2); }   /* ridges run down from the summit, gullies between them */
     let v; if (kind === 1) { const e = 1 - d + (rngNoise(wx / R * 6, wz / R * 6) - .5) * .28; v = H * (.42 * rngSm(0, .44, e) + .3 * rngSm(.36, .47, e) + .28 * rngSm(.54, .64, e)) * (.93 + .1 * rngNoise(wx / R * 3, wz / R * 3)); }   /* a mesa: scree, then a cliff, then a flat broken top */
-    else { const t = Math.max(0, 1 - d); v = H * (kind ? Math.pow(t, .95) * .8 + .2 * rngSm(.25, .4, t) : .74 * Math.pow(t, 1.35) + .26 * Math.pow(t, .8)); }
+    else { const t = Math.max(0, 1 - d); v = H * (kind ? Math.pow(t, .95) * .8 + .2 * rngSm(.25, .4, t) : .74 * Math.pow(t, 1.35) + .26 * Math.pow(t, .8)); if (lv) { const c = H * lv; if (v > c) v = c + (v - c) * .12; } }   /* (a levelled summit: a castle stands on it) */
     h = Math.max(h, v) + Math.min(h, v) * .22; }
   const rg = rngRidged(wx / sc * 9 + li * 17, wz / sc * 9), lo = rngNoise(wx / sc * 3.1 + 9, wz / sc * 3.1), mid = rngSm(L.r0, L.r0 + (L.r1 - L.r0) * .45, Math.hypot(x, z));
   h = h * (.76 + .42 * rg) + sc * (li === 2 ? .034 : .05) * (.25 + .95 * lo) * (.45 + .9 * rg) * mid;   /* the low country that joins them */
@@ -54,20 +54,44 @@ function rngBuild() { const P = [], UV = [], C = [], c0 = new THREE.Color(), mk 
         P.push(sa * S1, V.h * k, ca * S1); const u = (V.a + (wrap && V.a < 1 ? 6.2832 : 0)) / 6.2832 * L.tiles; UV.push(u, el * L.tiles / 6.2832 * 1.5 + .16 * rngNoise(V.x / L.r0 * 6, V.z / L.r0 * 6));
         c0.setRGB(col[0], col[1], col[2]); C.push(Math.sqrt(c0.r) * 255, Math.sqrt(c0.g) * 255, Math.sqrt(c0.b) * 255, air * 255); } };
     for (let i = 0; i < L.n; i++) { const A = cols[i], B = cols[(i + 1) % L.n], w = i === L.n - 1; for (let j = 0; j < L.m; j++) if ((i + j) % 2) { tri(A[j], B[j], A[j + 1], w); tri(B[j], B[j + 1], A[j + 1], w); } else { tri(A[j], B[j], B[j + 1], w); tri(A[j], B[j + 1], A[j + 1], w); } } });
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute('aC', new THREE.BufferAttribute(new Uint8Array(C), 4, true)); RNG.tris = P.length / 9;
+  rngCastles(P, UV, C); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); g.setAttribute('aC', new THREE.BufferAttribute(new Uint8Array(C), 4, true)); RNG.tris = P.length / 9;
   RNG.U.map.value = rngTex(); const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ fog: false, transparent: true, depthWrite: true, side: THREE.DoubleSide, uniforms: RNG.U,
     vertexShader: 'attribute vec4 aC; varying vec4 vC; varying vec2 vU; varying float vE; void main() { vC = vec4(aC.rgb * aC.rgb, aC.a); vU = uv; vE = position.y / length(position.xz); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `uniform sampler2D map; uniform float uN, uE; uniform vec3 uAir, uMist; varying vec4 vC; varying vec2 vU; varying float vE;
-      void main() { float al = smoothstep(-.014, .012, vE); if (al < .01) discard; float t = texture2D(map, vU).g * 1.9; vec3 c = vC.rgb * mix(1., t, .85);
+      void main() { float al = smoothstep(-.014, .012, vE); if (al < .01) discard; float t = texture2D(map, vU).g * 1.9; float gl = step(500., vU.y); vec3 c = vC.rgb * mix(1., t, .85 * (1. - gl));
         c *= mix(mix(vec3(1.), vec3(1.12, .8, .84), uE), vec3(.17, .19, .36), uN);                       /* dusk warms it, night turns it blue */
-        c = mix(c, mix(uMist, uAir, smoothstep(.0, .07, vE)), vC.a * mix(1., .9, uN)); gl_FragColor = vec4(c, al);
+        c = mix(c, mix(uMist, uAir, smoothstep(.0, .07, vE)), vC.a * mix(1., .9, uN)); c = mix(c, vC.rgb * 1.5, gl * (1. - vC.a * .45) * max(uN, max(uE * .75, .12))); gl_FragColor = vec4(c, al);
         #include <colorspace_fragment>
       }` }));
-  m.name = 'far range'; m.frustumCulled = false; m.renderOrder = -4.8; m.castShadow = m.receiveShadow = false; m.userData.noLook = true; m.visible = false; scene.add(m); return RNG.mesh = m; }
+  m.name = 'far range'; m.onBeforeRender = function (rr, sc, cam) { const x = cam.position.x, z = cam.position.z, d = Math.hypot(x, z), k = Math.min(.03, d ? 14 / d : 0); this.position.set(x - x * k, cam.position.y, z - z * k); this.updateMatrixWorld(true); };   /* on the eye of the frame being drawn; a calm hair of parallax */ m.frustumCulled = false; m.renderOrder = -4.8; m.castShadow = m.receiveShadow = false; m.userData.noLook = true; m.visible = false; scene.add(m); return RNG.mesh = m; }
+/* HIS OLD SKYLINE, STANDING ON THE NEW ROCK (Colin: some of the castles, spires + rings back): gothic slab clusters with needles, tilted rings with pink dashes, after his
+   far_mountains_megastructures art. One hero on the biggest peak, three smaller at other depths, empty ridges between. Same mesh, same draw, the air of the rock under them;
+   their feet go down into it. Lit windows are quads flagged by uv.y > 500: dark slits by day, alight at dusk + night. */
+RNG.C = [ /* [range, bearing, distance, scale m, seed, slabs, ring (x scale, height x scale) or 0, tall spire] */
+  [0, 2.35, 2010, 138, 5, 15, [1.15, .98], 0], [0, 4.3, 1960, 112, 11, 11, 0, 1], [1, 1.95, 1105, 70, 23, 11, [1.25, .95], 0], [2, 5.25, 622, 32, 37, 9, 0, 0] ];
+function rngCastles(P, UV, C) { const T0 = P.length, mk = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }, LIT = mk(0x8d7596), HALF = mk(0x54456e), SHD = mk(0x2f2648), PINK = mk(0xff5c9a), WARM = mk(0xffb070), CY = mk(0x8fd8ff), mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  for (const [li, a, dist, sc, seed, slabs, ring, spire] of RNG.C) { const L = RNG.L[li], S0 = 552 - li * 26, sa = Math.sin(a), ca = Math.cos(a), base = Math.max(...[-.3, 0, .3].flatMap(u => [-.3, 0].map(w => rngH(li, sa * (dist + w * sc) + ca * u * sc, ca * (dist + w * sc) - sa * u * sc)))) - sc * .12; let sd = seed; const R = () => (sd = (sd * 16807 + 11) % 2147483647) / 2147483647; R(); R();
+    const W = (u, y, w) => [sa * dist + ca * u + sa * w, base + y, ca * dist - sa * u + ca * w];   /* local: u = right, y = up from the rock, w = away */
+    const put = (q, col, gl) => { const rr = Math.hypot(q[0], q[2]), S1 = S0 + (rr - L.r0) / (L.r1 - L.r0) * 20, k = S1 / rr; P.push(q[0] / rr * S1, q[1] * k, q[2] / rr * S1); UV.push(q[0] / L.r0 * 5, gl ? 999 : q[1] / L.r0 * 5); const el = q[1] / rr, foot = 1 - rngSm(-.004, .03 + .022 * (2 - li), el); C.push(Math.sqrt(col[0]) * 255, Math.sqrt(col[1]) * 255, Math.sqrt(col[2]) * 255, Math.min(.97, L.air * .92 + (1 - L.air) * foot * .85) * 255); };
+    const face = (A, B, D, E, nu, ny, nw, gl) => { const s = nu * .74 + ny * .34 - nw * .32, col = gl || mix(mix(SHD, HALF, rngSm(-.35, .1, s)), LIT, rngSm(.2, .62, s)); for (const q of E ? [A, B, D, A, D, E] : [A, B, D]) put(W(...q), col, gl); };
+    const slab = (u, w, hw, y0, y1, tap, n, cap, rot) => { const at = (i, k, y) => { const t = rot + i / n * 6.2832; return [u + Math.sin(t) * hw * k, y, w - Math.cos(t) * hw * .8 * k]; };
+      for (let i = 0; i < n; i++) { const t = rot + (i + .5) / n * 6.2832, nu = Math.sin(t), nw = -Math.cos(t); if (nw > .55) continue;   /* (its back is never seen) */ face(at(i, 1, y0), at(i + 1, 1, y0), at(i + 1, tap, y1), at(i, tap, y1), nu, 0, nw);
+        if (cap > .01) face(at(i, tap * 1.08, y1), at(i + 1, tap * 1.08, y1), [u, y1 + cap, w], null, nu * .9, .4, nw * .9);
+        if (nw < -.35 && y1 > sc * .3) for (let k = 0; k < 2; k++) if (R() < .62) { const v = .3 + R() * .5, yy = Math.max(sc * .1, y0) + (y1 - Math.max(sc * .1, y0)) * v, f = .3 + R() * .4, h = sc * (.03 + R() * .035), p = at(i, 1 - (1 - tap) * v, yy), q = at(i + 1, 1 - (1 - tap) * v, yy), z = (e, dy) => [p[0] + (q[0] - p[0]) * e + nu * sc * .012, yy + dy, p[2] + (q[2] - p[2]) * e + nw * sc * .012]; face(z(f - .13, 0), z(f + .13, 0), z(f + .13, h), z(f - .13, h), 0, 0, 0, R() < .5 ? WARM : R() < .6 ? PINK : CY); } } };
+    const foot = (u, w) => { let m = 1e9; for (const [du, dw] of [[0, 0], [-.1, -.08], [.1, -.08]]) { const q = W(u + du * sc, 0, w + dw * sc); m = Math.min(m, rngH(li, q[0], q[2]) - base); } return m - sc * .1; };   /* every slab starts IN the rock under it: none hangs down a cliff */
+    slab(0, 0, sc * .19, foot(0, 0), sc * 1.05, .62, 6, sc * .2, .3);   /* the keep, then slabs stepping down + out from it */
+    for (let i = 0; i < slabs; i++) { const side = i % 2 ? 1 : -1, o = .17 + (i / slabs) * .48 + R() * .06, w = (.12 + R() * .3 * (1 - o)) * sc * (i % 3 ? -1 : 1) * .6, y0 = foot(side * o * sc, w), h = Math.max(sc * (1 - o * 1.2 + (R() - .5) * .2), y0 + sc * .32); if (y0 < -sc * .85) continue; slab(side * o * sc, w, sc * (.085 + R() * .07), y0, h, .8 + R() * .12, 5, R() < .55 ? sc * (.06 + R() * .1) : sc * .015, R() * 6); }
+    const needle = (u, y, h, w) => slab(u, 0, sc * w, y, y + h, .25, 3, 0, .5);
+    needle(0, sc * 1.15, sc * .55, .024); needle(-sc * .13, sc * .85, sc * .42, .02); needle(sc * .3, sc * .35, sc * .55, .02); if (slabs > 6) needle(-sc * .38, sc * .2, sc * .55, .02);
+    if (spire) slab(0, sc * .02, sc * .06, sc * .8, sc * 2.5, .45, 5, sc * .3, .2);   /* the space-elevator mast, on the second hero */
+    if (ring) { const [rk, hk] = ring, N = 30, ro = sc * rk * .62, ri = ro * .8, th = sc * .035, ct = Math.cos(.62), st = Math.sin(.62), O = (t, rad, y) => { const x = Math.sin(t) * rad, z = Math.cos(t) * rad; return [x + sc * .06, sc * hk + y * ct + z * st, z * ct - y * st]; };   /* tilted toward the road: its near rim passes in front of the keep */
+      for (let i = 0; i < N; i++) { const t0 = i / N * 6.2832, t1 = (i + 1) / N * 6.2832, tm = (t0 + t1) / 2, sx = Math.sin(tm), cz = Math.cos(tm);
+        face(O(t0, ri, th), O(t1, ri, th), O(t1, ro, th), O(t0, ro, th), sx * .15, .5, -.5); if (cz < .2) face(O(t0, ro, -th), O(t1, ro, -th), O(t1, ro, th), O(t0, ro, th), sx, 0, cz); else face(O(t0, ri, -th), O(t1, ri, -th), O(t1, ri, th), O(t0, ri, th), -sx, 0, -cz);
+        if (i % 3) { const m0 = ri + (ro - ri) * .42, m1 = ri + (ro - ri) * .6; face(O(t0 + .02, m0, th * 1.25), O(t1 - .05, m0, th * 1.25), O(t1 - .05, m1, th * 1.25), O(t0 + .02, m1, th * 1.25), 0, 0, 0, PINK); } } } }
+  RNG.ctris = (P.length - T0) / 9; }
 const _rnA = new THREE.Color();
 function rngTick() { const G = typeof HZN !== 'undefined' && HZN.g, lap = !selecting && typeof rdOverLap === 'function' && rdOverLap(), was = G && G.terr && G.terr.visible, on = !!(was && (RNG.mode === 'NEW' || (RNG.mode === 'LAP' && lap)));
   if (!on) { if (RNG.mesh) RNG.mesh.visible = false; RNG.on = false; return; } const m = RNG.mesh || rngBuild(); G.terr.visible = G.edge.visible = G.cfar.visible = false; m.visible = RNG.on = true;
-  const x = camera.position.x, z = camera.position.z, d = Math.hypot(x, z), k = Math.min(.03, d ? 14 / d : 0); m.position.set(x - x * k, camera.position.y, z - z * k);   /* a calm hair of parallax; its horizon is always the eye's */
   const U = RNG.U, n = typeof RD !== 'undefined' && RD.night === true && lap ? 1 : TIME.f, e = TIME.e; U.uN.value = n; U.uE.value = e; const set = (c, T) => c.setHex(T[0]).lerp(_rnA.setHex(T[1]), e).lerp(_rnA.setHex(T[2]), n); set(U.uAir.value, RNG.air); set(U.uMist.value, RNG.mist);
   if (lap && typeof RDLK !== 'undefined' && n < .5) { const r = RDLK.U.uReal.value; if (r > 0) { U.uAir.value.lerp(_rnA.setHex(0xb9c0c8), r); U.uMist.value.lerp(_rnA.setHex(0xccd2d6), r); } } }   /* under the REAL look's grey sky the air is grey too */
 hznTick = (h => function () { h(); try { rngTick(); } catch (e) { if (!RNG.err) { RNG.err = 1; console.warn('far range', e); } } })(hznTick);
