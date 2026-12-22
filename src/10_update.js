@@ -1624,6 +1624,7 @@ lookSet(LOOK.mode);
 const SANDBOXES = [
   { q: 'sb=neon01', name: 'NEON DISTRICT', d: 'World 1 remix · Clear the crossing, jump the pink rooftops and power the gravity launchers.' },
   { q: 'sb=nightalley', name: 'NIGHT ALLEY', d: 'a dark, drizzly alley at night: street lamps you can SHOOT OUT, mist cones, rain only in the light, wet streak reflections, puddles, neon signs; perf MISC: RELIGHT LAMPS' },
+  { q: 'sb=mart', name: 'THE MART', d: 'the shop behind the alley door: a walk-through blockout with its light in (fridge wall, counter, wet checker floor, the street behind the glass); perf MISC: MART BEHIND THE ALLEY DOOR' },
   { q: 'sb=neonwater', name: 'NEON WATER', d: 'the future ocean: a neon-grid sea (waves in the shader), rings where you land / skate / shoot, blasts push a big ring + a glitch; perf MISC: WATER STYLE neon grid / real / mix' },
   { q: 'sb=jet', name: 'JET', d: 'the hover craft parked right in front of her: hold to get on; left stick = fly + turn, right thumb held = up (let go = sink), its x = strafe, push it up = guns; EXIT button to get off' },
   { q: 'sb=drive', name: 'DRIVE LOT', d: 'FUN DRIVING step 1: a walled lot over the city -- the truck + the bike, a cone slalom, a hairpin post, kerbed islands, a dirt patch with mud puddles, tarmac puddles, a cone drift circle; SHIFT / pad LB / the DRIFT hex = handbrake; perf VEHICLES: DRIVE' },
@@ -1727,6 +1728,7 @@ const SBF = {
   'sb=roads': ['VEHICLES', 'the road kit: a banked spline loop to drive + skate'],
   'sb=bike': ['VEHICLES', 'the bike track: banked turns, pipes, a loop'],
   'sb=nature': ['NATURE & LOOK', 'BACK TO NATURE: plant seeds, green the storm city'],
+  'sb=mart': ['NATURE & LOOK', 'the shop behind the alley door (blockout)'],
   'sb=neonwater': ['NATURE & LOOK', 'the neon-grid future ocean'],
   'sb=nightalley': ['NATURE & LOOK', 'a dark drizzly alley: shoot-out lamps, wet streaks'],
   'sb=chamber': ['NATURE & LOOK', 'the start-screen assembly chamber set'],
@@ -2244,14 +2246,14 @@ setTimeout(() => { const b = document.createElement('button'); SMC.btn = b; cons
 // a destruction move is on (the camera must not come in for the wall she is breaking)
 const smcBreaking = P => P.slideT > 0 || !!P.slam || (P.slamAfter || 0) > 0 || !!P.mel || P.rollT > 0 || !!P.bd || !!P.jd;
 // is this point inside a solid (a wide STATIC box or a block cell)?
-function smcSolid(x, y, z) { for (const b of STATIC) { const mn = b.min, mx = b.max; if (!mn || (mx.x - mn.x < SMC.thin && mx.z - mn.z < SMC.thin)) continue; if (x > mn.x && x < mx.x && y > mn.y && y < mx.y && z > mn.z && z < mx.z) return true; }
+function smcSolid(x, y, z) { for (const b of STATIC) { const mn = b.min, mx = b.max; if (!mn || b.nc || (mx.x - mn.x < SMC.thin && mx.z - mn.z < SMC.thin)) continue; /* nc: the camera may pass it (12zm: a room's outer walls, drawn from inside only) */ if (x > mn.x && x < mx.x && y > mn.y && y < mx.y && z > mn.z && z < mx.z) return true; }
   return cells.size > 0 && cells.has(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL))); }
 // genuinely INSIDE: a ceiling within 4 m over her head and >= 3 of 4 sides closed within 5 m
 function smcEnclosed(px, py, pz) { if (smcSolid(px, py, pz) || !(smcCast(px, py, pz, 0, 1, 0, .2, 4, 0) < 4)) return false; /* inside the wall itself (smashing through it) is not 'inside a room' */ let n = 0;
   if (smcCast(px, py, pz, 1, 0, 0, .3, 5, 0) < 5) n++; if (smcCast(px, py, pz, -1, 0, 0, .3, 5, 0) < 5) n++; if (smcCast(px, py, pz, 0, 0, 1, .3, 5, 0) < 5) n++; if (smcCast(px, py, pz, 0, 0, -1, .3, 5, 0) < 5) n++; return n >= 3; }
 // the first hit along pivot + dir * t (t in [t0, t1]) against the block grid (a .2 m march) and the wide STATIC boxes (slab test, grown by r); Infinity if none
 function smcCast(px, py, pz, dx, dy, dz, t0, t1, r) { let best = Infinity;
-  for (let n = 0; n < STATIC.length; n++) { const b = STATIC[n], mn = b.min, mx = b.max; if (!mn || (mx.x - mn.x < SMC.thin && mx.z - mn.z < SMC.thin)) continue; /* thin: faded, not a pull-in */
+  for (let n = 0; n < STATIC.length; n++) { const b = STATIC[n], mn = b.min, mx = b.max; if (!mn || b.nc || (mx.x - mn.x < SMC.thin && mx.z - mn.z < SMC.thin)) continue; /* thin: faded, not a pull-in */
     let lo = t0, hi = best < t1 ? best : t1, ta, tb; /* (perf audit item 7) the three axes written out: five little arrays a box a ray, ~330 KB a frame, gone */
     if (dx < 1e-6 && dx > -1e-6) { if (px < mn.x - r || px > mx.x + r) continue; } else { if (dx > 0) { ta = (mn.x - r - px) / dx; tb = (mx.x + r - px) / dx; } else { ta = (mx.x + r - px) / dx; tb = (mn.x - r - px) / dx; } if (ta > lo) lo = ta; if (tb < hi) hi = tb; if (lo > hi) continue; }
     if (dy < 1e-6 && dy > -1e-6) { if (py < mn.y - r || py > mx.y + r) continue; } else { if (dy > 0) { ta = (mn.y - r - py) / dy; tb = (mx.y + r - py) / dy; } else { ta = (mx.y + r - py) / dy; tb = (mn.y - r - py) / dy; } if (ta > lo) lo = ta; if (tb < hi) hi = tb; if (lo > hi) continue; }

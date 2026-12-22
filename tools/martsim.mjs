@@ -1,0 +1,15 @@
+// THE MART's size against the chase camera, before building: candidate rooms through the game's own smcCast (slab test, r .3, thin < .6 skipped), boom 7.21 back / 2.8 up from a 1.55 m pivot. node tools/martsim.mjs (the candidates are the FIRST plan, 10 m wide; the lane was narrowed after)
+const BK = 7.21, UP = 2.8, R = .3;
+const cast = (S, p, d, t1) => { let best = Infinity; for (const [a, b] of S) { if (b[0] - a[0] < .6 && b[2] - a[2] < .6) continue; let lo = .45, hi = Math.min(best, t1), ok = true; for (let k = 0; k < 3; k++) { if (Math.abs(d[k]) < 1e-6) { if (p[k] < a[k] - R || p[k] > b[k] + R) { ok = false; break; } } else { let ta = (a[k] - R - p[k]) / d[k], tb = (b[k] + R - p[k]) / d[k]; if (ta > tb) [ta, tb] = [tb, ta]; lo = Math.max(lo, ta); hi = Math.min(hi, tb); if (lo > hi) { ok = false; break; } } } if (ok && lo < best) best = lo; } return best; };
+const boom = (S, x, z, yaw) => { const f = [Math.sin(yaw), Math.cos(yaw)], e = [x - f[0] * BK, UP, z - f[1] * BK], p = [x, 1.55, z], v = e.map((q, i) => q - p[i]), L = Math.hypot(...v), d = v.map(q => q / L); let h = cast(S, p, d, L); for (const o of [-.35, .35]) h = Math.min(h, cast(S, [p[0] + d[2] * o, p[1], p[2] - d[0] * o], d, L)); return Math.min(L, Math.max(1.2, h - R)); };
+const mk = o => { const { H, dw, dh, isl, ih, z0 = 29.8, z1 = 39.8, x0 = -39, x1 = -24.6 } = o, zc = 34.8, S = [];
+  S.push([[x0 - .3, 0, z0], [x0, H, z1]], [[x0, 0, z0 - .4], [x1, H, z0]], [[x0, 0, z1], [x1, H, z1 + .4]], [[x0, H, z0], [x1, H + .4, z1]]);   // front glass, sides, ceiling
+  S.push([[x1, 0, z0], [-24, H, zc - dw / 2]], [[x1, 0, zc + dw / 2], [-24, H, z1]], [[x1, dh, zc - dw / 2], [-24, H, zc + dw / 2]]);   // back wall with the doorway
+  S.push([[-24, 0, 32.7], [-18, 3.5, 33.3]], [[-24, 0, 36.3], [-18, 3.5, 36.9]], [[-24, 3, 33.3], [-15, 3.5, 36.3]]);   // tunnel
+  S.push([[-35.5, 0, 39], [-26.5, 2.8, 39.8]]);   // fridges
+  S.push([[-35, 0, 32.1], [-29, 1.05, 33]]);   // counter
+  if (isl) S.push([[-34, 0, 36.8], [-28.5, ih, 37.6]]); return S; };
+const free = (S, x, z) => !S.some(([a, b]) => x > a[0] - .4 && x < b[0] + .4 && z > a[2] - .4 && z < b[2] + .4 && a[1] < 1.6);
+for (const [n, o] of Object.entries({ 'H 2.8 door 1.3x2.36': { H: 2.8, dw: 1.3, dh: 2.36, isl: 1, ih: 1.3 }, 'H 3.2 door 2.4x2.8': { H: 3.2, dw: 2.4, dh: 2.8, isl: 1, ih: 1.3 }, 'H 3.6 door 2.4x3': { H: 3.6, dw: 2.4, dh: 3, isl: 1, ih: 1.3 }, 'H 3.6 door 3x3.0': { H: 3.6, dw: 3, dh: 3, isl: 1, ih: 1.3 }, 'H 3.6 tall shelves 2.0': { H: 3.6, dw: 3, dh: 3, isl: 1, ih: 2 }, 'H 4.2': { H: 4.2, dw: 3, dh: 3, isl: 1, ih: 1.3 } })) { const S = mk(o), A = [], walk = [];
+  for (let x = -38.4; x < -25; x += .6) for (let z = 30.4; z < 39.4; z += .6) if (free(S, x, z)) for (let k = 0; k < 16; k++) A.push(boom(S, x, z, k / 16 * 6.2832)); A.sort((a, b) => a - b);
+  for (let x = -21; x >= -37.5; x -= 1.5) walk.push(boom(S, x, 34.8, -Math.PI / 2).toFixed(1)); const sh = t => (A.filter(v => v < t).length / A.length * 100).toFixed(0) + '%'; console.log(n.padEnd(24), 'median', A[A.length >> 1].toFixed(1), ' under 2 m', sh(2), ' under 3 m', sh(3), '| walking in:', walk.join(' ')); }
