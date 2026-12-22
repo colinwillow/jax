@@ -8,7 +8,6 @@
 - Perf MISC: ALLEY BREAKABLES. Debug: `JAX.smash.hurt(i, n)`, `JAX.smash.list()`. Tests: `node tools/alleysmash.mjs <outdir>`, `node tools/alleyprops.mjs [name]` (every baked prop + its solid box).
 
 ## Props that still only take chips or do nothing
-- Windows (62): no reaction. Street lamps (5), wall lamps (2): they don't go out (their light is baked).
 - Flat cardboard sheets, cans and cups on the plaza: nothing.
 - Air conditioners, pipes, fire escapes, generator, shutter, doors, vending machine body: metal chips only.
 - Already reacting before this: dumpsters, trash can, hatch, screens, the kit pieces (propane, tyres, ...), junk, the puzzle's loose crate / drum / box, the crowd.
