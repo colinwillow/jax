@@ -371,14 +371,14 @@ function rdHedgePuff(x, y, z, yaw, rx, ry, rz, hex, seed) { const g = new THREE.
     const sh = .62 + .45 * (py * .5 + .5); C[v * 3] = c.r * sh; C[v * 3 + 1] = c.g * sh; C[v * 3 + 2] = c.b * sh;   /* (darker at the foot: a baked contact shade) */
     const cy = Math.cos(yaw), sy = Math.sin(yaw); P.setXYZ(v, x + X * cy + Z * sy, y + Y, z - X * sy + Z * cy); const nx = N[v * 3], nz = N[v * 3 + 2]; N[v * 3] = nx * cy + nz * sy; N[v * 3 + 2] = -nx * sy + nz * cy; }
   g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.normalizeNormals(); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.deleteAttribute('uv'); return g; }
-function rdTrees(body) { const T = RD.terr; RD.maples = []; if (!T) return; let sd = 77; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647, PAL = [0xff2f6e, 0xff5a34, 0xe0287e, 0x2fd8c8, 0xff7a2a, 0xf0408a], E = RDK.hw + .35;
+function rdTrees(body) { const T = RD.terr; RD.maples = []; RD.treeSpots = []; const NEWT = typeof TA !== 'undefined' && TA.on;   /* (12zr) the modelled trees stand on these spots */ if (!T) return; let sd = 77; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647, PAL = [0xff2f6e, 0xff5a34, 0xe0287e, 0x2fd8c8, 0xff7a2a, 0xf0408a], E = RDK.hw + .35;
   let n = 0; for (let t = 0; t < 4000 && n < 135; t++) { const j = 2 + Math.floor(rn() * (T.nx - 4)), k = 2 + Math.floor(rn() * (T.nz - 4)), id = k * T.nx + j, d = T.D[id], x = T.x0 + j * T.gs + rn(), z = T.z0 + k * T.gs + rn(), y = rdTerrAt(x, z);
     if (d < E + 6 + rn() * 6 || y < RD.O.y - 1.1 || (RD.flushW != null && x < RD.flushW + 6) || rdRoadAt(x, z, 1e6)) continue; n++;
     const hgt = 3 + rn() * 3.5, c = PAL[Math.floor(rn() * PAL.length)], lean = (rn() - .5) * .3;
-    body.push(bkBox(.32, hgt, .32, x, y + hgt / 2 - .2, z, 0x3a2830, lean, rn() * 6, 0));
-    const nb = 4 + Math.floor(rn() * 3), cx = x + lean * hgt * .5, cy = y + hgt - .2, wide = 1.4 + rn() * .9; if (c !== 0x2fd8c8) RD.maples.push({ x: cx, y: cy, z, c, wide });   /* (the maples: the drifting leaves fall from these) */   /* a FLUFFY canopy: a cloud of small puffs, the lower ones drooping out (his weeping red trees) */
+    const yawT = rn() * 6; if (!NEWT) body.push(bkBox(.32, hgt, .32, x, y + hgt / 2 - .2, z, 0x3a2830, lean, yawT, 0));
+    const nb = 4 + Math.floor(rn() * 3), cx = x + lean * hgt * .5, cy = y + hgt - .2, wide = 1.4 + rn() * .9; if (NEWT || c !== 0x2fd8c8) RD.maples.push({ x: cx, y: cy, z, c, wide }); if (NEWT) RD.treeSpots.push({ x, y, z, hgt, yaw: yawT, m: RD.maples[RD.maples.length - 1] });   /* (the maples: the drifting leaves fall from these) */   /* a FLUFFY canopy: a cloud of small puffs, the lower ones drooping out (his weeping red trees) */
     for (let q = 0; q < nb; q++) { const a = rn() * 6.283, rad = wide * .62 * Math.sqrt(rn()), rr = .72 + rn() * .55, g = new THREE.IcosahedronGeometry(rr, 0), dy = (rn() - .35) * 1.6 - rad * .45;
-      g.rotateY(rn() * 6); g.translate(cx + Math.cos(a) * rad, cy + dy, z + Math.sin(a) * rad); body.push(bkCol(g.toNonIndexed(), c, .8 + rn() * .4)); g.dispose(); } }
+      g.rotateY(rn() * 6); g.translate(cx + Math.cos(a) * rad, cy + dy, z + Math.sin(a) * rad); const kc = .8 + rn() * .4; if (!NEWT) body.push(bkCol(g.toNonIndexed(), c, kc)); g.dispose(); } }
   /* ROCKS: grey faceted outcrops on the hills + the shore (his cliffs), and GRASS TUFTS (little green spikes) scattered near the road */
   let nr = 0; for (let t = 0; t < 1500 && nr < 46; t++) { const j = 2 + Math.floor(rn() * (T.nx - 4)), k = 2 + Math.floor(rn() * (T.nz - 4)), id = k * T.nx + j, x = T.x0 + j * T.gs, z = T.z0 + k * T.gs, y = rdTerrAt(x, z);
     if (T.D[id] < E + 4 || (RD.flushW != null && x < RD.flushW + 6) || y < RD.O.y - 3.5) continue; const shore = y < RD.O.y - .4; if (!shore && rn() > .35) continue; nr++;
@@ -581,6 +581,7 @@ function rdBuild(mode = 'sb') { RD.built = true; RD.mode = mode; const t0 = perf
   RDP.wet.length = 0;   /* (the white wet splats retired: the wet MIRROR sheets) */
   { const T = RD.terr, cx = T.x0 + T.nx * T.gs / 2, cz = T.z0 + T.nz * T.gs / 2, sz = Math.max(T.nx, T.nz) * T.gs + 900; RDP.seaMat = RDP.seaMat || new THREE.MeshStandardMaterial({ color: 0x2fb6b4, roughness: .12, metalness: .3, envMapIntensity: .9 });
     const sg = new THREE.PlaneGeometry(sz, sz); sg.rotateX(-Math.PI / 2); const sea = new THREE.Mesh(sg, RDP.seaMat); sea.position.set(cx, RD.O.y - 1.6, cz); sea.name = 'road sea'; sea.receiveShadow = true; G.add(sea); }
+  try { if (typeof taBuild === 'function') taBuild(G); } catch (e) { console.warn('track assets', e); }   /* (12zr) the track models */
   scene.add(G); RD.G = G; RD.draws = G.children.length; RD.tris = 0; RD.trisBy = {}; G.traverse(o => { if (o.geometry) { const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; RD.tris += n; RD.trisBy[o.name] = n; } });
   const r = RD.roads[0], s0 = 6; RD.home = new THREE.Vector3(r.X[s0], r.Y[s0] + .3, r.Z[s0]); RD.homeYaw = Math.atan2(r.TX[s0], r.TZ[s0]);
   RD.parked = mode !== 'drive';   /* (in the lot: the truck + the bike are parked on the track's grid once they exist -- the truck's first frame places it by her) */
