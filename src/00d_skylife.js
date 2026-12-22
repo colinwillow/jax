@@ -59,7 +59,7 @@ function skyLifeTick(dt) { const G = SKYLIFE.g; G.visible = SKYLIFE.on && SKYLIF
   G.position.set(cp.x, 0, cp.z); G.updateMatrixWorld(); _slPM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _slF.setFromProjectionMatrix(_slPM);
   /* (Colin, the race lap: one squid was "massive and level with the ground ... they should be in the sky more and probably a little smaller") OVER THE LAP: .6x, 330-500 m
      off, and each one high enough above HER eye that its lowest tentacle clears the far peaks (12zt, ~15 deg; the model's origin IS its lowest tentacle) -- the lap floats at 260 m, where the city's heights put them on the grass */
-  const lap = SKYLIFE.lap = !selecting && typeof rdOverLap === 'function' && rdOverLap();
+  const lap = SKYLIFE.lap = !selecting && typeof rdOverBox === 'function' && rdOverBox();
   for (const L of SKYLIFE.live) { const R = L.R, m = L.m, n = Math.min(SKYLIFE.count, R.max), D = R.dist * SKYLIFE.dist; let v = 0;
     for (let i = 0; i < n; i++) { const S = L.seeds[i], t = T + S.t0, Dd = lap ? Math.min(500, 330 + (S.d * 7 % 170)) : S.world ? S.d : S.d * SKYLIFE.dist, w = S.sp / Dd, ks = S.sz / R.size * (lap ? .6 : 1);   /* its own lazy loop (angular speed) */
       const a = S.a0 + t * w * (i % 3 === 1 ? -1 : 1), rr = Dd * (1 + .07 * Math.sin(t * .031 + i)), y = S.y * (S.world || lap ? 1 : (Dd / S.d) ** .5) + R.bob * ks * Math.sin(t * (.17 + .03 * (i % 4)) + i * 1.7) + 18 * ks * Math.sin(t * .041 + i * 2.3) + (lap ? cp.y + rr * (.4 + .02 * (i % 3)) + 14 * ks - S.y : 0);

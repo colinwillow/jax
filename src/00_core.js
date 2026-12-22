@@ -115,7 +115,7 @@ function ctxReg(key, t) { if (typeof WeakRef !== 'function') return; let S = CTX
    on its own names itself in SBISO.list (one word, its ?sb= name): then the city under it is not built, streamed, ticked or spawned (01 buildLevel / updateChunks, 10 the boot spawns, 05d the
    hives, and the hub's hand-made pieces leave the scene before anything uploads: 12zz_sbiso). The skyline, the far mountains, the sky + its ships stay: those are what is seen from up there.
    A sandbox that stands IN the city (grind, tunnel, metro, city2, citygrid, sewer, gawkers ...) stays off the list. Perf PERFORMANCE: SANDBOX ALONE (jax.sbiso, next load) */
-const SBISO = { list: ['drive', 'roads', 'horde', 'workshop', 'clam', 'holster', 'reach', 'door', 'sigilpad', 'boombox', 'nightalley', 'mart', 'neonwater', 'w1cube', 'w1sphere', 'w1pads', 'w1bld', 'w1core'],
+const SBISO = { list: ['drive', 'roads', 'street', 'horde', 'workshop', 'clam', 'holster', 'reach', 'door', 'sigilpad', 'boombox', 'nightalley', 'mart', 'neonwater', 'w1cube', 'w1sphere', 'w1pads', 'w1bld', 'w1core'],
   sb: (/[?&]sb=([\w-]+)/.exec(location.search) || [])[1] || '', want: (() => { try { return localStorage.getItem('jax.sbiso') !== '0'; } catch (e) { return true; } })(), on: false, gone: [], box: 0, err: null };
 SBISO.on = SBISO.want && SBISO.list.includes(SBISO.sb);
 const ENEMY = { on: (() => { try { return localStorage.getItem('jax.enemies') !== '0'; } catch (e) { return true; } })(), cen: true }; /* ENEMIES switch (10_update) */
