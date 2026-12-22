@@ -17,3 +17,6 @@ One system: the street's `STT` (12z_street): eased weights + `STT.U` (sky light 
 - The sandbox still OPENS at night (the hero look); after that the game's TIME button rules. MIX / REAL looks are not done.
 - She gets the same shade + sun (`naSunJS`). Signs, screens and the puzzle's lights keep their own light: NO POWER / POWER checked in all four.
 - Test: `node tools/alleytimes.mjs <outdir>` (`VIEWS`, `TIMES`, `LIT=1` = the puzzle powered).
+
+## No compiles when the time changes
+The game's day sky made 3 programs on the first DAY / EVENING. Now `12xk_daywarm` draws a one-pixel stand-in of its dome at load, and `pmKeep` (00_core) keeps the two small filter materials of the boot sky's light. The day picture + its light still load only when a day is picked. Test, with a lamp shot out through all times + the puzzle played by day: `node tools/alleyday.mjs <outdir>` (`WARM=1` = only the first half, `LOW=1` = the phone's LOW).
