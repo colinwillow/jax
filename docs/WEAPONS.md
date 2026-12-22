@@ -182,3 +182,4 @@ Colin on the super cannon: "design ALL the weapons". Every gun is built in the p
   at the gun and meets the shot's line at its end; a few sprites are laid on the nozzle every frame (the root), so there is no gap between two shots. Reach and hits unchanged, OLD guns get it too. The ink gun uses the one-hand
   hold (`ONEHAND`). The flamethrower's tanks sit outboard of her neck (`arzGeo`). A reload cut short by a swap no longer leaves a magazine hanging in the air (`rlaMagOff`, 09h: an old bug).
   Long guns are not carried on her back in this game: put away, only the thigh pistol shows.
+- **Pistol back** (Colin: "I don't like this fat thing on the back"): the vented block and its pale panel are gone. The slide ends just behind the grip on a slant (raked grooves that still heat up, a small hammer). 2,449 tris (was 2,649); muzzle and grip unchanged; HUD outline retraced.
