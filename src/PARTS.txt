@@ -176,6 +176,7 @@
 12xa_alleyassets
 12xb_alleypuzzle
 12xc_alleyopen
+12xd_clutterkit
 12x_nightalley
 12z_drive
 12z_gawkers
@@ -198,3 +199,4 @@
 12zz_sbiso
 12z_alleypuzzle
 12z_gawkcarry
+12z_alleyads
