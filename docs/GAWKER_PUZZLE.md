@@ -50,10 +50,25 @@ One table for the models and the logic: `NAPS` in `src/12xb_alleypuzzle.js` (pla
 
 Wall runs reach 9.5 m from a run (measured on the near wall, which is 9 m), and by the code's own numbers 13.8 m off a double jump. The near wall (9 m) and the plaza's two shoulders (12 m) are low enough. Past them there is only a drop, which puts her back at the start.
 
-## Lift, carry, throw (build C)
+## Lift, carry, throw
 
-Code: `src/12z_gawkcarry.js`. Hold the interact by a slackjaw: she squats, gets her arms round him, heaves him to her chest, staggers back, dips under and presses him over her head (1.25 s). She walks heavy with him: slow, short steps, knees bent; he wobbles a beat behind. The flick or fire is a two-handed throw-in: lean back, step, whip forward (he leaves her hands at .3 s), follow through.
+Code: `src/12z_gawkcarry.js`. Hold the interact by a slackjaw: she squats, gets her arms round him, heaves him to her chest, staggers back, ducks under and takes him on her back (1.3 s). She carries him hunched over, knees bent, at 1.9 m/s, short slow steps; he wobbles a beat behind. The flick or fire is a two-handed throw-in: a dip, she straightens and heaves him overhead, leans back, steps, whips forward (he leaves her hands at .52 s), follows through (1.04 s in all).
 
 It is one pose layer over her clips (`gkcBody`), driven by tables of keys (`GKS`: lift, idle, walk, throw; the numbers are explained above the table).
 
-**Colin's own clips:** four slots with the same names. `gkcSlot('lift', 'file.glb', { from, to })` (a Mixamo clip in `models/anims/reach`, or a path; from / to in seconds of the clip) lays the clip over her body; the keys then only carry the slackjaw and her hands. A clip is fitted to the slot's length: lift 1.25 s, throw .82 s with the release at .3 s; idle and walk loop. Try one live: `JAX.carry.slot('lift', 'Picking_Up_Object.glb')`.
+### Clips for Colin to record (motion capture)
+
+Someone hauling something truly heavy: a full duffel or sandbag of 25 to 40 kg, about 1 m long, held across the back. Face one way throughout, start and end each clip as written, so they join up.
+
+| slot | what | length | starts | ends |
+|---|---|---|---|---|
+| `lift` | squat, arms round it, heave to the chest, stagger a step, duck under, settle it across the back | 1.5 to 2.5 s | standing, relaxed, the load upright at arm's length in front | hunched, knees bent, load across the upper back, both hands on it beside the shoulders (POSE A) |
+| `idle` | standing under it: breathing hard, small shifts of weight | 3 to 4 s, loops | POSE A | POSE A |
+| `walk` | trudging straight ahead, slow, heavy, 4 full steps (2 left, 2 right). On a treadmill or on the spot is fine | 2 to 3 s, loops | POSE A, left foot just landed | the same, left foot just landed |
+| `throw` | small dip, straighten and heave it overhead, lean back, step in with the left foot, whip forward, let go, follow through, recover | 1.2 to 2 s | POSE A | standing, relaxed, hands empty |
+
+Good to have later: `put down` (POSE A to standing, 1 to 1.5 s) and `turn` on the spot under the load (90 degrees, left and right). They have no slot yet.
+
+Deliver as FBX or GLB on a Mixamo skeleton (names `mixamorig...`), 30 fps, one clip a file, no root motion needed. Tell me at what second the load leaves the hands in `throw`.
+
+`gkcSlot('lift', 'file.glb', { from, to })` puts a clip in (a file in `models/anims/reach`, or a path; from / to = the part to use, in seconds). The clip then moves her body; the keys only carry the slackjaw and her hands. It is fitted to the slot's length (lift 1.3 s, throw 1.04 s with the release at .52 s; idle and walk loop at their own speed). Those lengths change with his timing: `GKC.liftT`, `GKC.relT`, `GKC.swT`. Try one live: `JAX.carry.slot('lift', 'Picking_Up_Object.glb')`.
