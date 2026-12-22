@@ -55,3 +55,9 @@ Code: `src/12z_gawkers.js`. Sandboxes: `?sb=gawkers`, `?sb=nightalley`.
 ## Maybe later (NOT built)
 
 Colin's idea: lure them with screens onto PRESSURE PLATES, as a puzzle. Break the screen they are watching or light another one, and the crowd shuffles to it and weighs down the plate. The walk to another screen after a broken screen is already there; it would need plates that count bodies.
+
+## The crowd pushes back
+
+Running through them costs her speed by how many bellies press on her (`GWK.slow`: 1 about half, 4 about a quarter left), and each one shoves her softly aside (`GWK.nudge`, at most 1.9 m/s). Never a stop, no camera shake. Her shoulder leads, chest turned, her free arm up. A slide or a roll keeps more of its speed. Measured: 5 rows take 2.8 s (open floor .84), slowest 1.7 m/s.
+
+`gwkGlance(p, secs, max)`: up to `max` standing ones within 5 m of a point turn head and shoulders to it, then back to their screen (for things that land near them). Looks only.
