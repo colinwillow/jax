@@ -199,6 +199,14 @@ function postQuad(R) {
   Q = { s, me, m, bp, bl, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), rt: null, B: [], sz: new THREE.Vector2() };
   return Q;
 }
+/* MATRICES ONCE A FRAME: three re-computes every object's local + world matrix (the WHOLE scene graph, ~3700 objects, hidden ones too) at the start of EVERY
+   render(scene). The look draws the scene 2-3 times a frame (the world, her hi-res layer, the ink mask, the fx over her) and nothing moves between those
+   passes, so the walks after the first one gave the same numbers again. The later passes keep the first pass's matrices. The same pixels; CPU only.
+   KL.mwHold() (12h): the hub, the sky dive, the launcher flights and the planet pose things from inside a render (scene.onBeforeRender) -- there, every walk stays.
+   Perf PERFORMANCE: MATRICES ONCE A FRAME (KL.mwOnce, jax.mwonce). */
+KL.mwOnce = true; KL.mwSaved = 0;
+function passAgain(R, S, cam) { const a = S.matrixWorldAutoUpdate; if (!KL.mwOnce || !a || (KL.mwHold && KL.mwHold())) { R.render(S, cam); return; }
+  S.matrixWorldAutoUpdate = false; KL.mwSaved++; try { R.render(S, cam); } finally { S.matrixWorldAutoUpdate = a; } }
 /* (1636, his phone at the lowest auto resolution: everything soft, the HTML HUD sharp) PLAYER HI-RES: KL.hiK < 1 (set by 10 PLAYER HI-RES) = the canvas stays at
    its native size and only the WORLD renders at hiK of it; HER layer (KL.heroLayer: her root, every gun / arm / fx on her) is drawn at full size into her
    own target over the world's depth (upsampled, so walls in front still hide her), merged, and the bloom + grade + warps run on the merged image (so the
@@ -230,13 +238,13 @@ function hiPass(R, S, cam, q, W, H, hf, ms) { const k = KL.hiK, Wl = Math.max(1,
     R.setRenderTarget(q.hr); R.setClearColor(0x000000, 0); R.clear(true, true, true);            /* 2. her target: clear, then the world's depth upsampled in */
     if (hb && !(KL.boxDbg & 1)) hbOn(q.hr, bx(W, H));
     q.dz.uniforms.tZ.value = q.wr.depthTexture; q.me.material = q.dz; R.render(q.s, q.cam);
-    cam.layers.set(L); R.autoClear = false; S.background = null; R.shadowMap.autoUpdate = false; R.render(S, cam);   /* 3. her, full res, depth-tested against it */
+    cam.layers.set(L); R.autoClear = false; S.background = null; R.shadowMap.autoUpdate = false; passAgain(R, S, cam);   /* 3. her, full res, depth-tested against it */
     if (hb) { hbOff(q.hr); R.setRenderTarget(q.hr); }
     if (fx) { R.setRenderTarget(q.tr); R.autoClear = ac; R.setClearColor(0x000000, 0); R.clear(true, true, true); const r = hb && !(KL.boxDbg & 2) ? bx(Wl, Hl) : null; if (r) hbOn(q.tr, r);
       q.zm.uniforms.tZ.value = q.wr.depthTexture; q.zm.uniforms.tZh.value = q.hr.depthTexture; q.me.material = q.zm; R.render(q.s, q.cam);
       if (r) { q.tr.viewport.set(r[0], r[1], r[2], r[3]); R.setRenderTarget(q.tr); const V = cam.view, en = !!(V && V.enabled), b = en ? { ...V } : { fullWidth: 1, fullHeight: 1, offsetX: 0, offsetY: 0, width: 1, height: 1 }; vo = en ? { ...V } : 1;   /* inside the view window already set (the play lens shift) */
         cam.view = { enabled: true, fullWidth: b.fullWidth, fullHeight: b.fullHeight, offsetX: b.offsetX + r[0] / Wl * b.width, offsetY: b.offsetY + (Hl - r[1] - r[3]) / Hl * b.height, width: r[2] / Wl * b.width, height: r[3] / Hl * b.height }; cam.updateProjectionMatrix(); }
-      cam.layers.set(KL.fxLayer); R.autoClear = false; if (KL.fxPre) KL.fxPre(); try { R.render(S, cam); } finally { if (KL.fxPost) KL.fxPost(); } }   /* (1758) fxPre: additive fx add colour but no ALPHA here (alpha = cover: it dimmed her behind a glow) */   /* 3b. the transparent fx in front of her, low res */
+      cam.layers.set(KL.fxLayer); R.autoClear = false; if (KL.fxPre) KL.fxPre(); try { passAgain(R, S, cam); } finally { if (KL.fxPost) KL.fxPost(); } }   /* (1758) fxPre: additive fx add colour but no ALPHA here (alpha = cover: it dimmed her behind a glow) */   /* 3b. the transparent fx in front of her, low res */
   } finally { cam.layers.mask = mask; R.autoClear = ac; S.background = bg; R.shadowMap.autoUpdate = sau; R.setClearColor(cc, ca); if (vo) { if (vo === 1) { cam.view.enabled = false; } else cam.view = vo; cam.updateProjectionMatrix(); } if (hb) { hbOff(q.hr); if (q.tr) hbOff(q.tr); } }
   q.mg.uniforms.tW.value = q.wr.texture; q.mg.uniforms.tH.value = q.hr.texture; q.mg.uniforms.uT.value = fx ? 1 : 0; q.mg.uniforms.tT.value = fx ? q.tr.texture : q.wr.texture; q.me.material = q.mg; R.setRenderTarget(q.rt); R.render(q.s, q.cam); }   /* 4. merged */
 /* FILTER (KL.flt, perf LOOK > FILTER: OFF / CRT / PIXEL; 05zh_filter.js owns the switches). With it on, the composite (grade + ACES + sRGB) goes into an
@@ -330,7 +338,7 @@ function inkMask(R, S, cam, q, W, H, hi) { const L = INKFX.L;
   const zA = hi ? q.wr && q.wr.depthTexture : q.rt.depthTexture, zB = hi ? q.hr && q.hr.depthTexture : zA; if (!zA) { q.fmOn = false; return; }
   const mask = cam.layers.mask, ac = R.autoClear, bg = S.background, sau = R.shadowMap.autoUpdate, cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha(), fog = S.fog;
   try { R.setRenderTarget(q.fm); R.setClearColor(0x000000, 0); R.clear(true, true, false); q.idz.uniforms.tZ.value = zA; q.idz.uniforms.tZh.value = zB; q.me.material = q.idz; R.render(q.s, q.cam);
-    cam.layers.set(L); R.autoClear = false; S.background = null; R.shadowMap.autoUpdate = false; R.render(S, cam); q.fmOn = true; q.fmOk = true; }
+    cam.layers.set(L); R.autoClear = false; S.background = null; R.shadowMap.autoUpdate = false; passAgain(R, S, cam); q.fmOn = true; q.fmOk = true; }
   finally { cam.layers.mask = mask; R.autoClear = ac; S.background = bg; R.shadowMap.autoUpdate = sau; R.setClearColor(cc, ca); S.fog = fog; } }
 /* FILTER CAM (the night alley's REAL look, R5 -- an experiment): a photographic camera in two passes. (1) TAA: the current frame resolved with its OWN
    history (not the filtered output, so the lens never compounds), the history clamped to the 3x3 neighbourhood (no ghosts), the camera jittered by the

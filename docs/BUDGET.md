@@ -287,3 +287,16 @@ Measured (b2468 + this part, headless iPhone 13 LOW, she stands still; `node too
 | ktris | 368 | 254 | 252 | 223 | 299 | 221 |
 
 In the city at the spawn, the blockout cuts tris more than draws: most remaining draws are structure. **`?sb=tunnel` builds no holes today** (UG.holes 0 there; the sewer sandbox has them), so its overlay shows only the spawn.
+
+## MATRICES ONCE A FRAME (the fresh-eyes frame audit, Dec 22)
+
+`node tools/frameaudit.mjs <label> [--secs=30] [--fight] [--uploads] [--ab --out=<dir>]` follows one city frame: every `renderer.render` (target, draws, tris), the shadow passes, the whole-scene matrix walks, side rAF loops + timers, layout reads, a CPU profile and an allocation profile. `--ab` draws the same instant with the switch below OFF / ON and compares the pixels. Its ms are Chrome's on a server: shares, not the phone's.
+
+three re-computes every object's matrices at the start of each `render(scene)`; the look draws the scene 2-3 times a frame. The later passes now reuse the first one's (look.js `passAgain`). Perf PERFORMANCE: MATRICES ONCE A FRAME (`jax.mwonce`). `KL.mwHold` (12h) keeps the old way in the hub, dives, launcher flights and the planet, which pose things from inside a render. **Any new hook that moves an object inside `scene.onBeforeRender` must either call `updateMatrixWorld(true)` on it or be added to `KL.mwHold`.**
+
+| headless, LOW, city | before | after |
+|---|---|---|
+| whole-scene walks a frame (~3,700 objects each) | 2.49 | 1 |
+| JS ms a frame in those walks (separate runs) | 5.77 | 1.91 |
+| JS ms for one look frame, all passes on (same instant, median of 30) | 5.7 | 3.8 |
+| pixels that differ (same instant, 844 x 390) | -- | 0 |
