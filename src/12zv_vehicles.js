@@ -183,7 +183,7 @@ function vehWheelTurn(V, dt) { const sw = V.wheelPt; if (!sw) return; const k = 
 function vehCam(V, cam, dt) { V.camYaw += typeof drvCamYaw === 'function' ? drvCamYaw(V, dt, 3.2) : Math.atan2(Math.sin(V.yaw - V.camYaw), Math.cos(V.yaw - V.camYaw)) * (1 - Math.exp(-3.2 * dt)); camYaw = V.camYaw;
   const kP = carPortrait(V), d = (V.camD + Math.abs(V.speed) * V.camSpd) * kP + (V.boostCam || 0) * (V.fovK || 0),   /* (pass 2) THE CAMERA PUSH: it falls back on a boost (no shake) */ fx = Math.sin(V.camYaw), fz = Math.cos(V.camYaw), want = _vhB.set(V.pos.x - fx * d, V.pos.y + V.camH * kP, V.pos.z - fz * d);
   { const fl = floorBelow(want.x, want.z, want.y + 1); if (want.y < fl + 1) want.y = fl + 1; }
-  if (V.camSnap) { V.camP.copy(want); V.camSnap = false; } else V.camP.lerp(want, 1 - Math.exp(-5.5 * dt)); cam.position.copy(V.camP); cam.lookAt(V.pos.x + fx * V.camLook, V.pos.y + .9, V.pos.z + fz * V.camLook); carPorLook(V, cam, kP);
+  if (V.camSnap) { V.camP.copy(want); V.camSnap = false; } else V.camP.lerp(want, 1 - Math.exp(-5.5 * dt)); cam.position.copy(V.camP); cam.lookAt(V.pos.x + fx * V.camLook, carLookY(V, dt) + .9, V.pos.z + fz * V.camLook); carPorLook(V, cam, kP);
   const K = typeof DRV !== 'undefined' ? DRV : null; V.fovK = Math.max(0, (V.fovK || 0) - dt * (V.boosting ? .6 : 2.2)); if (V.boosting) V.fovK = Math.max(V.fovK, .45);
   if (K && V.fovK > .001) { if (!V.fov0) V.fov0 = cam.fov; cam.fov = V.fov0 + (typeof V.boostFov === 'number' ? V.boostFov : K.boostFov) * V.fovK; cam.updateProjectionMatrix(); } else if (V.fov0) { cam.fov = V.fov0; V.fov0 = 0; cam.updateProjectionMatrix(); } }
 

@@ -48,7 +48,7 @@ function dsnTick(dt) { if (!AC || AC.state !== 'running' || selecting) { if (DSN
     if (performance.now() - DSND.offT > 1500) { dsnStop(DSND.n, t, .6); DSND.n = null; DSND.offT = 0; } else { const n = DSND.n; for (const k of ['idle', 'rev']) if (n[k]) dsnSet(n[k].g.gain, 0, t, .25); for (const k of ['grit', 'sq', 'sq2', 'grass', 'spray', 'jet']) if (n[k]) dsnSet(n[k].g.gain, 0, t, .05); } }
   if (ride) DSND.offT = 0;
   const n = DSND.n, Vv = DSND.vol;
-  if (n && ride) { const V = ride, sp = Math.hypot(V.vel.x, V.vel.z), top = V.top || (V.D && V.D.top) || 30, k = Math.min(1.3, sp / top), thr = Math.abs(dsnThr(V)), gnd = dsnGrounded(V), boost = !!V.boosting;
+  if (n && ride) { const V = ride, sp = Math.hypot(V.vel.x, V.vel.z), top = V.top || (V.D && V.D.top) || 30, k = Math.min(1.3, sp / top), thr = Math.abs(dsnThr(V)), gnd = dsnGrounded(V), boost = !!V.boosting || !!(V._aj && V._aj.snd);   /* + 12zzg the air jets */
     n.more(); const E = DSND.g.eng ? Vv * n.vo.vol : 0, acc = Math.max(0, Math.min(1, (sp - n.pv) / Math.max(dt, .008) / 9)); n.pv = sp;
     const G = DSNV.gears, kk = Math.min(1.25, k); if (n.shT > 0) n.shT -= dt; else if (gnd && kk > G[n.gear + 1] + .015 && n.gear < 4) { n.gear++; n.shT = .17; } else if (kk < G[n.gear] - .05 && n.gear > 0) { n.gear--; n.shT = .1; }   /* the GEARBOX: up at the top of a gear, down a little below it (no hunting) */
     const f = Math.max(0, Math.min(1, (kk - G[n.gear]) / (Math.min(G[n.gear + 1], 1.1) - G[n.gear]))), gas = Math.max(thr, acc, boost ? 1 : 0);
