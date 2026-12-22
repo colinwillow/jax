@@ -839,3 +839,15 @@ Walk up to a hero living in the hub, hold interact: she turns to you and says ON
 | `vo_rodeo_hub_6` | Holler if ya need wranglin'. | easy, friendly, ~1.1 s |
 | `vo_rodeo_hub_7` | Whole lotta neon for one barn. | amused, ~1.2 s |
 | `vo_hub_1` … `vo_hub_6` | the generic set (any hero without her own lines): Hey you! / Nice day for a portal. / I was totally not napping. / Ready when you are. / Shh. Thinking. / That gate hums when it's happy. | in the speaking hero's own voice (rendered per hero later) |
+
+## 9. LOCKED DOORS (12zp_doorlines; Colin: "we could use a few, not the same thing over and over")
+What she says when a door won't open (docs/DOORS.md). Dry, under her breath, amused; about the door or herself, NEVER at the player. About one try in two, the whole set before any repeats, ~8 s apart, never over another voice. `home` = only right after something answers from inside. A hero with no lines here stays silent.
+KURO: no voice yet. Auditions (Emily E. / Antonia / Sarah): audio_feedback/kuro_auditions.mp3, not in the game.
+| id | text | delivery |
+|---|---|---|
+| `vo_cy_door_1` | Damn. Locked. | muttering dryly under her breath, ~1.2 s |
+| `vo_cy_door_2` | That's a very serious lock. | dry and amused under her breath, ~1.6 s |
+| `vo_cy_door_3` | Okay. Good door. | muttering, dryly amused, ~1.3 s |
+| `vo_cy_door_4` | It's always the nice doors. | wry and quiet under her breath, ~1.6 s |
+| `vo_cy_door_5` | Fine. Didn't want to come in. | muttering, mock indifferent, ~1.9 s |
+| `vo_cy_home_1` | Somebody's home. | quiet and amused under her breath, ~1.1 s |
