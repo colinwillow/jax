@@ -20,7 +20,7 @@ var DRV = { sb: /[?&]sb=drive\b/.test(location.search), built: false, lot: null,
   /* (Colin on 2592: "a little too sensitive, it turns too much, now that you can drift into sharp returns... too wobbly") CALM: a wider plain turn, a softer middle of the stick, the
      wheels + the nose ease in instead of snapping. The e-brake keeps its full whip. 0 = the old steering */ calm: 1,
   /* THE E-BRAKE (drvWhip) */ ebWhip: (() => { try { return localStorage.getItem('jax.ebwhip') !== 'OFF'; } catch (e) { return true; } })(), ebTurn: 1.15, ebAng: .8, ebK: 6, ebBrake: 10, ebHold: .85,
-  /* THE ARCADE TURN (drvArc) */ arc: true, arcR: 5.5, arcA: 38, arcLift: .88, arcBrake: .74, arcBite: 16, arcExpo: 1.25, arcRoll: 13,
+  /* THE ARCADE TURN (drvArc) */ arc: true, arcR: 4.9, arcA: 42, arcLift: .88, arcBrake: .74, arcBite: 16, arcExpo: 1.25, arcRoll: 13,
   camAuto: true, camHoldK: .35, camDelay: .9, camFollow: 2.6, camDrag: .007, camPad: 2.6, camSpan: .55, camBack: 2.2, accLow: .3, accCurve: true, hopPre: .12, hopSink: 3.2, slideIn: true, boostCam: 1.6, squash: .12, airRoll: 2, airLevel: 2.2, airPitch: 2.5, selfRight: 6, boostFov: 10, boostFx: 1, wetG: .6, dirtG: .82, bikeWet: .5, bikeDirt: .7, skidV: 2.2, smoke: 1, spray: 1, slideRoll: .5,
   stats: { slides: 0, maxSlip: 0, skids: 0, splashes: 0, conesHit: 0, drifts: 0, longest: 0, boosts: 0, jumps: 0, maxAir: 0 }, last: {} };
 const DRVK = ['latG', 'hbGrip', 'hbYaw', 'align', 'powerYaw', 'scrub', 'wetG', 'dirtG', 'bikeWet', 'bikeDirt', 'skidV', 'smoke', 'spray', 'slideRoll', 'driftAng', 'driftK', 'driftIn', 'driftGrip', 'driftScrub', 'driftLet', 'steerRate', 'steerFall', 'steerMax', 'swTurn', 'boostKick', 'boostPunch', 'boostFov', 'boostFx', 'airLevel', 'airPitch', 'selfRight', 'shakeK', 'boostCam', 'squash', 'airRoll', 'stickHB', 'accLow', 'hopPre', 'hopSink', 'yawGrip', 'dampG', 'arcR', 'arcA', 'arcLift', 'arcBrake', 'arcBite', 'arcExpo', 'arcRoll', 'camHoldK', 'camDelay', 'camFollow', 'camDrag', 'camPad', 'camSpan', 'camBack', 'ebTurn', 'ebAng', 'ebK', 'ebBrake', 'ebHold', 'calm'];
@@ -158,7 +158,7 @@ function drvBtn() { if (DRV.hbBtn) return DRV.hbBtn; const b = document.createEl
   const dn = e => { e.preventDefault(); e.stopPropagation(); DRV.hbTouch = true; b.style.transform = 'scale(.9)'; }, up = e => { e.preventDefault(); e.stopPropagation(); DRV.hbTouch = false; b.style.transform = ''; };
   b.addEventListener('pointerdown', dn); b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('pointerleave', up);
   document.body.appendChild(b); return DRV.hbBtn = b; }
-function drvBtnTick() { const want = DRV.on && DRV.hbOn && drvRiding() && !selecting && (('ontouchstart' in window) || DRV.sb), b = drvBtn(); const d = want ? 'block' : 'none'; if (b.style.display !== d) b.style.display = d; if (!want) DRV.hbTouch = false; }
+function drvBtnTick() { const want = false && DRV.on &&   /* (Colin: 'no reason to have a drift button, you literally drift by pulling down') off the screen for every ride; SHIFT / LB stay */ DRV.hbOn && drvRiding() && !selecting && (('ontouchstart' in window) || DRV.sb), b = drvBtn(); const d = want ? 'block' : 'none'; if (b.style.display !== d) b.style.display = d; if (!want) DRV.hbTouch = false; }
 
 // ---- SKID MARKS: one InstancedMesh of flat unit quads, a ring buffer (the oldest is overwritten)
 const DRVSK = { n: 1600, last: new Map() };
