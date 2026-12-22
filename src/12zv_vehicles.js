@@ -91,6 +91,8 @@ function vehOrient(V) { const o = V.root; o.position.copy(V.pos); o.rotation.ord
 // ---- THE PHYSICS (substeps of <= 1/120 s)
 function vehInput(V) { const m = VEH.dbg ? { x: VEH.dbg[0], y: VEH.dbg[1] } : input.move; if (V.ride && typeof drvCamSteer === 'function') { const c = drvCamSteer(V, m); if (c) return { thr: c.thr, steer: drvSteer(V, c.steer) }; } if (V.ride && typeof drvDirect === 'function' && DRV.on) { const c = drvDirect(m); return { thr: c.thr, steer: drvSteer(V, c.steer) }; }
   return { thr: V.ride ? clamp(m.y, -1, 1) : 0, steer: V.ride ? (typeof drvSteer === 'function' ? drvSteer(V, clamp(-m.x, -1, 1)) : clamp(-m.x, -1, 1)) : 0 }; }
+/* a point of the car that was ALREADY inside something solid must not hold it there (every move was taken back: stuck for good); the points still outside keep it from going deeper */
+function carInside(p, ax, d) { p[ax] -= d; const r = solidAt(p); p[ax] += d; return r; }
 function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 120))), h = dt / n; V._thr = I.thr; V._st = I.steer;
   for (let s = 0; s < n; s++) { vehFrame(V); let fy = 0, tp = 0, tr = 0, hits = 0;
     for (const W of V.wheels) { const m = vehLocal(V, W.lx, V.mountY, W.lz, _vhA), gh = floorBelow(m.x, m.z, m.y + .3), len = m.y - (gh + V.wR), droop = V.rest + V.travel * .5;
@@ -104,14 +106,14 @@ function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 12
     V.pv += (tp / (V.Ip * V.mass) - V.pv * V.angD) * h; V.rv += (-tr / (V.Ir * V.mass) - V.rv * V.angD) * h;
     const f = _vhB.set(Math.sin(V.yaw), 0, Math.cos(V.yaw)), r = _vhC.set(Math.cos(V.yaw), 0, -Math.sin(V.yaw)); let vf = V.vel.x * f.x + V.vel.z * f.z, vl = V.vel.x * r.x + V.vel.z * r.z; const g = hits / 4;
     if (hits) { const thr = I.thr, bo = V.boosting; if (thr > .05 || bo) vf += (vf < -.5 ? V.brake : V.acc * (bo ? V.boostAcc : 1) * (typeof drvAccK === 'function' ? drvAccK(V, vf) : 1)) * Math.max(thr, bo ? 1 : 0) * h * g; else if (thr < -.05) vf += (vf > .5 ? -V.brake : -V.acc * .7) * -thr * h * g; else vf -= Math.sign(vf) * Math.min(Math.abs(vf), V.coast * h * g);
-      vf = clamp(vf, -V.rev, V.top * (bo ? V.boostTop : 1)); if (typeof drvTk === 'function' && drvTk(V, vf, vl, g, h, I)) { vl = V._vl; vf = V._vf; } else vl *= Math.exp(-V.grip * g * h);
+      vf = clamp(vf, Math.min(-V.rev, (V.vfPrev || 0) * (1 - 1.5 * h)), V.top * (bo ? V.boostTop : 1)); if (typeof drvTk === 'function' && drvTk(V, vf, vl, g, h, I)) { vl = V._vl; vf = V._vf; } else vl *= Math.exp(-V.grip * g * h);
       let yrT = I.steer * V.turn * clamp(vf / 6, -1, 1) * (1 - .35 * clamp(Math.abs(vf) / V.top, 0, 1)) + (V._yrA || 0); const arc = V._arcYr !== null && V._arcYr !== undefined; if (arc) yrT = V._arcYr; else if (V._yrCap) yrT = clamp(yrT, -V._yrCap, V._yrCap); V.yr += (yrT - V.yr) * Math.min(1, (arc ? drvBite(V) * Math.max(g, .75) : 7 * g) * h);
       V.rv += -(typeof drvRollA === 'function' ? drvRollA(V.yr * vf) : V.yr * vf) * V.rollTurn * g * 60 * h; V.pv += (vf - (V.vfPrev ?? vf)) / Math.max(h, 1e-4) * V.pitchAcc * g * 60 * h * .05; }
     else { vl *= Math.exp(-V.airGrip * h); V.yr *= Math.exp(-.6 * h); }
     V.vfPrev = vf; V.vel.x = f.x * vf + r.x * vl; V.vel.z = f.z * vf + r.z * vl; V.yaw += V.yr * h;
     V.pv = clamp(V.pv, -5, 5); V.rv = clamp(V.rv, -5, 5); V.pitch = clamp(V.pitch + V.pv * h, -1.35, 1.35); V.roll = clamp(V.roll + V.rv * h, -1.1, 1.1);
     const sp = Math.hypot(V.vel.x, V.vel.z); V.speed = vf;
-    for (const ax of ['x', 'z']) { const d = V.vel[ax] * h; if (!d) continue; V.pos[ax] += d; let hitW = false; for (const [lx, lz] of V.D.probes) { vehLocal(V, lx, .1, lz, _vhA); if (solidAt(_vhA)) { hitW = true; V.wallN = (V.wallN || 0) + 1; break; } }
+    for (const ax of ['x', 'z']) { const d = V.vel[ax] * h; if (!d) continue; V.pos[ax] += d; let hitW = false; for (const [lx, lz] of V.D.probes) { vehLocal(V, lx, .1, lz, _vhA); if (solidAt(_vhA) && !carInside(_vhA, ax, d)) { hitW = true; V.wallN = (V.wallN || 0) + 1; break; } }
       if (hitW) { V.pos[ax] -= d; if (Math.abs(V.vel[ax]) > 5) { try { sfxSet('imp_metal', Math.min(.6, Math.abs(V.vel[ax]) * .04), .8, 1); shake = Math.max(shake, Math.min(.2, Math.abs(V.vel[ax]) * .01) * (V.shakeK || 0)); } catch (e) {} } V.vel[ax] *= -.3; } }
     V.pos.y += V.vel.y * h;
     { let top = -1e9; for (const W of V.wheels) top = Math.max(top, W.h); const belly = V.pos.y - .3; if (belly < top + .08) { V.pos.y = top + .38; if (V.vel.y < 0) V.vel.y *= -.15; } }
@@ -128,8 +130,8 @@ function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 12
   if (V.D.rig) V.D.rig(V, dt); }
 
 /* (2552) THE ROAD KIT'S WALLS stop the buggy too (12z_roads rdWalls knows only the truck + the bike: it drove through the barriers): its 4 corners, the deepest one pushes; true = a touch */
-function vehRoadWall(V) { if (typeof rdWallPen !== 'function' || typeof RD === 'undefined' || !RD.on) return false; vehFrame(V); const feet = V.pos.y - (V.rest + V.wR - V.mountY); let best = null; const ex = V.track + V.tyreW / 2, ez = V.base + V.wR;
-  for (const [lx, lz] of [[ex, ez], [-ex, ez], [ex, -ez], [-ex, -ez]]) { vehLocal(V, lx, 0, lz, _vhA); const w = rdWallPen(_vhA.x, _vhA.z, feet, .05); if (w && (!best || w.pen > best.pen)) best = w; } if (!best) return false;
+function vehRoadWall(V) { if (typeof rdWallPen !== 'function' || typeof RD === 'undefined' || !RD.on) return false; vehFrame(V); const feet = V.pos.y - (V.rest + V.wR - V.mountY); let best = null; const ex = V.track + V.tyreW / 2, ez = V.base + V.wR, bar = RDCB.on; if (bar && rdCarBar(V, ex, ez, feet)) return true;   /* (12z_roads) the barriers: bounce / launch / pop; what is left = the hills' faces */
+  for (const [lx, lz] of [[ex, ez], [-ex, ez], [ex, -ez], [-ex, -ez]]) { vehLocal(V, lx, 0, lz, _vhA); const w = bar ? rdRelPen(_vhA.x, _vhA.z, feet, .05) : rdWallPen(_vhA.x, _vhA.z, feet, .05); if (w && (!best || w.pen > best.pen)) best = w; } if (!best) return false;
   V.pos.x -= best.nx * best.pen; V.pos.z -= best.nz * best.pen; const vn = V.vel.x * best.nx + V.vel.z * best.nz; if (vn > 0) { V.vel.x -= best.nx * vn * 1.2; V.vel.z -= best.nz * vn * 1.2; V.vel.x *= .94; V.vel.z *= .94; if (vn > 4) { try { sfxSet('imp_metal', Math.min(.7, vn * .05), .75, .9); } catch (e) {} } } return true; }
 // ---- THE JUMP BUTTON: a tap = a HOP, held = BOOST (its meter drains / refills) + THE KICK; AIR CONTROL; STUCK = a righting push
 function vehJumpBtn(V, dt, edge) { const tb = typeof DRVCAM !== 'undefined' && DRVCAM.boost, held = !!keys.Space || tb || (typeof padA !== 'undefined' && !!padA.held);
