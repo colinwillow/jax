@@ -94,3 +94,4 @@ Running through them costs her speed by how many bellies press on her (`GWK.slow
 
 - An instanced draw is never culled by the engine, so the crowd cost the same behind her as in front. Now `gwkCull` checks at draw time, for whichever camera draws: nobody of a mesh in view = nothing drawn. `gwkLod` keeps everyone out of view in the light far mesh.
 - In the tunnel to the mart: 60 to 71k triangles before, 0 now. `GWK.cull = false` turns it off (`JAX.gwk.GWK`).
+- On her way to the mart (the door open for good, she past x -10, nobody of them in view) the alley's crowd is not moved either (`gwkRest`); it goes on the moment one of them could be seen.

@@ -12,7 +12,8 @@ function mwkIn(fn) { if (MWK.inside) return fn(); const S = MWK.set, was = {}; f
 const mwkHere = (x, y, z) => { if (!MWK.ready || !MWK.on || !MART.mesh || !MART.mesh.visible) return false; const [a, b, c] = martL(x, y, z); return a > MART.x0 - .4 && a < MART.x1 + .3 && c > MART.z0 - .4 && c < MART.z1 + .4 && b > -2 && b < 8; };
 /* the shop's own light (12zm: its light volume + the direction in it), in the crowd's shader: uMwL = world -> shop */
 const MWKL = { key: 'mart', u: { uV: MARTU.uV, uVd: MARTU.uVd, uV0: MARTU.uV0, uVs: MARTU.uVs, uMwL: { value: new THREE.Matrix4() }, uSelf: { value: .22 } }, glsl: `precision highp sampler3D; uniform sampler3D uV, uVd; uniform vec3 uV0, uVs; uniform mat4 uMwL;
-    vec3 gLit(vec3 p, vec3 n, vec3 c) { vec3 q = (uMwL * vec4(p, 1.)).xyz, N = mat3(uMwL) * n, lp = (q + N * .15 - uV0) * uVs, L = texture(uV, lp).rgb, D = texture(uVd, lp).rgb; float dl = length(D), nl = dl > .01 ? dot(N, D / dl) : 0.;
+    vec3 gSoft(vec3 l) { float m = dot(l, vec3(.3, .59, .11)); return l * (.62 * (1. - exp(-m * 1.9)) / max(m, 1e-3)); }   /* the strong light right at the glass rolls off, as the shop's own shader does: colour, never white */
+    vec3 gLit(vec3 p, vec3 n, vec3 c) { vec3 q = (uMwL * vec4(p, 1.)).xyz, N = mat3(uMwL) * n, lp = (q + N * .15 - uV0) * uVs, L = gSoft(texture(uV, lp).rgb), D = texture(uVd, lp).rgb; float dl = length(D), nl = dl > .01 ? dot(N, D / dl) : 0.;
       float rim = pow(max(0., -N.z), 1.5) * smoothstep(4., .6, q.z - ${MART.fr.z.toFixed(2)}); return c * L * mix(1., max(nl, 0.) * 1.5 + .16, clamp(dl * 1.1, 0., .92)) * 1.35 + (c * .8 + .06) * L * rim * 1.3; }   /* the side at the glass burns */
 ` };
 /* one body type: the crowd's geometry (shared, not copied) with its own per-person arrays, the crowd's baked poses */
