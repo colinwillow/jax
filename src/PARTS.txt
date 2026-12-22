@@ -175,6 +175,7 @@
 12y_blockout
 12xa_alleyassets
 12xb_alleypuzzle
+12xc_alleyopen
 12x_nightalley
 12z_drive
 12z_gawkers
