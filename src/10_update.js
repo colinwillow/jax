@@ -1574,7 +1574,7 @@ KL.fxPost = () => { for (const m of HIRES.addM) if (m.userData._hb) { m.userData
 /* (Colin on 2574, his LOW phone: "my little flashlight things on my head ... being drawn behind me") with FX OVER HER off (LOW's default) her hi-res body
    covered her own head-lamp beams. The two cones ride a layer of their own, and the fx-over-her pass runs for them ALONE, only while they shine toward the
    camera (the only time a beam crosses in front of her): 2 small draws, cropped to her box, nothing else from the world. */
-HIRES.LMP = 9; const _hlV = new THREE.Vector3(), _hlC = new THREE.Vector3();
+HIRES.LMP = 27; const _hlV = new THREE.Vector3(), _hlC = new THREE.Vector3();
 function hiLampFace() { if (typeof HLAMPS === 'undefined') return false; let on = false; for (const g of HLAMPS) { const c = g.children[2]; if (!c) continue;
     if (!c.layers.isEnabled(HIRES.LMP)) { c.layers.enable(HIRES.LMP); HIRES.addM.add(c.material); }
     if (g.visible && g.parent) { g.getWorldDirection(_hlV); camera.getWorldDirection(_hlC); if (_hlV.dot(_hlC) < .15) on = true; } } return on; }
