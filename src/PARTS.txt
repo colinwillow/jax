@@ -216,6 +216,7 @@
 12zm_mart
 12zmb_clerk
 12zmc_machines
+12zmd_fridges
 12zn_out
 12z_gawkcarry
 12z_alleyads
