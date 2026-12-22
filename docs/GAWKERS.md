@@ -21,13 +21,21 @@ Code: `src/12z_gawkers.js`. Sandboxes: `?sb=gawkers`, `?sb=nightalley`.
 ## Real hits (2570)
 
 - `gwkHit(G, dir, k, opt)`: rounds .3-.6, a punch .5-.7, a finisher 1, a blast or slam by its distance (it ripples outward). Each is felt; they add up, and past what that one can take, or on one big one, it goes DOWN. About 3-5 heavy rounds, more of the pistol's.
-- Three falls: from the front it plops onto its backside; a big one from the front can flip it over onto its belly (the Mixamo knockdown); from behind it drops on its face. It lies .5-3 s, gets up at its own pace, then shuffles back to its spot and its screen. Never hurt.
+- They topple three ways: over backwards, plop onto their backside, or on their face (hit from behind). They lie .5-3 s, get up at their own pace, then shuffle back to their spot and their screen. Never hurt.
 - A head shot snaps the head, a low one buckles the legs. Lying, it only jiggles and slides.
-- Perf DEBUG: GAWKERS: KNOCK DOWN THE ONES NEAR HER.
+
+## Flying bodies (2581)
+
+- `gwkLaunch(G, nx, nz, out, up)`: a real arc (`GWK.g` 16). Colin's Korajin rule: hit in front it faces the blow and flies BACK, hit from behind it flies belly first; then the matching fall and get-up. The head leads along the path, about 4 in 10 of the hard-thrown turn a full somersault.
+- **Blast** (`gwkBlast`): everyone within 1.35 R + .7 m is thrown, the closest highest (3-6 m up, 6-11 m out, further if it slides or gets hit again); the ring outside topples or staggers. A grenade in the middle of the alley crowd: 13-17 of 30 in the air.
+- **Melee:** the kick, the last of a string and a slide tackle or slam launch along the hit; a punch shoves and spins. Her melee magnet (`melAim`) now takes a gawker when no enemy is in reach. At top speed (`GWK.bowl`) she can bowl one over.
+- **In the air:** bowls over whoever it hits, bounces off walls, the billboard and the screens, hops once, slides. Any hit pops it back up (a juggle). A thud (3 voices at most) and wet spray in the alley, dust elsewhere.
+- No cap on flyers: they are the same 2 draws. The whole crowd's work with 17 in the air: 0.3 ms average, headless.
+- Perf DEBUG: GAWKERS: THROW THE ONES NEAR HER.
 
 ## The rig
 
-- `tools/gwkbake.py` takes the clips off `cybergirl2.glb` -> `models/anims/gawker_clips.json` (83 KB: idle, walk, 3 steps, 2 hits, the fall, 2 get-ups). `gwkBakeRig` poses them on the body's own skeleton at load, into one float texture per body type (60 x 512). The vertex shader skins each instance from it. The row counts 100 / 381 are written into the shader: change them there if the idle or the set changes.
+- `tools/gwkbake.py` takes the clips off `cybergirl2.glb`, and Colin's six knock clips off Korajin's `models/characters/forged/samurai_game.glb` (pass its path), -> `models/anims/gawker_clips.json` (106 KB: idle, walk, 3 steps, 2 hits, a sit, 2 flying poses, 2 falls, 2 get-ups). `gwkBakeRig` poses them on the body's own skeleton at load, into one float texture per body type (60 x 640). The vertex shader skins each instance from it. The phone idle is made at rows 101-201; the numbers 100 and 101 in the shader only change if the idle's length does.
 - **Why an animation texture and not skinned meshes for the nearest few:** a push touches 12 or more bodies at once. Skinned, each is its own draw (+12 or more, and as many again where the alley mirrors them), its own bone upload, about 0.017 ms of mixer and skeleton work headless, and a visible swap when it is promoted. The texture is 2 draws for the whole crowd however many react. All the crowd's own work: 0.3-0.7 ms at 30 bodies headless.
 - **His model:** any GLB with Mixamo bone names, `GWK.path` or `JAX.gwk.useModel(url, type)`. Bones are matched by name, fingers and toes fold into the hand and foot, two bones a vertex, the clips are re-posed onto his skeleton, a phone is added to the hand. Tried with the hero's own Mixamo file (cybergirl2.glb, 38 bones): it loads, stands, staggers, falls. Keep it light: every vertex is drawn for every body (30 or more).
 
