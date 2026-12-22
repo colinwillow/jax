@@ -1,0 +1,1501 @@
+{
+ "frames": 75,
+ "objs": 3727,
+ "vis": 2345,
+ "auto": 3711,
+ "bones": 639,
+ "objBy": [
+  [
+   "Group<addGolem>",
+   [
+    314
+   ]
+  ],
+  [
+   "Group<botMake>",
+   [
+    297
+   ]
+  ],
+  [
+   "Group<L1498>",
+   [
+    253
+   ]
+  ],
+  [
+   "Group<L2008>",
+   [
+    154
+   ]
+  ],
+  [
+   "Group<lootDrop>",
+   [
+    141
+   ]
+  ],
+  [
+   "Group<spawnRobot>",
+   [
+    137
+   ]
+  ],
+  [
+   "mech<mcBuild>",
+   [
+    137
+   ]
+  ],
+  [
+   "Group<L13234>",
+   [
+    130
+   ]
+  ],
+  [
+   "Group<addJetPickup>",
+   [
+    108
+   ]
+  ],
+  [
+   "Group<spawnWasp>",
+   [
+    103
+   ]
+  ],
+  [
+   "Mesh<mechBlowApart>",
+   [
+    100
+   ]
+  ],
+  [
+   "truck<tkModel>",
+   [
+    96
+   ]
+  ],
+  [
+   "Group<hiveFlyerMake> HIDDEN",
+   [
+    94
+   ]
+  ],
+  [
+   "Group<hiveFlyerMake>",
+   [
+    94
+   ]
+  ],
+  [
+   "Group<spawnFlyer> HIDDEN",
+   [
+    78
+   ]
+  ],
+  [
+   "Group<spawnFlyer>",
+   [
+    78
+   ]
+  ],
+  [
+   "jet<jvBuild> HIDDEN",
+   [
+    74
+   ]
+  ],
+  [
+   "Group<spawnOcto>",
+   [
+    68
+   ]
+  ],
+  [
+   "Group<L15687>",
+   [
+    66
+   ]
+  ],
+  [
+   "Scene<lcrAt>",
+   [
+    63
+   ]
+  ],
+  [
+   "Mesh<streetGrid> HIDDEN",
+   [
+    58
+   ]
+  ],
+  [
+   "boombox<bbgKit> HIDDEN",
+   [
+    54
+   ]
+  ],
+  [
+   "Group<skyBlocks>",
+   [
+    45
+   ]
+  ],
+  [
+   "Group<addCrystals>",
+   [
+    42
+   ]
+  ],
+  [
+   "Group<addLamp>",
+   [
+    36
+   ]
+  ],
+  [
+   "Group<hiveWalkerMake> HIDDEN",
+   [
+    36
+   ]
+  ],
+  [
+   "Mesh<THREE.TextureLoader.load.S.ok> HIDDEN",
+   [
+    36
+   ]
+  ],
+  [
+   "Group<hiveWalkerMake>",
+   [
+    36
+   ]
+  ],
+  [
+   "Group<bkCityBuild>",
+   [
+    33
+   ]
+  ],
+  [
+   "Group<L44424> HIDDEN",
+   [
+    30
+   ]
+  ]
+ ],
+ "pass": [
+  [
+   "SCENE L1 -> 528x244 t1016 z s0",
+   1,
+   266.6,
+   348385,
+   11.19
+  ],
+  [
+   "SCENE L32 -> 844x390 t1016 z s0",
+   1,
+   2.3,
+   14199,
+   3.16
+  ],
+  [
+   "SCENE L64 -> 422x195 t1009 z s0",
+   0.49,
+   15,
+   6756,
+   1.55
+  ],
+  [
+   "quad L1 -> 844x390 t1016 z s0 118",
+   1,
+   1,
+   2,
+   0.08
+  ],
+  [
+   "quad L1 -> 256x256 t1016 s0 1544",
+   0.73,
+   0.7,
+   1,
+   0.07
+  ],
+  [
+   "quad L1 -> 844x390 t1009 s0 8718",
+   1,
+   1,
+   2,
+   0.06
+  ],
+  [
+   "quad L1 -> 844x390 t1016 s0 375",
+   1,
+   1,
+   2,
+   0.05
+  ],
+  [
+   "quad L1 -> 211x97 t1016 s0 339",
+   2,
+   2,
+   4,
+   0.04
+  ],
+  [
+   "quad L1 -> screen 4544",
+   1,
+   1,
+   2,
+   0.04
+  ],
+  [
+   "quad L1 -> 211x97 t1016 s0 542",
+   1,
+   1,
+   2,
+   0.02
+  ],
+  [
+   "quad L1 -> 128x128 t1016 s0 1544",
+   0.16,
+   0.2,
+   0,
+   0.01
+  ],
+  [
+   "quad L1 -> 422x195 t1009 z s0 169",
+   0.49,
+   0.5,
+   1,
+   0.01
+  ],
+  [
+   "quad L1 -> 128x128 t1016 s0 296",
+   0.15,
+   0.1,
+   0,
+   0.01
+  ],
+  [
+   "quad L1 -> 128x128 t1016 s0 370",
+   0.29,
+   0.3,
+   1,
+   0.01
+  ],
+  [
+   "quad L1 -> 64x64 t1016 s0 370",
+   0.08,
+   0.1,
+   0,
+   0
+  ],
+  [
+   "quad L1 -> 64x64 t1016 s0 296",
+   0.04,
+   0,
+   0,
+   0
+  ]
+ ],
+ "shadowPasses": 0.49,
+ "shadowDraws": 5.9,
+ "shadowMs": 0.57,
+ "mwCalls": 22652,
+ "mwRoot": 2.49,
+ "mwMs": 5.77,
+ "dom": {
+  "querySelectorAll": 1.3,
+  "getComputedStyle": 29.9,
+  "getBoundingClientRect": 26.8,
+  "querySelector": 8.8,
+  "gl.bindFramebuffer": 11.9,
+  "gl.bufferSubData": 67.2,
+  "subBytes": 334100.8,
+  "gl.useProgram": 119.3,
+  "gl.uniform1f": 223.9,
+  "gl.bindTexture": 211.9,
+  "gl.uniformMatrix4fv": 509.8,
+  "gl.drawElements": 79,
+  "gl.drawArrays": 115.9,
+  "gl.uniform4fv": 78.7,
+  "gl.texSubImage2D": 13.6,
+  "gl.drawArraysInstanced": 53,
+  "gl.drawElementsInstanced": 43.7,
+  "gl.uniform3fv": 6,
+  "gl.bufferData": 0.5
+ },
+ "raf": [
+  [
+   "i|function i(t,a){n(t,a),r=e.requestAnimationFrame(i)}",
+   75,
+   48.1,
+   95.4
+  ],
+  [
+   "hitchTick|function hitchTick(now) { requestAnimationFrame(hitchTick); const dt = now - (HITCH.last |",
+   75,
+   0.399,
+   5.7
+  ],
+  [
+   "xhTick|function xhTick() { requestAnimationFrame(xhTick); const el = XH.el; if (!el) return; cons",
+   75,
+   0.391,
+   3
+  ],
+  [
+   "loop|now => { frames++; if (now - last >= 500) { FLB.fps = frames * 1000 / (now - last); frames",
+   75,
+   0.255,
+   1.2
+  ],
+  [
+   "tick|now => { requestAnimationFrame(tick); if (F.rec && last) F.frames.push([+(now - last).toFi",
+   75,
+   0.037,
+   0.2
+  ],
+  [
+   "mnavPoll|function mnavPoll() { requestAnimationFrame(mnavPoll); const pads0 = navigator.getGamepads",
+   75,
+   0.036,
+   0.1
+  ],
+  [
+   "f|() => { const now = performance.now(), dt = Math.min(.1, (now - last) / 1000); last = now;",
+   75,
+   0.036,
+   0.4
+  ],
+  [
+   "f|() => { try { const c = renderer.info.render.calls, now = performance.now(); if (!selectin",
+   75,
+   0.031,
+   1.2
+  ],
+  [
+   "mcnLoop|function mcnLoop() { requestAnimationFrame(mcnLoop); const now = performance.now(), dt = D",
+   75,
+   0.029,
+   0.2
+  ],
+  [
+   "hudLoop|function hudLoop() { requestAnimationFrame(hudLoop); try { hudLayout(); } catch (e) {} }",
+   75,
+   0.028,
+   0.2
+  ],
+  [
+   "loop|function loop() { requestAnimationFrame(loop); try { draw(); } catch (e) {} }",
+   75,
+   0.024,
+   0.2
+  ],
+  [
+   "loop|() => { try { ridePrompt(); RIDEP.n++; } catch (e) { if (!RIDEP.err) { RIDEP.err = 1; cons",
+   75,
+   0.024,
+   0.1
+  ],
+  [
+   "padLoop|() => { try { const pads = navigator.getGamepads ? navigator.getGamepads() : []; let g = n",
+   75,
+   0.016,
+   0.2
+  ],
+  [
+   "loop|function loop() { requestAnimationFrame(loop); try { draw(); } catch (e) { if (!SKUI.err) ",
+   75,
+   0.016,
+   0.1
+  ],
+  [
+   "tick|now => { const dt = now - last; last = now; const dc = CUPL.c - c, du = CUPL.u - u; c = CU",
+   31,
+   0.032,
+   0.4
+  ],
+  [
+   "tartLoop|function tartLoop() { requestAnimationFrame(tartLoop); try { const act = tartActive(); if ",
+   75,
+   0.012,
+   0.1
+  ],
+  [
+   "sigLoop|function sigLoop() { requestAnimationFrame(sigLoop); try { sigFloorTick(); } catch (e) { i",
+   75,
+   0.012,
+   0.1
+  ],
+  [
+   "hpLoop|function hpLoop() { requestAnimationFrame(hpLoop); try { hpillTick(); } catch (e) {} }",
+   75,
+   0.011,
+   0.1
+  ],
+  [
+   "f|() => { const now = performance.now(), ms = now - last; last = now; requestAnimationFrame(",
+   75,
+   0.011,
+   0.1
+  ],
+  [
+   "loop|t => { requestAnimationFrame(loop); const dt = Math.min(.05, last ? (t - last) / 1000 : 0)",
+   75,
+   0.011,
+   0.1
+  ],
+  [
+   "tick|t => { const dt = t - lt; lt = t; CRUMB.ft.push([t, dt]); while (CRUMB.ft.length && t - CR",
+   75,
+   0.009,
+   0.1
+  ],
+  [
+   "selSpotLoop|function selSpotLoop() { requestAnimationFrame(selSpotLoop); try { selSpotTick(); } catch ",
+   75,
+   0.008,
+   0.1
+  ],
+  [
+   "f|() => { fr++; if (!renderer.shadowMap.autoUpdate) renderer.shadowMap.needsUpdate = rendere",
+   75,
+   0.008,
+   0.1
+  ],
+  [
+   "sbLoop|function sbLoop() { requestAnimationFrame(sbLoop); try { selBotTick(); } catch (e) {} }",
+   75,
+   0.005,
+   0.1
+  ]
+ ],
+ "timers": [
+  [
+   "|() => { try { document.body.classList.toggle('hlay', HLAY.on); if (!HLAY.on) document.body",
+   19,
+   4.13,
+   6.2
+  ],
+  [
+   "|() => { if (!MEMSAFE.cap || typeof TEXCAP === 'undefined') return; try { texShrinkAll(scen",
+   7,
+   8.66,
+   12.6
+  ],
+  [
+   "|() => { try { farCull(); } catch (e) { console.warn('[farcull]', e); } }",
+   18,
+   1.8,
+   4.5
+  ],
+  [
+   "|() => { if (!DCUT.on || !MEMSAFE.cap || selecting) return; try { geoShare(); } catch (e) {",
+   5,
+   3.82,
+   5.7
+  ],
+  [
+   "|() => { const L = []; scene.traverse(o => { if (o.isInstancedMesh) { if (o.userData.lm0 ==",
+   15,
+   1.24,
+   1.9
+  ],
+  [
+   "|() => { if (!ADDSP.on || selecting) return; scene.traverse(o => { for (const m of o.materi",
+   10,
+   1.81,
+   4.3
+  ],
+  [
+   "|() => { if (!DCUT.on || !MEMSAFE.cap || selecting) return; try { shadowCuts(); } catch (e)",
+   14,
+   1.22,
+   1.8
+  ],
+  [
+   "|() => { if (!GVAR.on || !GPAINT.on || typeof player === 'undefined' || !ground.visible) re",
+   18,
+   0.89,
+   8.3
+  ],
+  [
+   "|() => accentSweep(true)",
+   15,
+   0.73,
+   1
+  ],
+  [
+   "facSweep|function facSweep() { const deep = (root, side, hue) => root && root.traverse && root.trav",
+   15,
+   0.73,
+   1.9
+  ],
+  [
+   "|() => { try { const st = selecting ? 'title' : (typeof WARMUP !== 'undefined' && WARMUP.ho",
+   17,
+   0.44,
+   1.1
+  ],
+  [
+   "|() => { try { const m = renderer.info.memory, pm = performance.memory, fx = CRUMB.fx = cru",
+   6,
+   1.2,
+   2.4
+  ],
+  [
+   "|() => { let n = 0; try { n = pezOverlap(); } catch (e) {} PEZ.overlap = n; let w = 0; try ",
+   18,
+   0.31,
+   1
+  ],
+  [
+   "|() => { try { if (!AG.an || !AC || AC.state !== 'running' || typeof selecting === 'undefin",
+   19,
+   0.17,
+   0.7
+  ],
+  [
+   "|() => { try { if (typeof model === 'undefined' || !model) return; let ok = 0, bl = 0, em =",
+   8,
+   0.34,
+   0.5
+  ],
+  [
+   "|() => { try { for (const id in RECS) terPatchRec(RECS[id]); const P = SPOT.pend; for (let ",
+   14,
+   0.17,
+   0.3
+  ],
+  [
+   "psecSweep|function psecSweep() { if (!psecInit()) return; const now = performance.now(); for (const ",
+   20,
+   0.11,
+   0.4
+  ],
+  [
+   "acamApply|function acamApply() { const cam = document.getElementById('cam'); if (!cam) return; if (!",
+   20,
+   0.09,
+   0.4
+  ],
+  [
+   "fillCheck|function fillCheck(force) { try { if (!FILL.probe) { const d = document.createElement('div",
+   17,
+   0.09,
+   0.3
+  ],
+  [
+   "|() => { try { if (selecting || typeof player === 'undefined' || !player) return; const P =",
+   17,
+   0.09,
+   0.3
+  ],
+  [
+   "|() => { const t = botStatus(); chip.style.display = t ? 'block' : 'none'; if (chip.textCon",
+   17,
+   0.08,
+   0.2
+  ],
+  [
+   "|() => { try { localStorage.setItem('jax.bbhb', JSON.stringify({ at: Date.now(), up: Math.r",
+   17,
+   0.08,
+   0.2
+  ],
+  [
+   "|() => { try { flbPlace(); flbUI(); } catch (e) {} }",
+   17,
+   0.07,
+   0.3
+  ],
+  [
+   "|() => { if (!document.getElementById('perf') || !t.isConnected) return; const m = renderer",
+   14,
+   0.08,
+   0.3
+  ]
+ ],
+ "uploads": [],
+ "selfMs": [
+  [
+   "(program) :0",
+   366.81
+  ],
+  [
+   "toArray three.core.min.js:6",
+   3.57
+  ],
+  [
+   "updateMatrixWorld three.core.min.js:6",
+   3.3
+  ],
+  [
+   "(garbage collector) :0",
+   2.09
+  ],
+  [
+   "compose three.core.min.js:6",
+   2.09
+  ],
+  [
+   "traverse three.core.min.js:6",
+   1.95
+  ],
+  [
+   "collapse 02_mega:397",
+   1.86
+  ],
+  [
+   "multiplyMatrices three.core.min.js:6",
+   1.86
+  ],
+  [
+   "updateMatrix three.core.min.js:6",
+   1.7
+  ],
+  [
+   "fgCpt 09_combat:1805",
+   1.45
+  ],
+  [
+   " three.module.min.js:6",
+   1.32
+  ],
+  [
+   "cellAt 01_world:1154",
+   1.2
+  ],
+  [
+   "bulletHit 09_combat:2554",
+   1.07
+  ],
+  [
+   "hlaySolve 05s_boombox:1903",
+   1.01
+  ],
+  [
+   " 00_core:65",
+   0.78
+  ],
+  [
+   "update three.module.min.js:6",
+   0.76
+  ],
+  [
+   "Ye three.module.min.js:6",
+   0.75
+  ],
+  [
+   "update 10_update:58",
+   0.74
+  ],
+  [
+   "fgSD 09_combat:1810",
+   0.7
+  ],
+  [
+   "smcCast 10_update:2240",
+   0.66
+  ],
+  [
+   " 10_update:1421",
+   0.62
+  ],
+  [
+   "groundUnder 03_fx:35",
+   0.61
+  ],
+  [
+   "overlaps 07_player:18",
+   0.59
+  ],
+  [
+   "upload three.module.min.js:6",
+   0.48
+  ],
+  [
+   "updateWorldMatrix three.core.min.js:6",
+   0.47
+  ],
+  [
+   "giMap 10_update:677",
+   0.45
+  ],
+  [
+   "scene.add 00_core:248",
+   0.45
+  ],
+  [
+   "appearStep 02_mega:253",
+   0.44
+  ],
+  [
+   " :4",
+   0.41
+  ],
+  [
+   "Lr three.module.min.js:6",
+   0.41
+  ],
+  [
+   "coreBar 05s_boombox:660",
+   0.34
+  ],
+  [
+   "setValue three.module.min.js:6",
+   0.32
+  ],
+  [
+   "renderBufferDirect three.module.min.js:6",
+   0.3
+  ],
+  [
+   "wSolid 09_combat:1392",
+   0.29
+  ],
+  [
+   "arrHF 03d_arrival:92",
+   0.27
+  ],
+  [
+   "P.<computed> :9",
+   0.27
+  ],
+  [
+   "getProgramInfoLog :0",
+   0.27
+  ],
+  [
+   "bindVertexArray :0",
+   0.27
+  ],
+  [
+   "b1DropTick 12w_beat1:266",
+   0.26
+  ],
+  [
+   "WX.tick 10b_weather:124",
+   0.24
+  ],
+  [
+   "uniformMatrix4fv :0",
+   0.24
+  ],
+  [
+   "wxTop 10b_weather:22",
+   0.24
+  ],
+  [
+   "step 03b_warp:73",
+   0.24
+  ],
+  [
+   "Rr three.module.min.js:6",
+   0.23
+  ],
+  [
+   "puffBatch 03_fx:229",
+   0.22
+  ]
+ ],
+ "totalMs": [
+  [
+   "(root) :0",
+   428.24
+  ],
+  [
+   "(program) :0",
+   366.81
+  ],
+  [
+   "i three.module.min.js:6",
+   50.32
+  ],
+  [
+   "update 10_update:58",
+   28.71
+  ],
+  [
+   "lookRender 10_update:1593",
+   18.39
+  ],
+  [
+   "postDraw look.js:368",
+   17.16
+  ],
+  [
+   "renderer.render 12f_prof:258",
+   16.93
+  ],
+  [
+   "render three.module.min.js:6",
+   16.85
+  ],
+  [
+   "hiPass look.js:206",
+   15.27
+  ],
+  [
+   "updateMatrixWorld three.core.min.js:6",
+   8.14
+  ],
+  [
+   "proto.updateMatrixWorld :6",
+   8.14
+  ],
+  [
+   "R.renderBufferDirect 12f_prof:512",
+   7.6
+  ],
+  [
+   "R.renderBufferDirect 12f_prof:315",
+   7.57
+  ],
+  [
+   "je three.module.min.js:6",
+   7.55
+  ],
+  [
+   "Ke three.module.min.js:6",
+   7.55
+  ],
+  [
+   "R.renderBufferDirect 10_update:1429",
+   7.46
+  ],
+  [
+   "Ze three.module.min.js:6",
+   7.41
+  ],
+  [
+   "renderBufferDirect three.module.min.js:6",
+   7.37
+  ],
+  [
+   "S.updateMatrixWorld :7",
+   6.05
+  ],
+  [
+   "updateMatrix three.core.min.js:6",
+   3.78
+  ],
+  [
+   "traverse three.core.min.js:6",
+   3.75
+  ],
+  [
+   "toArray three.core.min.js:6",
+   3.57
+  ],
+  [
+   "botsTick 12_bots:407",
+   3.43
+  ],
+  [
+   "gripCurl 09_combat:1830",
+   3.17
+  ],
+  [
+   "setMatrixAt three.core.min.js:6",
+   2.94
+  ],
+  [
+   "fgSolve 09_combat:1818",
+   2.85
+  ],
+  [
+   "upload three.module.min.js:6",
+   2.55
+  ],
+  [
+   "updateAppear 02_mega:306",
+   2.48
+  ],
+  [
+   "updateChunks 01_world:1323",
+   2.29
+  ],
+  [
+   "Ye three.module.min.js:6",
+   2.24
+  ],
+  [
+   "appearStep 02_mega:253",
+   2.17
+  ],
+  [
+   "fgSD 09_combat:1810",
+   2.14
+  ],
+  [
+   "(garbage collector) :0",
+   2.09
+  ],
+  [
+   "compose three.core.min.js:6",
+   2.09
+  ],
+  [
+   "botBullets 12_bots:192",
+   2.04
+  ],
+  [
+   "collapse 02_mega:397",
+   1.95
+  ],
+  [
+   "multiplyMatrices three.core.min.js:6",
+   1.86
+  ],
+  [
+   "timeTick 00_core:535",
+   1.75
+  ],
+  [
+   "bulletHit 09_combat:2554",
+   1.72
+  ],
+  [
+   "warpTick 03b_warp:471",
+   1.67
+  ],
+  [
+   "farTick 00_core:486",
+   1.63
+  ],
+  [
+   "inkMask look.js:320",
+   1.63
+  ],
+  [
+   "md 09_combat:1819",
+   1.58
+  ],
+  [
+   "cybTick 00c_backdrop:88",
+   1.54
+  ],
+  [
+   "cellPose 01_world:1140",
+   1.52
+  ],
+  [
+   "setValue three.module.min.js:6",
+   1.49
+  ],
+  [
+   "updateDebris 03_fx:139",
+   1.47
+  ],
+  [
+   "fgCpt 09_combat:1805",
+   1.45
+  ],
+  [
+   "WX.tick 10b_weather:124",
+   1.44
+  ],
+  [
+   "boomboxTick 05s_boombox:1514",
+   1.36
+  ],
+  [
+   "P.<computed> :9",
+   1.33
+  ],
+  [
+   "genChunkG 02_mega:315",
+   1.31
+  ],
+  [
+   "update three.module.min.js:6",
+   1.26
+  ],
+  [
+   "updateGolems 05_props:106",
+   1.26
+  ],
+  [
+   "tw 09_combat:1826",
+   1.24
+  ],
+  [
+   "cellAt 01_world:1154",
+   1.2
+  ],
+  [
+   "updateWorldMatrix three.core.min.js:6",
+   1.12
+  ],
+  [
+   "wxTop 10b_weather:22",
+   1.12
+  ],
+  [
+   "hlayRun 05s_boombox:1910",
+   1.1
+  ],
+  [
+   "wxMapTick 10b_weather:97",
+   1.03
+  ],
+  [
+   "hlaySolve 05s_boombox:1903",
+   1.01
+  ],
+  [
+   "setup three.module.min.js:6",
+   0.94
+  ],
+  [
+   "unloadChunkG 01_world:1373",
+   0.92
+  ],
+  [
+   "texShrinkAll 00_core:64",
+   0.88
+  ],
+  [
+   "removeCell 01_world:1149",
+   0.79
+  ],
+  [
+   "arrTick 03d_arrival:126",
+   0.78
+  ],
+  [
+   "smartCam 10_update:2250",
+   0.76
+  ],
+  [
+   "Vr three.module.min.js:6",
+   0.76
+  ],
+  [
+   "w three.module.min.js:6",
+   0.72
+  ],
+  [
+   "groundUnder 03_fx:35",
+   0.72
+  ],
+  [
+   "animate 08_select:216",
+   0.71
+  ],
+  [
+   "cellFaces 01_world:1110",
+   0.69
+  ],
+  [
+   "smcCast 10_update:2240",
+   0.66
+  ],
+  [
+   "rbkTick 05zg_ringblocks:59",
+   0.65
+  ],
+  [
+   "rbkPose 05zg_ringblocks:41",
+   0.64
+  ],
+  [
+   "getWorldPosition three.core.min.js:6",
+   0.63
+  ],
+  [
+   "Lr three.module.min.js:6",
+   0.62
+  ],
+  [
+   "SL.tick 01_world:196",
+   0.62
+  ],
+  [
+   "update three.core.min.js:6",
+   0.61
+  ],
+  [
+   "R.shadowMap.render :8",
+   0.6
+  ],
+  [
+   "overlaps 07_player:18",
+   0.6
+  ],
+  [
+   "wr three.module.min.js:6",
+   0.59
+  ],
+  [
+   "SM.render 12f_prof:511",
+   0.58
+  ],
+  [
+   "pezTick 05s_boombox:706",
+   0.58
+  ],
+  [
+   "Qi.render three.module.min.js:6",
+   0.57
+  ],
+  [
+   "SM.render 12f_prof:497",
+   0.57
+  ],
+  [
+   "$e three.module.min.js:6",
+   0.57
+  ],
+  [
+   "A three.module.min.js:6",
+   0.54
+  ],
+  [
+   "T.proto.<computed> 05s_boombox:1289",
+   0.53
+  ],
+  [
+   "floorBelow 09_combat:83",
+   0.53
+  ],
+  [
+   "hiveTick 05d_hive:211",
+   0.52
+  ],
+  [
+   "faceAdd 01_world:1104",
+   0.51
+  ],
+  [
+   "updateRobots 04_enemies:767",
+   0.51
+  ],
+  [
+   "fgTurn 09_combat:1815",
+   0.51
+  ],
+  [
+   "spiderUpdate 05j_spider:86",
+   0.49
+  ],
+  [
+   "_update three.core.min.js:6",
+   0.48
+  ],
+  [
+   "giMap 10_update:677",
+   0.48
+  ],
+  [
+   "layPump 02_mega:297",
+   0.48
+  ],
+  [
+   "scene.add 00_core:248",
+   0.47
+  ],
+  [
+   "renderer.compile 12h_pool:30",
+   0.45
+  ],
+  [
+   "lootTick 05g_loot:697",
+   0.45
+  ],
+  [
+   "compile three.module.min.js:6",
+   0.45
+  ],
+  [
+   "botAnim 12_bots:130",
+   0.44
+  ],
+  [
+   "farCull 12f_prof:248",
+   0.44
+  ],
+  [
+   "cellFacesKeys 01_world:1143",
+   0.43
+  ],
+  [
+   "coreBar 05s_boombox:660",
+   0.43
+  ],
+  [
+   "botThink 12_bots:334",
+   0.42
+  ],
+  [
+   "wsTick 03b_warp:365",
+   0.42
+  ],
+  [
+   "truckPre 05mt_truck:215",
+   0.41
+  ],
+  [
+   "cellUncover 01_world:1145",
+   0.41
+  ],
+  [
+   "updateRobotBits 04_enemies:742",
+   0.4
+  ],
+  [
+   "fcBox 12f_prof:243",
+   0.39
+  ],
+  [
+   "netStep 11_net:191",
+   0.39
+  ],
+  [
+   "V three.module.min.js:6",
+   0.37
+  ],
+  [
+   "floorBelowFx 03_fx:62",
+   0.36
+  ],
+  [
+   "xhTick 09_combat:1538",
+   0.36
+  ],
+  [
+   "hurtGolem 09d_combo:161",
+   0.36
+  ],
+  [
+   "hideCell 01_world:1086",
+   0.35
+  ],
+  [
+   "refreshMaterialUniforms three.module.min.js:6",
+   0.35
+  ],
+  [
+   "updateFlyers 04b_flyer:142",
+   0.34
+  ],
+  [
+   "clothTick 07_player:1062",
+   0.33
+  ],
+  [
+   "faceFree 01_world:1107",
+   0.33
+  ],
+  [
+   "hurtGolem 04_enemies:89",
+   0.32
+  ],
+  [
+   "updateParts 03_fx:214",
+   0.32
+  ],
+  [
+   "tick slice_arch.js:245",
+   0.32
+  ],
+  [
+   "getWorldQuaternion three.core.min.js:6",
+   0.32
+  ],
+  [
+   "Ve three.module.min.js:6",
+   0.32
+  ],
+  [
+   "R three.module.min.js:6",
+   0.31
+  ],
+  [
+   "wpairTick 05s_boombox:1135",
+   0.31
+  ],
+  [
+   "S.tick 05d_hive:750",
+   0.3
+  ]
+ ],
+ "allocKBf": 4712.4,
+ "alloc": [
+  [
+   "next :0",
+   "548.85 KB/f"
+  ],
+  [
+   "smcCast 10_update:2240",
+   "333.01 KB/f"
+  ],
+  [
+   "collapse 02_mega:397",
+   "319.37 KB/f"
+  ],
+  [
+   "bulletHit 09_combat:2554",
+   "305.68 KB/f"
+  ],
+  [
+   "cellPose 01_world:1140",
+   "179.19 KB/f"
+  ],
+  [
+   "replace :0",
+   "148.36 KB/f"
+  ],
+  [
+   "fgCpt 09_combat:1805",
+   "135.67 KB/f"
+  ],
+  [
+   "values :0",
+   "90.24 KB/f"
+  ],
+  [
+   "rbkPose 05zg_ringblocks:41",
+   "79.42 KB/f"
+  ],
+  [
+   "WX.tick 10b_weather:124",
+   "62.13 KB/f"
+  ],
+  [
+   "hypot :0",
+   "61.6 KB/f"
+  ],
+  [
+   "toArray three.core.min.js:6 < updateDebris 03_fx:139 <  10_update:1421 < update 10_update:58",
+   "59.35 KB/f"
+  ],
+  [
+   "arrNormals 03d_arrival:87",
+   "56.37 KB/f"
+  ],
+  [
+   "computeVertexNormals three.core.min.js:6 < G.userData.tick kit.js:308 < tick slice_arch.js:245 < SL.tick 01_world:196",
+   "52.63 KB/f"
+  ],
+  [
+   "clothTick 07_player:1062",
+   "49.22 KB/f"
+  ],
+  [
+   "removeCell 01_world:1149",
+   "46.9 KB/f"
+  ],
+  [
+   "wr three.module.min.js:6 <  three.module.min.js:6 < renderBufferDirect three.module.min.js:6 < R.renderBufferDirect 10_update:1429",
+   "45.37 KB/f"
+  ],
+  [
+   "wxTop 10b_weather:22",
+   "44.62 KB/f"
+  ],
+  [
+   "arrHF 03d_arrival:92",
+   "41.1 KB/f"
+  ],
+  [
+   " 09_combat:1799",
+   "40.57 KB/f"
+  ],
+  [
+   "Lr three.module.min.js:6 < setValue three.module.min.js:6 < setValue three.module.min.js:6 < upload three.module.min.js:6",
+   "40.24 KB/f"
+  ],
+  [
+   "puffBatch 03_fx:229",
+   "36.44 KB/f"
+  ],
+  [
+   "key 01_world:1034",
+   "33.94 KB/f"
+  ],
+  [
+   "debrisPush 03_fx:125",
+   "33.35 KB/f"
+  ],
+  [
+   "cellFaces 01_world:1110",
+   "32.65 KB/f"
+  ],
+  [
+   " 12h_pool:265",
+   "30.33 KB/f"
+  ],
+  [
+   " 00_core:65",
+   "30.27 KB/f"
+  ],
+  [
+   "add :0",
+   "29.83 KB/f"
+  ],
+  [
+   "step 04b_flyer:145",
+   "28.61 KB/f"
+  ],
+  [
+   "arrTick 03d_arrival:126",
+   "28.18 KB/f"
+  ],
+  [
+   "fxoGrid 03_fx:50",
+   "27.19 KB/f"
+  ],
+  [
+   "P.<computed> :9",
+   "27.02 KB/f"
+  ],
+  [
+   "shardOf 01_world:738",
+   "26.7 KB/f"
+  ],
+  [
+   "toArray three.core.min.js:6 < rbkPose 05zg_ringblocks:41 < rbkTick 05zg_ringblocks:59 <  05zg_ringblocks:74",
+   "26.58 KB/f"
+  ],
+  [
+   "appearStep 02_mega:253",
+   "26.37 KB/f"
+  ],
+  [
+   "_update three.core.min.js:6 < update three.core.min.js:6 < animate 08_select:216 < update 10_update:58",
+   "25.73 KB/f"
+  ],
+  [
+   "setup three.module.min.js:6 < renderBufferDirect three.module.min.js:6 < R.renderBufferDirect 10_update:1429 < R.renderBufferDirect 12f_prof:315",
+   "24.6 KB/f"
+  ],
+  [
+   "push :0",
+   "23.91 KB/f"
+  ],
+  [
+   " 12f_prof:501",
+   "22.86 KB/f"
+  ],
+  [
+   "updateGolems 05_props:106",
+   "21.89 KB/f"
+  ]
+ ],
+ "layout": {
+  "LayoutCount": 268,
+  "RecalcStyleCount": 370,
+  "LayoutDuration": 0.045,
+  "RecalcStyleDuration": 0.071,
+  "ScriptDuration": 4.572
+ },
+ "nodes": 14674,
+ "heapMB": 106,
+ "label": "before",
+ "errs": []
+}
