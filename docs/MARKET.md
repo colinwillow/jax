@@ -1,0 +1,20 @@
+# THE FOOD PIT (`src/12zc_market.js`, `?sb=street`)
+The city's second hero section. LEAD: `images/reference/courtyard/courtyard_hero_colin.webp`. Status: BLOCKOUT (plain volumes in the street's night material), the puzzle works start to finish.
+
+Where: inside + under the first Flyover's hairpin, plan metres x -74.5 to 4, z 60 to 109 (`JAX.market.go()`, perf VEHICLES/ROADS: GO TO THE FOOD PIT). Always RD.O + plan metres.
+
+Plan: the view runs EAST. Stairs under the first deck (x -67 to -57) > three channels > the tree (-40, 89) > the freeway wall with the ads > the tower on the skyline. Left (north) the noodle bar, balcony 3.4 m, terrace 6.75 m. Right (south) the pump plate (-44.6, 98.7), the TV wall. Car ramp x -26 to 2, z 91.6 to 98.4.
+
+Ground: `MK.R` = the pit's rectangles + heights, asked by `rdTerrAt` / `rdGroundAt`; the yard quads over it are cut in `stQ` and drawn again round the edge.
+
+## Wake the tree
+| pipe | broken how | fix | grows |
+|---|---|---|---|
+| middle | runs already: the example | - | the south half is in leaf |
+| left | a joint of the overhead pipe is out of line | 3 hits (bullets, blasts), it locks | bough: terrace to the fork (8 m) |
+| right | the pump plate is up | park any car on it (on foot it only gives a little) | bough: the south wall to the fork |
+| both | | | the crown: fork to the freeway deck |
+Any order, never undone. On foot on the plate 2 s with every car over 60 m away: the wagon is brought to the ramp's foot.
+
+`zcBuild(G)` is a generator (the street builder may call it in slices); until `stfBuild` is one too, it runs in one go after it. Live pieces: `mkLive` (own small mesh; `grow` swells it out along its middle line, on the CPU, only while it grows).
+Debug: `JAX.market` { MK, go, hit, car, bullet, me, put }. Pictures: `tools/stcam.mjs`.
