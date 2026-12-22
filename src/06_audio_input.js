@@ -1019,9 +1019,9 @@ const ADS = { on: false, k: 0, fov: .72, dist: .62, move: .7, spread: .25 };
 const weapon = () => HOL.on ? 'none' : WEAPONS[wpn];
 const isPis = () => weapon() === 'pistol' || weapon() === 'dual' || weapon() === 'uzi' || weapon() === 'arc' || weapon() === 'ink' ; /* (12r: the FLAMETHROWER + WATER JET moved to the two-hand RIFLE hold, isLong) */ /* (12r) the FLAMETHROWER: the pistol's hold */ /* (1029) the ARC GUN: one-handed too */ /* (12j) the INK JET: the pistol's hold */ /* (uzi) one-handed: the pistol's hold + gun (05g UZI swaps its model) */ // (build 189) DUAL pistols ride every pistol rule
 const DUAL = { side: 'A', next: 'R' };
-const isTube = () => weapon() === 'rpg' || weapon() === 'homing' || weapon() === 'mega'; /* the launcher weapons */
+const isTube = () => weapon() === 'rpg' || weapon() === 'homing' || (weapon() === 'mega' && !MGC.nw); /* (12q) the super cannon: NEW = a long gun, OLD = the launcher's hold */ /* the launcher weapons */
 const isGun = () => isTube() || weapon() in GUNS;
-const isLong = () => weapon() === 'rifle' || weapon() === 'rifle_auto' || weapon() === 'mg' || weapon() === 'shotgun' || weapon() === 'flame' || weapon() === 'water'; /* (12r) the FLAMETHROWER + WATER JET: the rifle's two-hand hold (the rifle model as a stand-in) */
+const isLong = () => weapon() === 'rifle' || weapon() === 'rifle_auto' || weapon() === 'mg' || weapon() === 'shotgun' || weapon() === 'flame' || weapon() === 'water' || (weapon() === 'mega' && MGC.nw); /* (12r) the FLAMETHROWER + WATER JET: the rifle's two-hand hold (the rifle model as a stand-in) */
 const throwReq = new THREE.Vector3(); // x, y = stick, z = 1 pad / 2 mouse / 0 none
 const wbtn = document.getElementById('wswap');
 // RB HOLD (his: "she doesn't play the grenade throw animation. You also can't press and hold -- he should be able to press and hold the button"):

@@ -1180,6 +1180,7 @@ const GUNS = {
      rounds (~11 m), weak as a gun; in TERRITORY / CUBE PAINT every round paints the tile it lands on in your colour (12j paintShot / inkLand). Unlimited. */
   water: { cd: .04, dmg: 0, speed: 16, spread: .05, snd: null, vol: 0, kick: 0, life: .8, assistK: 0, water: 1 },   /* (12r) the WATER JET: no bullets -- 12r_water wjShot takes the shot */
   flame: { cd: .04, dmg: 0, speed: 22, spread: .12, snd: null, vol: 0, kick: .015, life: .4, assistK: 0, flame: 1 },   /* (12r) the FLAMETHROWER: no bullets -- 12r flameShot takes the shot */
+  mega: { cd: .2, dmg: 0, speed: 70, spread: 0, snd: null, vol: 0, kick: 0, assistK: .5 },   /* (12q) the SUPER CANNON: no bullets -- 12q's charge + beam own the trigger */
   ink: { cd: .045, dmg: .2, speed: 26, spread: .1, snd: 'auto', vol: .16, kick: .05, life: .42, assistK: .3, ink: 1 },
   arc: { cd: .2, dmg: .7, speed: 42, spread: 0, snd: 'shot', vol: .5, kick: .25, life: 1.1, assistK: 0, seek: { cone: .55, turn: 6.5, range: 32 } }, /* (mg) the heavy machine gun: ~18 rps, heat instead of ammo (05g MG) */
 };

@@ -157,6 +157,9 @@ A normal gun since Dec 22 (Colin: "it's just like a weapon"). It waits on the st
 - **Fire:** hold to charge (1.6 s; let go early = nothing spent), then the beam while held.
 - **Beam:** the core only. The strands that wound round it are gone. No camera shake.
 
+**The gun (12qa, build 2 of the remake).** `src/12qa_cannon.js`: a two-rail heavy rifle, ~1.25 m, modelled in code (`SCK` = the kit: `prof` a chamfered plate from a side profile, `lathe` turned parts, `tube` hoses; `scGeo` = the parts), ONE mesh, ~3.1k tris, one material, one 1K painted atlas (`textures/super_cannon.webp`, prompt in `tools/cannon_atlas_prompt.json`). Gun space: +z muzzle, +y up, +x her left, the trigger fist at the origin, her left palm at z .22. It is a LONG gun (`LONG.mega`, 06 `isLong`), so the hold, drop, rack and warm-up are the rifle's. Moving parts carry hinge / slide / spin per vertex (`aPiv aAx aSl aK`), driven by `uMv` (open, spin, plate, vent) and `uGl` (charge, heat, time, fire); `aGl` = energy (1 plasma, .5 slit, 2 arc, minus = heat) + its phase from the back (0) to the muzzle (1). `scTick` = its life (springs `scSpr`). `scSteam` = the heat ribbons (a 2nd draw, only while hot). Perf SUPER CANNON: THE GUN: NEW / OLD (`jax.mcnew`): OLD = the first body in the launcher's hold; the blast is the new one for both.
+The blast (12q `mcnBeamBuild`): core + torn wisps + arcs + heat, 3-D noise, no term ties the angle to the length (nothing can wind). `mcnMolten` = beads and streaks where it cuts blocks, `mcnSplash` where it stops.
+
 ## 4. Next builds
 
 1. Tuning + assist multipliers (build 1019).
