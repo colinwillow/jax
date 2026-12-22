@@ -688,7 +688,7 @@ function melSweep(m) {
     if (typeof CP !== 'undefined' && CP.on) { const ch = cpMelee(a, b, m, push); if (ch) { at.copy(ch); hit++; hm = 'robot'; } } /* (12i) a CUBE PAINT bot */
     if (typeof hublMelee === 'function') { const hh = hublMelee(a, b, m, push); if (hh) { at.copy(hh); hit++; hm = 'robot'; } } /* (12g) the hub's NPCs: a reaction, never damage */
     if (typeof arnMelee === 'function') { const ah = arnMelee(a, b, m, push); if (ah) { at.copy(ah); hit++; hm = 'metal'; } } /* (05y) the arena ball */
-    if (typeof conMelee === 'function') { const ch = conMelee(a, b, m, push); if (ch) { at.copy(ch); hit++; hm = 'metal'; } } /* (05za) the Construct's loose cubes */
+    if (typeof conMelee === 'function') { const ch = conMelee(a, b, m, push); if (ch) { at.copy(ch); hit++; hm = ch.hm || 'metal'; } } /* (05za) the Construct's loose cubes */
     { const PR = propAt(b, .15); if (PR && !m.hitT.has(PR)) { m.hitT.set(PR, m.t); hurtProp(PR, 3, push); at.copy(b); hit++; hm = 'wood'; if (!PR.alive) kill = true; } }
     { const dh = typeof drnMelee === 'function' ? drnMelee(a, b, m, push) : null; if (dh) { at.copy(dh); hit++; hm = 'metal'; } } /* (1138) a hostile DRONE (12c) */
     { if (typeof hbMelee === 'function' && !m.hitT.has(HB) && hbMelee(b, push)) { m.hitT.set(HB, m.t); at.copy(b); hit++; hm = 'metal'; } } /* (Dec 9) her melee knocks the helper robot (05w) */

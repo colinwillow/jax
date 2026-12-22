@@ -13,6 +13,7 @@
 03b_warp
 03c_ring
 03c_accent
+03d_graffiti
 03d_faction
 03d_arrival
 03e_cosmetic

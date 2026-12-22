@@ -13,6 +13,14 @@ Colin's idea: she is shut in the alley; the door beside the billboard opens only
 - **The door:** two slabs, one sinks, one rises. It will not close on her or on a slackjaw, and it stays open while she is in the passage.
 - **Camera:** the first step flies to the door and back (3.4 s, a tap skips it). The solve shows the crowd, then the door (5 s, a tap skips it). Later steps: none.
 
+## Breaking a screen (build A, after Colin played it)
+
+- One hit from anything breaks it: a round, melee, a slide, a blast, a slackjaw thrown or kicked through it.
+- What counts as the screen is its glass AND its housing (`S.bk`, how deep the housing goes; `GWKBK` by slot). The TV on the crate faces the plaza, and rounds from the alley used to stop in the crate's back.
+- Her vertical aim assist picks lit screens she faces (tier 2, under every enemy, up / down only).
+- A round on its way to a lit screen goes past the slackjaws in between (`gwkToScreen`).
+- A kick sends them along the kick, low (about 5 m out, .5 m up), with a thud, a short hit-stop and dust (`gwkSmack`); a kicked body ploughs on through its neighbours.
+
 ## The screens
 
 | screen | atlas slot | where |
