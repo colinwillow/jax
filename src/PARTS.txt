@@ -181,6 +181,7 @@
 12xe_impact
 12x_nightalley
 12xf_chips
+12xg_junk
 12z_drive
 12z_gawkers
 12x_nalreal
