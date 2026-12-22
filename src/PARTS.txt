@@ -238,3 +238,4 @@
 12xi_doors
 12xj_shootout
 12z_pitjaws
+12z_tramjaws

@@ -115,3 +115,10 @@ Running through them costs her speed by how many bellies press on her (`GWK.slow
 - Light: the pit's own lamps that reach the corner (`PITL`) + the TV's picture (its frame's main colour), day and night from the street.
 - Triangles: 559 a person past 8 m (`low` in the packed model, `tools/npclow.mjs`; run it again after `npcpack`), 932 nearer. Hidden when `MK.isFar`.
 - Perf DEBUG: FOOD PIT SLACKJAWS ON / OFF. Debug: `JAX.pitjaws`.
+
+## Slackjaws on the tram (`src/12z_tramjaws.js`)
+
+- Four riders on their phones: two on the benches (a seated pose baked with the clips: `GWKSEAT`, `row(..., seat)`; a person with `G.pose` set holds that row), two standing (`TJW.spots`: x, z, facing, seated; the tram's own numbers).
+- They live in the tram's FRAME: their places are the car's, the mesh's matrix is `TRM.m`, and for the crowd's brain she and the camera are put into that frame for the call. No ground or wall of the street is asked. A shot or blast is turned into the frame and tested there.
+- They lean with the car's speed changes and bends, and give way when she pushes through. At every stop one walks out, looks round and goes back in before the doors shut (`tjwTrip`). Hit, they rock and stagger; they never fall or fly.
+- Light: the car's two ceiling tubes. Perf DEBUG: TRAM SLACKJAWS ON / OFF. Debug: `JAX.tramjaws`.
