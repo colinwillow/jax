@@ -33,6 +33,8 @@ Detours: **A** DON'T SHOOT GALLERY (off the Nap Yard; weapon parts), **B** THE D
 
 1, 2, 3, A and B are inside the city we already have. **First, I'd build the NAP YARD:** it is the next step after the food pit.
 
+**The tram** (pink line on the map, yellow T = a stop) ties these together: a 1.2 km loop with six stops. Its plan is `docs/TRAM.md`.
+
 ## 3. Joining the old city
 
 Measured on LOW, headless, one reading each (whole scene, so both include her, her guns and the sky):
