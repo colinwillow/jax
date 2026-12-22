@@ -4,13 +4,16 @@
 //   * GETTING ON THE BIKE ("just a rotation of the body in idle pose"): her own jump + her own flip (the tuck clip turned by 09's flip) along the arc, then the seated pose blended in. The cars' jump in blends too.
 //   * GETTING OFF ("she just sort of appears on the ground next to it"): from every ride she pushes off the seat into her jump, over the side, with the ride's speed; fast = she lands in her roll.
 //   * THE BIKE DRIVES AS THE CARS: right thumb held still = BOOST, a tap = JUMP, pulled down = WHEELIE straight ahead / the handbrake DRIFT while steering, sideways = camera; two quick taps or EXIT = off.
-var RIDEB = { id: null, at: -1e9, n: 0 };
-function rideBtnHeld() { return RIDEB.id !== null || performance.now() - RIDEB.at < 250; }
+var RIDEB = { id: null, at: -1e9, n: 0, open: false, tap: 0 };   /* tap: frames a press on it stays good for (frames, not ms: a stall must not lose it) */
+/* (Colin: "it comes online as if you can tap it or press and hold, and it doesn't do anything") the button takes the touch, so the pads never see a thumb on it: KICK / PULL / GRAB (12xc, 12xg; prompt key 'open')
+   ask cueTap() -- a press ON the button = done at once, once. Such a press is never also a ride press (it may still be down when a car's prompt comes up). */
+function cueTap() { if (RIDEB.tap <= 0) return false; RIDEB.tap = 0; return true; }
+function rideBtnHeld() { return !RIDEB.open && (RIDEB.id !== null || performance.now() - RIDEB.at < 250); }
 function rideBtnWire(el) { if (!el || el._rb) return; el._rb = 1; el.style.pointerEvents = 'auto'; el.style.touchAction = 'none'; const h = el.querySelector('.h'); if (h) h.textContent = 'TAP';
-  el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDEB.id = e.pointerId; RIDEB.at = performance.now(); RIDEB.n++; }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(k, e => { if (e.pointerId === RIDEB.id) RIDEB.id = null; }); el.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); }
+  el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDEB.id = e.pointerId; RIDEB.at = performance.now(); RIDEB.n++; RIDEB.open = el === bkP && RIDEP.on === 'open'; if (RIDEB.open) RIDEB.tap = 12; }); for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(k, e => { if (e.pointerId === RIDEB.id) RIDEB.id = null; }); el.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); }
 rideBtnWire(bkP);
 /* the truck's DRIVE through the one prompt writer (05s ridePrompt hid it again every frame, and it sat under the thumb) */
-ridePromptWant = (f => function () { const W = f.apply(this, arguments); return W || (typeof selecting !== 'undefined' && selecting) || !TRK.near || TRK.ride || !TRK.root || !TRK.root.visible ? W : { k: 'truck', u: clamp(TRK.hold / .4, 0, 1), t: 'DRIVE' }; })(ridePromptWant);
+ridePromptWant = (f => function () { if (RIDEB.tap > 0) RIDEB.tap--; const W = f.apply(this, arguments); return W || (typeof selecting !== 'undefined' && selecting) || !TRK.near || TRK.ride || !TRK.root || !TRK.root.visible ? W : { k: 'truck', u: clamp(TRK.hold / .4, 0, 1), t: 'DRIVE' }; })(ridePromptWant);
 tkPrompt = function () {};
 const RON = { on: 1, bike: 1, J: .68, h: .7, w: null, offT: -1, offDur: .24, snap: null, roll: 0, rollV: 7, hopV: 7.2, bst: 1, held: 0, kicked: false, hint: 0 };
 try { const s = JSON.parse(localStorage.getItem('jax.rideon') || 'null'); if (s) for (const k of ['on', 'bike', 'hopV']) if (typeof s[k] === 'number') RON[k] = s[k]; } catch (e) {}
