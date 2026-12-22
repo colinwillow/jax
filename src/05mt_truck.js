@@ -200,10 +200,10 @@ function tkGuns(dt) { const T = TRK; T.gunT -= dt; if (!T.ride || !input.firing 
   try { fireBullet(from.addScaledVector(d, 1.1), d, GUNS.rifle || GUNS.pistol); T.shots++; } catch (e) {} }
 /* getting in / out */
 function tkHold(P, dt) { const T = TRK, R = pads.R, keyH = !!(keys.KeyG || LOAD.padHold); if (T.keyLock && !keyH) T.keyLock = false;
-  const thumb = !T.ride && R.id !== null && !R.pend && R.trav < .35 && R.t0 > (T.armT || 0), held = thumb || (keyH && !T.keyLock);
+  const thumb = !T.ride && rideBtnHeld() /* (12zzd) */, held = thumb || (keyH && !T.keyLock);
   T.near = !T.ride && !carBusy(T) && !P.kd && !GF.local && P.grounded && Math.hypot(T.pos.x - P.pos.x, T.pos.z - P.pos.z) < 4.2 && Math.abs(T.pos.y - P.pos.y) < 3;
   T.offT = Math.max(0, T.offT - dt);
-  if ((T.near || T.ride) && held && !(T.offT > 0)) { T.hold += dt; if (T.hold >= .4) { T.hold = 0; T.armT = R.id !== null ? R.t0 : performance.now(); T.keyLock = keyH; if (T.ride) tkOff(P, false); else tkOn(P); } } else T.hold = Math.max(0, T.hold - dt * 4); }
+  if ((T.near || T.ride) && held && !(T.offT > 0)) { T.hold += thumb ? 9 : dt; if (T.hold >= .4) { T.hold = 0; T.armT = R.id !== null ? R.t0 : performance.now(); T.keyLock = keyH; if (T.ride) tkOff(P, false); else tkOn(P); } } else T.hold = Math.max(0, T.hold - dt * 4); }
 function tkOn(P) { const T = TRK; if (T.ride || carBusy(T)) return; try { if (typeof camEaseStart === 'function') camEaseStart(camera, 'truck'); } catch (e) {} T.ride = true;   /* (2530) the camera EASES in (05l), out in tkOff */ T.board = TKG.on ? { t: 0, from: P.pos.clone(), yaw0: P.yaw } : null; T.near = false; T.camSnap = true; T.camYaw = T.yaw; T.hol0 = HOL.on; HOL.on = true; try { sfxSet('clang', .35, .6, .7); } catch (e) {} if (typeof rideTapReset === 'function') rideTapReset(); }
 function tkOff(P, crash) { const T = TRK; if (!T.ride) return; try { if (typeof camEaseStart === 'function') camEaseStart(camera, 'truck'); } catch (e) {} T.ride = false; T.offT = .8; HOL.on = T.hol0; tkFrame(); const side = tkLocal(-2.9, .6, 0, new THREE.Vector3()); T.board = null;
   if (TKG.on && !crash) { const st = tkLocal(.45, .75, -.1, new THREE.Vector3()), out = tkLocal(1, 0, 0, new THREE.Vector3()).sub(T.pos).setY(0).normalize(); P.pos.copy(st); P.vel.copy(T.vel).multiplyScalar(.5).addScaledVector(out, TKG.outV); P.vel.y = Math.max(P.vel.y, TKG.outUp); carLeft(T); }   /* (2264) she JUMPS OUT over her side (the driver's, +x) from the seat */

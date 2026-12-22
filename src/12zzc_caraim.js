@@ -35,7 +35,7 @@ function caFire(from, d, open) { const J = typeof JETV !== 'undefined' ? JETV : 
 function caDone() { CAIM.k = 0; CAIM.fresh = true; if (CAIM.wpn0 !== null) { const w = CAIM.wpn0; CAIM.wpn0 = null; try { if (wpn !== w) { setWeapon(w); player.swapTo = w; } } catch (e) {} } }
 
 // ---- GRENADES
-function cthRide() { const T = ctrRide(); if (T && !T.board) return T; return typeof BIKE !== 'undefined' && BIKE.ride && !(RE_FLIP.t >= 0) ? BIKE : null; }
+function cthRide() { const T = ctrRide(); if (T && !T.board) return T; return typeof BIKE !== 'undefined' && BIKE.ride && !BIKE.board && !(RE_FLIP.t >= 0) ? BIKE : null; }
 function cthOn() { return !selecting && GF.kind === 'flat' && !!model && !!cthRide(); }
 const cthVelOf = T => T === BIKE ? T.v : T.vel;
 function cthFrom(T, out) { if (T.D && T.D.closed) { out.set(.98, .78, .12); return T.root.localToWorld(out); } return handBone().getWorldPosition(out); }   /* the rambler: out of her own side window */

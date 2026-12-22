@@ -190,4 +190,5 @@
 12zy_rambler
 12zz_carbody
 12zzc_caraim
+12zzd_rideon
 12zz_sbiso
