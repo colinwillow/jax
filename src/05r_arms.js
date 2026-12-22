@@ -473,7 +473,7 @@ function armCaps() { let n = 0; for (const A of RARM.list) { if (!A.root.visible
     A.shoulder.getWorldPosition(A.cw[0]); A.elbow.getWorldPosition(A.cw[1]); A.wrist.getWorldPosition(A.cw[2]); armTipWorld(A, A.cw[3]);
     for (const [i, r] of [[0, .17], [1, .13], [2, .11]]) { const c = ACAPS[n] || (ACAPS[n] = { a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0, arm: null }); c.a.copy(A.cw[i]); c.b.copy(A.cw[i + 1]); c.r = r; c.arm = A; n++; } }
   ACAPS.length = n; }
-RARM.tick = function (dt) { if (!RARM.list.length && !IRIS.list.length && !LBOX.list.length && !ASPK.live.length) return; dt = Math.min(dt, 1 / 20); RARM.t += dt; let sp = 0, weld = 0;
+RARM.tick = function (dt) { if (!RARM.list.length && !IRIS.list.length && !LBOX.list.length && !ASPK.live.length) { if (SBISO.on && ACAB.mesh) ACAB.mesh.visible = false; /* (12zz) a floating sandbox with no arm: all 24 cable slots, parked at y -999, were still drawn (7,392 triangles); an arm turns them back on below */ return; } dt = Math.min(dt, 1 / 20); RARM.t += dt; let sp = 0, weld = 0;
   for (const A of RARM.list) { const vis = RARM.on; A.root.visible = vis; if (!vis) continue; armUpdate(A, dt); sp = Math.max(sp, A.speed); weld = weld || A.weld; }
   if (ACAB.mesh) { ACAB.mesh.visible = RARM.on && RARM.cables; ACAB.mesh.material.uniforms.uT.value = RARM.t; }
   if (IRIS.list.length) sp = Math.max(sp, IRIS.tick(dt)); if (LBOX.list.length) sp = Math.max(sp, LBOX.tick(dt));
