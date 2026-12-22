@@ -8,10 +8,22 @@ Code: `src/12z_gawkers.js`. Sandboxes: `?sb=gawkers`, `?sb=nightalley`.
 
 - Default facing: the screen they belong to. Nobody turns round for the camera.
 - About a quarter stare at their OWN PHONE: head down, phone up in the right hand, their own heading. The phone puts a cold, flickering light on the face and upper chest (emissive in the crowd's shader: no lamp, no glow ball, no extra draw).
-- She passes close (`GWK.glR`, 2.2 m) or bumps one: the head turns to her for about a beat, then drifts back. The body does not turn. Not again for 14 s (5 s for a bump).
+- **Heads notice her** (after Korajin's NPC LOOK): within `GWK.glR` (5 m), some look (each has a nature: curious, now and then, hardly ever), after their own short delay. The head follows her on a loose spring up to `GWK.neck`, the shoulders help past it, then it lets go and leaves her be for 5-11 s. A bump always gets a look. The body never turns to her.
 - Their screen breaks: they look round, then shuffle to another screen; with none left, heads down at their phones.
 - They are never enemies and cannot die.
 
+## A crowd you push through (2566)
+
+- She walks in and through: slowed (`GWK.slow`, more in a thick clump), never stopped or moved back. Measured in the alley crowd at a run (6.8 m/s): 5.1 on average, 3.9 at the thickest.
+- `gwkPush`: bodies are moved clear of her, off to their side of her line, pass the overlap on to their neighbours, stay out of the walls, and what moved them becomes their speed (so they carry on a step). Then they shuffle back to their spot, facing the screen.
+- `gwkReact`: by strength (her speed INTO the body): a brush turns the shoulder, a walk-in is a stumble, over `GWK.big` (7.6 m/s, sprint / skates) a big stagger. By side: face, back, left, right. The hub NPCs' spring lean + their two head-hit clips (12g `hublHit`).
+
+## The rig
+
+- `tools/gwkbake.py` takes the clips off `cybergirl2.glb` -> `models/anims/gawker_clips.json` (83 KB: idle, walk, 3 steps, 2 hits, the fall, 2 get-ups). `gwkBakeRig` poses them on the body's own skeleton at load, into one float texture per body type (60 x 512). The vertex shader skins each instance from it. The row counts 100 / 381 are written into the shader: change them there if the idle or the set changes.
+- **Why an animation texture and not skinned meshes for the nearest few:** a push touches 12 or more bodies at once. Skinned, each is its own draw (+12 or more, and as many again where the alley mirrors them), its own bone upload, about 0.017 ms of mixer and skeleton work headless, and a visible swap when it is promoted. The texture is 2 draws for the whole crowd however many react. All the crowd's own work: 0.3-0.7 ms at 30 bodies headless.
+- **His model:** any GLB with Mixamo bone names, `GWK.path` or `JAX.gwk.useModel(url, type)`. Bones are matched by name, fingers and toes fold into the hand and foot, two bones a vertex, the clips are re-posed onto his skeleton, a phone is added to the hand. NOT tried on a real file since this rig. Keep it light: every vertex is drawn for every body (30 or more).
+
 ## Maybe later (NOT built)
 
-Colin's idea: lure them with screens onto PRESSURE PLATES, as a puzzle. Break the screen they are watching or light another one, and the crowd shuffles to it and weighs down the plate. The re-forming walk after a broken screen is already there; it would need plates that count bodies.
+Colin's idea: lure them with screens onto PRESSURE PLATES, as a puzzle. Break the screen they are watching or light another one, and the crowd shuffles to it and weighs down the plate. The walk to another screen after a broken screen is already there; it would need plates that count bodies.
