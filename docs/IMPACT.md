@@ -7,7 +7,7 @@ const I = impMake({ x, y, z, ry, hx, hz, h, kg: 90, surf: 'wood' }); // the midd
 I.rest = () => { /* it stands still again */ };
 impHit(I, { dir: [dx, dz], at: [x, y, z], f: 1 });                   // f: 1 her kick, ~.6 a slam, ~.3 a lid banging its stop; pause: false = no hit pause
 // every frame while I.on:  mesh.updateMatrix(); mesh.matrix.premultiply(I.R);   (mesh.matrixAutoUpdate = false)
-impAct('kick' | 'pull', [standX, standZ], [faceX, faceZ], () => impHit(...)); // her body move; the callback runs at the contact
+impAct('kick' | 'pull', [x, y, z], [dirX, dirZ], () => impHit(...)); // the point her sole / hand must land on, the way she faces: she slides in so it really touches (IMP.miss = what was left, m)
 ```
 
 | thing | kg | first swing |
