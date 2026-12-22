@@ -561,12 +561,12 @@ function rdGroundReal(mat) { const ob = mat.onBeforeCompile; mat.onBeforeCompile
 function rdSquares(g, cell) { const P = g.attributes.position.array, by = new Map(), out = []; for (let t = 0; t < P.length; t += 9) { const K = Math.floor((P[t] + P[t + 3] + P[t + 6]) / 3 / cell) * 4099 + Math.floor((P[t + 2] + P[t + 5] + P[t + 8]) / 3 / cell); let L = by.get(K); if (!L) by.set(K, L = []); L.push(t / 9); }
   for (const L of by.values()) { const h = new THREE.BufferGeometry(); for (const k in g.attributes) { const A = g.attributes[k], n = A.itemSize * 3, B = new Float32Array(L.length * n); L.forEach((t, q) => B.set(A.array.subarray(t * n, t * n + n), q * n)); h.setAttribute(k, new THREE.BufferAttribute(B, A.itemSize)); } out.push(h); } return out; }
 function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1; RDM.U = { tMir: { value: null }, mirMat: { value: RDM.mat }, uSky: { value: new THREE.Vector3(.6, .6, .66) }, mirOn: { value: 0 }, mirLift: { value: .06 } };
-  rdTable(); mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, RDM.U, RDLK.U, RDT.U);
+  rdTable(); mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, RDM.U, RDLK.U, RDT.U, RD.city ? STW.U : {});
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aWet; attribute vec4 aRd; attribute vec2 aEx; varying vec2 vEx; varying float vWet; varying vec4 vMirUv, vRd; varying vec2 vWp; uniform mat4 mirMat;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\nvWet = aWet; vRd = aRd; vEx = aEx; vec4 wp4 = modelMatrix * vec4(transformed, 1.0); vWp = wp4.xz; vMirUv = mirMat * wp4;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       ${SRF.glsl} uniform sampler2D tMir; uniform vec3 uSky; uniform float mirOn, mirLift, uReal, uSt; ${RD.city ? 'uniform float uNt;' : ''} varying vec2 vEx; varying float vWet; varying vec4 vMirUv, vRd; varying vec2 vWp;
-      vec4 rdDice(vec2 id) { return texelFetch(srfTN, ivec2(mod(id * vec2(17., 59.) + vec2(5., 11.), 256.)), 0); }`)
+      vec4 rdDice(vec2 id) { return texelFetch(srfTN, ivec2(mod(id * vec2(17., 59.) + vec2(5., 11.), 256.)), 0); }${RD.city ? ST_WET : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float krb = step(1.5, vWet), asp = step(.5, vWet) * (1. - krb), mud = step(vWet, -.5), srf = asp + mud + krb, wF = 0., hWet = 0., damp = 0., agg = .5, gloss = 0., bmp = 0.;
         if (srf > .5) { float hh = srfPud(vWp), nr = .5; agg = texture2D(srfTN, vWp / 2.6).g;
@@ -606,8 +606,9 @@ function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1;
         if (wF > .01) { vec3 bn = uSt > .5 ? srfBend(vWp) : vec3(0.); vec2 dis = bn.xy * .42; float crest = bn.z;   /* the kit: drift, rain, RIPPLES where wheels + feet go */
           vec2 mu = vMirUv.xy / vMirUv.w + dis; vec3 m = mirOn > .003 ? mix(uSky, texture2D(tMir, mu).rgb, mirOn) : uSky;   /* (no mirror pass: the flat sky, so a puddle never flashes dark) */ float lm = dot(m, vec3(.299, .587, .114)); m = mix(vec3(lm), m, mix(.22, .7, uSt)); m = mix(m * (1.05 - mirLift * 4.) + mirLift, m * mix(.62, .84, smoothstep(.15, .75, lm)), uSt);   /* the picture in the water: a step darker than the thing itself, the darks deeper (trees, walls + kerbs stand out of the pale sky) */ m *= 1. + crest * .5;
           float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.), fr = mix(mix(1., .35 + .65 * pow(1. - ndv, 2.), uReal), (.1 + .88 * pow(1. - ndv, 2.4)) * mix(.3, 1., smoothstep(.0, .05, hWet)), uSt); outgoingLight = mix(outgoingLight, m, wF * (asp > .5 ? .92 : krb > .5 ? .5 : .6) * fr); }   /* the sheet: looking down (or in its shallow edge) you see the wet tarmac through it; the mirror takes over at low angles */
+        ${RD.city ? ST_WETADD : ''}
         #include <opaque_fragment>`); };
-  mat.customProgramCacheKey = () => 'rdmir14'; mat.needsUpdate = true; return mat; }
+  mat.customProgramCacheKey = () => RD.city ? 'rdmir14w' : 'rdmir14'; mat.needsUpdate = true; return mat; }
 /* THE WATER (ponds, channels, the sea): the one plane, its material patched. The bed's real height under every pixel (tD: the terrain grid, read on the
    ground's own triangles, so the shoreline is exact) gives the depth: wet sand -> his turquoise -> deep teal; a thin breathing foam line at the edge; two
    drifting wave layers; the sky + trees reflected from the ROAD's mirror (looked up by direction: the plane is 1.65 m lower), stronger at a glance. 0 passes */
