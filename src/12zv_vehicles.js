@@ -86,7 +86,7 @@ function vehFrame(V) { _vhE.set(-V.pitch, V.yaw, -V.roll); V.q.setFromEuler(_vhE
 function vehLocal(V, lx, ly, lz, out) { return out.set(lx, ly, lz).applyQuaternion(V.q).add(V.pos); }
 function vehPlace(V, p, yaw) { if (V.ride) vehOff(V, player); V.pos.copy(p); V.pos.y += V.rest * .7 + V.wR - V.mountY + .1; V.vel.set(0, 0, 0); V.yaw = V.camYaw = yaw; V.yr = V.pitch = V.pv = V.roll = V.rv = 0; V.root.visible = true; V.camSnap = true; for (const W of V.wheels) { W.s = V.rest; W.lenPrev = undefined; } vehOrient(V); }
 function vehSpawn(id, p, yaw = 0) { const V = VEH.byId[id] || vehMake(id); vehPlace(V, p, yaw); return V; }
-function vehOrient(V) { const o = V.root; o.position.copy(V.pos); o.rotation.order = 'YXZ'; o.rotation.set(-V.pitch, V.yaw, -V.roll); }
+function vehOrient(V) { const o = V.root; o.position.copy(V.pos); o.rotation.order = 'YXZ'; o.rotation.set(-V.pitch, V.yaw, -V.roll); ctrOrient(V, o); }
 
 // ---- THE PHYSICS (substeps of <= 1/120 s)
 function vehInput(V) { const m = VEH.dbg ? { x: VEH.dbg[0], y: VEH.dbg[1] } : input.move; if (V.ride && typeof drvCamSteer === 'function') { const c = drvCamSteer(V, m); if (c) return { thr: c.thr, steer: drvSteer(V, c.steer) }; } if (V.ride && typeof drvDirect === 'function' && DRV.on) { const c = drvDirect(m); return { thr: c.thr, steer: drvSteer(V, c.steer) }; }
@@ -100,7 +100,7 @@ function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 12
       else W.s = Math.min(droop, W.s + 3.5 * h);   /* in the air the wheel droops on its spring, right down */
       W.lenPrev = len; }
     V.vel.y += (fy / V.mass - V.g) * h; if (V.vel.y > 16) V.vel.y = 16; if (hits && !(V.hopT > 0) && V.vel.y > V.kick) V.vel.y = V.kick; if (V.hopT > 0) V.hopT -= h;
-    if (V.hopLoad > 0) { V.hopLoad -= h; V.vel.y = Math.min(V.vel.y, -(typeof DRV !== 'undefined' ? DRV.hopSink : 3)); if (V.hopLoad <= 0) { V.vel.y = Math.max(V.vel.y, V.hopV); V.hopT = .4; V.pv -= .3; try { sfxSet('land', .35, 1.25, 1.45); } catch (e) {} } }   /* (2530) THE HOP: the springs load, then fire */
+    if (V.hopLoad > 0) { V.hopLoad -= h; V.vel.y = Math.min(V.vel.y, -(typeof DRV !== 'undefined' ? DRV.hopSink : 3)); if (V.hopLoad <= 0) { V.vel.y = Math.max(V.vel.y, ctrHopV(V, V.hopV)); V.hopT = .4; V.pv -= .3; try { sfxSet('land', .35, 1.25, 1.45); } catch (e) {} } }   /* (2530) THE HOP: the springs load, then fire */
     V.pv += (tp / (V.Ip * V.mass) - V.pv * V.angD) * h; V.rv += (-tr / (V.Ir * V.mass) - V.rv * V.angD) * h;
     const f = _vhB.set(Math.sin(V.yaw), 0, Math.cos(V.yaw)), r = _vhC.set(Math.cos(V.yaw), 0, -Math.sin(V.yaw)); let vf = V.vel.x * f.x + V.vel.z * f.z, vl = V.vel.x * r.x + V.vel.z * r.z; const g = hits / 4;
     if (hits) { const thr = I.thr, bo = V.boosting; if (thr > .05 || bo) vf += (vf < -.5 ? V.brake : V.acc * (bo ? V.boostAcc : 1) * (typeof drvAccK === 'function' ? drvAccK(V, vf) : 1)) * Math.max(thr, bo ? 1 : 0) * h * g; else if (thr < -.05) vf += (vf > .5 ? -V.brake : -V.acc * .7) * -thr * h * g; else vf -= Math.sign(vf) * Math.min(Math.abs(vf), V.coast * h * g);
@@ -115,7 +115,7 @@ function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 12
       if (hitW) { V.pos[ax] -= d; if (Math.abs(V.vel[ax]) > 5) { try { sfxSet('imp_metal', Math.min(.6, Math.abs(V.vel[ax]) * .04), .8, 1); shake = Math.max(shake, Math.min(.2, Math.abs(V.vel[ax]) * .01) * (V.shakeK || 0)); } catch (e) {} } V.vel[ax] *= -.3; } }
     V.pos.y += V.vel.y * h;
     { let top = -1e9; for (const W of V.wheels) top = Math.max(top, W.h); const belly = V.pos.y - .3; if (belly < top + .08) { V.pos.y = top + .38; if (V.vel.y < 0) V.vel.y *= -.15; } }
-    if (hits && V.air > .35) { V.stats.landings++; V.stats.maxAir = Math.max(V.stats.maxAir, +V.air.toFixed(2)); try { sfxSet('land', Math.min(.7, .25 + V.air * .22), .7, .85); shake = Math.max(shake, Math.min(.22, V.air * .1) * (V.shakeK || 0)); } catch (e) {} } V.air = hits ? 0 : V.air + h; }
+    if (hits && V.air > .35) { V.stats.landings++; V.stats.maxAir = Math.max(V.stats.maxAir, +V.air.toFixed(2)); try { sfxSet('land', Math.min(.7, .25 + V.air * .22), .7, .85); shake = Math.max(shake, Math.min(.22, V.air * .1) * (V.shakeK || 0)); } catch (e) {} } V.air = hits ? 0 : V.air + h; ctrStep(V, h, hits); }   /* ctrStep: 12zx the air tricks */
   /* the live parts: each wheel on its spring + its spin + the front steer; the arms + coilovers between the body and the hub */
   const st = vehInput(V).steer;
   const L0 = V.mass * V.g / 4;
@@ -135,7 +135,7 @@ function vehJumpBtn(V, dt, edge) { const tb = typeof DRVCAM !== 'undefined' && D
   if (tb && !V.jArm) { V.jArm = true; V.jT = V.tapT; } if (edge && drvHopWait(V, held)) edge = false; if (drvHopDue(V)) edge = true;
   if (edge) { V.jT = 0; V.jArm = true; }
   if (V.jArm && held) { V.jT += dt; if (V.jT >= V.tapT && !V.boosting && V.bst > .2) { V.boosting = true; vehKick(V); } }
-  if (V.jArm && !held) { V.jArm = false; if (V.jT < V.tapT && V.wheels.filter(w => w.hit).length >= 3) { V.stats.hops++; const pre = typeof DRV !== 'undefined' ? DRV.hopPre : 0; if (pre > 0) V.hopLoad = pre; else { V.vel.y = Math.max(V.vel.y, V.hopV); V.hopT = .35; V.pv -= .3; try { sfxSet('land', .3, 1.3, 1.5); } catch (e) {} } } }
+  if (V.jArm && !held) { V.jArm = false; if (V.jT < V.tapT && V.wheels.filter(w => w.hit).length >= 3) { V.stats.hops++; const pre = typeof DRV !== 'undefined' ? DRV.hopPre : 0; if (pre > 0) V.hopLoad = pre; else { V.vel.y = Math.max(V.vel.y, ctrHopV(V, V.hopV)); V.hopT = .35; V.pv -= .3; try { sfxSet('land', .3, 1.3, 1.5); } catch (e) {} } } }
   if (V.boosting && (!held || V.bst <= 0)) V.boosting = false;
   V.bst = clamp(V.bst + (V.boosting ? -V.boostDrain : V.boostFill) * dt, 0, 1);
   for (const f of V.flames) { f.visible = V.boosting; if (V.boosting) f.scale.set(1, .7 + .6 * Math.random(), 1); }

@@ -103,18 +103,18 @@ function drvInput(dtIn) { let pad = false, ry = 0; const carRide = (typeof TRK !
      thumb / the pad's right stick held SIDEWAYS turns a camera OFFSET at BK.camTurn rad/s (the on-foot sign, camTurnDir), held 1.2 s after he lets go, then it eases back
      behind the car; the cam swings to it at BK.camRate (x2.5 while turning) -- drvCamYaw. DOWN = the handbrake, UP = fire (as the bike: down = its wheelie, up = fire). */
   const C = DRVCAM, dt = Math.min(.05, dtIn || 1 / 60), R = typeof pads !== 'undefined' ? pads.R : null, on = !!R && R.id !== null, gpOn = !on && typeof GP !== 'undefined' && GP.conn && performance.now() - (GP.rxT || 0) < 300;
-  const rx = on ? R.x || 0 : gpOn ? GP.rx || 0 : 0, rY = on ? R.y || 0 : 0; C.fire = false;
+  const rx = on ? R.x || 0 : gpOn ? GP.rx || 0 : 0, rY = on ? R.y || 0 : 0; C.fire = false; const fast = ctrInput(carRide ? ctrRide() : null, R, on, C.gp);   /* (12zx) the trick swipes; fast = a flick in progress: no orbit / fire from it */
   /* (2552) THE BOOST BY TOUCH. (The still hold never reached the cars: 06's hoverHeldNow wants her airborne, and a seated driver is 'grounded'.) CAR GAS LEFT STICK: the right thumb
      held STILL .22 s. CAR GAS RIGHT THUMB: a tap, then press again and HOLD (the hop waits out the double tap). Two quick taps still get her out */
   { const now = performance.now(), held = carRide && on; C.gas = held; if (gpOn) C.touch = false; else if (on) C.touch = true;
     if (held && C.rid !== R.id) { C.rid = R.id; C.t0 = now; C.dbl = now - C.tapAt < 320; C.boost = false; }
     if (held) { const t = now - C.t0; if (!C.boost && R.trav < .25 && t > 220 && (DRV.gasMode !== 'THUMB' || C.dbl)) C.boost = true; }
-    else { if (C.rid !== null && now - C.t0 < 220) C.tapAt = now; C.rid = null; C.boost = false; } }
+    else { if (C.rid !== null && now - C.t0 < 220 && now - CTR.fastT > 150) C.tapAt = now; C.rid = null; C.boost = false; } }
   if (carRide) { const turn = typeof BK !== 'undefined' ? BK.camTurn : 2.6, dir = typeof camTurnDir === 'function' ? camTurnDir() : -1;
-    if (Math.abs(rx) > .25 && Math.abs(rx) > Math.abs(rY) * .8) { C.off = Math.atan2(Math.sin(C.off + rx * turn * dt * dir), Math.cos(C.off + rx * turn * dt * dir)); C.offT = 1.2; }
+    if (!fast && Math.abs(rx) > .25 && Math.abs(rx) > Math.abs(rY) * .8) { C.off = Math.atan2(Math.sin(C.off + rx * turn * dt * dir), Math.cos(C.off + rx * turn * dt * dir)); C.offT = 1.2; }
     else if ((C.offT = (C.offT || 0) - dt) <= 0) C.off = damp(C.off, 0, 1.4, dt);
-    if (rY > .45 && rY > Math.abs(rx) * .8) { if (DRV.stickOn) ry = Math.max(ry, rY); } else if (rY < -.45 && -rY > Math.abs(rx) * .8) C.fire = true;
-    if (C.gp && C.gp[1] < -.55) C.fire = true; } else { C.off = 0; C.offT = 0; }
+    if (rY > .45 && rY > Math.abs(rx) * .8) { if (DRV.stickOn) ry = Math.max(ry, rY); } else if (!fast && rY < -.45 && -rY > Math.abs(rx) * .8) C.fire = true;
+    if (!fast && C.gp && C.gp[1] < -.55) C.fire = true; } else { C.off = 0; C.offT = 0; }
   if (DRV.dbgStick) ry = Math.max(ry, DRV.dbgStick); if (C.dbgFire) C.fire = true;
   DRV.hbStick = carRide && DRV.stickOn ? clamp((ry - .35) / .45, 0, 1) : 0; const full = !!(keys.ShiftLeft || keys.ShiftRight || pad || DRV.hbTouch);
   DRV.hbAmt = full ? 1 : DRV.hbStick * DRV.stickHB; DRV.hb = DRV.hbAmt > .04; DRV.padHB = pad; }
@@ -337,7 +337,7 @@ if (typeof truckPost === 'function') truckPost = (f => function (cam, P, dt) { c
   if (k > .001) { if (!DRVW.fov0) DRVW.fov0 = cam.fov; cam.fov = DRVW.fov0 + DRV.boostFov * k; cam.updateProjectionMatrix(); } else if (DRVW.fov0) { cam.fov = DRVW.fov0; DRVW.fov0 = 0; cam.updateProjectionMatrix(); } } catch (e) {} return r; })(truckPost);
 
 update = (up => function (dt) { const r = up.apply(this, arguments);
-  try { if (DRV.sb && !DRV.built && model && !selecting && !document.getElementById('load')) drvBuild(); drvInput(dt); drvBtnTick(); if (DRV.sb) { drvParkTick(); drvChip(Math.min(dt, .1)); } try { drvCarFire(Math.min(dt, .05)); } catch (e) {} if (!selecting) { drvVehTick(Math.min(dt, .05)); drvConeTick(Math.min(dt, .05)); drvWheelTick(Math.min(dt, .05)); drvBoostTick(Math.min(dt, .05)); if (DRV.lot) drvKeep(); } }
+  try { if (DRV.sb && !DRV.built && model && !selecting && !document.getElementById('load')) drvBuild(); drvInput(dt); drvBtnTick(); if (DRV.sb) { drvParkTick(); drvChip(Math.min(dt, .1)); } try { drvCarFire(Math.min(dt, .05)); } catch (e) {} if (!selecting) { drvVehTick(Math.min(dt, .05)); drvConeTick(Math.min(dt, .05)); drvWheelTick(Math.min(dt, .05)); drvBoostTick(Math.min(dt, .05)); { const T = ctrRide(); if (T) ctrFx(T); } if (DRV.lot) drvKeep(); } }
   catch (e) { if (DRV.err++ < 3) console.warn('drive', e); } return r; })(update);
 
 /* (2552) A PROBE: drive a car in fixed 1/60 s steps with no frames drawn, the real physics + the road's walls: fn(T, i) -> [x, y] (the left stick) or null to stop; each step -> rec(T, touched) */
