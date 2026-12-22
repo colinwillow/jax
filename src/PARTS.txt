@@ -204,3 +204,4 @@
 12z_alleypuzzle
 12z_gawkcarry
 12z_alleyads
+12z_alleybuddy

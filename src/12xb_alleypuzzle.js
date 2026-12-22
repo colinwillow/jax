@@ -3,7 +3,7 @@
 //      gen(0..1) the generator's gauge; broken(k, on) screen k smashed / whole.
 //      NAA.pz (JAX.alleyModels.pz): door(0..1) plate(0..1) lights(0..1) cable(0..1, chase) live(on) geo.crate / .drum / .box / .cone + mat for the loose props
 /* NAPZ_NEW: the SECOND LAYOUT (Colin: the plate behind her start, square wall screens for his ads instead of old TVs, a generator). 12z_alleypuzzle reads the same flag + the same tables: flip them together */
-const NAPZ_NEW = false;
+const NAPZ_NEW = true;
 const NAPZ = { door: { x: -14, z: 34.8, W: 3, H: 3.5 }, plate: NAPZ_NEW ? { x: 0, z: -37.2, W: 2.8, D: 2.6 } : { x: 0, z: -27.4, W: 4.6, D: 4.4 }, gen: { x: -5, z: -37, w: 1.3, d: 1.15, h: 1.2 }, v: { door: 0, plate: 0, lights: 0, cable: 0, chase: false, live: false, gen: 0 }, U: { uPz: { value: new THREE.Vector4(0, 0, 0, 1) }, uPz2: { value: new THREE.Vector4() } } };
 /* a small LIGHT: ch 0 the cable (t = how far along), 1 the plate (t = its place in the row), 2 the door's lamp, 3 the NOODLE sign's */
 const napzLamp = (K, w, h, t, ch, c) => K.sheet(1, 1, (u, v) => [(u - .5) * w, (v - .5) * h, 0], { c, m: 14, ink: false, size: [0, 0], uv0: [t, ch] });

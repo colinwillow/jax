@@ -9,7 +9,7 @@ const ALADS = {
 };
 /* what each screen plays, in turn: [ad, 'wide' | 'tall', loops] -- or ['', '', seconds] = its own picture (the billboard's NEURO BLISS, a small screen's stills). Atlas slots: 4 the billboard, 7-10 the small ones */
 const ALSHOW = { 4: [['blinkless', 'wide', 3], ['', '', 7]], 9: [['blinkless', 'tall', 2], ['', '', 6]] };
-const ALA = { on: (() => { try { return localStorage.getItem('jax.ala') !== '0'; } catch (e) { return true; } })(), ready: false, err: 0, st: {}, asp: { 4: 23 / 12.94, 7: 1.15 / .86, 8: 1.9 / 1.2, 9: .8, 10: 2.3 / 1.45 }, tex: null };
+const ALA = { on: (() => { try { return localStorage.getItem('jax.ala') !== '0'; } catch (e) { return true; } })(), ready: false, err: 0, st: {}, asp: { 4: 23 / 12.94, 7: 1, 8: 1, 9: .8, 10: 1 }, tex: null };
 NAU.uAds = { value: null }; NAU.uAdR = { value: Array.from({ length: 5 }, () => new THREE.Vector4()) }; NAU.uAdG = { value: Array.from({ length: 5 }, () => new THREE.Vector2()) };
 function adLoad() { const L = Object.values(ALADS); return Promise.all(L.map(A => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => { console.warn('ad sheet', A.file); ok(null); }; im.src = './images/ads/' + A.file + '?v=' + BUILD; }))).then(I => {
   const W = Math.max(4, ...I.map(i => i ? i.width : 0)), H = I.reduce((h, i) => h + (i ? i.height : 0), 0); if (!H) return; const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d'); let y = 0; I.forEach((im, k) => { const A = L[k]; if (!im) return; x.drawImage(im, 0, y); A.at = [0, y, im.width / A.cols, im.height / A.rows]; y += im.height; });

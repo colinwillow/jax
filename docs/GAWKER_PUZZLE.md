@@ -2,7 +2,7 @@
 
 Code: `src/12z_alleypuzzle.js` (rules, plate, door, camera), the crowd in `src/12z_gawkers.js`. `?sb=nightalley`. Perf DEBUG: ALLEY PUZZLE ON / OFF (reload), ALLEY PUZZLE: RESET. Debug: `JAX.alp`.
 
-Colin's idea: she is shut in the alley; the door beside the billboard opens only while the pressure plate by her start is held down. The slackjaws are drawn to screens. Shoot their screen out and they shuffle to the next, until the whole crowd stands on the plate.
+Colin's idea: she is shut in the alley; the door beside the billboard opens only while the pressure plate behind her start is held down. The slackjaws are drawn to screens. Shoot their screen out and they shuffle to the next, until the whole crowd stands on the plate.
 
 ## The rules
 
@@ -11,7 +11,10 @@ Colin's idea: she is shut in the alley; the door beside the billboard opens only
 - **What a slackjaw wants:** it stays with its screen until that goes dark. Then the nearest lit screen it can see from where it stands (in front of the glass, no wall between); if it sees none, the nearest lit one anyway. Lamps and neon signs do not count. Knocked down or thrown, it chooses again from where it gets up: thrown down the alley, it stays for the screen there.
 - **Never stuck:** the last screen comes back by itself after 6 s; every other dark screen comes back 60 s after the last shot, until it is solved. So any order works: shoot whatever they are watching, and only the last one always comes back.
 - **The door:** two slabs, one sinks, one rises. It will not close on her or on a slackjaw, and it stays open while she is in the passage.
-- **Camera:** the first step flies to the door and back (3.4 s, a tap skips it). The solve shows the crowd, then the door (5 s, a tap skips it). Later steps: none.
+- **The plate** lies BEHIND where she starts (z -37.2, 2.8 x 2.6 m, room for 8): the opening view shows none of it. A slackjaw counts with half his belly over the edge; if a few stand on it and it is still short, the nearest one waiting beside it shuffles in.
+- **The power story:** weight wakes the generator, light runs along the cable, the sign over the door goes from red NO POWER to green POWER with a ding, then the door opens. Off the plate: all of it back.
+- **Camera:** the first step and the solve follow the light along the cable to the door and come back (6 and 6.8 s; a tap skips it). Later steps: none. `alpRun(u)`: the light and the camera are one clock.
+- **The little robot** by the door (`src/12z_alleybuddy.js`) wants in for a drink and says why he can't: the hint. His lines are `ALB.say`.
 
 ## Breaking a screen (build A, after Colin played it)
 
@@ -23,13 +26,15 @@ Colin's idea: she is shut in the alley; the door beside the billboard opens only
 
 ## The screens
 
+One table for the models and the logic: `NAPS` in `src/12xb_alleypuzzle.js` (place, height, size, tilt). The plate, the generator and the door are `NAPZ` there.
+
 | screen | atlas slot | where |
 |---|---|---|
 | the billboard | 4 | far wall |
-| TV on a crate | 7 | plaza mouth |
-| shop window TV | 8 | left wall, z 3.6 |
+| square wall screen 'pillar' | 7 | left wall, z 14.5 |
+| square wall screen 'big' | 8 | left wall, z 3.6 |
 | vending machine | 9 | right wall, z -11 |
-| TV hung over the plate (the last) | 10 | z -29.6 |
+| square wall screen 'last' | 10 | back wall, over the plate (z -40) |
 
 **Colin's ads:** each small screen shows 4 stills, cross-cut with a glitch by the shader (no texture upload while playing). A still is 128 x 128 px. `JAX.alp.stills(k, [url, url, url, url])`, k 0-3 in the table's order. The billboard keeps its one picture.
 
