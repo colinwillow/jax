@@ -9,7 +9,7 @@ import { DRACOLoader } from './vendor/DRACOLoader.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { clone as skClone } from './vendor/SkeletonUtils.js';
 import { makeGI } from './gi.js?v=103';
-import { KL, LSU, LOOKU, kSweep, kPatch, bevTag, postDraw } from './look.js?v=2492';
+import { KL, LSU, LOOKU, kSweep, kPatch, bevTag, postDraw } from './look.js?v=2570';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js?v=324';
 import { cbox, kitMats, kitBuild, kitTick, irisHatch } from './kit.js?v=64';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';

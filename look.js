@@ -113,10 +113,11 @@ function postQuad(R) {
   if (Q) return Q;
   const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const m = new THREE.ShaderMaterial({
-    uniforms: { tD: { value: null }, tB: { value: null }, uPx: { value: new THREE.Vector2() }, uFx: { value: 1 }, uSh: { value: 0 }, uBk: { value: 0 }, uVig: { value: 0 },
+    uniforms: { tD: { value: null }, tB: { value: null }, uPx: { value: new THREE.Vector2() }, uFx: { value: 1 }, uSh: { value: 0 }, tM: { value: null }, uBox: { value: new THREE.Vector4(-1, -1, 1, 1) }, uBk: { value: 0 }, uVig: { value: 0 },
       uAsp: { value: 1 }, uWarm: { value: new THREE.Vector3(1, 1, 1) }, uSat: { value: 1 }, uExp: { value: 1 }, uWp: { value: new THREE.Vector4(.5, .5, 0, 0) },
       uWn: { value: 0 }, uCG: { value: 0 }, uCon: { value: 1 }, uCSat: { value: 1 }, uCVig: { value: 0 }, uCMul: { value: new THREE.Vector3(1, 1, 1) }, uLGG: { value: new THREE.Vector3(0, 1, 1) }, uTM: { value: 4 }, uTE: { value: 1 }, tZ: { value: null }, uNF: { value: new THREE.Vector2(.1, 700) }, uPN: { value: 0 }, uDith: { value: 1 }, uDS: { value: .1 }, uOut: { value: 0 }, uPal: { value: Array.from({ length: 64 }, () => new THREE.Vector3()) }, uWc: { value: new THREE.Vector3() }, uWa: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWb: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } }, /* GRID WARP LOCAL (src/03b_warp.js, KL.wsrc) */
-    depthTest: false, depthWrite: false, vertexShader: VS,
+    depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv;\n#ifdef HM\nuniform vec4 uBox;\n#endif\nvoid main() { vUv = uv; vec2 p = position.xy;\n#ifdef HM\n p = mix(uBox.xy, uBox.zw, uv); vUv = p * 0.5 + 0.5;\n#endif\n gl_Position = vec4(p, 0.0, 1.0); }',   /* HM (POST AT WORLD SIZE): the quad is only her box */
     fragmentShader: `uniform sampler2D tD, tB; uniform vec2 uPx; uniform float uFx, uSh, uBk, uVig, uAsp, uSat, uExp; uniform vec3 uWarm; uniform vec4 uWp; uniform float uWn; uniform vec3 uWc; uniform vec4 uWa[8], uWb[8]; varying vec2 vUv;
       #ifdef FT
       /* (FILTER) the composite into the filter's LDR target: three applies its tone map + sRGB only when drawing to the SCREEN, so they are inlined here
@@ -154,7 +155,14 @@ function postQuad(R) {
       float L(vec3 c) { float l = dot(c, vec3(0.299, 0.587, 0.114)); return sqrt(l / (1.0 + l)); }
       vec3 nzC(vec3 c) { return clamp((any(isnan(c)) || any(isinf(c))) ? vec3(0.0) : c, vec3(0.0), vec3(64.0)); }   /* (build 512) the clamp too: iOS fast-math can compile isnan() away, and max / min still drop a NaN */
       vec3 T(vec2 u) { return nzC(texture2D(tD, u).rgb); }   /* every scene tap guarded: one NaN pixel (FXAA / sharpen neighbours) smeared a 3 px BLACK blot, a row of them a black line */
-      void main() { vec3 cM = T(vUv); vec3 c = cM;
+      #ifdef HM
+      uniform sampler2D tM; float hm(vec2 u) { vec4 h = texture2D(tM, u); return max(h.a, max(h.r, max(h.g, h.b))); }   /* POST AT WORLD SIZE: only HER pixels (+ 1 px round them) get the full-size grade */
+      #endif
+      void main() {
+        #ifdef HM
+        if (max(hm(vUv), max(max(hm(vUv + vec2(uPx.x, 0.0)), hm(vUv - vec2(uPx.x, 0.0))), max(hm(vUv + vec2(0.0, uPx.y)), hm(vUv - vec2(0.0, uPx.y))))) <= 0.0) discard;
+        #endif
+        vec3 cM = T(vUv); vec3 c = cM;
         if (uFx > 0.5) { vec3 cNW = T(vUv + vec2(-1., -1.) * uPx), cNE = T(vUv + vec2(1., -1.) * uPx), cSW = T(vUv + vec2(-1., 1.) * uPx), cSE = T(vUv + vec2(1., 1.) * uPx);
           float lNW = L(cNW), lNE = L(cNE), lSW = L(cSW), lSE = L(cSE), lM = L(cM), lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE))), lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
           vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), (lNW + lSW) - (lNE + lSE)); float red = max((lNW + lNE + lSW + lSE) * 0.03125, 1.0 / 128.0), rcp = 1.0 / (min(abs(dir.x), abs(dir.y)) + red);
@@ -211,7 +219,20 @@ function passAgain(R, S, cam) { const a = S.matrixWorldAutoUpdate; if (!KL.mwOnc
    its native size and only the WORLD renders at hiK of it; HER layer (KL.heroLayer: her root, every gun / arm / fx on her) is drawn at full size into her
    own target over the world's depth (upsampled, so walls in front still hide her), merged, and the bloom + grade + warps run on the merged image (so the
    post applies to her exactly as to the world). */
-function hiPass(R, S, cam, q, W, H, hf, ms) { const k = KL.hiK, Wl = Math.max(1, Math.round(W * k)), Hl = Math.max(1, Math.round(H * k)), L = KL.heroLayer;
+/* POST AT WORLD SIZE (perf audit item 2; KL.postW, perf PERFORMANCE, OFF by default). With PLAYER HI-RES the world is drawn at hiK of the canvas, but the bloom, the
+   grade and FXAA still ran on every pixel of the full-size canvas, however low the world went. ON: the merge, bloom, FXAA + grade run once at the WORLD's size
+   and that image is stretched to the canvas (one tap a pixel); then only HER pixels, inside her box, get the full-size merge + grade as before: she stays
+   sharp. The world differs a little: graded then stretched, not stretched then graded, and FXAA / sharpen work on the world's own pixels. */
+function postWorld(R, q, W, H, dst) { const w = q.wr.width, h = q.wr.height, U = q.m.uniforms, ac = R.autoClear;
+  if (!q.lo || q.lo.width !== w || q.lo.height !== h) { if (q.lo) q.lo.dispose(); q.lo = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, depthBuffer: false, stencilBuffer: false }); }
+  if (!q.mW) { const mk = d => new THREE.ShaderMaterial({ defines: d, uniforms: U, vertexShader: q.m.vertexShader, fragmentShader: q.m.fragmentShader, depthTest: false, depthWrite: false, toneMapped: false }); q.mW = mk({ FT: 1 }); q.mH = mk({ FT: 1, HM: 1 });
+    q.up = new THREE.ShaderMaterial({ uniforms: { tD: { value: null } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D tD; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(tD, vUv).rgb, 1.0); }', depthTest: false, depthWrite: false, toneMapped: false }); }
+  U.uTM.value = R.toneMapping; U.uTE.value = R.toneMappingExposure;
+  U.tD.value = q.lm.texture; U.uPx.value.set(1 / w, 1 / h); q.me.material = q.mW; R.setRenderTarget(q.lo); R.render(q.s, q.cam);
+  q.up.uniforms.tD.value = q.lo.texture; q.me.material = q.up; R.setRenderTarget(dst); R.render(q.s, q.cam);
+  const b = KL.boxCrop && KL.heroBox; if (b && b[2] <= b[0]) return; if (b) U.uBox.value.set(b[0], b[1], b[2], b[3]); else U.uBox.value.set(-1, -1, 1, 1);
+  U.tM.value = q.hr.texture; U.tD.value = q.rt.texture; U.uPx.value.set(1 / W, 1 / H); q.me.material = q.mH; R.autoClear = false; try { R.render(q.s, q.cam); } finally { R.autoClear = ac; } }
+function hiPass(R, S, cam, q, W, H, hf, ms, pw) { const k = KL.hiK, Wl = Math.max(1, Math.round(W * k)), Hl = Math.max(1, Math.round(H * k)), L = KL.heroLayer;
   const mk = (w, h, depth, dt) => { const t = new THREE.WebGLRenderTarget(w, h, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: depth, stencilBuffer: depth }); if (dt) { t.depthTexture = new THREE.DepthTexture(w, h); t.depthTexture.format = THREE.DepthStencilFormat; t.depthTexture.type = THREE.UnsignedInt248Type; } return t; };
   if (!q.wr || q.wr.width !== Wl || q.wr.height !== Hl) { if (q.wr) { q.wr.depthTexture && q.wr.depthTexture.dispose(); q.wr.dispose(); } q.wr = mk(Wl, Hl, true, true); }
   if (!q.hr || q.hr.width !== W || q.hr.height !== H) { if (q.hr) { q.hr.depthTexture && q.hr.depthTexture.dispose(); q.hr.dispose(); } q.hr = mk(W, H, true, true); }
@@ -246,7 +267,11 @@ function hiPass(R, S, cam, q, W, H, hf, ms) { const k = KL.hiK, Wl = Math.max(1,
         cam.view = { enabled: true, fullWidth: b.fullWidth, fullHeight: b.fullHeight, offsetX: b.offsetX + r[0] / Wl * b.width, offsetY: b.offsetY + (Hl - r[1] - r[3]) / Hl * b.height, width: r[2] / Wl * b.width, height: r[3] / Hl * b.height }; cam.updateProjectionMatrix(); }
       cam.layers.set(KL.fxLayer); R.autoClear = false; if (KL.fxPre) KL.fxPre(); try { passAgain(R, S, cam); } finally { if (KL.fxPost) KL.fxPost(); } }   /* (1758) fxPre: additive fx add colour but no ALPHA here (alpha = cover: it dimmed her behind a glow) */   /* 3b. the transparent fx in front of her, low res */
   } finally { cam.layers.mask = mask; R.autoClear = ac; S.background = bg; R.shadowMap.autoUpdate = sau; R.setClearColor(cc, ca); if (vo) { if (vo === 1) { cam.view.enabled = false; } else cam.view = vo; cam.updateProjectionMatrix(); } if (hb) { hbOff(q.hr); if (q.tr) hbOff(q.tr); } }
-  q.mg.uniforms.tW.value = q.wr.texture; q.mg.uniforms.tH.value = q.hr.texture; q.mg.uniforms.uT.value = fx ? 1 : 0; q.mg.uniforms.tT.value = fx ? q.tr.texture : q.wr.texture; q.me.material = q.mg; R.setRenderTarget(q.rt); R.render(q.s, q.cam); }   /* 4. merged */
+  q.mg.uniforms.tW.value = q.wr.texture; q.mg.uniforms.tH.value = q.hr.texture; q.mg.uniforms.uT.value = fx ? 1 : 0; q.mg.uniforms.tT.value = fx ? q.tr.texture : q.wr.texture; q.me.material = q.mg;
+  if (pw) { if (!q.lm || q.lm.width !== Wl || q.lm.height !== Hl) { if (q.lm) q.lm.dispose(); q.lm = mk(Wl, Hl, false, false); } R.setRenderTarget(q.lm); R.render(q.s, q.cam);   /* 4b. POST AT WORLD SIZE: merged at the world's size; the full-size merge only round her box (all of it while a screen warp bends the picture) */
+    const wp = (KL.warp && KL.warp.z > .002) || (KL.wsrc && KL.wsrc.n > 0); if (hb && !wp) { const r = bx(W, H), m = 12, x = Math.max(0, r[0] - m), y = Math.max(0, r[1] - m); hbOn(q.rt, [x, y, Math.min(W, r[0] + r[2] + m) - x, Math.min(H, r[1] + r[3] + m) - y]); }
+    else R.setRenderTarget(q.rt); R.render(q.s, q.cam); if (hb && !wp) hbOff(q.rt); return; }
+  R.setRenderTarget(q.rt); R.render(q.s, q.cam); }   /* 4. merged */
 /* FILTER (KL.flt, perf LOOK > FILTER: OFF / CRT / PIXEL; 05zh_filter.js owns the switches). With it on, the composite (grade + ACES + sRGB) goes into an
    8-bit target and ONE more full-screen pass draws it to the screen -- the HUD is DOM, so it is never filtered; her hi-res layer is merged before the
    composite, so she is filtered with the world. CRT reads the full-res image: scanlines + an aperture-grille RGB mask (both whole DEVICE pixels, sized
@@ -388,13 +413,14 @@ export function postDraw(R, S, cam) {
   const ms = !PX && !tz && (KL.aa === 'MSAA' || KL.aa === 'MSAA+FXAA') && R.capabilities.isWebGL2 ? Math.min(KL.msaaMax || 4, KL.msaaLow && R.getPixelRatio() < .999 ? 2 : 4) : 0;
   const mk = (w, h, depth, smp = 0) => new THREE.WebGLRenderTarget(w, h, { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, depthBuffer: depth, stencilBuffer: depth, samples: smp }); // (stencil: the x-ray, build 127)
   const hi = !PX && KL.hiK > 0 && KL.hiK < .999 && KL.heroLayer && R.capabilities.isWebGL2;
+  const pw = hi && !!KL.postW; if (!pw && (q.lm || q.lo)) { if (q.lm) q.lm.dispose(); if (q.lo) q.lo.dispose(); q.lm = q.lo = null; }   /* POST AT WORLD SIZE */
   if (!hi && (!q.rt || q.rtHi || q.rt.width !== W || q.rt.height !== H || q.rt.samples !== ms || !!q.rt.depthTexture !== wz)) { if (q.rt) { q.rt.depthTexture && q.rt.depthTexture.dispose(); q.rt.dispose(); } q.rt = mk(W, H, true, ms); q.rtHi = 0;
     if (wz) { q.rt.depthTexture = new THREE.DepthTexture(W, H); q.rt.depthTexture.format = THREE.DepthStencilFormat; q.rt.depthTexture.type = THREE.UnsignedInt248Type; } }
   if (F && (!q.ft || q.ft[0].width !== W || q.ft[0].height !== H)) { if (q.ft) for (const t of q.ft) t.dispose(); const fo = { type: THREE.UnsignedByteType, depthBuffer: false, stencilBuffer: false, minFilter: PX ? THREE.NearestFilter : THREE.LinearFilter, magFilter: PX ? THREE.NearestFilter : THREE.LinearFilter };
     q.ft = [new THREE.WebGLRenderTarget(W, H, fo), new THREE.WebGLRenderTarget(W, H, fo)]; q.fi = 0; q.fgv = 0; }
   if (q.ft && q.ft[0].texture.magFilter !== (PX ? THREE.NearestFilter : THREE.LinearFilter)) for (const t of q.ft) { t.texture.minFilter = t.texture.magFilter = PX ? THREE.NearestFilter : THREE.LinearFilter; t.texture.needsUpdate = true; }
   if (!F && q.ft) { for (const t of q.ft) t.dispose(); q.ft = null; }
-  const bd = KL.bloomDiv === 4 ? 2 : 1, bw = W >> bd, bh = H >> bd; /* bloom target size */
+  const bd = KL.bloomDiv === 4 ? 2 : 1, Wb = pw ? Math.max(4, Math.round(W * KL.hiK)) : W, Hb = pw ? Math.max(4, Math.round(H * KL.hiK)) : H, bw = Wb >> bd, bh = Hb >> bd; /* bloom target size */
   if (!q.B.length || q.B[0].width !== bw || q.B[0].height !== bh) { for (const b of q.B) b.dispose(); q.B = [mk(bw, bh, false), mk(bw, bh, false)]; }
   const prevT = R.getRenderTarget();
   /* (FILTER) PIXEL > STABLE: the camera snapped to the low-res grid in its own plane for the scene render, the remainder (in low px) shifts the upscale */
@@ -403,14 +429,14 @@ export function postDraw(R, S, cam) {
     const pr = P.x * e[0] + P.y * e[1] + P.z * e[2], pu = P.x * e[4] + P.y * e[5] + P.z * e[6], dr = pr - Math.round(pr / s) * s, du = pu - Math.round(pu / s) * s;
     snp = P.clone(); P.x -= e[0] * dr + e[4] * du; P.y -= e[1] * dr + e[5] * du; P.z -= e[2] * dr + e[6] * du; F.off = [dr / s, du / s]; } else if (F) F.off = null;
   const lm = cam.layers.mask; if (PX && KL.heroLayer && KL.hiK > 0) cam.layers.enable(KL.heroLayer);   /* (FILTER) PIXEL draws her in the one low-res pass: her layer joins the camera */
-  try { if (hi) hiPass(R, S, cam, q, W, H, hf, ms); else { R.setRenderTarget(q.rt); R.render(S, cam); } }
+  try { if (hi) hiPass(R, S, cam, q, W, H, hf, ms, pw); else { R.setRenderTarget(q.rt); R.render(S, cam); } }
   finally { cam.layers.mask = lm; if (snp) { cam.position.copy(snp); cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); } }
   /* (frame-rate pass, his AA A/B: MSAA 56 fps, OFF 40, FXAA 39-52) the MSAA path ends with three's resolve, which INVALIDATES the multisample depth +
      stencil -- on a tile GPU they are never written out. The plain (OFF / FXAA) target kept its depth + stencil, so every frame the GPU stored a full-
      screen depth-stencil buffer nobody reads again. Nothing after this samples it (bloom + composite read the colour only): drop it the same way. */
   if (!hi && !ms && !wz && R.capabilities.isWebGL2) { const gl = R.getContext(); R.setRenderTarget(q.rt); try { gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_STENCIL_ATTACHMENT]); } catch (e) {} }
   // BLOOM: half-res bright pass, then a horizontal and a vertical blur
-  q.me.material = q.bp; q.bp.uniforms.tD.value = q.rt.texture; q.bp.uniforms.uT.value = KL.bloomT; q.bp.uniforms.uOff.value.set(bd === 2 ? 1 / W : 0, bd === 2 ? 1 / H : 0); R.setRenderTarget(q.B[0]); R.render(q.s, q.cam);
+  q.me.material = q.bp; const src = pw ? q.lm : q.rt; q.bp.uniforms.tD.value = src.texture; q.bp.uniforms.uT.value = KL.bloomT; q.bp.uniforms.uOff.value.set(bd === 2 ? 1 / Wb : 0, bd === 2 ? 1 / Hb : 0); R.setRenderTarget(q.B[0]); R.render(q.s, q.cam);
   q.me.material = q.bl; q.bl.uniforms.tD.value = q.B[0].texture; q.bl.uniforms.uDir.value.set(1 / (W >> 1), 0); /* the same step in screen space at either size */ R.setRenderTarget(q.B[1]); R.render(q.s, q.cam);
   q.bl.uniforms.tD.value = q.B[1].texture; q.bl.uniforms.uDir.value.set(0, 1 / (H >> 1)); R.setRenderTarget(q.B[0]); R.render(q.s, q.cam);
   // the composite, to the screen (the renderer's ACES + sRGB apply here)
@@ -423,6 +449,7 @@ export function postDraw(R, S, cam) {
   const fd = !F ? '' : PX ? 'FT+FPX' : 'FT'; if ((q.fd || '') !== fd) { q.fd = fd; q.m.defines = !F ? {} : PX ? { FT: 1, FPX: 1 } : { FT: 1 }; q.m.needsUpdate = true; }
   if (PX) { U.uOut.value = F.outl && q.rt.depthTexture ? 1 : 0; U.tZ.value = q.rt.depthTexture || null; U.uNF.value.set(cam.near, cam.far);
     const n = F.pal | 0; if (n !== q.fpn) { q.fpn = n; if (n) fltPal(n).forEach((c, i) => U.uPal.value[i].set(c[0], c[1], c[2])); } U.uPN.value = n; U.uDith.value = F.dith ? 1 : 0; U.uDS.value = n === 16 ? .12 : n === 32 ? .09 : .07; }
-  if (F) { U.uTM.value = R.toneMapping; U.uTE.value = R.toneMappingExposure; if (PX) U.uFx.value = 0; if (tz && KL.aa !== 'OFF') U.uFx.value = 1; q.fmOn = false; if (tz && INKFX.on) { const pt = R.getRenderTarget(); try { inkMask(R, S, cam, q, W, H, hi); } catch (e) { q.fmOn = false; } R.setRenderTarget(pt); q.me.material = q.m; } q.tzT = tz ? (hi ? q.hr && q.hr.depthTexture : q.rt.depthTexture) : null; q.tzW = tz ? (hi ? q.wr && q.wr.depthTexture : q.rt.depthTexture) : null; R.setRenderTarget(q.ft[q.fi]); R.render(q.s, q.cam); fltPass(R, q, F, prevT, W, H, Wd, Hd, cam); return; }
+  if (F) { U.uTM.value = R.toneMapping; U.uTE.value = R.toneMappingExposure; if (PX) U.uFx.value = 0; if (tz && KL.aa !== 'OFF') U.uFx.value = 1; q.fmOn = false; if (tz && INKFX.on) { const pt = R.getRenderTarget(); try { inkMask(R, S, cam, q, W, H, hi); } catch (e) { q.fmOn = false; } R.setRenderTarget(pt); q.me.material = q.m; } q.tzT = tz ? (hi ? q.hr && q.hr.depthTexture : q.rt.depthTexture) : null; q.tzW = tz ? (hi ? q.wr && q.wr.depthTexture : q.rt.depthTexture) : null; if (pw) postWorld(R, q, W, H, q.ft[q.fi]); else { R.setRenderTarget(q.ft[q.fi]); R.render(q.s, q.cam); } fltPass(R, q, F, prevT, W, H, Wd, Hd, cam); return; }
+  if (pw) { postWorld(R, q, W, H, prevT); return; }
   R.setRenderTarget(prevT); R.render(q.s, q.cam);
 }
