@@ -1,0 +1,8 @@
+// ==== THE DAY SKY'S PROGRAMS, WARMED. The first switch to DAY / EVENING made its 3 small programs in play (a hitch). A stand-in with the dome's own material settings and a ONE-PIXEL picture is drawn
+//   under the loading cover and for its first frames in play (where LOW warms nothing under the cover), then hidden and kept: its programs stay. The real pano + its light still load only when a day is picked: no memory for it before.
+//   Must match dskyBuild's material (00_core). Debug: JAX.daywarm
+const DWRM = { m: null, n: 0, err: null };
+function dwrmMake() { if (DWRM.m || !DSKY.on || DSKY.dome) return; const t = new THREE.DataTexture(new Uint8Array([120, 120, 160, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; const m = DWRM.m = new THREE.Mesh(new THREE.SphereGeometry(690, 4, 3), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, transparent: true, opacity: .002, depthWrite: false, fog: false, toneMapped: false })); m.scale.x = -1; m.renderOrder = -10; m.frustumCulled = false; m.name = 'day sky warm'; m.userData.noLook = true; m.onBeforeRender = function (r, sc, cam) { if (cam && cam.isPerspectiveCamera) { this.position.copy(cam.position); this.updateMatrixWorld(true); } }; scene.add(m); }
+if (typeof warmAll === 'function') warmAll = (wa => function () { try { dwrmMake(); } catch (e) { DWRM.err = e.message; } return wa.apply(this, arguments); })(warmAll);
+update = (up => function () { const r = up.apply(this, arguments); if (DWRM.n < 40 && !selecting && model) try { if (!DWRM.m) dwrmMake(); if (++DWRM.n === 40 && DWRM.m) DWRM.m.visible = false; } catch (e) { DWRM.err = e.message; DWRM.n = 99; } return r; })(update);
+setTimeout(() => { if (window.JAX) window.JAX.daywarm = DWRM; }, 97);

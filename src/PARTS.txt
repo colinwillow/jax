@@ -203,6 +203,8 @@
 12ze_parked
 12zg_plants
 12zh_tram
+12zj_tramlook
+12zh_tramsnd
 12zi_furniture
 12zv_vehicles
 12zw_drivesnd
@@ -238,3 +240,5 @@
 12xi_doors
 12xj_shootout
 12z_pitjaws
+12z_tramjaws
+12xk_daywarm
