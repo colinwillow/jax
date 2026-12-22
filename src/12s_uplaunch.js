@@ -16,7 +16,7 @@ const ULS = { mode: 'A', modes: ['A', 'A+B', 'OFF'], turn: 3, time: 1.3, bAng: 1
 try { const g = k => localStorage.getItem('jax.uls.' + k); const m = g('mode'); if (ULS.modes.includes(m)) ULS.mode = m; const t = +g('turn'); if (t > 0) ULS.turn = t; const T = +g('time'); if (T > 0) ULS.time = T; } catch (e) {}
 const _ulY = new THREE.Vector3(0, 1, 0), _ulA = new THREE.Vector3(), _ulB = new THREE.Vector3(), _ulC = new THREE.Vector3(), _ulW = new THREE.Vector3(), _ulQ = new THREE.Quaternion(), _ulQ2 = new THREE.Quaternion(), _ulQI = new THREE.Quaternion();
 // the launch: the game's own, then (if steering is on) the flight takes her
-rktLaunch = (f => function (P, k, dir) { const m = ULS.mode, held = !!(dir && Math.hypot(dir.x, dir.z) > (typeof DL !== 'undefined' ? DL.dead : .3));
+rktLaunch = (f => function (P, k, dir) { try { if (typeof lchHook === 'function') lchHook(); } catch (e) {} const m = ULS.mode, held = !!(dir && Math.hypot(dir.x, dir.z) > (typeof DL !== 'undefined' ? DL.dead : .3));
   if (m === 'OFF' || P.sk || (held && m === 'A')) { ULS.F = null; return f.apply(this, arguments); }   /* (skates: the skate controller owns her) */
   const r = f.call(this, P, k, null); try { ulsStart(P, k, held ? dir : null); } catch (e) { ULS.err = String(e && e.stack || e).slice(0, 300); ULS.F = null; } return r; })(rktLaunch);
 function ulsStart(P, k, dir) { const N = RKT.lastN ? _ulA.fromArray(RKT.lastN) : _ulA.set(0, 1, 0), d = new THREE.Vector3();
@@ -57,12 +57,25 @@ function ulsSlam(P, v) { const h = Math.max(4, v * v / (2 * (typeof GRAV !== 'un
   try { const g0 = typeof golems !== 'undefined' ? golems.filter(G => G.alive).length : 0; slamImpact(P.pos.clone(), h); if (ULS.last) ULS.last.kills = g0 - (typeof golems !== 'undefined' ? golems.filter(G => G.alive).length : 0); } catch (e) { ULS.err = String(e && e.stack || e).slice(0, 300); }
   try { heroLand(P, 1); } catch (e) {} }
 // ---- HER BODY at render (12s_w1launch's render hook): head first along the path, turned about her hips; eased in / out
-function ulsPose(dt) { const F = ULS.F || null, want = F ? 1 : 0; if (ULS.kf !== LCH.frame) { ULS.kf = LCH.frame; ULS.k += (want - ULS.k) * (1 - Math.exp(-(want ? 14 : 8) * dt)); }   /* (once a frame: the render hook runs once per pass) */ if (!model) return; if (ULS.k < .002) { if (ULS.posed) { model.quaternion.identity(); model.position.set(0, 0, 0); ULS.posed = false; } return; }
-  const P = player, d = F ? F.d : (ULS.out ? ULS.out.d : _ulY), rc = typeof RECS !== 'undefined' ? RECS[charId] : null; if (rc && !rc.hipsB) rc.scene.traverse(o => { if (o.isBone && /Hips$/.test(o.name)) rc.hipsB = o; });
+/* (Colin: 'hold a direction WHILE charging, then release: she launches that way but in the old pose ... make it look like the release-then-steer one') CHARGE LAUNCH POSE:
+   the held-release launch (05g DL, P.dlaunch: its own arc) wears THIS pose too -- head first along her VELOCITY from the first frame (eased out of the crouch at the
+   same 14/s), easing back upright once the arc turns down (CLP.down m/s); while she still CHARGES with a direction held she leans CLP.lean toward it, so the read is
+   there before she goes and the launch blends on from it. FLYING KICK = the body laid back off the travel (CLP.kick), feet leading -- every launch flight.
+   Perf PLAYER & MOVES: CHARGE LAUNCH POSE */
+var CLP = { mode: (() => { try { return localStorage.getItem('jax.clpose') === 'KICK' ? 'KICK' : 'HEAD'; } catch (e) { return 'HEAD'; } })(), lean: .32, down: -3, kick: .85, on: true };
+const _clpD = new THREE.Vector3();
+function clpDir(P) { if (!CLP.on) return null; if (P.dlaunch && P.vel.y > CLP.down && P.vel.lengthSq() > 1) return _clpD.copy(P.vel).normalize();
+  if (typeof RKT !== 'undefined' && RKT.c > 0 && RKT.aimS && RKT.aimS.lengthSq() > .04) return _clpD.copy(RKT.aimS).setY(0).multiplyScalar(CLP.lean).add(_ulY).normalize(); return null; }
+function clpKick(d) { if (CLP.mode !== 'KICK') return d; return _clpD.copy(d).multiplyScalar(-CLP.kick).add(_ulY).normalize(); }
+function ulsPose(dt) { const F = ULS.F || null, cd = F ? null : clpDir(player), want = F || cd ? 1 : 0; if (ULS.kf !== LCH.frame) { ULS.kf = LCH.frame; ULS.k += (want - ULS.k) * (1 - Math.exp(-(want ? 14 : 8) * dt)); }   /* (once a frame: the render hook runs once per pass) */ if (!model) return; if (ULS.k < .002) { if (ULS.posed) { model.quaternion.identity(); model.position.set(0, 0, 0); ULS.posed = false; } return; }
+  const P = player, d0 = F ? F.d : cd ? cd : (ULS.out ? ULS.out.d : _ulY), d = d0 === _ulY ? d0 : clpKick(d0), rc = typeof RECS !== 'undefined' ? RECS[charId] : null; if (rc && !rc.hipsB) rc.scene.traverse(o => { if (o.isBone && /Hips$/.test(o.name)) rc.hipsB = o; });
   model.quaternion.identity(); model.position.set(0, 0, 0); model.updateMatrixWorld(true);
   const pv = _ulB; if (rc && rc.hipsB) { rc.hipsB.getWorldPosition(pv); model.worldToLocal(pv); pv.multiply(model.scale); } else pv.set(0, .95, 0);
   const dl = _ulA.copy(d).applyAxisAngle(_ulY, -P.yaw); _ulQ.setFromUnitVectors(_ulY, dl.normalize()); _ulQ.slerp(_ulQI, 1 - ULS.k); model.quaternion.copy(_ulQ);
   _ulC.copy(pv).applyQuaternion(_ulQ); model.position.copy(pv).sub(_ulC); model.updateMatrixWorld(true); ULS.posed = true; }
+setInterval(() => { try { if (CLP.on && typeof lchHook === 'function' && typeof RKT !== 'undefined' && RKT.c > 0) lchHook(); } catch (e) {} }, 250); /* the charge lean needs the render hook */
+setTimeout(() => { if (window.JAX) window.JAX.clp = CLP; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CHARGE LAUNCH POSE: ' + (CLP.mode === 'HEAD' ? 'HEAD FIRST (along the travel, Superman)' : 'FLYING KICK (laid back, feet first)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CLP.mode = CLP.mode === 'HEAD' ? 'KICK' : 'HEAD'; try { localStorage.setItem('jax.clpose', CLP.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b); }, 0);
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'UP LAUNCH STEER: ' + ULS.mode + (ULS.mode === 'A' ? ' (let go neutral = up, the left stick curves it; a held release = the old directional arc)' : ULS.mode === 'A+B' ? ' (+ let go holding a direction = launch that way, steered)' : ' (the old straight launch)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ULS.mode = ULS.modes[(ULS.modes.indexOf(ULS.mode) + 1) % ULS.modes.length]; try { localStorage.setItem('jax.uls.mode', ULS.mode); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
   if (typeof perfStep === 'function') { perfStep('UP LAUNCH TURN RATE', () => ULS.turn, v => { ULS.turn = Math.round(v * 10) / 10; try { localStorage.setItem('jax.uls.turn', String(ULS.turn)); } catch (e) {} }, .2, .6, 8, v => (+v).toFixed(1) + ' rad/s');

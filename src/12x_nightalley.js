@@ -26,7 +26,7 @@ const NA = { q: (() => { try { const v = localStorage.getItem('jax.naq'); return
 const NAL = 8, NAN = 10;   /* lamps, neon spills (uniform array sizes) */
 const NAU = { uT: { value: 0 }, uLp: { value: Array.from({ length: NAL }, () => new THREE.Vector4(0, -999, 0, 0)) }, uLc: { value: Array.from({ length: NAL }, () => new THREE.Vector3()) },
   uNp: { value: Array.from({ length: NAN }, () => new THREE.Vector4(0, -999, 0, 0)) }, uNc: { value: Array.from({ length: NAN }, () => new THREE.Vector3()) }, uNr: { value: new Array(NAN).fill(7) },
-  uNcap: { value: NAN }, uFogC: { value: new THREE.Color(.025, .035, .05) }, uFogD: { value: .045 }, uCR: { value: new THREE.Vector3(1, 0, 0) }, uGY: { value: 600 }, uAtlas: { value: null } };
+  uNcap: { value: NAN }, uFogC: { value: new THREE.Color(.025, .035, .05) }, uFogD: { value: .045 }, uCR: { value: new THREE.Vector3(1, 0, 0) }, uGY: { value: 600 }, uAtlas: { value: null }, uDetF: { value: null }, uDetW: { value: null }, uHer: { value: new THREE.Vector4(0, -999, 0, 0) }, uHerC: { value: new THREE.Color(1, .1, .5) } };
 const NAGL = `uniform float uT, uFogD, uGY; uniform vec4 uLp[${NAL}], uNp[${NAN}]; uniform vec3 uLc[${NAL}], uNc[${NAN}], uFogC, uCR; uniform float uNr[${NAN}], uNcap;
   float naHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float naNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(naHash(i), naHash(i + vec2(1, 0)), f.x), mix(naHash(i + vec2(0, 1)), naHash(i + vec2(1, 1)), f.x), f.y); }
@@ -116,46 +116,77 @@ function naGeo(B) { const P = [], N = [], C = [], K = [], U = [], S2 = [], idx =
       q.forEach((p, i) => { P.push(...p); N.push(...n); C.push(...b.c); K.push(b.k); U.push(i === 2 || i === 3 ? w : 0, i === 1 || i === 2 ? h : 0); S2.push(w, h); }); idx.push(v, v + 1, v + 2, v, v + 2, v + 3); v += 4; } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
   g.setAttribute('aK', new THREE.Float32BufferAttribute(K, 1)); g.setAttribute('aU', new THREE.Float32BufferAttribute(U, 2)); g.setAttribute('aS', new THREE.Float32BufferAttribute(S2, 2)); g.setIndex(idx); g.computeBoundingSphere(); return g; }
-function naAlleyMat() { return new THREE.ShaderMaterial({ uniforms: NAU, fog: false,
+/* ---- (M16, Colin on 2555: "just a plain dark colour, there's no texture, nothing for the light bounces to see") THE SURFACE DETAIL: two 1024 tiling maps drawn ONCE at build
+   on the GPU (one throw-away program), read with one tap a pixel: rg = the relief's slope, b = the surface's own value, a = where water gathers.
+   FLOOR 9.6 m = 16 x 16 worn tiles: grout, each tile tilted + toned its own way, cracks, broken-out tiles, tar patches. WALL 9.6 m = 4 x 6 stone blocks (the ink joints' bond): chips, pits, cracks, stains, water runs. */
+function naDetailBake() { const mk = () => { const t = new THREE.WebGLRenderTarget(1024, 1024, { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }); t.texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); return t; };
+  const m = new THREE.ShaderMaterial({ uniforms: { uW: { value: 0 } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending, toneMapped: false, fog: false, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: `varying vec2 vUv; uniform float uW;
+    float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+    float pn(vec2 p, vec2 r) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 a = mod(i, r), b = mod(i + 1., r); return mix(mix(h2(a), h2(vec2(b.x, a.y)), f.x), mix(h2(vec2(a.x, b.y)), h2(b), f.x), f.y); }
+    vec4 floorS(vec2 u) { vec2 p = u * 16., f = fract(p), id = mod(floor(p), 16.); float a = h2(id + 3.), b = h2(id + 41.), d = min(min(f.x, 1. - f.x), min(f.y, 1. - f.y)) + (pn(p * 5., vec2(80.)) - .5) * .07;
+      float tar = smoothstep(.6, .64, pn(p * .25, vec2(4.)) * .7 + pn(p * 1.5, vec2(24.)) * .3), gone = step(.93, a) * (1. - tar), g1 = pn(p * 22., vec2(352.)), g2 = pn(p * 9., vec2(144.)), tile = smoothstep(.015, .075, d);
+      float cr = (1. - smoothstep(0., .022, abs(pn(p * 1.25 + 9., vec2(20.)) * .8 + pn(p * 5. + 3., vec2(80.)) * .2 - .5))) * step(.4, b) * tile;
+      float h = tile * .5 + dot(f - .5, vec2(a, b) - .5) * .5 + g1 * .05 + g2 * .06 - cr * .3, v = (.34 + .42 * b) * (.62 + .5 * pn(p * .75, vec2(12.))) * (.8 + .35 * g2); v = mix(.13, v, tile) * (1. - cr * .75);
+      h = mix(h, g2 * .3 + g1 * .15, gone); v = mix(v, .16 + .2 * g1, gone); h = mix(h, .5 + g1 * .14 + g2 * .05, tar); v = mix(v, .2 + .16 * g1, tar);
+      return vec4(h, v, clamp(.45 + (.45 - h) * .9 + (pn(p * .5 + 5., vec2(8.)) - .5) * .7, 0., 1.), 0.); }
+    vec4 wallS(vec2 u) { float row = floor(u.y * 6.); vec2 q = vec2(u.x * 4. + (mod(row, 2.) < .5 ? .5 : 0.), u.y * 6.), f = fract(q), id = vec2(mod(floor(q.x), 4.), mod(row, 6.)), p = u * 16.; float a = h2(id + 7.), b = h2(id + 57.);
+      float d = min(min(f.x, 1. - f.x) * 2.4, min(f.y, 1. - f.y) * 1.6) + (pn(p * 4., vec2(64.)) - .5) * .12, g1 = pn(p * 20., vec2(320.)), g2 = pn(p * 6., vec2(96.)), blk = smoothstep(.01, .08, d), chip = smoothstep(.68, .76, pn(p * 1.5 + 2., vec2(24.)) * .7 + g2 * .3);
+      float cr = (1. - smoothstep(0., .018, abs(pn(p * .75 + 4., vec2(12.)) * .75 + pn(p * 4. + 1., vec2(64.)) * .25 - .52))) * step(.55, a), run = smoothstep(.5, .8, pn(vec2(u.x * 48., u.y * 3.), vec2(48., 3.)) * .75 + pn(vec2(u.x * 120., u.y * 6.), vec2(120., 6.)) * .25);
+      float h = blk * .5 + g2 * .1 + g1 * .06 - cr * .25 - chip * .16, v = (.5 + .34 * b) * (.66 + .45 * pn(p * .5, vec2(8.))) * (.82 + .3 * g2); v = mix(.24, v, blk) * (1. - cr * .6) * (1. + chip * .3) * (1. - run * .35);
+      return vec4(h, v, run, 0.); }
+    vec4 S(vec2 u) { return uW > .5 ? wallS(u) : floorS(u); }
+    void main() { float e = 1. / 1024.; vec4 c = S(vUv); vec2 g = vec2(S(vUv + vec2(e, 0.)).x - S(vUv - vec2(e, 0.)).x, S(vUv + vec2(0., e)).x - S(vUv - vec2(0., e)).x) * 4.; gl_FragColor = vec4(-g / (1. + length(g)) * .5 + .5, c.y, c.z); }` });
+  const sc = new THREE.Scene(), cam = new THREE.Camera(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), pt = renderer.getRenderTarget(); q.frustumCulled = false; sc.add(q);
+  for (const [k, w] of [['uDetF', 0], ['uDetW', 1]]) { const t = mk(); m.uniforms.uW.value = w; renderer.setRenderTarget(t); renderer.render(sc, cam); NAU[k].value = t.texture; } renderer.setRenderTarget(pt); m.dispose(); q.geometry.dispose(); }
+function naAlleyMat() { if (!NAU.uDetF.value) naDetailBake(); return new THREE.ShaderMaterial({ uniforms: NAU, fog: false,
   vertexShader: `attribute vec3 color; attribute float aK; attribute vec2 aU, aS; varying vec3 vC, vN, vW; varying float vK; varying vec2 vU, vS;
     void main() { vC = color; vN = normal; vK = aK; vU = aU; vS = aS; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
   fragmentShader: NAGL + `
-    uniform sampler2D uAtlas;
+    uniform sampler2D uAtlas, uDetF, uDetW; uniform vec4 uHer; uniform vec3 uHerC;
     varying vec3 vC, vN, vW; varying float vK; varying vec2 vU, vS;
     void main() { vec3 N = normalize(vN), V = normalize(cameraPosition - vW), light = vec3(.012, .016, .024);   /* near-black ambient: Caravaggio */
       bool wet = vK > .5 && (vK < 1.5 || vK > 2.5), sky = vK > 1.5 && vK < 2.5; float pud = 0.;
-      if (wet) { pud = smoothstep(.56, .6, naNoise(vW.xz * .28) * .65 + naNoise(vW.xz * .9 + 7.) * .35); }
-      for (int i = 0; i < ${NAL}; i++) { vec3 toL; vec3 e = naLamp(i, vW, toL); light += e * (max(dot(N, toL), 0.) * .85 + .15); }
-      for (int j = 0; j < ${NAN}; j++) { if (float(j) >= uNcap) break; vec4 S = uNp[j]; vec3 d = S.xyz - vW; float dd = length(d), f = S.w * clamp(1. - dd / uNr[j], 0., 1.); light += uNc[j] * f * f * (max(dot(N, d / max(dd, .001)), 0.) * .7 + .3) * (j == 4 ? .3 : 1.); }   /* (M11) the BILLBOARD's spill held down: it washed the whole plaza pale */
+      /* (M16) the baked DETAIL: relief into the normal, the surface's own value, and FOUR WETNESSES side by side: dry rough -> damp sheen -> thin film -> standing puddle */
+      float damp = 0., dv = .5, big = 1.; vec3 dir = vec3(0.);
+      if (wet) { vec4 D = texture2D(uDetF, vW.xz / 9.6); float nb = naNoise(vW.xz * .28) * .65 + naNoise(vW.xz * .9 + 7.) * .35 + (D.a - .5) * .09; pud = smoothstep(.54, .58, nb); damp = smoothstep(.34, .5, nb); dv = D.b; vec2 g = D.rg * 2. - 1.; N = normalize(vec3(g.x * mix(.9, .04, pud), 1., g.y * mix(.9, .04, pud))); }
+      else if (!sky && vK < .5 && abs(N.y) < .5) { big = smoothstep(1.2, 2.5, min(vS.x, vS.y)); float hw = abs(N.x) > .5 ? vW.z : vW.x; vec4 D = texture2D(uDetW, vec2(hw, vW.y - uGY) / 9.6); vec2 g = (D.rg * 2. - 1.) * big; damp = D.a * big; dv = mix(.5, D.b, big); N = normalize(N + (abs(N.x) > .5 ? vec3(0., g.y, g.x) : vec3(g.x, g.y, 0.)) * .8); }
+      for (int i = 0; i < ${NAL}; i++) { vec3 toL; vec3 e = naLamp(i, vW, toL); light += e * (max(dot(N, toL), 0.) * .85 + .15); dir += toL * dot(e, vec3(.34)); }
+      for (int j = 0; j < ${NAN}; j++) { if (float(j) >= uNcap) break; vec4 S = uNp[j]; vec3 d = S.xyz - vW; float dd = length(d), f = S.w * clamp(1. - dd / uNr[j], 0., 1.); vec3 e = uNc[j] * f * f * (j == 4 ? .3 : 1.); light += e * (max(dot(N, d / max(dd, .001)), 0.) * .7 + .3); dir += d / max(dd, .001) * dot(e, vec3(.34)); }   /* (M11) the BILLBOARD's spill held down: it washed the whole plaza pale */
       float lum = dot(light, vec3(.3, .59, .11)), band = lum < .05 ? lum * .6 : lum < .32 ? .16 + (lum - .05) * .2 : .3 + .42 * (1. - exp(-(lum - .32) * 2.2));   /* (M11) the top band saturates: pools of light, never a pale sheet */   /* the TOON ramp: 3 bands, the darks stay dark */
-      vec3 tint = light / max(lum, 1e-3), base = vC * (wet ? mix(.34, .12, pud) : 1.);   /* (M11) the wet floor dark: its light is the reflections */
+      vec3 tint = light / max(lum, 1e-3), base = vC * (wet ? mix(mix(.46, .27, damp), .1, pud) * mix(dv * 2.1, 1., pud) : mix(1., dv * 1.45, big));   /* (M11) the wet floor dark: its light is the reflections */
       vec3 c = base * tint * band * 3.2; c /= 1. + max(0., dot(c, vec3(.3, .59, .11)) - .62) * 1.4;   /* (M10) TOON: a soft shoulder on the highlights (no pale blow-out by the warm lamp) */
+      if (!sky) { /* (M16) one SPEC from where the light mostly comes, sharper as it gets wetter; a faint cool SKY sheen on the relief, so the dark is never empty; HER light falls on the ground's relief (no more petal decal) */
+        float dl = length(dir); if (dl > 1e-3) { float sp = pow(max(dot(N, normalize(dir / dl + V)), 0.), mix(14., 70., damp)) * mix(.12, .8, damp) * (1. - pud * .7); c += tint * min(lum, 1.) * sp * (wet ? .5 : .3) * big; }
+        float fr = pow(1. - max(dot(N, V), 0.), 3.); c += (wet ? vec3(.022, .032, .056) : vec3(.014, .018, .032) * big) * (dv * 1.7 * (1. - pud * .6) * (.75 + 1.1 * dot(N, vec3(.55, 0., .6))) + fr * mix(.35, 1.3, damp));
+        if (wet && uHer.w > .001) { vec3 hd = uHer.xyz - vW; float hl = length(hd), hf = clamp(1. - hl / 3.2, 0., 1.); hd /= max(hl, .01); c += uHerC * uHer.w * hf * hf * (max(dot(N, hd), 0.) * dv * 2. + pow(max(dot(N, normalize(hd + V)), 0.), mix(12., 50., damp)) * mix(.25, 1.1, damp)); } }
       // INK: face borders + panel lines (the illustrated read), only where there is light to see them by
       vec2 fw = fwidth(vU) + 1e-4, eb = smoothstep(fw * 1.2, fw * 2.4, min(vU, vS - vU));   /* both edges of every face */ float ink = 1. - min(eb.x, eb.y);
       if (!wet && abs(N.y) < .5) { float py = abs(fract(vW.y / 1.6) - .5), fy = fwidth(vW.y / 1.6); ink = max(ink, (1. - smoothstep(fy * .6, fy * 1.6, .5 - py)) * .55);
         float hz = (abs(N.x) > .5 ? vW.z : vW.x) / 2.4 + floor(vW.y / 1.6) * .5, px = abs(fract(hz) - .5), fx = fwidth(hz); ink = max(ink, (1. - smoothstep(fx * .6, fx * 1.6, .5 - px)) * .45); }   /* STONE BLOCKS: a running bond of ink joints */
-      if (wet) { vec2 tq = vW.xz / .6, tf = abs(fract(tq) - .5), tw = fwidth(tq); float tl = max(1. - smoothstep(tw.x * .5, tw.x * 1.5, .5 - tf.x), 1. - smoothstep(tw.y * .5, tw.y * 1.5, .5 - tf.y)) * smoothstep(30., 8., length(cameraPosition - vW)); ink = max(ink, tl * .35 * (1. - pud)); }   /* WET TILES */
+      if (wet) { vec2 tq = vW.xz / .6, tf = abs(fract(tq) - .5), tw = fwidth(tq); float tl = max(1. - smoothstep(tw.x * .5, tw.x * 1.5, .5 - tf.x), 1. - smoothstep(tw.y * .5, tw.y * 1.5, .5 - tf.y)) * smoothstep(30., 8., length(cameraPosition - vW)); ink = max(ink, tl * .3 * (1. - pud)); }   /* WET TILES */
       if (vK > 2.5) { float sl = step(.5, fract(vW.x * 6.)); c *= .2 + .3 * sl; }   /* the DRAIN grate: slots */
       c *= 1. - ink * .75;
       if (!wet && !sky && vK < .5) { float hy = vW.y - uGY, hz2 = abs(N.x) > .5 ? vW.z : vW.x, drip = naNoise(vec2(hz2 * 2.3, hy * .11)); c *= mix(.5, 1., smoothstep(0., 1.5, hy)) * (1. - .38 * smoothstep(.55, .82, drip)); }   /* (M11) GRIME: a dark damp wall foot + drip streaks */
-      if (wet) c *= .72 + .28 * naNoise(vW.xz * 1.3 + 3.);   /* (M11) grime on the ground */
       if (sky) { vec2 wq = vec2((abs(N.x) > .5 ? vW.z : vW.x) / 1.7, (vW.y - uGY) / 2.4), wc = floor(wq), wf = fract(wq); float lit = step(.66, naHash(wc + floor(vW.x * .1) * 7.)), win = step(.25, wf.x) * step(wf.x, .75) * step(.3, wf.y) * step(wf.y, .78);
         vec3 wcol = mix(vec3(1., .32, .72), vec3(1., .62, .3), step(.8, naHash(wc + 3.1))); c = vC * .25 + wcol * lit * win * 1.4 * (.75 + .25 * sin(uT * .3 + wc.x)); }   /* the SKYLINE: lit pink / warm windows */
       if (wet) {   /* WET GROUND: each light handed back as a long broken streak toward the viewer (analytic, per light; Typhoon's break-up noise idea) */
-        vec3 R = reflect(-V, vec3(0., 1., 0.)), up = normalize(cross(uCR, R)); vec3 refl = vec3(0.);
+        vec3 R = reflect(-V, normalize(vec3(N.x * .07, 1., N.z * .07))),   /* (M16) each tile hands the light back at its own slight tilt */ up = normalize(cross(uCR, R)); vec3 refl = vec3(0.);
         float rip = 0.; if (pud > .01) { vec2 q = vW.xz * 3.; vec2 ci = floor(q); for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) { vec2 c2 = ci + vec2(float(a), float(b)), h = vec2(naHash(c2), naHash(c2 + 3.1)); float ph = fract(uT * 1.1 + h.x * 7.), r = length(q - c2 - h), ring = ph * 1.1;
             rip += exp(-pow((r - ring) * 9., 2.)) * (1. - ph) * (1. - ph); } }   /* (Typhoon tt_ripples, MIT) rain rings in the puddles */
-        float kh = mix(900., 4000., pud), kv = mix(9., 60., pud);
+        float kh = mix(900., 4000., pud), kv = mix(9., 60., pud), brkL = mix(.35 + 1.3 * smoothstep(.3, .75, naNoise(vW.xz * vec2(1.6, 7.) + vec2(0., uT * 1.7))), 1., pud * .5) * (1. + rip * 2.), brkN = .4 + .8 * naNoise(vW.xz * vec2(2., 6.) - uT * .9);   /* (M16) the break-up noise once a pixel, not once a light (18x): the same picture */
         for (int i = 0; i < ${NAL}; i++) { vec4 L = uLp[i]; if (L.w < .01) continue; vec3 Lm = vec3(L.x, 2. * uGY - L.y, L.z), d = normalize(Lm - vW), df = R - d; float eh = dot(df, uCR), ev = dot(df, up);
-          float s = exp(-eh * eh * kh) * exp(-ev * ev * kv) * smoothstep(.55, .9, dot(R, d)), brk = .35 + 1.3 * smoothstep(.3, .75, naNoise(vW.xz * vec2(1.6, 7.) + vec2(0., uT * 1.7)));
-          refl += uLc[i] * L.w * s * mix(brk, 1., pud * .5) * (1. + rip * 2.); }
+          float s = exp(-eh * eh * kh) * exp(-ev * ev * kv) * smoothstep(.55, .9, dot(R, d));
+          refl += uLc[i] * L.w * s * brkL; }
         for (int j = 0; j < ${NAN}; j++) { if (float(j) >= uNcap) break; vec4 S = uNp[j]; if (S.w < .01) continue; vec3 Lm = vec3(S.x, 2. * uGY - S.y, S.z), d = normalize(Lm - vW), df = R - d; float eh = dot(df, uCR), ev = dot(df, up);
-          refl += uNc[j] * S.w * exp(-eh * eh * kh * .5) * exp(-ev * ev * kv * .6) * smoothstep(.55, .9, dot(R, d)) * (.4 + .8 * naNoise(vW.xz * vec2(2., 6.) - uT * .9)); }
-        c += refl * mix(.35, .9, pud);
-        { vec3 rr = R; rr.xz += (vec2(naNoise(vW.xz * 3.1 + vec2(0., uT * .7)), naNoise(vW.xz * 3.1 + vec2(5.2, -uT * .6))) - .5) * mix(.16, .035, pud) * (1. + rip * 4.);   /* (M11b) the BILLBOARD in the wet floor: the view ray off the ground meets the board's plane, its art is read back from the atlas (one tap, no mirror pass), broken + rippled */
+          refl += uNc[j] * S.w * exp(-eh * eh * kh * .5) * exp(-ev * ev * kv * .6) * smoothstep(.55, .9, dot(R, d)) * brkN; }
+        float wk = mix(mix(.16, .5, damp), .95, pud); c += refl * wk;
+        { vec3 rr = R; rr.x += (naNoise(vW.xz * vec2(1.5, 8.) + vec2(0., uT * .8)) - .5) * mix(.012, .05, smoothstep(4., 14., length(cameraPosition - vW))) * (1. + rip * 4.);   /* (M15) the BILLBOARD in the wet floor as the ref draws it: narrow vertical STREAKS. The view ray off the ground meets the board's plane; its art is smeared far down the column (5 taps), split in columns by where it hits the board, some of them PINK (the slogan, the lanterns), broken in rows + tile by tile, soft at every edge */
           float tz = (39.9 - vW.z) / max(rr.z, 1e-3); vec3 hp = vW + rr * tz; vec2 bu = vec2(.5 - hp.x / 23., (hp.y - uGY - 7.9) / 12.94 + .5); float xm = vW.x + rr.x * (21. - vW.z) / max(rr.z, 1e-3);
-          if (rr.z > .02 && bu.x > 0. && bu.x < 1. && bu.y > 0. && bu.y < 1. && (vW.z > 21. || abs(xm) < 5.)) { float sm = mix(.06, .02, pud); vec3 bc = (texture2D(uAtlas, vec2(bu.x, .2353 + clamp(bu.y, .0, 1.) * .5294)).rgb + texture2D(uAtlas, vec2(bu.x, .2353 + clamp(bu.y + sm, 0., 1.) * .5294)).rgb + texture2D(uAtlas, vec2(bu.x, .2353 + clamp(bu.y - sm, 0., 1.) * .5294)).rgb) / 3.;   /* a vertical SMEAR (the wet floor's long streaks) */
-            float brk = smoothstep(.3, .75, naNoise(vW.xz * vec2(1.2, 4.5) + vec2(0., uT * 1.3))); c += bc * mix(.1 + .25 * brk, .7, pud) * smoothstep(60., 25., tz); } } }
+          if (rr.z > .02 && bu.x > 0. && bu.x < 1. && bu.y > -.1 && bu.y < 1.3 && (vW.z > 21. || abs(xm) < 5.)) { float sp = mix(.17, .08, pud); vec3 bc = vec3(0.); for (int k = -2; k <= 2; k++) bc += texture2D(uAtlas, vec2(bu.x, .2353 + clamp(bu.y + float(k) * sp, .04, .96) * .5294)).rgb * .2;
+            float edge = smoothstep(0., .06, bu.x) * smoothstep(1., .94, bu.x) * smoothstep(1.3, .55, bu.y) * smoothstep(-.1, .02, bu.y), col = smoothstep(.38, .72, naNoise(vec2(hp.x * 1.35, 3.))), pk = smoothstep(.52, .64, naNoise(vec2(hp.x * .8 + 17., 8.)));
+            float brk = smoothstep(.25, .7, naNoise(vW.xz * vec2(1.2, 6.) + vec2(0., uT * 1.1))), tj = naHash(floor(vW.xz / .6));
+            bc = mix(bc, vec3(1., .13, .55) * (dot(bc, vec3(.3, .59, .11)) * 1.5 + .06), pk * .9); c += bc * edge * (.1 + 1.25 * col) * wk * mix(.35 + .9 * brk, 1., pud) * mix(.65, 1.2, tj) * smoothstep(60., 25., tz); } } }
       float fd = length(cameraPosition - vW); c = mix(c, uFogC, 1. - exp(-fd * uFogD));
       vec3 rd = -V; for (int i = 0; i < ${NAL}; i++) { vec4 L = uLp[i]; if (L.w < .01) continue; vec3 Lo = L.xyz - cameraPosition; float t0 = dot(Lo, rd), h = sqrt(max(dot(Lo, Lo) - t0 * t0, .09));
         c += uLc[i] * L.w * ((atan((fd - t0) / h) - atan(-t0 / h)) / h) * .007; }   /* the lamp HALO in the mist: closed form along the view ray (Typhoon post.js, MIT) */
@@ -273,7 +304,7 @@ function naSignsBuild() { naAtlas(); const Y = NA.y, S = [{ slot: 0, txt: 'NOODL
     vertexShader: `attribute float aF; varying vec2 vUv; varying float vF; varying vec3 vW; void main() { vUv = uv; vF = aF; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `uniform sampler2D uAtlas; uniform vec4 uNp[${NAN}]; uniform vec3 uFogC; uniform float uFogD, uT; varying vec2 vUv; varying float vF; varying vec3 vW; void main() { float on = 0.; for (int j = 0; j < ${NAN}; j++) if (abs(float(j) - vF) < .5) on = uNp[j].w;
       vec2 uv = vUv; float gb = 0.; if (abs(vF - 4.) < .5) { float y = fract(vUv.y * 1.7 + uT * .07), band = step(.985, y) + step(.996, fract(vUv.y * 9. - uT * .4)) * .6; gb = band * step(.7, fract(sin(floor(uT * 6.) * 12.9) * 43758.5)); uv.x += gb * .006; }   /* the BILLBOARD: glitch bars + a scanline flicker */
-      vec3 c = texture2D(uAtlas, uv).rgb * (vF > 50. ? .55 : .25 + on * 2.2); if (abs(vF - 4.) < .5) c *= (.93 + .07 * sin(gl_FragCoord.y * 2.1 + uT * 3.)) * (1. + gb * .5);   /* the POSTER: paper, lit by nothing of its own */ float fd = length(cameraPosition - vW); c = mix(c, uFogC, (1. - exp(-fd * uFogD)) * .6); gl_FragColor = vec4(c, 1.); }` }));
+      vec3 c = texture2D(uAtlas, uv).rgb * (vF > 50. ? .55 : abs(vF - 4.) < .5 ? .12 + min(on, 3.6) * .3 : .25 + on * 2.2);   /* (M14) the BILLBOARD's picture apart from its spill: k 3.6 drew the art at 8x (white); now ~1.2x, her face + the type read */ if (abs(vF - 4.) < .5) c *= (.93 + .07 * sin(gl_FragCoord.y * 2.1 + uT * 3.)) * (1. + gb * .5);   /* the POSTER: paper, lit by nothing of its own */ float fd = length(cameraPosition - vW); c = mix(c, uFogC, (1. - exp(-fd * uFogD)) * .6); gl_FragColor = vec4(c, 1.); }` }));
   m.name = 'alley signs'; m.frustumCulled = false; scene.add(m); NA.meshes.push(m); }
 // ---------------------------------------------------------------- BUILD + TICK
 // ---- the KIT from the city kit (12x_ckit, CKO): half-size CUBE LIGHTS (pink / cyan / purple; each spills its colour on the walls + the wet floor, dies when shot),
@@ -329,7 +360,7 @@ function naTick(dt) { if (!NA.built) return; const P = player; NA.t += dt; NAU.u
   NAU.uNcap.value = low ? 6 : NAN; if (NA.mist) NA.mist.visible = !low; if (NA.rain && NA.rainN) NA.rain.instanceCount = NA.rainN[low ? 1 : 0];
   { const cp = camera.position, cubes = NA.neons.filter(S => S.cko).sort((a, b) => Math.hypot(a.x - cp.x, a.z - cp.z) - Math.hypot(b.x - cp.x, b.z - cp.z)); const base = NA.neons.length - cubes.length; cubes.forEach((S, k) => { S.i = base + k < NAN ? base + k : -1; }); for (let k = base + cubes.length; k < NAN; k++) NAU.uNp.value[k].w = 0; }   /* more lanterns than spill slots: the nearest get them */   /* cube spills by distance: the cap keeps the nearest */
   for (const S of NA.neons) { if (S.i < 0) continue; let fl = S.i === 2 ? (Math.sin(NA.t * 23) > -.3 || Math.sin(NA.t * 1.3) > .2 ? 1 : .15) : S.i === 3 ? .8 + .2 * Math.sin(NA.t * 2) : 1; if (S.cko) { S.on = S.cko.dead ? 0 : 1; fl = .85 + .15 * Math.sin(NA.t * 5 + S.i); } NAU.uNp.value[S.i].set(S.x, S.y, S.z, S.on * fl * (S.k || 1)); NAU.uNc.value[S.i].set(S.rgb[0] * 1.3, S.rgb[1] * 1.3, S.rgb[2] * 1.3); NAU.uNr.value[S.i] = S.r || 7; }
-  try { const U = HLGROUND.material.uniforms; U.uK.value *= best && bd < 5 ? .15 + .85 * (bd / 5) : 1; } catch (e) {}   /* under a lamp her ground glow dims: the lamp's light + her SHADOW read */
+  try { const U = HLGROUND.material.uniforms; U.uK.value *= best && bd < 5 ? .15 + .85 * (bd / 5) : 1; const h = NAU.uHer.value; if (NA.sb && (typeof NAR === 'undefined' || NAR.look === 'TOON')) { h.set(player.pos.x, NA.y + .45, player.pos.z, HLGROUND.visible ? U.uK.value * .9 : 0); NAU.uHerC.value.copy(U.uC.value); U.uK.value = 0; } else h.w = 0; } catch (e) {}   /* under a lamp her ground glow dims: the lamp's light + her SHADOW read */
   try { if (best && bd < 6.5) { flash.color.setRGB(best.col[0], best.col[1], best.col[2]); flash.position.set(best.x, best.y - .6, best.z); flash.distance = 10; flash.intensity = Math.max(flash.intensity, 26 * best.k * (1 - bd / 6.5)); } } catch (e) {}   /* HER light: the nearest live lamp, no new light */
   if (P.pos.y < NA.y - 20) naHome(); }
 // SHOOT OUT a lamp: the bullet's ray vs each lit lamp head

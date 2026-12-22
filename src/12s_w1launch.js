@@ -155,7 +155,7 @@ function lchHook() { if (scene.onBeforeRender === LCH.hookFn) return; const prev
 function lchRender() { const F = LCH.F, dt = Math.min(.1, LCH.dt || 1 / 60);
   if (LCH.trace && model) { const rc = typeof RECS !== 'undefined' ? RECS[charId] : null; LCH.trace.pre = { hl: rc && rc.hipsB ? rc.hipsB.position.toArray().map(x => +x.toFixed(3)) : null, mp: model.position.toArray().map(x => +x.toFixed(3)), mr: model.rotation.toArray().slice(0, 3).map(x => +(+x).toFixed(3)), par: model.parent ? lchWorldPos(player, new THREE.Vector3()).sub(model.parent.getWorldPosition(new THREE.Vector3())).toArray().map(x => +x.toFixed(3)) : null }; }
   if (F && F.wk > .002) lchPose(F);
-  if (typeof ulsPose === 'function' && (ULS.F || ULS.k > .002 || ULS.posed)) ulsPose(dt);
+  if (typeof ulsPose === 'function' && (ULS.F || ULS.k > .002 || ULS.posed || (typeof clpDir === 'function' && clpDir(player)))) ulsPose(dt); /* (12s CHARGE LAUNCH POSE: the held-release arc + the charge lean too) */
   lchLines(F); LCH.poseF = LCH.frame;
   /* (debug, the stutter trace: JAX.lch.LCH.trace = []) per RENDERED frame: what is drawn -- her hips in the world + on screen, the camera, the flight's state */
   if (LCH.trace && (F || LCH.trace.tail > 0)) { const T = LCH.trace, P = player, rc = typeof RECS !== 'undefined' ? RECS[charId] : null; if (!F) T.tail--; else T.tail = 30;
