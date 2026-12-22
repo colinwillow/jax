@@ -8,9 +8,10 @@
 // walk, the hit stagger, phone) blend from 2 per-instance vec4s. The CPU only moves the walkers, writes the instance data, and thinks at GWK.hz (10 Hz);
 // a huddle past GWK.far or off-screen sleeps. The body is a STAND-IN from primitives (vertex colours: skin, stained tank top, shorts, sneakers);
 // his Tripo model drops in through gwkUseModel(url) (its vertices get their part by height / side, the same shader rig). Sandbox ?sb=gawkers (one
+// (docs/GAWKERS.md: how they behave -- MOTHS TO A FLAME -- and his maybe-later idea)
 // corner at night: 4 screens, a huddle of 4-8 each). Perf DEBUG: GAWKERS: ADD A HUDDLE, SCREENS: REPAIR ALL, the chip shows count + ms. Debug: JAX.gwk.
 const GWK = { model: (() => { try { return localStorage.getItem('jax.gwkModel') === 'REAL' ? 'REAL' : 'BOX'; } catch (e) { return 'BOX'; } })(), path: [null, null], lookHer: (() => { try { return localStorage.getItem('jax.gwkLook') === 'HER'; } catch (e) { return false; } })(),
-  sb: /[?&]sb=gawkers\b/.test(location.search), na: /[?&]sb=nightalley\b/.test(location.search), log: [], cap: 160, hz: 10, far: 70, list: [], screens: [], mesh: [], built: false, ms: 0, acc: 0, moanT: 0, uT: { value: 0 }, glowC: { value: new THREE.Color(.35, 1.4, 2.0) } };
+  sb: /[?&]sb=gawkers\b/.test(location.search), na: /[?&]sb=nightalley\b/.test(location.search), log: [], cap: 160, glR: 2.2, hz: 10, far: 70, list: [], screens: [], mesh: [], built: false, ms: 0, acc: 0, moanT: 0, uT: { value: 0 }, glowC: { value: new THREE.Color(.35, 1.4, 2.0) } };
 if (GWK.sb) try { TIME.mode = 'NIGHT'; } catch (e) {}   /* (the corner is a night scene; not saved) */
 /* ---- the stand-in body: primitives merged, every vertex tagged with its part (aP) + a vertex colour */
 function gwkBody(woman) { const parts = [], C = (h) => new THREE.Color(h);
@@ -28,6 +29,7 @@ function gwkBody(woman) { const parts = [], C = (h) => new THREE.Color(h);
   put(T(new THREE.SphereGeometry(.4, 9, 6), 0, 1.4, 0, 1.15 * W, .8, .9), 0, top, stainC);                                            /* chest + shoulders */
   if (!woman) put(T(new THREE.BoxGeometry(.06, .5, .02), .16, 1.3, -.36), 0, dark); put(T(new THREE.BoxGeometry(.06, .5, .02), -.16, 1.3, -.36), 0, dark);   /* a backpack strap or two */
   /* arms (3 L / 4 R): upper + fore + hand */ for (const [s, part] of [[1, 3], [-1, 4]]) { put(T(new THREE.CylinderGeometry(.12, .1, .62, 6), s * .56 * W, 1.12, 0), part, skin); put(T(new THREE.SphereGeometry(.1, 5, 4), s * .57 * W, .78, .02), part, skin); }
+  put(T(new THREE.BoxGeometry(.12, .016, .21).rotateX(.71), -.57 * W, .74, .16), 4, C(0x15161c), null, 5);   /* (2550) the PHONE in the right hand (aK 5: shown only in the phone pose; its top face is the lit screen) */
   put(T(new THREE.CylinderGeometry(.13, .15, .16, 6), 0, 1.6, .02), 1, skin);                                                           /* neck */
   put(T(new THREE.SphereGeometry(.23, 9, 7), 0, 1.78, .02, 1, 1.02, 1), 1, skin);                                                      /* head */
   put(T(new THREE.SphereGeometry(.245, 9, 4, 0, Math.PI * 2, 0, Math.PI * .45), 0, 1.81, -.01), 1, dark);                              /* hair */
@@ -44,7 +46,7 @@ function gwkMat(type = 0, opt = {}) { const m = new THREE.MeshStandardMaterial({
   const U = { uGN: { value: new THREE.Vector4(pv.neck, pv.jawY, pv.jawZ, pv.drool) }, uGS: { value: new THREE.Vector4(pv.shX, pv.shY, pv.hipX, pv.hipY) } }; m.userData.gwkU = U;
   const naL = GWK.na && typeof NAGLC !== 'undefined' && typeof NAU !== 'undefined';   /* (2527) in the night alley: the ALLEY's light (the look worker's naCrowdLight + its fog), decided at creation */
   m.onBeforeCompile = sh => { sh.uniforms.uGT = GWK.uT; sh.uniforms.uGlowC = GWK.glowC; Object.assign(sh.uniforms, U); if (naL) Object.assign(sh.uniforms, NAU);   /* NAU: the same objects, written only by the alley */
-    sh.vertexShader = `attribute float aP; attribute float aK; attribute vec4 aI0; attribute vec4 aI1; attribute vec4 aI2; uniform float uGT; uniform vec4 uGN; uniform vec4 uGS; varying float vGlow;
+    sh.vertexShader = `attribute float aP; attribute float aK; attribute vec4 aI0; attribute vec4 aI1; attribute vec4 aI2; uniform float uGT; uniform vec4 uGN; uniform vec4 uGS; varying float vGlow; varying vec2 vPh;
       vec3 gPal(float h) { return .55 + .45 * cos(6.2832 * (h + vec3(0., .33, .67))); }
       vec3 gRX(vec3 p, vec3 o, float a) { p -= o; float c = cos(a), s = sin(a); return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c) + o; }
       vec3 gRZ(vec3 p, vec3 o, float a) { p -= o; float c = cos(a), s = sin(a); return vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z) + o; }
@@ -52,12 +54,13 @@ function gwkMat(type = 0, opt = {}) { const m = new THREE.MeshStandardMaterial({
       vec3 gPose(vec3 p, bool isN) { vec3 Z = isN ? vec3(0.) : vec3(0.); float t = uGT + aI0.x * 17., around = aI0.y, look = aI0.z, walk = aI0.w, P = aP;
         vec3 o = isN ? vec3(0.) : vec3(0.);
         if (abs(P - 5.) < .5 || abs(P - 6.) < .5) { float s = (P < 5.5 ? 1. : -1.) * sin(t * 6.) * .5 * walk; p = gRX(p, isN ? o : vec3(0., uGS.w, 0.), s); }
-        if (abs(P - 3.) < .5 || abs(P - 4.) < .5) { float sd = P < 3.5 ? 1. : -1.; p = gRZ(p, isN ? o : vec3(sd * uGS.x, uGS.y, 0.), sd * (.22 + .04 * sin(t * 1.3)));
-          p = gRX(p, isN ? o : vec3(sd * uGS.x, uGS.y, 0.), -sd * sin(t * 6.) * .4 * walk + .1 * sin(t * 1.1 + sd) * (1. - walk) - (P > 3.5 ? max(0., -look) * 1.25 : 0.)); }   /* (phone) the right arm up, the phone at the face */
+        if (abs(P - 3.) < .5 || abs(P - 4.) < .5) { float sd = P < 3.5 ? 1. : -1.; p = gRZ(p, isN ? o : vec3(sd * uGS.x, uGS.y, 0.), sd * (.22 + .04 * sin(t * 1.3)) * (P > 3.5 ? 1. - smoothstep(.0, -.6, look) : 1.));
+          p = gRX(p, isN ? o : vec3(sd * uGS.x, uGS.y, 0.), -sd * sin(t * 6.) * .4 * walk + .1 * sin(t * 1.1 + sd) * (1. - walk) - (P > 3.5 ? max(0., -look) * 1.73 : 0.));
+          if (P > 3.5) p = gRY(p, isN ? o : vec3(sd * uGS.x, uGS.y, 0.), smoothstep(.0, -.6, look) * .6); }   /* (phone) the right arm up, the phone at the face */
         if (P > .5 && P < 2.5 || abs(P - 7.) < .5) { vec3 nk = isN ? o : vec3(0., uGN.x, 0.);
           if (abs(P - 2.) < .5 || abs(P - 7.) < .5) p = gRX(p, isN ? o : vec3(0., uGN.y, uGN.z), .32 + .1 * sin(t * .8));   /* the jaw hangs open */
           if (abs(P - 7.) < .5 && !isN) { float st = 1. + .45 * (.5 + .5 * sin(t * .9)); p.y = uGN.w - (uGN.w - p.y) * st; }   /* the drool stretches */
-          p = gRX(p, nk, -look * .62); p = gRY(p, nk, around * sin(t * 1.7) * .9); }
+          p = gRX(p, nk, -look * (look < 0. ? .42 : .62)); p = gRY(p, nk, around * sin(t * 1.7) * .9 + aI2.y); }   /* aI2.y: the GLANCE (head yaw, set on the CPU) */
         if (P < .5 && !isN && p.y > uGS.w) { float br = 1. + .018 * sin(t * 1.6); p.x *= br; p.z *= br; }   /* the BREATHING idle (chest + belly) */
         /* whole body: the dopey SWAY, the walk bob, the hit STAGGER (a lean away from the hit, about the feet) */
         p = gRZ(p, o, sin(t * 1.05) * .05 * (1. - walk)); p = gRX(p, o, sin(t * .8 + 1.3) * .03 * (1. - walk));
@@ -67,15 +70,15 @@ function gwkMat(type = 0, opt = {}) { const m = new THREE.MeshStandardMaterial({
 ` + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n objectNormal = gPose(objectNormal, true);')
       .replace('#include <color_vertex>', '#include <color_vertex>\n if (abs(aK - 1.) < .5 && aI2.z > .02) vColor.rgb = mix(vColor.rgb, gPal(aI2.z) * (.6 + .4 * vColor.g), .7); if (abs(aK - 2.) < .5) vColor.rgb *= aI2.w;')
       .replace('void main() {', (naL ? 'varying vec3 vNaW; varying vec3 vNaN;\n' : '') + 'void main() {')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n if (abs(aK - 4.) < .5 && aI2.x < .5) transformed = vec3(0., 1.72, 0.); if (abs(aK - 3.) < .5 && aI2.y > .5) transformed.y *= .3;   /* the CAP or not, SANDALS (the sneaker sole only) */\n transformed = gPose(transformed, false); vGlow = aI1.w * smoothstep(.85, 1.7, position.y) * max(0., normal.z * .6 - normal.y * .45 + .2);   /* lit from the screen, from below */' + (naL ? '\n vNaW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz; vNaN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);' : ''));
-    sh.fragmentShader = 'uniform vec3 uGlowC; varying float vGlow;\n' + (naL ? NAGLC + '\nvarying vec3 vNaW; varying vec3 vNaN;\n' : '') + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (naL ? '' : ' totalEmissiveRadiance += uGlowC * vGlow * .55 * diffuseColor.rgb;   /* the screen light on their faces */'));
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n if (abs(aK - 4.) < .5 && mod(aI2.x, 2.) < .5) transformed = vec3(0., 1.72, 0.); if (abs(aK - 3.) < .5 && aI2.x > 1.5) transformed.y *= .3;   /* the CAP or not, SANDALS (the sneaker sole only): aI2.x = cap + 2 sandals */\n float gPhA = smoothstep(.0, -.3, aI0.z); if (abs(aK - 5.) < .5) transformed = mix(vec3(-.54, .76, .06), transformed, gPhA);   /* the PHONE: out only in the phone pose */\n { float t = uGT + aI0.x * 17., fl = .72 + .16 * sin(t * 5.3) + .08 * sin(t * 23.7) + .3 * step(.9, fract(t * .37 + aI0.x));   /* its FLICKER: the scroll, the cuts */\n   vPh = vec2((abs(aP - 1.) < .5 || abs(aP - 2.) < .5 ? smoothstep(-.2, -.6, aI0.z) * max(0., normal.z * .75 - normal.y * .35 + .12) * (1. - smoothstep(1.7, 1.98, position.y) * .6) : abs(aP) < .5 ? smoothstep(-.2, -.6, aI0.z) * .4 * max(0., normal.z) * smoothstep(1.05, 1.4, position.y) : 0.) * fl, abs(aK - 5.) < .5 && dot(normal, vec3(0., .758, .652)) > .9 ? fl : 0.); }   /* x: the phone light on the FACE + a little on the chest (from below, the front), y: the screen itself */\n transformed = gPose(transformed, false); vGlow = aI1.w * smoothstep(.85, 1.7, position.y) * max(0., normal.z * .6 - normal.y * .45 + .2);   /* lit from the screen, from below */' + (naL ? '\n vNaW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz; vNaN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal);' : ''));
+    sh.fragmentShader = 'uniform vec3 uGlowC; varying float vGlow; varying vec2 vPh;\n' + (naL ? NAGLC + '\nvarying vec3 vNaW; varying vec3 vNaN;\n' : '') + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(.5, .78, 1.2) * (vPh.x * 2.4 * (diffuseColor.rgb * .85 + .06) + vPh.y * 1.6);   /* (2550) the PHONE light: a cold flickering glow on the face, the screen lit */\n' + (naL ? '' : ' totalEmissiveRadiance += uGlowC * vGlow * .55 * diffuseColor.rgb;   /* the screen light on their faces */'));
     if (naL) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `outgoingLight = diffuseColor.rgb * naCrowdLight(vNaW, normalize(vNaN)) + totalEmissiveRadiance;   /* the alley's lamps + neon spills (the billboard's cyan) */
       outgoingLight = mix(outgoingLight, uFogC, 1. - exp(-length(vNaW - cameraPosition) * uFogD));   /* its air */
       #include <opaque_fragment>`); };
-  m.customProgramCacheKey = () => 'gwk3' + (opt.map ? 'm' : '') + (naL ? 'na' : ''); return m; }
+  m.customProgramCacheKey = () => 'gwk4' + (opt.map ? 'm' : '') + (naL ? 'na' : ''); return m; }
 function gwkMesh(type) { if (GWK.mesh[type]) return GWK.mesh[type]; const g = GWK.geo && GWK.geo[type] || gwkBody(type === 1), N = GWK.cap;
   const a0 = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4), a1 = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); a0.setUsage(THREE.DynamicDrawUsage); a1.setUsage(THREE.DynamicDrawUsage);
-  const a2 = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); g.setAttribute('aI0', a0); g.setAttribute('aI1', a1); g.setAttribute('aI2', a2); const m = new THREE.InstancedMesh(g, gwkMat(type, GWK.opt && GWK.opt[type] || {}), N); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const a2 = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); a2.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aI0', a0); g.setAttribute('aI1', a1); g.setAttribute('aI2', a2); const m = new THREE.InstancedMesh(g, gwkMat(type, GWK.opt && GWK.opt[type] || {}), N); m.count = 0; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   m.name = 'gawkers ' + (type ? 'W' : 'M'); scene.add(m); m.userData.n = 0; return GWK.mesh[type] = m; }
 /* ---- the SCREENS: a floating holo billboard (a frame + an animated canvas face) */
 function gwkScreenTex(k) { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 160; const x = cv.getContext('2d'), hue = [190, 320, 45, 150][k % 4];
@@ -114,9 +117,10 @@ function gwkAlley() { GWK.alleyDone = true; const L = NA.screens || []; GWK.fixY
   if (big) gwkHuddle(big, 30); GWK.log.push(['alley', L.length]); }
 /* ---- a gawker */
 function gwkAdd(x, z, S, type) { const M = gwkMesh(type), i = M.userData.n; if (i >= GWK.cap) return null; M.userData.n++; M.count = M.userData.n;
-  const G = { type, i, x, z, y: groundUnder(x, z, player.pos.y + 20), yaw: 0, st: 'idle', t: 0, S, slot: null, ph: Math.random(), phone: Math.random() < .25, look: 1, around: 0, walk: 0, stx: 0, stz: 0, sta: 0, glow: S ? 1 : 0, moanT: 0, vx: 0, vz: 0, dirty: true };
+  const G = { type, i, x, z, y: groundUnder(x, z, player.pos.y + 20), yaw: 0, st: 'idle', t: 0, S, slot: null, ph: Math.random(), phone: Math.random() < .25, look: 1, hy: 0, gl: 0, glT: 0, around: 0, walk: 0, stx: 0, stz: 0, sta: 0, glow: S ? 1 : 0, moanT: 0, vx: 0, vz: 0, dirty: true };
   if (GWK.fixY !== undefined) G.y = GWK.fixY;
-  { const a2 = M.geometry.attributes.aI2; a2.setXYZW(i, Math.random() < .3 ? 1 : 0, Math.random() < .35 ? 1 : 0, Math.random() < .4 ? 0 : Math.random(), rand(.72, 1.18)); a2.needsUpdate = true; }   /* a cap, sandals, the shirt's colour, the skin tone */
+  { const a2 = M.geometry.attributes.aI2; a2.setXYZW(i, (Math.random() < .3 ? 1 : 0) + (Math.random() < .35 ? 2 : 0), 0, Math.random() < .4 ? 0 : Math.random(), rand(.72, 1.18)); a2.needsUpdate = true; }   /* a cap + 2 sandals, the glance (live), the shirt's colour, the skin tone */
+  if (G.phone) G.yaw = rand(0, 6.283);   /* the PHONE-STARERS: their own heading, not the screen's */
   if (S) G.slot = gwkSlot(S); GWK.list.push(G); return G; }
 function gwkSlot(S) { const n = GWK.list.filter(G => G.S === S).length, a = S.yaw + rand(-(S.ang || .75), S.ang || .75) * (1 + n * .04 * (S.ang ? 0 : 1)), r = S.r0 ? rand(S.r0, S.r0 + (S.r1 - S.r0) * Math.min(1, .25 + n / 30)) : rand(1.3, 2.3) + n * .05;   /* (his mood ref) packed shoulder to shoulder under it */ return [S.x + Math.sin(a) * r, S.z + Math.cos(a) * r]; }
 function gwkHuddle(S, n) { for (let q = 0; q < n; q++) { const sl = gwkSlot(S), G = gwkAdd(sl[0], sl[1], S, Math.random() < .4 ? 1 : 0); if (G) { G.slot = sl; G.x = sl[0]; G.z = sl[1]; } } }
@@ -132,19 +136,23 @@ function gwkTick(dt) { const t0 = performance.now(), P = player, cp = camera.pos
     if (think) { G.t -= tdt;
       if (G.st === 'confused' && G.t <= 0) { const S = gwkNextScreen(G); if (S) { G.S = S; G.slot = gwkSlot(S); G.st = 'walk'; } else { G.st = 'phone'; } }
       if (G.st === 'phone' && Math.random() < .05) { const S = gwkNextScreen(G); if (S) { G.S = S; G.slot = gwkSlot(S); G.st = 'walk'; } }
-      const tl = G.st === 'idle' ? (G.phone ? -.75 : 1) : G.st === 'confused' ? .15 : G.st === 'phone' ? -.7 : .1, ta = G.st === 'confused' ? 1 : 0, tw = G.st === 'walk' ? 1 : 0, tg = G.S && G.S.alive && G.st === 'idle' ? 1 : 0;
+      const tl = G.gl > 0 ? (G.phone || G.st === 'phone' ? -.3 : .2) : G.st === 'idle' ? (G.phone ? -.75 : 1) : G.st === 'confused' ? .15 : G.st === 'phone' ? -.7 : .1, ta = G.st === 'confused' ? 1 : 0, tw = G.st === 'walk' ? 1 : 0, tg = G.S && G.S.alive && G.st === 'idle' && !G.phone ? 1 : 0;
       const k = 1 - Math.exp(-4 * tdt); G.look += (tl - G.look) * k; G.around += (ta - G.around) * k; G.walk += (tw - G.walk) * Math.min(1, 6 * tdt); G.glow += (tg - G.glow) * k; G.dirty = true;
       if (G.st === 'idle') for (const o of GWK.list) { if (o === G || o.S !== G.S) continue; const dx = G.x - o.x, dz = G.z - o.z, d = Math.hypot(dx, dz); if (d < .82 && d > 1e-3) { const k2 = (.82 - d) * .5; G.x += dx / d * k2; G.z += dz / d * k2; G.dirty = true; } }   /* bodies don't overlap */
-      if (G.S && G.st === 'idle') { const ty = GWK.lookHer ? Math.atan2(player.pos.x - G.x, player.pos.z - G.z) : Math.atan2(G.S.x - G.x, G.S.z - G.z);   /* (switch) they stare at their screen, or turn to her */ let d = ty - G.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); G.yaw += d * Math.min(1, 2 * tdt); } }
+      /* (2550) MOTHS TO A FLAME: nothing turns them but a screen. She passes close or bumps one: a GLANCE at her for a beat (the head only), then back */
+      if (G.st === 'idle' || G.st === 'phone') { const pd = Math.hypot(P.pos.x - G.x, P.pos.z - G.z); if (G.gl <= 0 && pd < GWK.glR && Math.abs(P.pos.y - G.y) < 2 && clock - G.glT > 14) { G.gl = rand(.9, 1.5); G.glT = clock; } }
+      let thy = 0; if (G.gl > 0) { G.gl -= tdt; let d = Math.atan2(P.pos.x - G.x, P.pos.z - G.z) - G.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); thy = Math.max(-1.1, Math.min(1.1, d)); }
+      const ny = G.hy + (thy - G.hy) * (1 - Math.exp(-(G.gl > 0 ? 7 : 3) * tdt)); if (Math.abs(ny - G.hy) > 1e-3 || (G.hy && !thy && Math.abs(ny) < 1e-3)) { G.hy = Math.abs(ny) < 1e-3 ? 0 : ny; const a2 = GWK.mesh[G.type].geometry.attributes.aI2; a2.setY(G.i, G.hy); a2.needsUpdate = true; }
+      if (G.S && G.st === 'idle' && !G.phone) { const ty = GWK.lookHer ? Math.atan2(player.pos.x - G.x, player.pos.z - G.z) : Math.atan2(G.S.x - G.x, G.S.z - G.z);   /* (switch) they stare at their screen, or turn to her */ let d = ty - G.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); G.yaw += d * Math.min(1, 2 * tdt); } }
     if (G.st === 'walk' && G.slot) { const dx = G.slot[0] - G.x, dz = G.slot[1] - G.z, d = Math.hypot(dx, dz); if (d < .25) { G.st = 'idle'; } else { const sp = Math.min(.75, d * 2); G.x += dx / d * sp * dt; G.z += dz / d * sp * dt; const ty = Math.atan2(dx, dz); let dy = ty - G.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); G.yaw += dy * Math.min(1, 3 * dt); } G.dirty = true; }
     if (G.sta > 0 || G.vx || G.vz) { G.sta = Math.max(0, G.sta - dt * 1.6); G.x += G.vx * dt; G.z += G.vz * dt; G.vx *= Math.exp(-4 * dt); G.vz *= Math.exp(-4 * dt); if (Math.abs(G.vx) + Math.abs(G.vz) < .01) G.vx = G.vz = 0; G.dirty = true; }
     /* BIG BODIES: she is pushed out (they barely give) */
-    const ex = P.pos.x - G.x, ez = P.pos.z - G.z, ed = Math.hypot(ex, ez), R = .95; if (ed < R && Math.abs(P.pos.y - G.y) < 1.6) { const o = (R - ed) / (ed || 1); P.pos.x += ex * o * .85; P.pos.z += ez * o * .85; G.x -= ex * o * .15; G.z -= ez * o * .15; G.dirty = true; if (ed < .6 && clock - G.moanT > 2.5) { G.moanT = clock; gwkMoan(G); } }
+    const ex = P.pos.x - G.x, ez = P.pos.z - G.z, ed = Math.hypot(ex, ez), R = .95; if (ed < R && Math.abs(P.pos.y - G.y) < 1.6) { const o = (R - ed) / (ed || 1); P.pos.x += ex * o * .85; P.pos.z += ez * o * .85; G.x -= ex * o * .15; G.z -= ez * o * .15; G.dirty = true; if (ed < .6 && clock - G.moanT > 2.5) { G.moanT = clock; gwkMoan(G); } if (G.gl <= 0 && clock - G.glT > 5) { G.gl = rand(1, 1.6); G.glT = clock; } }   /* bumped: a glance */
     if (G.dirty) { G.dirty = false; if ((G.st === 'walk' || G.sta > 0) && GWK.fixY === undefined) G.y = groundUnder(G.x, G.z, G.y + 1.5); const M = GWK.mesh[G.type], a0 = M.geometry.attributes.aI0, a1 = M.geometry.attributes.aI1;
       _gkQ.setFromAxisAngle(_gkY, G.yaw); _gkM.compose(_gkP.set(G.x, G.y, G.z), _gkQ, _gkS); M.setMatrixAt(G.i, _gkM); M.instanceMatrix.needsUpdate = true;
       const lc = Math.cos(-G.yaw), ls = Math.sin(-G.yaw), sx = G.stx * lc + G.stz * ls, sz = -G.stx * ls + G.stz * lc;   /* the stagger in its own frame */
       a0.setXYZW(G.i, G.ph, G.around, G.look, G.walk); a1.setXYZW(G.i, sx, sz, Math.min(1, G.sta), G.glow); a0.needsUpdate = a1.needsUpdate = true; } }
-  if (GWK.list.length) { const S = GWK.screens.find(S => S.alive); if (S) GWK.glowC.value.setRGB(S.col[0] * .8, S.col[1] * .8, S.col[2] * .8); for (const S of GWK.screens) if (S.alive) { S.sm.map.offset.x = Math.sin(GWK.uT.value * .7 + S.k) * .02; S.scr.position.z = .065 + Math.sin(GWK.uT.value * 9 + S.k) * .002; } }
+  if (GWK.list.length) { const S = GWK.screens.find(S => S.alive); if (S) GWK.glowC.value.setRGB(S.col[0] * .8, S.col[1] * .8, S.col[2] * .8); for (const S of GWK.screens) if (S.alive && !S.ext) { S.sm.map.offset.x = Math.sin(GWK.uT.value * .7 + S.k) * .02; S.scr.position.z = .065 + Math.sin(GWK.uT.value * 9 + S.k) * .002; } }
   GWK.ms = GWK.ms * .9 + (performance.now() - t0) * .1; }
 /* ---- hits: rounds, melee, blasts stagger them (never hurt); a round into a screen breaks it */
 bulletHit = (bh => function (p, dir, dmg) { try { if (GWK.list.length || GWK.screens.length) { for (const S of GWK.screens) if (S.alive && gwkScreenIn(S, p)) { if (dmg !== 0) gwkBreak(S, p.clone()); return 'glass'; }
