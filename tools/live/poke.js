@@ -1,0 +1,3 @@
+// (tools/live/page.mjs) does the grass ground poke up through the asphalt?
+// does the ground poke up through the asphalt anywhere? (every .75 m along, .8 m across), + the build time of the fit
+let n=0,bad=0,mx=-9,at=null; const by={}; for(const [ri,r] of RD.roads.entries()) for(let i=0;i<r.n-1;i++){ if(r.GP[i]||r.BR[i]) continue; for(const h of [0,.25,.5,.75]) { const X=r.X[i]+(r.X[i+1]-r.X[i])*h,Z=r.Z[i]+(r.Z[i+1]-r.Z[i])*h,nx=-r.TZ[i],nz=r.TX[i]; for(let u=-r.W[i];u<=r.W[i];u+=.8){ const x=X+nx*u,z=Z+nz*u,q=rdRoadAt(x,z,1e5); if(!q) continue; n++; const d=rdTerrAt(x,z)-q.h; if(d>mx){mx=d;at=[ri,i,+u.toFixed(1)];} if(d>-.01) {bad++; } } } } return {n,bad,mx:+mx.toFixed(3),at,build:RD.buildMs};
