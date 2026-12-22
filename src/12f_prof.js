@@ -469,7 +469,7 @@ const SPDROP = { on: (() => { try { return localStorage.getItem('jax.spdrop') !=
    just stops recording), and it comes off at the drop, or after 2 min whatever happens (a mode that never reaches play: the hub) */
 SPDROP.unhook = () => {}; if (SPDROP.on && typeof WeakRef === 'function') { const P = renderer.properties, g0 = P.get; let live = true;
   P.get = function (o) { if (live && o && o.isMaterial) try { if (!SPDROP.seen.has(o)) { SPDROP.seen.add(o); SPDROP.refs.push(new WeakRef(o)); } } catch (e) { live = false; } return g0.call(this, o); };
-  SPDROP.unhook = () => { live = false; if (P.get !== g0) P.get = g0; }; setTimeout(() => { if (!SPDROP.done) { SPDROP.unhook(); SPDROP.refs.length = 0; } }, 120000); }
+  SPDROP.unhook = () => { live = false; if (P.get !== g0) P.get = g0; }; setTimeout(() => { if (!SPDROP.done) { SPDROP.unhook(); SPDROP.refs.length = 0; SPDROP.lost = true; } }, 120000); }
 /* three keeps EVERY program variant a material ever compiled (materialProperties.programs) until the material is disposed -- so the hero / city materials in play still
    held their TITLE-light variants. A variant's light counts sit at fixed places in its cache key (after the shader id(s) + the defines' pairs: precision .. 5 colour /
    env fields + 23 map-uv fields + 5 more, then the 11 light counts); a variant whose counts are not the PLAY scene's can never be asked for in play: it is released
@@ -479,13 +479,17 @@ function spdRel(p) { const L = renderer.info.programs; if (--p.usedTimes === 0) 
 function spdRun() { const R = renderer, used = new Set(); scene.traverse(o => { if (o.visible) for (const m of [].concat(o.material || [])) if (m) used.add(m); });
   const sig = new Map(); for (const m of used) { if (!(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) continue; const p = R.properties.get(m); if (!p || !p.needsLights || !p.currentProgram) continue; const g = spdLights(m, p.currentProgram.cacheKey); sig.set(g, (sig.get(g) || 0) + 1); }
   const play = [...sig].sort((a, b) => b[1] - a[1])[0]; if (!play || play[1] < 5) return; SPDROP.before = R.info.programs.length; let n = 0, freed = 0;
+  /* THE LIST WAS THROWN AWAY (a load over 2 min, above): with it empty, nothing below knew who still held a program, and the last step destroyed ones in use -- the lap's puddle
+     mirror (its own light count) then drew the walls / rock / kerbs / trees with a dead program: a GL error a draw, every mirror frame, for good. So: the list is remade from what
+     the scene + the title stage hold (hidden things too), and the last step (programs nobody can be found for) is left out, since a held one could look the same */
+  const lost = SPDROP.lost || !SPDROP.refs.length; if (lost) { const all = new Set(); for (const root of [scene, typeof stage !== 'undefined' ? stage : null]) if (root) root.traverse(o => { for (const m of [].concat(o.material || [])) if (m) all.add(m); }); SPDROP.refs.length = 0; for (const m of all) SPDROP.refs.push({ deref: () => m }); }
   for (const w of SPDROP.refs) { const m = w.deref(); if (!m || m.isShaderMaterial || m.isRawShaderMaterial) continue; const p = R.properties.get(m); if (!p || !p.needsLights || !p.programs) continue;
     for (const [key, prog] of [...p.programs]) { if (spdLights(m, prog.cacheKey) === play[0]) continue; p.programs.delete(key); if (p.currentProgram === prog) { p.currentProgram = undefined; m.needsUpdate = true; } freed += spdRel(prog); n++; } }
   /* what is left of the old-light programs is held only by materials that are GONE (clones dropped without dispose: their usedTimes never comes down) -- no live
      material can ask for them again, so they are destroyed outright. The light counts are found from the precision entry (+32), whatever the defines. */
   const live = new Set(); for (const m of used) { const p = R.properties.get(m); if (p && p.currentProgram) live.add(p.currentProgram); }
   for (const w of SPDROP.refs) { const m = w.deref(); if (!m) continue; const p = R.properties.get(m); if (p && p.programs) for (const q of p.programs.values()) live.add(q); }
-  for (const prog of [...R.info.programs]) { if (live.has(prog)) continue; const k = prog.cacheKey.split(','); if (!/^(physical|standard|lambert|phong|toon)$/.test(k[0])) continue;
+  if (!lost) for (const prog of [...R.info.programs]) { if (live.has(prog)) continue; const k = prog.cacheKey.split(','); if (!/^(physical|standard|lambert|phong|toon)$/.test(k[0])) continue;
     const p0 = k.findIndex((v, i) => i > 0 && (v === 'highp' || v === 'mediump' || v === 'lowp')); if (p0 < 0 || k.slice(p0 + 32, p0 + 43).join(',') === play[0]) continue;
     const L = R.info.programs, i = L.indexOf(prog); if (i >= 0) { L[i] = L[L.length - 1]; L.pop(); } prog.usedTimes = 0; prog.destroy(); freed++; }
   SPDROP.dropped = n; SPDROP.freed = freed; SPDROP.after = R.info.programs.length; SPDROP.refs.length = 0; console.log('[spd] old-light variants released ' + n + ' (' + freed + ' programs destroyed): programs ' + SPDROP.before + ' -> ' + SPDROP.after + ' · play lights ' + play[0] + ' x' + play[1]); }
