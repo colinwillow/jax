@@ -86,7 +86,7 @@ function naaMat() { return NAA.mat || (NAA.mat = new THREE.ShaderMaterial({ unif
     void main() { float fd = length(cameraPosition - vW); vec3 V = (cameraPosition - vW) / fd, N = normalize(vN); float id = floor(vP.x + .5), edge = vP.y, ao = vP.z, sd = vP.w;
       vec3 c;
       if (vP.x < -.5) c = vec3(.004, .004, .008);
-      if (id > 13.5) { float ch = floor(vU.y + .5), t = vU.x, on = ch < .5 ? max(step(t, uPz.x - .0001), uPz2.x * smoothstep(.09, .0, fract(uPz2.y * 1. - t * 1.))) : ch < 1.5 ? step(t, uPz.y) : ch < 2.5 ? uPz.z : uPz.w; vec3 dead = ch > 1.5 && ch < 2.5 ? vec3(.42, .035, .03) : vCol * .07 + .012; c = mix(dead, vCol * 1.35 + .1, on); }   /* a puzzle LIGHT (12xb): 0 the cable, 1 the plate, 2 the door, 3 the NOODLE sign's */
+      if (id > 13.5) { float ch = floor(vU.y + .5), t = vU.x, on = ch < .5 ? max(step(t, uPz.x - .0001), uPz2.x * smoothstep(.09, .0, fract(uPz2.y * 1. - t * 1.))) : ch < 1.5 ? step(t, uPz.y) : ch < 2.5 ? uPz.z : ch < 3.5 ? uPz.w : step(t, uPz2.z); vec3 dead = ch > 1.5 && ch < 2.5 ? vec3(.42, .035, .03) : vCol * .07 + .012; c = mix(dead, vCol * 1.35 + .1, on); }   /* a puzzle LIGHT (12xb): 0 the cable, 1 the plate, 2 the door, 3 the NOODLE sign's */
       else if (abs(id - 2.) < .5) { float f = pow(max(dot(N, V), 0.), .8); vec3 hot = vOwn.rgb / max(max(vOwn.r, vOwn.g), .01); c = mix(vec3(.09, .085, .08) + .1 * pow(1. - f, 2.), hot * mix(1.5, 3.4, f) + f * .5, vOwn.w); }   /* the BULB: white hot in the middle, its colour at the rim */
       else {
         float near = smoothstep(26., 7., fd); vec2 q = vU + sd * 1.7;
