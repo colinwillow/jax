@@ -143,7 +143,7 @@ function drvHopDue(T) { if (!T._hopAt) return false; if (DRVCAM.rid !== null) { 
 function drvDirect(m) { const mag = Math.min(1, Math.hypot(m.x, m.y)), k = mag / Math.max(Math.abs(m.x), Math.abs(m.y), 1e-4), x = clamp(m.x * k, -1, 1); let y = clamp(m.y * k, -1, 1);
   y = Math.abs(y) < .2 ? 0 : Math.sign(y) * (Math.abs(y) - .2) / .8; if (DRV.gasMode === 'THUMB' && DRVCAM.touch) y = y < -.5 ? y : DRVCAM.gas ? 1 : 0; return { thr: y, steer: -x }; }
 /* (2540) FIRE FROM THE CAR (the right thumb pushed UP / the pad's right stick up): the truck's roof gun (05mt tkGuns), the buggy fires her gun from the seat -- down the camera, like on foot */
-function drvCarFire(dt) { const C = DRVCAM; C.gunT -= dt; if (!C.fire || !DRV.on) return;
+function drvCarFire(dt) { if (typeof carShoot === 'function') return;   /* (12zz) fired after the car's camera is set: from here it aimed down her on-foot camera */ const C = DRVCAM; C.gunT -= dt; if (!C.fire || !DRV.on) return;
   if (typeof TRK !== 'undefined' && TRK.ride) { const f = input.firing; input.firing = true; try { tkGuns(dt); } catch (e) {} input.firing = f; return; }
   if (typeof VEH === 'undefined') return; const V = VEH.list.find(o => o.ride); if (!V || C.gunT > 0) return; C.gunT = .12;
   try { const z = V.D.muzzle, from = z ? vehLocal(V, ...z, new THREE.Vector3()) : vehLocal(V, V.seatL.x, V.seatL.y + 1.1, V.seatL.z + .3, new THREE.Vector3()), d = camera.getWorldDirection(new THREE.Vector3()); fireBullet(from.addScaledVector(d, 1.2), d, GUNS.rifle || GUNS.pistol); V.shots = (V.shots || 0) + 1; } catch (e) {} }

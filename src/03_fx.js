@@ -39,6 +39,7 @@ function groundUnder(x, z, y) { // highest solid top at or below y (static boxes
   if (jkH) { const h = jkH(x, z, y); if (h !== null && h <= y + .3 && h > top) top = h; }   /* (12t) her y: a ramp stacked ABOVE her (a stair's next lap) no longer hides the one under her */
   top = Math.max(top, arrGround(x, z, y)); /* the ARRIVAL PIECE (03d) */
   top = Math.max(top, bkGroundAt(x, z, y)); /* (05m) the bike track's surface (?sb=bike) */
+  top = Math.max(top, carTopAt(x, z, y)); /* (12zz) the roof / bonnet of a car, for her on foot */
   top = Math.max(top, rdGroundAt(x, z, y)); /* (12z_roads) the ROAD KIT: the spline road's exact surface (camber, kerbs) + its blended ground (?sb=roads; -1e9 when off) */
   return top;
 }
