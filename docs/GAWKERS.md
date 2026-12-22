@@ -78,3 +78,14 @@ Running through them costs her speed by how many bellies press on her (`GWK.slow
 **Cost, 30 in the alley, KURO, LOW (box people -> the drooler):** her start 135.6k -> 122.2k triangles, 89 -> 89 draws; the plaza 117.2k -> 104.5k, 87 -> 86 draws; in the pack 109.8k -> 100.2k.
 
 **Swapping heads between bodies** would work: head and body are separate meshes on the same skeleton and the neck overlaps by about 20 cm. It needs heads and bodies made to the same neck size and place, and the tool taught to take a body from one file and a head from another; each pair is then its own body type (up to 2 draws).
+
+## Slackjaws in the mart (`src/12z_martjaws.js`)
+
+- Four of them stand at the glowing fridges and stare in, as at a screen (`MWK.spots`: which door, how far from the glass, a step to the side; `MWK.n`: how many, up to 6).
+- They are a list of their own: never in the alley's puzzle, never on its plate. They look and behave like the crowd: they look round at her, flinch, stagger, fly and get up, then walk back to their fridge. One that cannot find its way back is put there after 25 s, when she is not looking.
+- How: the crowd's code reads `GWK`. `mwkIn(fn)` swaps in the shop's list, meshes and her contact for one call: the tick, and every hit whose point is inside the shop.
+- They move with the shop (alley <-> city) and keep running in the city, where the alley's crowd rests (`GWK.tick0` is the tick 12zn does not pause).
+- Light: the shop's own light volume, through `gwkMat(..., { lit })`: any other place can give the crowd its light the same way.
+- She cannot pick them up (the carry only knows the alley's list).
+- Cost: one draw and 3.7k triangles from 4.5 m; the ones nearer than that use the full body (2.5k each) in a second draw.
+- Perf DEBUG: MART SLACKJAWS ON / OFF (`jax.martjaws`). Debug: `JAX.martjaws`.
