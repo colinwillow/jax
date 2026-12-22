@@ -173,5 +173,7 @@ Colin on the super cannon: "design ALL the weapons". Every gun is built in the p
 - In play so far: the PISTOL and the DUAL pair, from his drawing `images/reference/weapons/pistol_ref_C_slab`. The other recipes in the file are first designs (the line-up, `images/feedback/arsenal_lineup/`), not in play.
 - Moves: channel 0 the shot (slide), 1 spin (B's drum), 2 folded (drawn = 1), 3 the vents when hot. The gun in each hand has its own values (`ARZ.R`, `ARZ.L`); all copies (bots, online, drops, title) share a still set through `arzRest`.
 - LONG GUNS (sniper, auto rifle, machine gun): `arzLong` changes each `LONG[n]` record in place (his own kept in `L.old`), timings in `ARZ.L3`. `arzLeft` carries her left palm onto the fore-end (`ARZ.lh`) whatever the clip, and lets go for a reload. The reload (09h) drives the parts: the magazine leaves, slaps home, the bolt racks (`arzMagOut`, `arzRack`).
+- ONE-HAND guns (pistol, uzi): one mesh per hand, its geometry follows the weapon; muzzle and flash in `ARZ.P1`. Shotgun = a long gun whose pump takes her left hand with it.
+- LAUNCHERS (`arzTube`, one mesh in the launcher's group): a low rail past her cheek so her eyes show; `ARZ.dgl` lowers her left hand onto the foregrip; the rocket leaves with the shot and the next slides up (channel 3).
 - Menu icons: `ARZ.icon`, outlines traced from the models.
 - The hold: `ARZ.at` / `ARZ.atL` put the grip inside each closed fist; `geometry.fgx` is the grip column alone, which the finger solver (09 `fgTris`) closes on.
