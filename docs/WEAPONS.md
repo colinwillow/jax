@@ -150,6 +150,13 @@ A held gun in the normal flow: a rack slot, a loot pickup (blue), the 'water' en
   - **Frames:** images/feedback/fx_flame_water_closemid_daynight.jpg (close / mid x day / night; `FXCAM=1 node tools/holdshot.mjs <out> cyanb flame,water`).
   - **GIFs:** images/feedback/flamethrower_sprites.gif, images/feedback/waterjet_sprites.gif.
 
+## 3f. The SUPER CANNON (weapon 'mega'; src/12q_mega.js)
+
+A normal gun since Dec 22 (Colin: "it's just like a weapon"). It waits on the street as a world gun (same prompt, hold or slide; walking over it does nothing), has its own rack slot, and is swapped, holstered and dropped like the rest.
+- **Charge:** 12 s of beam (MGC.cap), shown as a % in its slot. It stays with the gun, in her slot or on the one lying on the ground (D.ammo). Empty = the slot empties, as a dry rocket launcher's.
+- **Fire:** hold to charge (1.6 s; let go early = nothing spent), then the beam while held.
+- **Beam:** the core only. The strands that wound round it are gone. No camera shake.
+
 ## 4. Next builds
 
 1. Tuning + assist multipliers (build 1019).

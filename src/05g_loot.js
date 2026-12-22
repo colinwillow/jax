@@ -1097,11 +1097,11 @@ function loadEquip(g, D, caught = false) { /* lootTake (a world gun arrived in h
   if (k < 0) { k = LOAD.slots.indexOf(weapon()); if (k < 0) k = 1; const old = LOAD.slots[k]; if (old) loadDrop(old); }
   LOAD.slots[k] = g; rackSync(); put(WEAPONS.indexOf(g)); }
 function loadDrop(g) { const P = player, f = gravDir(_pfB.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw))); /* behind her, so a slide does not scoop it straight back up */
-  const D = worldGun(g, gravPt(_pfA.set(P.pos.x, P.pos.y, P.pos.z)).addScaledVector(f, .9)); D.v.set(f.x * 1.5, 3.5, f.z * 1.5); D.cool = LOAD.cool; }
+  const D = worldGun(g, gravPt(_pfA.set(P.pos.x, P.pos.y, P.pos.z)).addScaledVector(f, .9)); D.v.set(f.x * 1.5, 3.5, f.z * 1.5); D.cool = LOAD.cool; if (g === 'mega') mcnStow(D); /* (12q) its charge goes with it */ }
 function loadDry(w) { if (LOAD.mode !== 'two') return; const k = LOAD.slots.indexOf(w); if (k < 0) return; LOAD.slots[k] = LOAD.slots.includes('pistol') ? null : 'pistol'; rackSync(); }
 function worldGun(g, p) { const D = lootDrop('weapon', p, g); D.v.set(0, 2, 0); try { const m = worldGunModel(g); if (m) { D.m.userData.body.clear(); D.m.userData.body.add(m); D.m.userData.body.scale.setScalar(1); D.rim = m.userData.rim; D.hull = m.userData.hull; pickWarm(D.m); } } catch (e) { console.warn('worldGun', e); } return D; }
 function worldGunModel(g) { /* a copy of the real gun at its in-hand world size (else the stand-in box stays) */
-  const src = g === 'pistol' || g === 'dual' || g === 'arc' ? pistol : g === 'rpg' || g === 'homing' ? launcher : LONG[g] && LONG[g].obj; if (!src || !src.children.length) return null;
+  const src = g === 'pistol' || g === 'dual' || g === 'arc' ? pistol : g === 'rpg' || g === 'homing' ? launcher : g === 'mega' ? mcnModel() : LONG[g] && LONG[g].obj; if (!src || !src.children.length) return null;
   const s = new THREE.Vector3(); src.getWorldScale(s); const c = src.clone(true); c.traverse(o => { if (o.material && !Array.isArray(o.material) && o.material.blending === THREE.AdditiveBlending) o.visible = false; }); /* no muzzle flash */
   c.visible = true; c.position.set(0, 0, 0); c.quaternion.identity(); c.scale.copy(s); const w = new THREE.Group(); w.add(c);
   { w.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(c), sz = bx.getSize(new THREE.Vector3()); if (sz.y > Math.max(sz.x, sz.z) * 1.2) c.rotation.z = Math.PI / 2; } /* (build 518) a gun always LIES on the ground: if its long axis came out vertical, lay it down */
@@ -1208,10 +1208,10 @@ function loadTick(dt) { rackSync();
 function gunDup(g) { const S = LOAD.slots; if ((g === 'pistol' || g === 'uzi' || g === 'dual') && DBP.on) return false; /* a second one-hander = the DUAL pair (dual by pickup): hold / slide */ return S.includes(g) || (g === 'pistol' && S.includes('dual')) || (g === 'dual' && S.includes('pistol')); }
 function dupAmmo(D) { const i = drops.indexOf(D); if (i < 0) return; drops.splice(i, 1); D.dupFly = true; if (D.rim) D.rim.uRim.value = 0; if (D.hull) for (const h of D.hull) h.visible = false;
   const g = D.sub, col = 0xffc23a; sfxSet('whoosh', .35, 1.3, 1.45);
-  pickFly(D.m, pfSock.hand, () => { let n = 0; if (g in AMMO) { n = Math.min(AMMO_MAX[g] - AMMO[g], AMMO_GIVE[g] * 2); AMMO[g] += n; ammoHud(); }
+  pickFly(D.m, pfSock.hand, () => { let n = 0; if (g in AMMO) { n = Math.min(AMMO_MAX[g] - AMMO[g], AMMO_GIVE[g] * 2); AMMO[g] += n; ammoHud(); } else if (g === 'mega') n = mcnRefill(D); const am = g in AMMO || g === 'mega';
     pfSock.hand(_pfB); ringFx(_pfB.clone(), { kind: 'impact', r: .35, tint: [2.2, 1.5, .4] }); shk('bhit', .08); haptic(18);
     sfxSet('clang', .3, 1.5, 1.7); dupPayout(n); const name = AMMO_NAME[g] || (GB && GB.gunName && GB.gunName[g]) || g.toUpperCase();
-    lootToast(g in AMMO ? '+' + n + ' ' + name + ' AMMO' + (n === 0 ? ' (FULL)' : '') : name + ' \u2713 (NO AMMO TO FILL)', col); dupPop(g, g in AMMO ? '+' + n : '\u2713'); }, { col, flips: 2, shrink: .5, h: 1.3 }); }
+    lootToast(am ? '+' + n + ' ' + name + ' AMMO' + (n === 0 ? ' (FULL)' : '') : name + ' \u2713 (NO AMMO TO FILL)', col); dupPop(g, am ? '+' + n : '\u2713'); }, { col, flips: 2, shrink: .5, h: 1.3 }); }
 /* the payout: a ratchet roll (clicks speeding up, a reel), then the casino coins + bell (06 sfxVolt big) */
 function dupPayout(n) { try { if (typeof IMPMUTE !== 'undefined' && IMPMUTE) return; if (!AC) return; const t0 = AC.currentTime, len = 12;
     for (let k = 0; k < len; k++) { const t = t0 + .3 * Math.pow(k / len, .7), b = AC.createBuffer(1, Math.floor(AC.sampleRate * .012), AC.sampleRate), d = b.getChannelData(0);
