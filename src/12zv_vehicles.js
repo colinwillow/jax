@@ -120,7 +120,7 @@ function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 12
   const st = vehInput(V).steer;
   const L0 = V.mass * V.g / 4;
   for (const W of V.wheels) { W.sq = (W.sq || 0) + (clamp((W.load / L0 - 1.25) * .07, 0, V.squash || 0) - (W.sq || 0)) * Math.min(1, 22 * dt);   /* TYRE SQUASH: a hard landing flattens the tyre (about its hub; the hub drops by as much) */
-    W.g.scale.set(1, 1 - W.sq, 1 + W.sq * .6); W.g.position.y = V.mountY - W.s - V.wR * W.sq; W.spin += V.speed * dt / V.wR; W.sp.rotation.x = W.spin; W.g.rotation.y = W.front ? (typeof drvWheelSteer === 'function' ? drvWheelSteer(V, W, st) : st * .45) : 0;
+    W.g.scale.set(1, 1 - W.sq, 1 + W.sq * .6); W.g.position.y = V.mountY - W.s - V.wR * W.sq; W.spin += W.front || !(V.hbOn && V.ride && typeof DRV !== 'undefined' && DRV.ebWhip) ? V.speed * dt / V.wR : 0; /* the e-brake locks the REAR wheels */ W.sp.rotation.x = W.spin; W.g.rotation.y = W.front ? (typeof drvWheelSteer === 'function' ? drvWheelSteer(V, W, st) : st * .45) : 0;
     const hubY = V.mountY - W.s, hx = W.sx * (V.track - V.tyreW / 2 - .04), z = W.lz;
     tkLink(W.armU, _vhA.set(W.sx * .5, V.mountY - .02, z), _vhB.set(hx, hubY + .1, z), .03); tkLink(W.armL, _vhA.set(W.sx * .5, V.mountY - .32, z), _vhB.set(hx, hubY - .1, z), .03);
     const top = _vhA.set(W.sx * .56, V.mountY + .32, z - W.sz * .2), bot = _vhB.set(W.sx * (V.track - V.tyreW / 2 - .14), hubY - .06, z - W.sz * .06), d = _vhC.copy(top).sub(bot), L = d.length();

@@ -187,7 +187,7 @@ function tkPhys(dt, I) { const T = TRK, n = Math.min(6, Math.max(1, Math.ceil(dt
   /* the wheels as drawn: their spring length + spin + the front steer */
   const L0 = T.mass * T.g / 4, sqK = typeof DRV !== 'undefined' ? DRV.squash : 0;
   for (const W of T.wheels) { W.sq = (W.sq || 0) + (clamp(((W.load || 0) / L0 - 1.25) * .07, 0, sqK) - (W.sq || 0)) * Math.min(1, 22 * dt);   /* (2513) TYRE SQUASH on a hard landing (about the hub) */
-    W.g.scale.set(1, 1 - W.sq, 1 + W.sq * .6); W.g.position.y = T.mountY - W.s - T.wR * W.sq; W.spin += T.speed * dt / T.wR; W.sp.rotation.x = W.spin; W.g.rotation.y = W.front ? (typeof drvWheelSteer === 'function' ? drvWheelSteer(T, W, tkInput().steer) : clamp(tkInput().steer, -1, 1) * .45) : 0; }   /* (2474) 12z: Ackermann + the lock by speed + the drift countersteer */
+    W.g.scale.set(1, 1 - W.sq, 1 + W.sq * .6); W.g.position.y = T.mountY - W.s - T.wR * W.sq; W.spin += W.front || !(T.hbOn && T.ride && typeof DRV !== 'undefined' && DRV.ebWhip) ? T.speed * dt / T.wR : 0; /* the e-brake locks the REAR wheels */ W.sp.rotation.x = W.spin; W.g.rotation.y = W.front ? (typeof drvWheelSteer === 'function' ? drvWheelSteer(T, W, tkInput().steer) : clamp(tkInput().steer, -1, 1) * .45) : 0; }   /* (2474) 12z: Ackermann + the lock by speed + the drift countersteer */
   tkLinks(); if (T.glow) T.glow.material.color.setHex(T.ride ? TKC.CY : 0x0e5a66); }
 /* HEAVY: robots in its way are shoved + hurt */
 function tkShove(dt) { const T = TRK, sp = Math.hypot(T.vel.x, T.vel.z); if (sp < 3 || typeof golems === 'undefined') return;
