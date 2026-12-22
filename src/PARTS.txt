@@ -216,6 +216,7 @@
 12zzk_realflips
 12zz_sbiso
 12z_alleypuzzle
+12xh_smash
 12zm_mart
 12zmb_clerk
 12zmc_machines

@@ -95,3 +95,11 @@ Running through them costs her speed by how many bellies press on her (`GWK.slow
 - An instanced draw is never culled by the engine, so the crowd cost the same behind her as in front. Now `gwkCull` checks at draw time, for whichever camera draws: nobody of a mesh in view = nothing drawn. `gwkLod` keeps everyone out of view in the light far mesh.
 - In the tunnel to the mart: 60 to 71k triangles before, 0 now. `GWK.cull = false` turns it off (`JAX.gwk.GWK`).
 - On her way to the mart (the door open for good, she past x -10, nobody of them in view) the alley's crowd is not moved either (`gwkRest`); it goes on the moment one of them could be seen.
+
+## Out of step, and the shuffle (Colin: "they all turn at the exact same time ... they pop up and down")
+
+- **Out of step.** Each person runs their own clock in the shader (.7 to 1.35 x, plus their own phase): breath, sway, idle clip, drool. The "breathing together" was mostly `gwkCut`: every ad cut nudged ALL of them the same way within a tenth of a second (sway correlation .9). Now a few, each late and each its own way (.01).
+- **A screen dies:** `gwkNotice` gives each one a delay (near ones first, some very late); one or two of a big crowd never notice until they are bumped (or 50 s pass). Then the head goes, then the shoulders, then (`G.fd` later) the feet shuffle round, at their own speed (`G.tr`).
+- **The walk** is authored, on his own bones, at load (`gen` in `gwkBakeRig`; the three walks and the steps back and aside are the `add(...)` lines in `gwkClips`): `shuf0` a waddle, `shuf1` drags the left foot with the arms out, `shuf2` drags the right one. The old one was her run legs, lifted every frame to keep the lowest foot on the floor: the head went 12 cm up and down. Now 1 to 2 cm.
+- **Feet stay planted:** a clip covers `L` metres a loop and `gwkBodyStep` turns the loop by the ground really covered.
+- Pace: `gwkPace` (about .65 to 1.2 m/s).
