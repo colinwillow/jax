@@ -280,6 +280,12 @@ const CHARS_ALL = [ /* (1371) the FULL list: a hidden hero can still lend its cl
   // new-hero default (weapon joints derived + re-seated, armAuto clearance, the one-hand pistol, IDLE FEET PLANT, head lamps), the KTX2 copy. Voice: the
   // brute set (no lines yet: VO_PENDING). Select dance: pump (the big-body one).
   { id: 'kilo', name: 'KILO', voice: 'brute', lampMount: 'head', ohElbow: 20, /* (one-hand pistol: level aim 15-35 deg clears the forearm ~5 cm off his chest plate; aimed up, the forearm beside his shoulder plate keeps a 2.2-2.4 cm nearest gap) */ danceArm: [10, 6], /* (select dance: arms -2.8 / -0.9 cm into him) */ file: './models/characters/kilo.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.68, titleLift: 30, ownIdle: true, heft: 1.6, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // KURO (his models/characters/kuro.glb: a TRIPO model on a MIXAMO skeleton, fingers, no clips, one 2K WebP map; the game loads kuro_game.glb = his file + what
+  // tools/hair/kuro_rig.mjs adds, his file untouched): a hero of her own. HAIR: 5 back strands (hair_B_0..4, ring-linked into a sheet) + 2 front locks, 7 joints each under
+  // the Head, on the sash step (substeps for flips, ring links) with every body capsule + head / neck / shoulders / arms (chainTune.headBody: head-rooted chains are
+  // FEELERS otherwise -- free of the body). Weapon joints baked in. Behind the hair her file had no neck / shirt surface: a small patch closes it.
+  { id: 'kuro', name: 'KURO', voice: 'quiet', /* (06: YELLOW's low, dry grunts, softer; no spoken lines at all) */ /* (no helmet: the default SHOULDER lamp) */ danceArm: [8, 6], /* (title dance: her left hand brushed her thigh) */ armOut: [3, 7], armClip: { hithead2: [12, 0], hitback: [14, 0, 'yaw'], chop: [6, 0], throw: [6, 0] }, /* (measured, every clip, against torso + thighs + POUCHES: armAuto counts the torso only) */ file: './models/characters/kuro_game.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.505, titleLift: 30, ownIdle: true,
+    sashChains: ['hair_B_0_0', 'hair_B_1_0', 'hair_B_2_0', 'hair_B_3_0', 'hair_B_4_0', 'lock_L_0', 'lock_R_0'], bodyArms: true, chainTune: { headBody: true, k: 2.4, rootK: 4, tipK: .45, cap: .8, maxAng: 60, gk: .8, rootTurn: .35, pad: .012, ring: 1, ringTol: 1.08, ringMin: .75, ringFinal: true, dampK: 1.5, windK: .5, noSide: true, colFrom: 2 }, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // BUNNY MIX (the SEGMENT SWAP prototype, docs/CUSTOMIZATION.md): BUNNY BASE with BUNNY's robotic RIGHT FOREARM swapped in (tools/fx -> work: segswap.mjs: the base's
   // forearm-R triangles cut by dominant bone, the donor's re-seated into the base's bind space bone by bone, skinned to her skeleton; its own material = 2 draws). DEV hero.
   { id: 'bunnymix', name: 'BUNNY MIX', /* (his, Dec 13: 'just make it one of her skins') a normal BUNNY skin now, no DEV UNLOCK needed */ danceArm: [18, 18], /* (1345) BUNNY's measured title spread: the same body */ voice: 'cute', file: './models/characters/bunny_mix.glb?v=' + BUILD, clipsFrom: 'cyber', leanFix: 0, poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.5, titleLift: 30, ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
@@ -392,7 +398,7 @@ function danceCalm(c, k) { if (k >= .999) return; const q = new THREE.Quaternion
 /* SELECT DANCES: each hero's own (his personality; neighbours on the select carousel never share one -- checked at boot, SELDANCE.clash). Unlisted = dance_01. */
 const SELDANCE = { per: (() => { try { return localStorage.getItem('jax.seldance') !== 'ONE'; } catch (e) { return true; } })(),
   map: { cyanb: 'groove', cyanrobe: 'twist', cyberx: 'pump', cyber4: 'bounce', robot: 'dance_01', roach: 'shuffle', peaches: 'twist', hero_new: 'pump', pink: 'bounce', pink2: 'groove',
-    moussa: 'shuffle', relic: 'dance_01', r0h4: 'pump', stretch: 'shuffle', bunny: 'bounce', bunnybase: 'twist', rodeo: 'shuffle', havoc: 'groove', bug: 'bounce', mammoth: 'pump', kilo: 'pump', bunnymix: 'twist' } };
+    moussa: 'shuffle', relic: 'dance_01', r0h4: 'pump', stretch: 'shuffle', bunny: 'bounce', bunnybase: 'twist', rodeo: 'shuffle', havoc: 'groove', bug: 'bounce', mammoth: 'pump', kilo: 'pump', kuro: 'groove', bunnymix: 'twist' } };
 /* (Colin, Dec 12: "he needs to film every hero ... ONLY TWO dances for now: the one HAVOC uses (his favourite) and the ORIGINAL one everyone used") SELECT DANCES: TWO
    (default): the roster alternates groove / dance_01 in SELDANCE.map's order (HAVOC groove); ALL = the per-hero variety (twist / pump / bounce / shuffle -- kept,
    unused). Perf SELECT DANCE POOL: TWO / ALL (jax.seldpool). */
@@ -946,14 +952,14 @@ function clothBuild(sc, hairNames, sashNames, bodyCols, bodyArms, tune) {
     const wp = new Map(); for (const i of need) { sk.getVertexPosition(i, v); wp.set(i, v.clone().applyMatrix4(sk.matrixWorld)); }
     for (let t = 0; t < idx.length; t += 3) { if (!(on[idx[t]] || on[idx[t + 1]] || on[idx[t + 2]])) continue; for (let j = 0; j < 3; j++) { const a0 = idx[t + j], b0 = idx[t + (j + 1) % 3]; edges.push(a0, b0, wp.get(a0).distanceTo(wp.get(b0))); } } }
   const hcaps = hairNames && sk ? hairCaps(sc, sk, chains.filter(c => c.hair)) : [];
-  const bcaps = sk ? bodyCaps(sc, sk, chains.filter(c => c.sash || (bodyCols && !c.hair)), bodyArms, tune && tune.pad) : [];
+  const bcaps = sk ? bodyCaps(sc, sk, chains.filter(c => c.sash || (bodyCols && !c.hair)), bodyArms, tune && tune.pad, tune && tune.headBody) : [];
   { const sash = chains.filter(c => c.sash), byBone = new Map(); for (const c of sash) for (const b of c.bones) byBone.set(b, c);
     for (const c of sash) { let d = 0; for (let o = c.bones[0].parent; o; o = o.parent) if (byBone.has(o)) d++; c.depth = d; } // a chain hung off another is stepped after it
     /* (Colin, Dec 10 on BUG: 'the antennae bounce around weird, kind of glitchy') FEELERS: a sash chain rooted on the HEAD / neck (antennae, a feeler, an ear)
        is not cloth -- the hips' keep-side plane and the body colliders (built for a cloak / sash round the hips and legs) yanked BUG's antennae 53-82 deg
        off their modelled shape standing still, and the spring fought that every frame (the jitter). They swing free of the body (c.free) and get a FEELER
        spring (SASH.feel: a stiffer root, more damping, no hard caps snapping them). The new-hero rule: any head-rooted chain, no flag needed. */
-    for (const c of sash) { for (let o = c.bones[0].parent; o; o = o.parent) if (o.isBone && /(Head|Neck)$/.test(o.name)) { c.free = true; break; } }
+    for (const c of sash) { if (tune && tune.headBody) continue; /* (KURO) long hair: it lies ON the body */ for (let o = c.bones[0].parent; o; o = o.parent) if (o.isBone && /(Head|Neck)$/.test(o.name)) { c.free = true; break; } }
     for (const c of sash) { const m = /^(.+)_(\d+)_0$/.exec(c.name || ''); if (!m) continue; const nx = sash.find(x => x.name === m[1] + '_' + (+m[2] + 1) + '_0'); if (nx && nx.depth === c.depth) c.ring = nx; } } // ring links: cloak_0 - cloak_1 - ...
   return { hips, chains, caps, hcaps, bcaps, mesh: sk, edges, R: [], cloth: 1, tune: tune || null }; }
 // (MOUSSA) BODY COLLIDERS FOR ANY CHAIN (generic: a row's sashChains always get them; def.bodyCols gives them to its cloth_* chains too): capsules that ride
@@ -962,7 +968,7 @@ function clothBuild(sc, hairNames, sashNames, bodyCols, bodyArms, tune) {
 // ~37 deg of the joint's own direction off it) give the surface there (their 60th-percentile distance off the axis) + SASH.pad for the cloth's thickness;
 // never more than that joint's own rest clearance (x .98), so his modelled hang is never inside a collider. ch.bc[cap][k] = joint k's radius (metres, world at
 // load; stored in the bone's local scale). The tick pushes every joint (the root pinned) out of them, then out of the ground.
-function bodyCaps(sc, sk, chs, arms, pad) { if (!chs.length) return []; pad = pad != null ? pad : SASH.pad;
+function bodyCaps(sc, sk, chs, arms, pad, head) { if (!chs.length) return []; pad = pad != null ? pad : SASH.pad;
   const B = n => { let b = null; sc.traverse(o => { if (!b && o.isBone && o.name.endsWith(n)) b = o; }); return b; }, bones = sk.skeleton.bones, chainSet = new Set(chs.flatMap(c => c.bones).map(b => bones.indexOf(b)));
   const SI = sk.geometry.attributes.skinIndex, SW = sk.geometry.attributes.skinWeight, v = new THREE.Vector3(), body = [], cdom = new Map(), ws = sc.getWorldScale(new THREE.Vector3()).x || 1;
   for (let i = 0; i < SI.count; i++) { let bi = -1, bw = 0, cv = false; for (let j = 0; j < 4; j++) { const w = SW.getComponent(i, j), k = SI.getComponent(i, j); if (w > .05 && chainSet.has(k)) cv = true; if (w > bw) { bw = w; bi = k; } }
@@ -979,7 +985,7 @@ function bodyCaps(sc, sk, chs, arms, pad) { if (!chs.length) return []; pad = pa
     const L = own.get(bk); if (L.length < 3000) L.push(p); }
   const near = (p, a, b, out) => { const ab = _bcA.subVectors(b, a), u = Math.max(0, Math.min(1, _bcB.subVectors(p, a).dot(ab) / Math.max(1e-9, ab.lengthSq()))); return out.copy(a).addScaledVector(ab, u); };
   const caps = [], cp = new THREE.Vector3(), d0 = new THREE.Vector3(), d1 = new THREE.Vector3();
-  for (const [n, m] of [['Hips', 'Spine'], ['Spine', 'Spine1'], ['Spine1', 'Spine2'], ['Spine2', 'Neck'], ['LeftUpLeg', 'LeftLeg'], ['RightUpLeg', 'RightLeg'], ['LeftLeg', 'LeftFoot'], ['RightLeg', 'RightFoot'], ['LeftFoot', 'LeftToeBase'], ['RightFoot', 'RightToeBase']].concat(arms ? [['LeftArm', 'LeftForeArm'], ['RightArm', 'RightForeArm'], ['LeftForeArm', 'LeftHand'], ['RightForeArm', 'RightHand']] : [])) { /* (PINK II) def.bodyArms: the arms too (her arms hang INSIDE her cloak) */
+  for (const [n, m] of [['Hips', 'Spine'], ['Spine', 'Spine1'], ['Spine1', 'Spine2'], ['Spine2', 'Neck'], ['LeftUpLeg', 'LeftLeg'], ['RightUpLeg', 'RightLeg'], ['LeftLeg', 'LeftFoot'], ['RightLeg', 'RightFoot'], ['LeftFoot', 'LeftToeBase'], ['RightFoot', 'RightToeBase']].concat(arms ? [['LeftArm', 'LeftForeArm'], ['RightArm', 'RightForeArm'], ['LeftForeArm', 'LeftHand'], ['RightForeArm', 'RightHand']] : []).concat(head ? [['Neck', 'Head'], ['Head', 'HeadTop_End'], ['LeftShoulder', 'LeftArm'], ['RightShoulder', 'RightArm']] : [])) { /* (KURO) chainTune.headBody: long hair -- the head, neck + shoulders too */ /* (PINK II) def.bodyArms: the arms too (her arms hang INSIDE her cloak) */
     const A = B(n), M = B(m); if (!A || !M) continue; const a = A.getWorldPosition(new THREE.Vector3()), b = M.getWorldPosition(new THREE.Vector3()), vs = (own.get(n + '>' + m) || []).concat(n === 'Hips' ? own.get('Hips>LeftUpLeg') || [] : [], n === 'Hips' ? own.get('Hips>RightUpLeg') || [] : []); if (vs.length < 8) continue; /* the pelvis (Hips -> each UpLeg) is the hips' capsule */
     if (n === 'Hips') a.addScaledVector(_bcC.subVectors(a, b).normalize(), a.distanceTo(b) * .6); /* the hips' capsule reaches down over the butt / crotch */
     // the RADIAL PROFILE (his baggy cargo pants are not round: a round capsule that fits the side facing the sash at rest let the pocket side through once the
@@ -1514,6 +1520,9 @@ const HAIRG = { f: (() => { try { const v = +localStorage.getItem('jax.hairglow'
 HAIRG.k = () => Math.max(0, HAIRG.f - 1) * HAIRG.base;
 const HAIRKEY = () => ({ hue: [152, 160, 202, 210], sat: [.2, .3], val: [.1, .22], k: 0, pulse: .35, hair: true, tint: [.05, .95, 1] });   /* (tint: half toward pure cyan -- at night the texel colour alone washed toward white) */
 const HERO_GLOW = {
+  kuro: [     // her pink boots + glove patches (sat .55+: her skin tops out ~.5) + a faint teal in the hair streaks; her amber eyes + the blue pouch patch stay out
+    { hue: [330, 336, 355, 359], sat: [.58, .7], val: [.45, .7], k: 1.5, pulse: .25 },
+    { hue: [160, 168, 186, 192], sat: [.5, .62], val: [.3, .5], k: 1.1, pulse: .3 } ],
   cyanrobe: [HAIRKEY()],   // (Dec 14 HAIR GLOW) CYAN MYSTIC: her hair only
   cyber: [HAIRKEY()],      // CYANIDE CLASSIC: her hair (her lights are 01 glowPatch's)
   cyanb: [    // (759) as CYANIDE: her cyan lights + brightest magenta
