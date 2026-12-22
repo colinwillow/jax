@@ -12,7 +12,7 @@
 //            knock (a quick vertical kick while grounded, rate-limited); a wall hit (a sharp speed drop) = a crash by speed; a second hit within .5 s = a SCRAPE.
 // Perf AUDIO: DRIVE ENGINE / DRIVE TYRES / DRIVE SUSPENSION, each ON / OFF, + DRIVE SOUND VOL. Debug: JAX.dsnd.
 const DSND = { g: {}, vol: (() => { try { const v = parseFloat(localStorage.getItem('jax.dsnd.vol')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })(),
-  base: { buggy: 1.08, truck: .8 }, cur: null, n: null, offT: 0, st: new Map(), stats: { built: 0, hops: 0, lands: 0, kerbs: 0, walls: 0, scrapes: 0 } };
+  base: { buggy: 1.08, truck: .8, rambler: .94 }, cur: null, n: null, offT: 0, st: new Map(), stats: { built: 0, hops: 0, lands: 0, kerbs: 0, walls: 0, scrapes: 0 } };
 for (const k of ['eng', 'tyre', 'susp']) DSND.g[k] = (() => { try { return localStorage.getItem('jax.dsnd.' + k) !== 'OFF'; } catch (e) { return true; } })();
 function dsnVehicles() { const L = []; try { if (typeof VEH !== 'undefined' && VEH.list) for (const V of VEH.list) if (V && V.root) L.push(V); } catch (e) {} try { if (typeof TRK !== 'undefined' && TRK.root) L.push(TRK); } catch (e) {} return L; }
 function dsnIdOf(V) { try { if (typeof TRK !== 'undefined' && V === TRK) return 'truck'; } catch (e) {} return V.id || 'buggy'; }

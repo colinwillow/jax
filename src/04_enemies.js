@@ -602,7 +602,7 @@ const LANDM = (() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6
       float rr = .62 + .3 * (1. - uK); float ring = smoothstep(.05, .0, abs(r - rr)) ;
       vec3 c = mix(vec3(0.), vec3(.3, 1.6, 2.2), ring); gl_FragColor = vec4(c, max(blob, ring * (.35 + .55 * uK))); }` }));
   m.geometry.rotateX(-Math.PI / 2); m.renderOrder = 4; m.frustumCulled = false; scene.add(m); return m; })();
-function landTick() { hlumTick(); const P = player, air = !P.grounded && !selecting && !P.kd; LANDM.visible = air; if (!air) return;
+function landTick() { hlumTick(); const P = player, air = !P.grounded && !selecting && !P.kd && !(typeof ctrRide === 'function' && ctrRide()) /* not under a car she drives */; LANDM.visible = air; if (!air) return;
   if (GF.kind !== 'flat') { const L = GF.L, q0 = LANDM.userData.q0 || (LANDM.userData.q0 = LANDM.quaternion.clone()); GF.local = true; // (build 235) on the face under her, in her frame
     const top = floorBelow(L.x, L.z, L.y + .05), h = L.y - top; gfW(_v.set(L.x, top + .03, L.z), LANDM.position); GF.local = false; LANDM.quaternion.copy(GF.Qd).multiply(q0);
     LANDM.material.uniforms.uK.value = clamp(1 - h / 6, 0, 1); LANDM.scale.setScalar(.8 + Math.min(h, 8) * .06); return; }
@@ -1466,7 +1466,7 @@ const HLGROUND = (() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 
       gl_FragColor = vec4(uC * f * uK, 1.); }` }));
   m.geometry.rotateX(-Math.PI / 2); m.renderOrder = 3; m.frustumCulled = false; m.visible = false; scene.add(m); return m; })();
 function hlumTick() { const P = player, acc = HLUM.acc[charId] || HLUM.def; if (HLU.uHLRim.value._id !== acc) { HLU.uHLRim.value.set(acc); HLU.uHLRim.value._id = acc; HLGROUND.material.uniforms.uC.value.set(acc); }
-  const on = HLUM.ground > 0 && !selecting && !P.kd && (typeof GF === 'undefined' || GF.kind === 'flat'); HLGROUND.visible = on; if (!on) return;
+  const on = HLUM.ground > 0 && !selecting && !P.kd && (typeof GF === 'undefined' || GF.kind === 'flat') && !(typeof VEH !== 'undefined' && VEH.list.some(V => V.ride && V.D.closed)); HLGROUND.visible = on; if (!on) return;
   const h = hsurfAt(P.pos, _hsfP, _hsfN), U = HLGROUND.material.uniforms; U.uT.value = clock; alignDecal(HLGROUND, _hsfP, _hsfN, HLUM.lift); U.uK.value = HLUM.ground * .55 * clamp(1 - h / 5, 0, 1) * (.4 + .6 * (TIME.f || 0)); HLGROUND.scale.setScalar(1 + Math.min(h, 4) * .12); }
 setTimeout(() => { if (typeof perfRow !== 'function') return;
   for (const [n, k, hi] of [['HERO LUMINOSITY %', 'lum', 1.5], ['HERO RIM %', 'rim', 1.5], ['HERO GROUND GLOW %', 'ground', 1.5]]) {

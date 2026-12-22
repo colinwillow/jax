@@ -143,7 +143,7 @@ function drvDirect(m) { const mag = Math.min(1, Math.hypot(m.x, m.y)), k = mag /
 function drvCarFire(dt) { const C = DRVCAM; C.gunT -= dt; if (!C.fire || !DRV.on) return;
   if (typeof TRK !== 'undefined' && TRK.ride) { const f = input.firing; input.firing = true; try { tkGuns(dt); } catch (e) {} input.firing = f; return; }
   if (typeof VEH === 'undefined') return; const V = VEH.list.find(o => o.ride); if (!V || C.gunT > 0) return; C.gunT = .12;
-  try { const from = vehLocal(V, V.seatL.x, V.seatL.y + 1.1, V.seatL.z + .3, new THREE.Vector3()), d = camera.getWorldDirection(new THREE.Vector3()); fireBullet(from.addScaledVector(d, 1.2), d, GUNS.rifle || GUNS.pistol); V.shots = (V.shots || 0) + 1; } catch (e) {} }
+  try { const z = V.D.muzzle, from = z ? vehLocal(V, ...z, new THREE.Vector3()) : vehLocal(V, V.seatL.x, V.seatL.y + 1.1, V.seatL.z + .3, new THREE.Vector3()), d = camera.getWorldDirection(new THREE.Vector3()); fireBullet(from.addScaledVector(d, 1.2), d, GUNS.rifle || GUNS.pistol); V.shots = (V.shots || 0) + 1; } catch (e) {} }
 /* (2530, Colin: 'SPEED BUILDS with momentum') the drive force falls off with speed but never to nothing: x (1 - (1 - accLow) (v / top)^1.6) -- a gentle curve that keeps pulling to a higher top */
 function drvAccK(T, vf) { if (!DRV.on || !DRV.accCurve) return 1; const lo = typeof T.accLow === 'number' ? T.accLow : DRV.accLow, u = clamp(Math.abs(vf) / Math.max(1, T.top), 0, 1); return 1 - (1 - lo) * Math.pow(u, 1.6); }
 function drvBtn() { if (DRV.hbBtn) return DRV.hbBtn; const b = document.createElement('div'); b.id = 'drvDrift';
@@ -254,7 +254,7 @@ function drvBuild() { DRV.built = true; ENEMY.on = false; try { enemyHide(); } c
     DRV.cones = cones.map(([x, z]) => ({ p: new THREE.Vector3(C.x + x, Y, C.z + z), y0: Y, v: new THREE.Vector3(), w: new THREE.Vector3(), e: new THREE.Vector3(), fly: false, home: [C.x + x, C.z + z] })); drvConeDraw(); }
   const mb = new THREE.Mesh(mergeGeometries(body), BKM.body); mb.receiveShadow = true; mb.castShadow = true; G.add(mb); const mg = new THREE.Mesh(mergeGeometries(glow), BKM.glow); G.add(mg); body.forEach(q => q.dispose()); glow.forEach(q => q.dispose());
   scene.add(G); DRV.lot = { G, C, Y, S, home: new THREE.Vector3(C.x, Y + .2, C.z - 95) };
-  if (typeof RD !== 'undefined' && RD.drive) { const gx = S / 2 - 20; DRV.lot.home.set(C.x + gx - 9, Y + .2, C.z); DRVPARK.truck = [gx, -6]; DRVPARK.buggy = [gx, 0]; DRVPARK.bike = [gx, 6]; DRVPARK.yaw = Math.PI / 2; }   /* (12z_roads, 2532, Colin: 'I can't find the track') the ROAD KIT TEST TRACK on: her start + the cars just inside the east gap, facing out onto the lap's pit straight */
+  if (typeof RD !== 'undefined' && RD.drive) { const gx = S / 2 - 20; DRV.lot.home.set(C.x + gx - 9, Y + .2, C.z); DRVPARK.truck = [gx, -6]; DRVPARK.rambler = [gx, 0]; DRVPARK.buggy = [gx, 11]; DRVPARK.bike = [gx, 6]; DRVPARK.yaw = Math.PI / 2; }   /* (12z_roads, 2532, Colin: 'I can't find the track') the ROAD KIT TEST TRACK on: her start + the cars just inside the east gap, facing out onto the lap's pit straight */
   P.pos.copy(DRV.lot.home); P.vel.set(0, 0, 0); P.yaw = DRVPARK.yaw || 0; try { camYaw = DRVPARK.yaw || 0; } catch (e) {} P.safe = P.pos.clone(); P.grounded = true;
   drvParkAll(); try { lootToast('DRIVE LOT: TRUCK ON THE LEFT, BIKE ON THE RIGHT -- SHIFT / LB / DRIFT = HANDBRAKE', 0x7fe8ff); } catch (e) {}
   DRV.draws = 3 + G.children.length; DRV.tris = 0; G.traverse(o => { if (o.geometry) { const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; DRV.tris += o.isInstancedMesh ? n * o.count : n; } }); DRV.tris = Math.round(DRV.tris);
@@ -266,7 +266,7 @@ function drvPuddle(G, C, x, z, rx, rz, y, mud) { if (!DRVPM.mat) { DRVPM.mat = n
 /* park the truck + the bike at the start (and back there if one falls off the lot) */
 /* (2508, Colin: 'no vehicle and no roads, just a flat open area') THE START LINE, 9 m in front of her: the buggy, the truck, the bike -- each parked ONCE it exists (drvParkTick: the truck
    places itself on its first frame, the bike builds when the city's loader is done), and again on a reset / a fall */
-const DRVPARK = { buggy: [-4, -86], truck: [-13, -86], bike: [5, -86] };
+const DRVPARK = { rambler: [-4, -76], buggy: [-4, -86], truck: [-13, -86], bike: [5, -86] };
 function drvParkTruck(L) { try { if (typeof TRK !== 'undefined' && TRK.on) { if (!TRK.root) tkModel(); TRK.root.visible = true; tkPlace(new THREE.Vector3(L.C.x + DRVPARK.truck[0], L.Y, L.C.z + DRVPARK.truck[1]), DRVPARK.yaw || 0); } } catch (e) { console.warn('drive truck', e); } }
 function drvParkAll() { const L = DRV.lot; if (!L) return; if (typeof vehParkLot === 'function') vehParkLot(L); drvParkTruck(L);
   try { const Bk = typeof BIKE !== 'undefined' ? BIKE : null; if (Bk && Bk.root) { for (const d of Bk.decoys) { d.root.visible = false; scene.remove(d.root); } Bk.decoys = []; if (Bk.ride) bikeOff(false); Bk.root.visible = true; Bk.pos.set(L.C.x + DRVPARK.bike[0], L.Y, L.C.z + DRVPARK.bike[1]); Bk.yaw = Bk.camYaw = DRVPARK.yaw || 0; Bk.v.set(0, 0, 0); Bk.speed = 0; Bk.air = false; Bk.camSnap = true; } } catch (e) { console.warn('drive bike', e); } }
@@ -282,7 +282,7 @@ function drvParkTick() { const L = DRV.lot; if (!L) return; const K = DRV.pk || 
 function drvChip(dt) { DRV.chipT = (DRV.chipT || 0) - dt; if (DRV.chipT > 0) return; DRV.chipT = 1; let c = DRV.chip;
   if (!c) { c = DRV.chip = document.createElement('div'); c.id = 'drvChip'; c.style.cssText = 'position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:6;pointer-events:none;font:700 10px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.06em;color:#c8fbff;background:rgba(12,10,28,.62);border:1px solid rgba(54,244,255,.6);border-radius:9px;padding:3px 9px;white-space:nowrap'; document.body.appendChild(c); }
   const L = DRV.lot, near = (p, r = 60) => p && L && Math.hypot(p.x - L.home.x, p.z - L.home.z) < r, v = [];
-  if (typeof VEH !== 'undefined' && VEH.byId.buggy && VEH.byId.buggy.root.visible) v.push('BUGGY' + (near(VEH.byId.buggy.pos) ? '' : '*')); if (typeof TRK !== 'undefined' && TRK.root && TRK.root.visible) v.push('TRUCK' + (near(TRK.pos) ? '' : '*')); if (typeof BIKE !== 'undefined' && BIKE.root && BIKE.root.visible) v.push('BIKE' + (near(BIKE.pos) ? '' : '*'));
+  if (typeof VEH !== 'undefined') for (const V of VEH.list) if (V.root.visible) v.push(V.name + (near(V.pos) ? '' : '*')); if (typeof TRK !== 'undefined' && TRK.root && TRK.root.visible) v.push('TRUCK' + (near(TRK.pos) ? '' : '*')); if (typeof BIKE !== 'undefined' && BIKE.root && BIKE.root.visible) v.push('BIKE' + (near(BIKE.pos) ? '' : '*'));
   const tr = typeof RD === 'undefined' ? 'NONE' : !RD.drive ? 'OFF' : RD.built ? 'EAST GAP >' : 'BUILDING';
   c.textContent = 'DRIVE LOT ' + (L ? 'OK' : '...') + ' | TRACK ' + tr + ' | VEHICLES ' + v.length + (v.length ? ': ' + v.join(' ') : '') + (v.some(x => x.endsWith('*')) ? ' (* = away)' : '');
   c.style.display = selecting ? 'none' : 'block'; }
