@@ -36,3 +36,9 @@ Colin's art. Player: `src/12z_alleyads.js`. Art, table and the packed texture: `
 - **No work while playing:** the shader picks a rectangle; nothing is uploaded.
 - **Light:** the board's light on the floor, the mist and the crowd takes the frame's main colour; so does the nearest small screen's.
 - Perf DEBUG: ALLEY ADS ON / OFF. Debug: `JAX.ads.at(slot, item, frame)`.
+
+## The drive's billboards (`src/12zd_boards.js`)
+
+- 15 boards, one tower wrapped round its corner (MORE), one neon bowl on a roof, cloths + lanterns over the street; one mesh, one draw. `ADB.plan` is the list: `i` the road sample where the bend begins, `w` x `h` metres, `y` its foot over the road, `a` the shader's ad slot (`ADBA`: 4-7 playing, 9-10 one still frame, 8 the MORE close-ups, 11 MORE whole), `st` 1 half dead, 2 torn, 3 painted on bricks, 4 turning slats, 5 paper under lamps, 6 a good screen.
+- A board finds its own place: past the bend, clear of every road, and the plain blocks in front of it step aside (`adbZones`).
+- Same textures as the alley (atlas + `more.ktx2`), nothing uploaded while playing. Perf panel: VEHICLES/ROADS > DRIVE BILLBOARDS.
