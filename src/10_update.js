@@ -1054,7 +1054,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
         if (STG) { let zb = 0, z0 = performance.now(); for (const t of zt) { try { renderer.initTexture(t); } catch (e) {} const i = t.image; zb += i && i.width ? i.width * i.height * 5.3 : 262144; if (zb >= LDSTG.tMB * 1e6) { await stgYield(z0); zb = 0; z0 = performance.now(); } } }
         else for (const t of zt) try { renderer.initTexture(t); } catch (e) {} }
       newObjPatch(scene); try { kSweep(zoo); giSweep(zoo); for (const o of enemyP) o.traverse(q => { if (q.isMesh) for (const m of [].concat(q.material)) ehitPatch(m); }); } catch (e) { console.warn('[pload] ehit', e); }   /* enemies wear the hit flash too: same patch order as in play (look, gi, hit) */
-      setP(.25); bbStep('pools');
+      setP(.25); if (typeof sbIsoPlace === 'function') sbIsoPlace(); /* (12zz) a floating sandbox is built + she stands in it HERE, under the cover: its materials warm too, and the first picture is the sandbox */ bbStep('pools');
       giSweep(scene); warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {}
       for (const root of [scene, stage]) root.traverse(o => { if (!o.visible && !o.isLight) { o.visible = true; shown.push(o); } if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
       setP(.35); bbStep('textures');
@@ -1152,12 +1152,12 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       setTimeout(() => wuMusic(true), HURTSND.goAt * 1000 + 250); } /* (1060: her catchphrase is said at the hero pick, not here) */
     else wuMusic(true);
   })(); }
-setTimeout(() => spawnRobot(...ROBOT.spawn), 1500); // (build 104) the robot
-setTimeout(() => { for (const h of KASA.homes) spawnKasa(...h); }, 2200);
+setTimeout(() => { if (!SBISO.on) spawnRobot(...ROBOT.spawn); }, 1500); // (build 104) the robot
+setTimeout(() => { if (!SBISO.on) for (const h of KASA.homes) spawnKasa(...h); }, 2200);
 setTimeout(warmPickups, 1200); // (build 141) compile the pickups' shaders at boot, not mid-fight
 // // (build 135) his KASA enemies
-setTimeout(() => { if ((CZ.on && !CZ.bare) || /[?&]sb=(cubepaint|cubebase)\b/.test(location.search)) return; /* (12i) no wasps on the paint cube */ /* (build 328) the cube's wasps come only from its hives (05d) */ for (const [x, z, n] of WASP.swarms) for (let q = 0; q < n; q++) spawnWasp(x + rand(-3, 3), z + rand(-3, 3), [x, z]); }, 2600); // (build 137) his wasps
-setTimeout(() => { for (const [x, z, n] of FLYER.homes) if (!quietAt(x, z)) for (let q = 0; q < n; q++) spawnFlyer(x + rand(-3, 3), z + rand(-3, 3), [x, z]); }, 3000); // (build 206) his flyers
+setTimeout(() => { if (SBISO.on || (CZ.on && !CZ.bare) || /[?&]sb=(cubepaint|cubebase)\b/.test(location.search)) return; /* (12i) no wasps on the paint cube */ /* (build 328) the cube's wasps come only from its hives (05d) */ for (const [x, z, n] of WASP.swarms) for (let q = 0; q < n; q++) spawnWasp(x + rand(-3, 3), z + rand(-3, 3), [x, z]); }, 2600); // (build 137) his wasps
+setTimeout(() => { if (!SBISO.on) for (const [x, z, n] of FLYER.homes) if (!quietAt(x, z)) for (let q = 0; q < n; q++) spawnFlyer(x + rand(-3, 3), z + rand(-3, 3), [x, z]); }, 3000); // (build 206) his flyers
 // PERF (build 91, his: "we don't have a frame rate counter... behind a little button"): tap the BUILD badge -> FPS, the worst frame, draw
 // calls, triangles, shader programs, and A/B switches to find what costs (SHADOWS, RESOLUTION, GLOW LOOK). Remembered on the phone.
 const SHMODE = { chars: true };

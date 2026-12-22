@@ -1271,6 +1271,7 @@ function buildLevel() {
   ORIG.clear(); SIDHIT.clear(); rebuildQ.clear(); inFlight.clear(); rain.length = 0; recording = true;
   for (const b of barrels) scene.remove(b.m); barrels.length = 0;
   for (const ch of [...chunks.values()]) unloadChunk(ch); chunks.clear();
+  if (SBISO.on) { recording = false; cellsDirty(); return; }   /* (00 SBISO) a sandbox floating on its own: no hub under it */
   // (build 607) the old sandbox's toys (the brick house, the collapse tower, the tunnel wall, the crate stacks, the stone bridge, the office block,
   // the keep, the pillar row) are retired: THE PLUS's centre. THE DAIS: a 1 m disc of breakable cells (HUB.R) under the arrival platform -- a tiled top
   // with a gold rim, carried on a stone ring (hollow inside: blast through the floor and you drop half a metre), a half-metre step at each avenue's mouth
@@ -1321,6 +1322,7 @@ function rng(cx, cz, salt = 0) { // mulberry32 seeded by the chunk
 const pickOf = (R, arr) => arr[Math.floor(R() * arr.length)];
 const between = (R, a, b) => a + R() * (b - a);
 function updateChunks() {
+  if (SBISO.on) return;   /* (00 SBISO) no city streams under a floating sandbox */
   if ((updateChunks.t = (updateChunks.t || 0) + 1) % 30 === 0) hubDeps();   /* (build 613) the hub's pads / crown follow their cells (a regrow brings them back) */
   const P = player, cs = CH.size;
   const pcx = Math.round(P.pos.x / cs), pcz = Math.round(P.pos.z / cs);

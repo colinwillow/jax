@@ -300,3 +300,19 @@ three re-computes every object's matrices at the start of each `render(scene)`; 
 | JS ms a frame in those walks (separate runs) | 5.77 | 1.91 |
 | JS ms for one look frame, all passes on (same instant, median of 30) | 5.7 | 3.8 |
 | pixels that differ (same instant, 844 x 390) | -- | 0 |
+
+## A sandbox on its own (SBISO, Dec 22)
+
+A sandbox that floats names itself in `SBISO.list` (src/00_core.js). Then the city under it is not built, streamed, ticked or spawned, and the hub's hand-made pieces leave the
+scene before the loader warms anything (src/12zz_sbiso.js). Switch: perf PERFORMANCE > SANDBOX ALONE (`jax.sbiso`, next load). `JAX.cityState()` says what of the city exists.
+On the list: drive, roads, horde, workshop, clam, holster, reach, door, sigilpad, boombox, nightalley, neonwater, w1cube, w1sphere, w1pads, w1bld, w1core. Everything else stands in the city.
+The drive lot and the road kit are now built under the loader (they used to wait until it was gone: the camera was seen in the city, then flying up).
+
+Measured with `node tools/sbprobe.mjs drive,horde,workshop` (headless: counts are real, ms are shares, never the phone's), city OFF <- ON:
+
+| sandbox | draws | k tris | scene objects | geometries | textures MB | programs | script ms / frame |
+|---|---|---|---|---|---|---|---|
+| drive | 190 <- 210 | 356 <- 376 | 1077 <- 3649 | 164 <- 499 | 131 <- 151 | 232 <- 295 | 17.2 <- 29.1 |
+| roads | 182 <- 200 | 288 <- 310 | 1121 <- 3364 | 146 <- 471 | 127 <- 150 | 231 <- 290 | not paired |
+| horde | 75 <- 106 | 112 <- 170 | 955 <- 3261 | 260 <- 301 | 115 <- 125 | 215 <- 239 | 11.7 <- 17.8 |
+| workshop | 100 <- 112 | 89 <- 110 | 1133 <- 3441 | 283 <- 307 | 124 <- 130 | 223 <- 237 | 10.1 <- 11.7 |
