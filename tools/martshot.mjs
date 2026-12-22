@@ -1,0 +1,26 @@
+// THE MART: node tools/martshot.mjs <outdir>  VIEWS=door,aisle,back,street,top  FLT='TOON+CRT'; AT=x,y,z,q = placed elsewhere (front door's sill, quarter turns); DOOR=1 = inside ?sb=nightalley with the switch on. c_* views = the game's own chase camera (she is placed + turned)
+import { createRequire } from 'module';
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+import { spawn } from 'child_process';
+import path from 'path';
+import fs from 'fs';
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const out = path.resolve(process.argv[2]); fs.mkdirSync(out, { recursive: true });
+const port = 9600 + Math.floor(Math.random() * 90), srv = spawn('python3', ['-m', 'http.server', String(port)], { cwd: root, stdio: 'ignore' }); await new Promise(r => setTimeout(r, 800));
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const dev = { ...devices['iPhone 13'] }; delete dev.defaultBrowserType; const page = await (await browser.newContext(dev)).newPage();
+page.on('pageerror', e => console.log('pageerror:', e.message)); page.on('console', m => { if (/Shader Error/.test(m.text())) console.log('SHADER', m.text().split('\n').filter(l => /ERROR/.test(l)).slice(0, 3).join(' | ')); });
+await page.addInitScript(F => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); localStorage.setItem('jax.flt', F.flt || 'OFF'); if (F.flt) localStorage.setItem('jax.fltcurve', '0'); localStorage.setItem('jax.nalook', F.look || 'REAL'); localStorage.setItem('jax.time2', 'NIGHT'); if (F.door) localStorage.setItem('jax.martdoor', '1'); } catch (e) {} }, { flt: process.env.FLT || '', look: process.env.LOOK0 || 'TOON', door: process.env.DOOR || '' });
+await page.goto(`http://localhost:${port}/index.html?${process.env.DOOR ? 'sb=nightalley' : 'sb=mart'}&go=1${process.env.AT ? '&martat=' + process.env.AT : ''}&x=${Date.now()}`);
+for (let w = 0; w < 600; w++) { if (await page.evaluate(() => !!(window.JAX && JAX.sess && !JAX.sess.sel() && JAX.WARMUP && !JAX.WARMUP.hold && JAX.mart && (JAX.mart.MART.ready || JAX.mart.MART.door))).catch(() => false)) break; await new Promise(r => setTimeout(r, 1000)); }
+await page.waitForTimeout(5000);
+await page.evaluate(() => { for (const d of document.querySelectorAll('body div')) { const t = (d.textContent || '').trim(); if (/^SPIKE CATCHER|^BUILD \d+ · \d+ FPS/.test(t)) d.style.visibility = 'hidden'; } });
+const Y = 0;
+const cam = (pos, look, her, fov = 60) => page.evaluate(([pos, look, her, fov]) => { const W = JAX.mart.toWorld; pos = W(...pos); look = W(...look); her = her && W(...her); JAX.camHook = (cam, P) => { P.hp = 999; if (her) { P.pos.set(...her); P.vel.set(0, 0, 0); } cam.position.set(...pos); cam.lookAt(...look); cam.fov = fov; cam.updateProjectionMatrix(); }; }, [pos, look, her, fov]);
+const stat = () => page.evaluate(() => new Promise(res => { const R = JAX.renderer.info.render, a = { calls: R.calls, tris: R.triangles, programs: JAX.renderer.info.programs.length }; let n = 0, t0 = performance.now(); const f = () => { if (++n < 30) requestAnimationFrame(f); else res({ ...a, frameMs: +((performance.now() - t0) / 30).toFixed(1), err: JAX.mart.MART.err, ready: JAX.mart.MART.ready, ms: Math.round(JAX.mart.MART.ms), play: JAX.CPROG.n }); }; requestAnimationFrame(f); }));
+const shot = async (n, w = 1500) => { await page.waitForTimeout(w); await page.screenshot({ path: path.join(out, n + '.png') }); console.log(n, JSON.stringify(await stat())); if (process.env.PROGS) fs.writeFileSync(path.join(out, n + '_progs.json'), JSON.stringify(await page.evaluate(() => JAX.renderer.info.programs.map(p => p.name + ' :: ' + p.cacheKey)))); };
+const V = { door: [[-23.2, Y + 1.7, 35.0], [-34, Y + 1.35, 34.8], [-26.3, Y + .05, 35.5], 66], aisle: [[-27.6, Y + 1.65, 34.3], [-39, Y + 1.5, 35.1], [-30, Y + .05, 35.4], 66], back: [[-38.2, Y + 1.7, 35.6], [-28, Y + 1.1, 33.6], [-35.6, Y + .05, 35.9], 66], fridge: [[-28.6, Y + 1.7, 33.9], [-33.2, Y + 1.25, 37.2], [-30.6, Y + .05, 36], 66], counter: [[-29.6, Y + 1.7, 36.2], [-33.4, Y + 1.2, 31.8], [-31, Y + .05, 34.6], 66] };
+const C = { c_in: [-26, 35.1, -Math.PI / 2], c_mid: [-31, 34.9, -Math.PI / 2], c_back: [-36.5, 34.8, Math.PI / 2], c_fridge: [-31, 36.2, 0], c_wall: [-37.6, 36.4, Math.PI * .75] };
+for (const v of (process.env.VIEWS || 'door,aisle,back').split(',')) { if (C[v]) { const [x, z, yaw] = C[v]; await page.evaluate(([x, z, yaw, Y]) => { JAX.camHook = null; const P = JAX.player; yaw += JAX.mart.yaw(); P.pos.set(...JAX.mart.toWorld(x, .05, z)); P.vel.set(0, 0, 0); P.yaw = yaw; JAX.setCamYaw(yaw); }, [x, z, yaw, Y]); } else await cam(...V[v]); await shot(v, 2500); if (C[v]) console.log('   boom', await page.evaluate(() => { const c = JAX.camera.position, p = JAX.player.pos; return [Math.hypot(c.x - p.x, c.y - p.y - 1.55, c.z - p.z).toFixed(2), 'cam', c.x.toFixed(1), (c.y - 600).toFixed(1), c.z.toFixed(1), 'yaw', JAX.player.yaw.toFixed(2)].join(' '); })); }
+fs.writeFileSync(path.join(out, 'plan.json'), JSON.stringify(await page.evaluate(() => JAX.mart.MART.boxes)));   /* tools/martplan.py draws it */
+await browser.close(); srv.kill();

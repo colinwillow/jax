@@ -13,7 +13,7 @@ Colin's art. Player: `src/12z_alleyads.js`. Art, table and the packed texture: `
 
 | screen | slot | plays |
 |---|---|---|
-| the billboard | 4 | BLINK LESS, CHEW-FREE, THINK LITE (him), THINK LITE (her), with NEURO BLISS for 5 s between them |
+| the billboard | 4 | DON'T SHOOT (first; made for the puzzle, Colin may replace the art), BLINK LESS, CHEW-FREE, THINK LITE (him), THINK LITE (her), with NEURO BLISS for 5 s between them |
 | 'pillar', left wall, z 14.5 | 7 | SIT PRO MAX (orange) |
 | 'big', left wall, z 3.6 | 8 | SIT PRO MAX (her) |
 | vending machine | 9 | CHEW-FREE, the square one |
@@ -22,7 +22,7 @@ Colin's art. Player: `src/12z_alleyads.js`. Art, table and the packed texture: `
 ## How it works
 
 - **Never stretched.** The billboard shows the whole 2:1 frame, as wide as the alley's mouth lets her see it, so a whole ad reads from her start; it grows as she walks up (`adBoardFit`). The upright vending screen trims the left edge (the type sits right).
-- **Memory:** all 36 frames in one 2048 x 1792 compressed texture: 4.7 MB with mips. The same picture uncompressed would be 18.7 MB. If KTX2 fails to load, it uses `ads_atlas.webp` (uncompressed).
+- **Memory:** all 40 frames in one 2048 x 2048 compressed texture: 5.3 MB with mips. The same picture uncompressed would be 21.3 MB. If KTX2 fails to load, it uses `ads_atlas.webp` (uncompressed).
 - **No work while playing:** the shader picks a rectangle; nothing is uploaded.
 - **Light:** the board's light on the floor, the mist and the crowd takes the frame's main colour; so does the nearest small screen's.
 - Perf DEBUG: ALLEY ADS ON / OFF. Debug: `JAX.ads.at(slot, item, frame)`.
