@@ -6,7 +6,7 @@ Colin's idea: she is shut in the alley; the door beside the billboard opens only
 
 ## The rules
 
-- **Weight:** a slackjaw is 180, she is 60, a loose prop 9 (`ALP.kg`, `GWK.herW`). 1440 opens the door: a crowd of 8. She alone only shows what the plate does.
+- **Weight:** in pounds (LB): a slackjaw is 360, she is 120, a loose prop 18 (`ALP.kg`, `GWK.herW`). 2880 opens the door: a crowd of 8. She alone only shows what the plate does.
 - **You can read it:** the SCALE on the back wall counts live, with a bar of 8 and the mark to reach; the cable lights PART of the way in proportion; the bar over the door shows the same share. The first body on it gets one short look at the scale and the lit piece (2.5 s, a tap skips).
 - **Lock:** enough weight for half a second (standing or lying, so thrown ones count): it locks, green, for good.
 - **What a slackjaw wants:** it stays with its screen until that goes dark. Then the nearest lit screen it can see from where it stands (in front of the glass, no wall between); if it sees none, the nearest lit one anyway. Lamps and neon signs do not count. Knocked down or thrown, it chooses again from where it gets up: thrown down the alley, it stays for the screen there.
@@ -37,7 +37,7 @@ One table for the models and the logic: `NAPS` in `src/12xb_alleypuzzle.js` (pla
 | square wall screen 'pillar' | 7 | left wall, z 14.5 |
 | square wall screen 'big' | 8 | left wall, z 3.6 |
 | vending machine | 9 | right wall, z -11 |
-| square wall screen 'last' | 10 | back wall, over the plate (z -40) |
+| the big 16:9 screen 'last' (WEIGH TO WIN!, docs/ADS.md) | 10 | back wall, over the plate (z -40), 3.8 x 2.14 m |
 
 **Colin's ads** play on all of them: docs/ADS.md. The light each one throws takes the colour of its frame.
 

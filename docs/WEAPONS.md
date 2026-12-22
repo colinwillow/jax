@@ -165,3 +165,11 @@ The blast (12q `mcnBeamBuild`): core + torn wisps + arcs + heat, 3-D noise, no t
 1. Tuning + assist multipliers (build 1019).
 2. Slingshot bomb mode (test toggle, perf **BOMB: SLINGSHOT / CLASSIC**).
 3. The arc gun (build 1029): one-handed, 0.7 dmg, 5 shots / s, slow glowing rounds (42 m/s, ~46 m) that BEND toward the nearest target in a 0.55 rad cone at up to 6.5 rad/s. The bend is its aim help (assist multiplier 0). Rare tier on the beacons, in the drops, its own rack slot.
+
+## 3g. THE ARSENAL (src/12qb_arsenal.js): the new guns, one family
+
+Colin on the super cannon: "design ALL the weapons". Every gun is built in the page by the super cannon's kit (`SCK`, 12qa) from one atlas (`textures/super_cannon.webp`) and one shader program: `ARZ.D[name](q)` is a gun's recipe, `arzG(name)` its cached geometry. Gun space: +z muzzle, +y up, +x her left, metres. Switches: PLAYER & MOVES > GUNS NEW / OLD (`jax.guns`), PISTOL C / A / B (`jax.pispick`).
+
+- In play so far: the PISTOL and the DUAL pair, from his drawing `images/reference/weapons/pistol_ref_C_slab`. The other recipes in the file are first designs (the line-up, `images/feedback/arsenal_lineup/`), not in play.
+- Moves: channel 0 the shot (slide), 1 spin (B's drum), 2 folded (drawn = 1), 3 the vents when hot. The gun in each hand has its own values (`ARZ.R`, `ARZ.L`); all copies (bots, online, drops, title) share a still set through `arzRest`.
+- The hold: `ARZ.at` / `ARZ.atL` put the grip inside each closed fist; `geometry.fgx` is the grip column alone, which the finger solver (09 `fgTris`) closes on.

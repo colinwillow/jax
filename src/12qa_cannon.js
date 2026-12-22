@@ -4,15 +4,15 @@
 // GUN SPACE: +z the muzzle, +y up, +x HER LEFT, metres, the trigger hand's fist at the origin, her left palm at z .22, y .08 (measured on KURO in the rifle hold).
 // The kit: SCK.prof = a side profile (z, y) cut out of plate with chamfered edges; SCK.lathe = turned parts (a full or part turn); SCK.tube = hoses. Refs: rail launchers (two bars, the
 // gap between them), a cutting torch (shield cup, trailing hose), a jet's variable nozzle (petals moved together by one ring), concrete saws (the top handle over the weight).
-function SCK() { const P = [], N = [], UV = [], C = [], PV = [], AX = [], SL = [], K = [], GL = []; const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _n = new THREE.Vector3();
-  const S = { tile: 2, col: [1, 1, 1], piv: [0, 0, 0], ax: [0, 0, 1], sl: [0, 0, 0], k: [0, 0, 0], gl: [0, 0], M: new THREE.Matrix4(), seed: 7 };
+function SCK() { const P = [], N = [], UV = [], C = [], PV = [], AX = [], SL = [], K = [], GL = [], SC = []; const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _n = new THREE.Vector3();
+  const S = { tile: 2, col: [1, 1, 1], piv: [0, 0, 0], ax: [0, 0, 1], sl: [0, 0, 0], k: [0, 0, 0], gl: [0, 0], ch: 2, M: new THREE.Matrix4(), seed: 7 };
   const R = () => { const x = Math.sin(++S.seed * 12.9898) * 43758.5453; return x - Math.floor(x); };
-  const set = o => { Object.assign(S, { tile: 2, col: [1, 1, 1], piv: [0, 0, 0], ax: [0, 0, 1], sl: [0, 0, 0], k: [0, 0, 0], gl: [0, 0], M: new THREE.Matrix4() }, o); return kit; };
+  const set = o => { Object.assign(S, { tile: 2, col: [1, 1, 1], piv: [0, 0, 0], ax: [0, 0, 1], sl: [0, 0, 0], k: [0, 0, 0], gl: [0, 0], ch: 2, M: new THREE.Matrix4() }, o); return kit; };
   const uvT = (u, v) => { const t = S.tile, cx = t % 4, cy = Math.floor(t / 4), e = .05; return [(cx + e + clamp(u, 0, 1) * (1 - 2 * e)) / 4, 1 - (cy + e + (1 - clamp(v, 0, 1)) * (1 - 2 * e)) / 4]; };
   // one triangle: positions, uv 0..1 in the tile, a shade per corner; flat normal unless given
   const tri = (p, uv, sh, nn) => { _a.set(...p[0]).applyMatrix4(S.M); _b.set(...p[1]).applyMatrix4(S.M); _c.set(...p[2]).applyMatrix4(S.M); _n.subVectors(_b, _a).cross(_c.clone().sub(_a)).normalize(); if (!(_n.lengthSq() > .5)) return;
     [_a, _b, _c].forEach((q, i) => { P.push(q.x, q.y, q.z); if (nn) { const w = new THREE.Vector3(...nn[i]).transformDirection(S.M); N.push(w.x, w.y, w.z); } else N.push(_n.x, _n.y, _n.z); UV.push(...uvT(...uv[i])); const s = sh[i]; C.push(S.col[0] * s, S.col[1] * s, S.col[2] * s);
-      PV.push(...S.piv); AX.push(...S.ax); SL.push(...S.sl); K.push(...S.k); const g = typeof S.gl === 'function' ? S.gl(q) : S.gl; GL.push(...g); }); };
+      PV.push(...S.piv); AX.push(...S.ax); SL.push(...S.sl); K.push(...S.k); const g = typeof S.gl === 'function' ? S.gl(q) : S.gl; GL.push(...g); SC.push(S.ch); }); };
   const quad = (p, uv, sh, nn) => { tri([p[0], p[1], p[2]], [uv[0], uv[1], uv[2]], [sh[0], sh[1], sh[2]], nn && [nn[0], nn[1], nn[2]]); tri([p[0], p[2], p[3]], [uv[0], uv[2], uv[3]], [sh[0], sh[2], sh[3]], nn && [nn[0], nn[2], nn[3]]); };
   // a plate: pts = [[z, y] ...] (any winding), from x0 to x1, chamfer b. The chamfers are painted lighter (the worn edge), the underside darker
   const prof = (pts, x0, x1, b = .006, o = {}) => { let A = 0; const n = pts.length; for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; A += p[0] * q[1] - q[0] * p[1]; } const Q = A < 0 ? pts.slice().reverse() : pts.slice();   /* counter-clockwise in (z, y) */
@@ -32,7 +32,7 @@ function SCK() { const P = [], N = [], UV = [], C = [], PV = [], AX = [], SL = [
         quad([pt(t0, za, ra), pt(t0, zb, rb), pt(t1, zb, rb), pt(t1, za, ra)], uv, [s(t0), s(t0), s(t1), s(t1)], sm); } } return kit; };
   const tube = (pts, r, n = 6, seg = 10, o = {}) => { const cv = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), F = cv.computeFrenetFrames(seg), L = cv.getLength(); for (let j = 0; j < seg; j++) { const A = cv.getPoint(j / seg), B2 = cv.getPoint((j + 1) / seg); for (let i = 0; i < n; i++) { const q = (jj, C0, t) => { const c = Math.cos(t), s = Math.sin(t), nn = F.normals[jj].clone().multiplyScalar(c).addScaledVector(F.binormals[jj], s); return [[C0.x + nn.x * r, C0.y + nn.y * r, C0.z + nn.z * r], nn.toArray(), .8 + .3 * nn.y]; };
       const t0 = i / n * 6.2832, t1 = (i + 1) / n * 6.2832, a = q(j, A, t0), b = q(j + 1, B2, t0), c = q(j + 1, B2, t1), d = q(j, A, t1), u0 = (j * L / seg * 5) % 1, u1 = Math.min(1, u0 + L / seg * 5); quad([a[0], d[0], c[0], b[0]], [[u0, i / n], [u0, (i + 1) / n], [u1, (i + 1) / n], [u1, i / n]], [a[2], d[2], c[2], b[2]], [a[1], d[1], c[1], b[1]]); } } return kit; };
-  const geo = () => { const g = new THREE.BufferGeometry(), f = (n, A, k) => g.setAttribute(n, new THREE.Float32BufferAttribute(A, k)); f('position', P, 3); f('normal', N, 3); f('uv', UV, 2); f('color', C, 3); f('aPiv', PV, 3); f('aAx', AX, 3); f('aSl', SL, 3); f('aK', K, 3); f('aGl', GL, 2); return g; };
+  const geo = () => { const g = new THREE.BufferGeometry(), f = (n, A, k) => g.setAttribute(n, new THREE.Float32BufferAttribute(A, k)); f('position', P, 3); f('normal', N, 3); f('uv', UV, 2); f('color', C, 3); f('aPiv', PV, 3); f('aAx', AX, 3); f('aSl', SL, 3); f('aK', K, 3); f('aGl', GL, 2); f('aCh', SC, 1); return g; };
   const kit = { set, prof, lathe, tube, geo, tri, quad, S, tris: () => P.length / 9 }; return kit; }
 // ---- ITS PARTS. mv: k = [open, spin, vent] radians at full about (piv, ax); sl = metres at full PLATE slide; gl = [energy, phase]: energy 1 = plasma (scrolls), .5 = a lamp / slit,
 // -x = heat (that metal glows as it gets hot), 2 = an ARC (hidden until she charges); phase 0 = the back ... 1 = the muzzle: the charge FILLS the gun from the back
@@ -87,19 +87,20 @@ function scGeo() { const k = SCK(), T = SCT, X = [1, 0, 0], Z = [0, 0, 1], IV = 
   for (const [x, y, z, r] of [[.047, .2, .06, .008], [.047, .15, -.09, .007], [-.047, .206, .02, .008], [.0415, .212, .38, .007], [-.0415, .21, .26, .008], [.0345, .018, .46, .007], [-.0345, .012, .6, .008]]) k.set({ tile: T.gm, col: [1.7, 1.5, 1.7], M: TR(x, y, z).multiply(new THREE.Matrix4().makeRotationY(Math.sign(x) * Math.PI / 2)) }).lathe([[-.002, r], [.003, r * .85], [.004, 0]], 6);
   return k; }
 const SCG = { on: false, tris: 0, U: { uMv: { value: new THREE.Vector4() }, uGl: { value: new THREE.Vector4() } }, open: 0, openV: 0, plate: 0, plateV: 0, vent: 0, ventV: 0, spin: 0, spinV: 0, heat: 0, chg: 0, fire: 0, kick: 0, kickV: 0, tickT: 0, wasFire: false, coolT: 9, steam: null, last: 0, rest: new THREE.Quaternion(), M: new THREE.Matrix4() };
-function scMat() { const t = new THREE.TextureLoader().load('./textures/super_cannon.webp?v=' + BUILD); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const m = new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: .58, metalness: .15 }), U = SCG.U;
+function scMat(U0) { const t = SCG.tex || (SCG.tex = new THREE.TextureLoader().load('./textures/super_cannon.webp?v=' + BUILD)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const m = new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: .58, metalness: .15 }), U = U0 || SCG.U;
   m.onBeforeCompile = function (sh) { Object.assign(sh.uniforms, U);
-    sh.vertexShader = `attribute vec3 aPiv, aAx, aSl, aK; attribute vec2 aGl; uniform vec4 uMv, uGl; varying vec2 vScG; varying vec3 vScP;
+    sh.vertexShader = `attribute vec3 aPiv, aAx, aSl, aK; attribute vec2 aGl; attribute float aCh; uniform vec4 uMv, uGl; varying vec2 vScG; varying vec3 vScP;
       vec3 scRot(vec3 p, vec3 a, float t) { float c = cos(t), s = sin(t); return p * c + cross(a, p) * s + a * dot(a, p) * (1. - c); }\n` + sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
       float scA = aGl.x > 1.5 ? 0. : dot(aK, uMv.xyw); if (scA != 0.) objectNormal = scRot(objectNormal, aAx, scA);`).replace('#include <begin_vertex>', `#include <begin_vertex>
       vScG = aGl; vScP = position;
       if (aGl.x > 1.5) { float st = floor(uGl.z * 17. + aAx.x * 3.), h = fract(sin(st * 12.99 + aAx.x * 78.2) * 43758.5), on = step(1. - .75 * uGl.x, h) * step(.08, uGl.x); vec3 d = transformed - aPiv; d.z += sin(d.y * 90. + st * 2.3) * .016 * d.y / .09; d.y *= 1. + .35 * uMv.x; transformed = aPiv + d * on; }
-      else { if (scA != 0.) transformed = aPiv + scRot(transformed - aPiv, aAx, scA); if (aGl.x > 1.1) { float w = .22 + .95 * uGl.x + .5 * uGl.w; w *= 1. + .25 * uGl.x * sin(position.z * 46. - uGl.z * 23.); transformed.xy = aPiv.xy + (transformed.xy - aPiv.xy) * w; transformed.y += .006 * uGl.x * sin(position.z * 21. - uGl.z * 13.); } transformed += aSl * uMv.z; }`);
-    sh.fragmentShader = 'uniform vec4 uGl; varying vec2 vScG; varying vec3 vScP;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      else { if (scA != 0.) transformed = aPiv + scRot(transformed - aPiv, aAx, scA); if (aGl.x > 1.1) { float w = .22 + .95 * uGl.x + .5 * uGl.w; w *= 1. + .25 * uGl.x * sin(position.z * 46. - uGl.z * 23.); transformed.xy = aPiv.xy + (transformed.xy - aPiv.xy) * w; transformed.y += .006 * uGl.x * sin(position.z * 21. - uGl.z * 13.); } transformed += aSl * (aCh < .5 ? uMv.x : aCh < 1.5 ? uMv.y : aCh < 2.5 ? uMv.z : uMv.w); }`);
+    sh.uniforms.uCl = U.uCl || (U.uCl = { value: 99 }); sh.fragmentShader = 'uniform vec4 uGl; uniform float uCl; varying vec2 vScG; varying vec3 vScP;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
       vec2 scUv = vMapUv, scX = dFdx(vMapUv), scY = dFdy(vMapUv); bool scPl = vScG.x > .9;
       if (scPl) { vec2 c = floor(vMapUv * 4.), l = fract(vMapUv * 4.); l.x = fract(l.x * .7 - uGl.z * (.5 + 1.6 * uGl.x)); l.y += .06 * sin(l.x * 9. + uGl.z * 7.); scUv = (c + .04 + .92 * clamp(l, 0., 1.)) / 4.; }
-      vec4 sampledDiffuseColor = textureGrad(map, scUv, scX, scY); diffuseColor *= sampledDiffuseColor;`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      vec4 sampledDiffuseColor = textureGrad(map, scUv, scX, scY); diffuseColor *= sampledDiffuseColor;`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      reflectedLight.directDiffuse = min(reflectedLight.directDiffuse, diffuseColor.rgb * uCl); reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(uCl * .3)); /* (12qb) the muzzle light an arm away from the other gun bleached it white */`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec3 a = sampledDiffuseColor.rgb; float ph = clamp(vScG.y, 0., 1.), lit = smoothstep(ph - .02, ph + .1, uGl.x * 1.12), fl = .85 + .15 * sin(uGl.z * 31. + vScP.z * 40.);
         if (vScG.x > 1.5) totalEmissiveRadiance += vec3(2.3, .75, 1.7);
         else if (scPl) { totalEmissiveRadiance += (a * vec3(1., .75, .95)) * (.28 + lit * fl * (1.1 + .7 * uGl.w)); diffuseColor.rgb *= .25; }

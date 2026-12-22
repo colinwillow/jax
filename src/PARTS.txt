@@ -143,6 +143,7 @@
 12q_board
 12q_mega
 12qa_cannon
+12qb_arsenal
 12r_flame
 12r_water
 12r_court
@@ -216,3 +217,4 @@
 12z_gawkcarry
 12z_alleyads
 12z_alleybuddy
+12z_alleyweigh

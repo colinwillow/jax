@@ -3,7 +3,7 @@
 // (KTX2: a quarter of the memory of a plain one, mips included, so his baked scanlines melt with distance) + atlas.json: where each frame sits, its main colour.
 // Which screen plays what: ALSHOW. Playing only moves a rectangle: nothing is uploaded, nothing is compiled.
 /* each screen's list, in turn: [ad, loops] -- or ['', seconds] = its own picture (the billboard's NEURO BLISS). Slots: 4 the billboard, 7 'pillar', 8 'big', 9 the vending machine, 10 'last' over the plate */
-const ALSHOW = { 4: [['dontshoot', 2], ['', 5], ['blinkless', 2], ['', 5], ['chewfree', 1], ['', 5], ['thinklite1', 1], ['', 5], ['thinklite2', 1]], 7: [['sitpro1', 1]], 8: [['sitpro2', 1]], 9: [['chewsquare', 1]], 10: [['sitpro3', 1]] };
+const ALSHOW = { 4: [['dontshoot', 2], ['', 5], ['blinkless', 2], ['', 5], ['chewfree', 1], ['', 5], ['thinklite1', 1], ['', 5], ['thinklite2', 1]], 7: [['sitpro1', 1], ['sitpro3', 1]], 8: [['sitpro2', 1]], 9: [['chewsquare', 1]] };   /* 10 = WEIGH TO WIN, drawn live: 12z_alleyweigh */
 const ALA = { on: (() => { try { return localStorage.getItem('jax.ala') !== '0'; } catch (e) { return true; } })(), ready: false, err: 0, fmt: '', st: {}, ads: {}, asp: { 7: 1, 8: 1, 9: .8, 10: 1 }, tex: null, c: [.3, .95, 1.1] };
 NAU.uAds = { value: null }; NAU.uAdR = { value: Array.from({ length: 5 }, () => new THREE.Vector4()) }; NAU.uAdG = { value: Array.from({ length: 5 }, () => new THREE.Vector2()) }; NAU.uAdB = { value: new THREE.Vector4(1, .889, .5, .5) }; NAU.uAdC = { value: new THREE.Color(1, .3, .7) };
 async function adLoad() { const at = './images/ads/', v = '?v=' + BUILD, J = await (await fetch(at + 'atlas.json' + v)).json(); let t = null;
