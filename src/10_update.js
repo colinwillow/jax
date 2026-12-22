@@ -1588,7 +1588,7 @@ function hiFxMat(m) { return !!m && (m.transparent || m.depthWrite === false || 
    budget step. */
 const DBUD = { on: (() => { try { return localStorage.getItem('jax.dbud') !== '0'; } catch (e) { return true; } })(), budget: (() => { try { return +localStorage.getItem('jax.dbudn') || 200; } catch (e) { return 200; } })(),
   far: 110, near: 48, up: 40, down: 18, ok: .85, D: 110, avg: 0, hid: new Set(), nH: 0, act: false };
-function dbudLive() { return DBUD.on && MEMSAFE.low && !selecting && !(typeof CON !== 'undefined' && CON.on) && !(typeof ARN !== 'undefined' && ARN.on) && !(typeof CZ !== 'undefined' && CZ.on); }
+function dbudLive() { return DBUD.on && MEMSAFE.low && !selecting && chunks.size > 0 /* no city built (the race lap, the alley, any lone sandbox): it has nothing to hide, it only closed a haze over the view */ && !(typeof CON !== 'undefined' && CON.on) && !(typeof ARN !== 'undefined' && ARN.on) && !(typeof CZ !== 'undefined' && CZ.on); }
 function dbudSet(o, hide) { if (hide) { if (o.visible) { o.visible = false; DBUD.hid.add(o); } } else if (DBUD.hid.has(o)) { DBUD.hid.delete(o); o.visible = o.isInstancedMesh && o.userData.by ? o.count > 0 : true; } }
 function dbudTick(calls, dt) { const live = dbudLive(); DBUD.act = live; DBUD.avg += (calls - DBUD.avg) * Math.min(1, dt * 4);
   if (live) { if (DBUD.avg > DBUD.budget) DBUD.D = Math.max(DBUD.near, DBUD.D - DBUD.up * dt); else if (DBUD.avg < DBUD.budget * DBUD.ok) DBUD.D = Math.min(DBUD.far, DBUD.D + DBUD.down * dt); } else DBUD.D = DBUD.far;
