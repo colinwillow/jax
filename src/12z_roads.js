@@ -363,6 +363,14 @@ function rdRock(body, x, y, z, yaw, w, h, d, lean, seed, hex = 0x46444c) { const
   g.rotateY(yaw); g.translate(x, y + h / 2, z); const ng = g.toNonIndexed(); g.dispose(); ng.deleteAttribute('uv'); ng.computeVertexNormals();
   const c = new THREE.Color(hex), A = new Float32Array(ng.attributes.position.count * 3); for (let q = 0; q < A.length / 3; q++) { const t = Math.max(0, Math.min(1, (ng.attributes.position.getY(q) - y) / h)), k = .62 + t * .45 + (H(q, 0, 0, 7) - .5) * .12; A[q * 3] = c.r * k; A[q * 3 + 1] = c.g * k; A[q * 3 + 2] = c.b * k; }
   ng.setAttribute('color', new THREE.BufferAttribute(A, 3)); body.push(ng); }
+/* a HEDGE PUFF: a smooth-shaded jittered icosahedron squashed into a clipped hedge lump (flat-ish top, round sides, darker underneath): 20 tris */
+function rdHedgePuff(x, y, z, yaw, rx, ry, rz, hex, seed) { const g = new THREE.IcosahedronGeometry(1, 0), P = g.attributes.position, N = new Float32Array(P.count * 3), C = new Float32Array(P.count * 3), c = new THREE.Color(hex);
+  for (let v = 0; v < P.count; v++) { let px = P.getX(v), py = P.getY(v), pz = P.getZ(v); const l = Math.hypot(px, py, pz); px /= l; py /= l; pz /= l;
+    const j = 1 + (rdHash2(px * 3.7 + seed, pz * 5.1 + py * 2.3) - .5) * .28; N[v * 3] = px / rx; N[v * 3 + 1] = py / ry; N[v * 3 + 2] = pz / rz;   /* (the ellipsoid's normal) */
+    let X = px * rx * j, Y = py * ry * j, Z = pz * rz * j; if (Y > ry * .62) Y = ry * .62 + (Y - ry * .62) * .25;   /* (clipped: the top trimmed nearly flat) */
+    const sh = .62 + .45 * (py * .5 + .5); C[v * 3] = c.r * sh; C[v * 3 + 1] = c.g * sh; C[v * 3 + 2] = c.b * sh;   /* (darker at the foot: a baked contact shade) */
+    const cy = Math.cos(yaw), sy = Math.sin(yaw); P.setXYZ(v, x + X * cy + Z * sy, y + Y, z - X * sy + Z * cy); const nx = N[v * 3], nz = N[v * 3 + 2]; N[v * 3] = nx * cy + nz * sy; N[v * 3 + 2] = -nx * sy + nz * cy; }
+  g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.normalizeNormals(); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.deleteAttribute('uv'); return g; }
 function rdTrees(body) { const T = RD.terr; RD.maples = []; if (!T) return; let sd = 77; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647, PAL = [0xff2f6e, 0xff5a34, 0xe0287e, 0x2fd8c8, 0xff7a2a, 0xf0408a], E = RDK.hw + .35;
   let n = 0; for (let t = 0; t < 4000 && n < 135; t++) { const j = 2 + Math.floor(rn() * (T.nx - 4)), k = 2 + Math.floor(rn() * (T.nz - 4)), id = k * T.nx + j, d = T.D[id], x = T.x0 + j * T.gs + rn(), z = T.z0 + k * T.gs + rn(), y = rdTerrAt(x, z);
     if (d < E + 6 + rn() * 6 || y < RD.O.y - 1.1 || (RD.flushW != null && x < RD.flushW + 6) || rdRoadAt(x, z, 1e6)) continue; n++;
@@ -379,7 +387,7 @@ function rdTrees(body) { const T = RD.terr; RD.maples = []; if (!T) return; let 
     const x = T.x0 + j * T.gs + rn() * 2, z = T.z0 + k * T.gs + rn() * 2, y = rdTerrAt(x, z); if (y < RD.O.y - 1.2 || rdRoadAt(x, z, 1e6)) continue; ng++; const h = .35 + rn() * .5, cc = rn() < .5 ? 0x6c8a30 : 0x88a03a;
     for (let q = 0; q < 3; q++) { const a = rn() * 6.283, g = new THREE.ConeGeometry(.07 + rn() * .05, h * (.7 + rn() * .5), 3, 1, true); g.rotateZ((rn() - .5) * .6); g.translate(x + Math.cos(a) * .12, y + h * .35, z + Math.sin(a) * .12); body.push(bkCol(g.toNonIndexed(), cc, .8 + rn() * .4)); g.dispose(); } }
   /* GREEN SHRUBS: low clumps of 2-4 puffs on the verges (his green bushes between the red maples) */
-  let nsh = 0; for (let t = 0; t < 3000 && nsh < 112; t++) { const j = 1 + Math.floor(rn() * (T.nx - 2)), k = 1 + Math.floor(rn() * (T.nz - 2)), id = k * T.nx + j, d = T.D[id]; if (d < E + 1.6 || d > E + 9) continue;
+  let nsh = 0; for (let t = 0; t < 3000 && nsh < 90; t++) { const j = 1 + Math.floor(rn() * (T.nx - 2)), k = 1 + Math.floor(rn() * (T.nz - 2)), id = k * T.nx + j, d = T.D[id]; if (d < E + 1.6 || d > E + 9) continue;
     const x = T.x0 + j * T.gs + rn() * 3, z = T.z0 + k * T.gs + rn() * 3, y = rdTerrAt(x, z); if (y < RD.O.y - 1 || rdRoadAt(x, z, 1e6) || (RD.flushW != null && x < RD.flushW + 4)) continue; nsh++; const cc = [0x3f8a32, 0x58a83a, 0x2f7a3a][Math.floor(rn() * 3)];
     for (let q = 0; q < 2 + Math.floor(rn() * 2); q++) { const rr = .5 + rn() * .45, g = new THREE.IcosahedronGeometry(rr, 0); g.scale(1, .8, 1); g.translate(x + (rn() - .5) * 1.4, y + rr * .55, z + (rn() - .5) * 1.4); body.push(bkCol(g.toNonIndexed(), cc, .85 + rn() * .3)); g.dispose(); } }
   /* HEDGES: trimmed green box hedges along some of the straights, out on the verge (his clipped hedge rows) */
@@ -388,7 +396,8 @@ function rdTrees(body) { const T = RD.terr; RD.maples = []; if (!T) return; let 
       if (!ok) { run = 0; continue; } if (run === 0) { sd = rdHash2(i * 1.7, r.n) < .5 ? -1 : 1; run = rdHash2(i * .37, 9.1) < .55 ? 1 : -1; } if (run < 0) continue;
       if (r.WL[i] & (sd < 0 ? 5 : 10)) continue; const u = r.W[i] + E2, nx = -r.TZ[i] * sd, nz = r.TX[i] * sd, x = r.X[i] + nx * u, z = r.Z[i] + nz * u, y = rdTerrAt(x, z);
       if (y < RD.O.y - 1 || rdLapWater(x, z) > 0 || rdRoadAt(x, z, 1e6) || RDS.lamps.some(L => Math.abs(L.px - x) + Math.abs(L.pz - z) < 2.5) || (RD.flushW != null && x < RD.flushW + 4)) continue;
-      RD.nHedge = (RD.nHedge || 0) + 1; const hh = 1.05 + rdHash2(x, z) * .12; body.push(bkBox(1.1, hh, RDK.ds + .12, x, y + hh / 2 - .1, z, rdHash2(z, x) < .5 ? 0x2f6a2c : 0x3a7832, 0, Math.atan2(r.TX[i], r.TZ[i]), 0, .85 + rdHash2(x * .3, z) * .3)); } } }
+      RD.nHedge = (RD.nHedge || 0) + 1; const yaw = Math.atan2(r.TX[i], r.TZ[i]), hc = rdHash2(z, x) < .5 ? 0x2f6a2c : 0x3a7832;
+      for (const o of [-.25, .25]) { const hh = 1.05 + rdHash2(x + o, z) * .2; body.push(rdHedgePuff(x + r.TX[i] * o * RDK.ds, y + hh * .5 - .12, z + r.TZ[i] * o * RDK.ds, yaw, .62, hh * .55, RDK.ds * .5, hc, x * 3.1 + o * 7 + z)); } } } }
   /* CLIFF WALLS: tall dark concrete slabs behind some of the walled bends (his big grey slabs; chalk scribbles on them: the paint) */
   RD.cliffs = []; for (const r of RD.roads) { if (r.name !== 'loop') continue; let last = -999; for (let i = 0; i < r.n; i += 3) { if (i - last < 40 || r.BR[i] || r.GP[i]) continue; for (const sd of [-1, 1]) { const bit = sd < 0 ? 1 : 2; if (!(r.WL[i] & bit)) continue;
       const nx = -r.TZ[i] * sd, nz = r.TX[i] * sd, u = r.E(i) + 4.2, cx = r.X[i] + nx * u, cz = r.Z[i] + nz * u; let ok = 1;
