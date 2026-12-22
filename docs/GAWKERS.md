@@ -89,3 +89,8 @@ Running through them costs her speed by how many bellies press on her (`GWK.slow
 - She cannot pick them up (the carry only knows the alley's list).
 - Cost: one draw and 3.7k triangles from 4.5 m; the ones nearer than that use the full body (2.5k each) in a second draw.
 - Perf DEBUG: MART SLACKJAWS ON / OFF (`jax.martjaws`). Debug: `JAX.martjaws`.
+
+## Not drawn when nobody can see them
+
+- An instanced draw is never culled by the engine, so the crowd cost the same behind her as in front. Now `gwkCull` checks at draw time, for whichever camera draws: nobody of a mesh in view = nothing drawn. `gwkLod` keeps everyone out of view in the light far mesh.
+- In the tunnel to the mart: 60 to 71k triangles before, 0 now. `GWK.cull = false` turns it off (`JAX.gwk.GWK`).
