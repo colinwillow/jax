@@ -140,7 +140,7 @@ if (BACKDROP === 'HORIZON') { const near = [['F1', .9, 168, 16, 150, 2], ['M2', 
   CLD.list.splice(2, 0, ...near); CLD.nearN = near.length; }
 if (BACKDROP === 'SKYLINE') for (const c of CLD.list) if (c[5] === 0) { c[2] = 605; c[3] += 40; c[4] *= 1.6; }   /* (horizon follow-up) the big cumulus BEHIND the far ring (they hid its towers) -- in front of the fog wall */
 CLD.n = { DENSE: CLD.list.length, NORMAL: 13 + (CLD.nearN || 0), SPARSE: 7 + Math.min(4, CLD.nearN || 0), OFF: 0 };
-const cldU = { uMap: { value: null }, uT: CYBU.uT, uFog: MTNU.uFog, uNight: MTNU.uNight, uEve: MTNU.uEve, uOff0: { value: new THREE.Vector3() }, uOff1: { value: new THREE.Vector3() }, uOff2: { value: new THREE.Vector3() }, uStorm: WETU.uStorm, uFlash: WETU.uFlash };
+const cldU = { uMap: { value: null }, uT: CYBU.uT, uFog: MTNU.uFog, uNight: MTNU.uNight, uEve: MTNU.uEve, uOff0: { value: new THREE.Vector3() }, uOff1: { value: new THREE.Vector3() }, uOff2: { value: new THREE.Vector3() }, uStorm: WETU.uStorm, uFlash: WETU.uFlash, uLap: { value: 0 } };   /* uLap (12z_roads): over the lap the low banks are out */
 const cldMesh = (() => { const P = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = P.index; g.setAttribute('position', P.attributes.position);
   const n = CLD.list.length, aP = new Float32Array(n * 4), aS = new Float32Array(n * 2), aR = new Float32Array(n * 4);
   CLD.list.forEach(([k, b, d, y, w, L], i) => { const r = CLD.R[k], h = w * (r[3] - r[1]) / (r[2] - r[0]);
@@ -149,13 +149,13 @@ const cldMesh = (() => { const P = new THREE.PlaneGeometry(1, 1), g = new THREE.
   g.instanceCount = CLD.n[CLD.mode];
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: cldU, transparent: true, depthWrite: false, fog: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    vertexShader: `attribute vec4 aP, aR; attribute vec2 aS; uniform float uT; uniform vec3 uOff0, uOff1, uOff2; varying vec2 vU; varying float vHz, vB, vX, vWY;
+    vertexShader: `attribute vec4 aP, aR; attribute vec2 aS; uniform float uT, uLap; uniform vec3 uOff0, uOff1, uOff2; varying vec2 vU; varying float vHz, vB, vX, vWY;
       void main() { float L = aP.w, b = aP.x + uT * (L < .5 ? ${CLD.spin[0]} : L < 1.5 ? ${CLD.spin[1]} : ${CLD.spin[2]});
         vec3 c = vec3(sin(b) * aP.y, aP.z, cos(b) * aP.y) + (L < .5 ? uOff0 : L < 1.5 ? uOff1 : uOff2);
         vec3 right = normalize(vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]));   // upright: faces the camera, stays level
         vec3 wp = c + right * position.x * aS.x + vec3(0., 1., 0.) * position.y * aS.y;
-        vU = mix(aR.xy, aR.zw, position.xy + .5); vB = position.y + .5; vX = position.x + .5; vWY = wp.y; vHz = L < .5 ? .22 : L < 1.5 ? .1 : .3;
-        gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.); }`,
+        vU = mix(aR.xy, aR.zw, position.xy + .5); vB = position.y + .5; vX = position.x + .5; vWY = wp.y - uLap * (uOff0.y + 8.); vHz = L < .5 ? .22 : L < 1.5 ? .1 : .3;
+        gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.); if (uLap > .5 && aP.z < 40.) gl_Position = vec4(2., 2., 2., 1.); }`,
     fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog; uniform float uNight, uEve, uStorm, uFlash; varying vec2 vU; varying float vHz, vB, vX, vWY;
       void main() { vec4 t = texture2D(uMap, vU); t.a *= smoothstep(0., .22, vB) * smoothstep(0., 10., vWY) * smoothstep(0., .1, vX) * smoothstep(1., .9, vX);   /* + both sides fade (a card's atlas rect could cut a cloud straight) */   /* + gone before the street: from above, the ground cut their low edge straight */ if (t.a < .004) discard;   /* (horizon follow-up) a soft bottom: no flat-cut cloud base from above */
         vec3 tint = mix(mix(vec3(1.), vec3(1.06, .86, .92), uEve), vec3(.8, .72, 1.05), uNight);
