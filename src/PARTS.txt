@@ -187,4 +187,5 @@
 12zx_cartricks
 12zy_rambler
 12zz_carbody
+12zzb_hover
 12zz_sbiso
