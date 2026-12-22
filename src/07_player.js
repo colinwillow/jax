@@ -1367,8 +1367,8 @@ async function ctxReload(fromLoss) { if (fromLoss && CTXL.calm > 0) { try { bbSt
 // TEXTURE SWEEP (1275, his tex 353 MB; measured here: 120 MB of it was GLB maps the backdrop / props had copied into SHADER UNIFORMS before the load-time
 // shrink landed): on a phone, every 4 s, any GLB texture (gsrc) still drawn over TEXCAP.phone that is not the hero's (noRel) or near the camera (guns, jetpack)
 // is shrunk the same way (00 texShrinkAll: a bitmap copy in a new texture, swapped into every material + uniform holding it, the original freed).
-setInterval(() => { if (!MEMSAFE.cap || typeof TEXCAP === 'undefined') return; try { texShrinkAll(scene, TEXCAP.phone, (w, h, rw, rh) => { TEXCAP.n++; TEXCAP.sweep = (TEXCAP.sweep || 0) + 1; TEXCAP.saved += (w * h - rw * rh) * 4 * 1.333; },
-  t => t.userData.gsrc && !t.userData.noRel && !t.userData.near && !t.userData.shrunk); } catch (e) {} }, 4000);
+sweepEvery('texture shrink', 4000, () => { if (!MEMSAFE.cap || typeof TEXCAP === 'undefined') return; try { texShrinkAll(scene, TEXCAP.phone, (w, h, rw, rh) => { TEXCAP.n++; TEXCAP.sweep = (TEXCAP.sweep || 0) + 1; TEXCAP.saved += (w * h - rw * rh) * 4 * 1.333; },
+  t => t.userData.gsrc && !t.userData.noRel && !t.userData.near && !t.userData.shrunk); } catch (e) {} });
 // NET RETRY (1263, his "could a bad cell connection cause it?"): a model whose download / parse fails is fetched again (2 more tries, 1 s then 4 s); a final
 // failure counts as 'net fail' in the chip (00 NETF; textures retry the same way) -- so a network failure reads apart from a memory bug.
 { const ld0 = gltfLoader.load.bind(gltfLoader); gltfLoader.load = function (url, onLoad, onProg, onErr) { const go = n => ld0(url, onLoad, onProg, e => {

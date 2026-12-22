@@ -106,7 +106,7 @@ setTimeout(() => { try { if (typeof golems !== 'undefined' && !golems._facP) { c
       try { for (const G of a) { const R0 = G && (G.m || (G.flyer && (G.flyer.root || G.flyer.g)) || (G.robot && G.robot.root) || (G.wasp && G.wasp.root)); if (!R0) continue;
           R0.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) if (m && typeof ehitPatch === 'function') ehitPatch(m); });
           if (typeof accentSweep === 'function') accentSweep(true); if (typeof giSweep === 'function') giSweep(R0); } } catch (e) {} return r; }; golems._facP = 1; } } catch (e) {} }, 0);
-setTimeout(() => { facSweep(); facSet(FAC.mode); setInterval(facSweep, 1000);
+setTimeout(() => { facSweep(); facSet(FAC.mode); sweepEvery('factions', 1000, facSweep);
   const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button'); facSet.lbl = () => b.textContent = 'FACTION ' + FAC.label[FAC.mode]; facSet.lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); facSet(FAC.modes[(FAC.modes.indexOf(FAC.mode) + 1) % FAC.modes.length]); }); row.appendChild(b);
   if (window.JAX) window.JAX.fac = { FAC, set: facSet, sweep: facSweep }; }, 0);

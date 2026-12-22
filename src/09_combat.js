@@ -1788,6 +1788,7 @@ const gripPis = () => GRIP.on && isPis(); /* the single pistol too */
 // the held thing and each finger's pad distance off the surface (cm, < 0 = into it) and whether it touched.
 GRIP.fing = (() => { try { return localStorage.getItem('jax.fgrip') !== '0'; } catch (e) { return true; } })(); GRIP.rate = 14; GRIP.S = {}; GRIP.stat = {};
 GRIP.ch = { Index: [.8, .7, .5], Middle: [1, 1, .8], Ring: [1, 1, .8], Pinky: [1, 1, .8], Thumb: [.5, .6, .5] }; GRIP.wMax = { Index: 1.3, Thumb: 1.2, def: 1.5 }; GRIP.rest = .55; GRIP.open = .6; GRIP.openMax = 1.4; GRIP.wrap = 1.4; GRIP.pen = .004;
+const _fgS1 = new THREE.Vector3(), _fgS2 = new THREE.Vector3(), _fgS3 = new THREE.Vector3(); /* (perf audit item 7) scratch: no clones per triangle */
 const _fgA = new THREE.Vector3(), _fgB = new THREE.Vector3(), _fgC = new THREE.Vector3(), _fgP = new THREE.Vector3(), _fgO = new THREE.Vector3(), _fgN = new THREE.Vector3(), _fgM = new THREE.Matrix4(), _fgQ = new THREE.Quaternion(), _fgQ2 = new THREE.Quaternion();
 function fgChains(side) { const rec = RECS[charId], key = charId + side + 'FG'; if (rec) gripRig(rec); if (GRIP.B[key]) return GRIP.B[key]; const L = [];
   for (const f of ['Thumb', 'Index', 'Middle', 'Ring', 'Pinky']) { const ch = []; for (let j = 1; j <= 4; j++) { let r = null; rec.scene.traverse(o => { if (!r && o.isBone && o.name.endsWith(side + 'Hand' + f + j)) r = o; }); if (r) ch.push(r); else break; }
@@ -1799,15 +1800,15 @@ function fgHeld(side) { const out = []; const add = (g, nm) => { if (g && g.visi
 function fgTris(g, palm, R) { const T = []; g.updateWorldMatrix(true, true); g.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !o.visible || !o.geometry || !o.geometry.attributes.position) return; let v = o; while (v && v !== g) { if (!v.visible) return; v = v.parent; }
     const G = o.geometry; if (!G.boundingSphere) G.computeBoundingSphere(); _fgA.copy(G.boundingSphere.center).applyMatrix4(o.matrixWorld); const sc = o.matrixWorld.getMaxScaleOnAxis(); if (_fgA.distanceTo(palm) > G.boundingSphere.radius * sc + R) return;
     const P = G.attributes.position, I = G.index ? G.index.array : null, n = I ? I.length : P.count, W = o.matrixWorld, R2 = R * R;
-    for (let t = 0; t < n; t += 3) { const i0 = I ? I[t] : t, i1 = I ? I[t + 1] : t + 1, i2 = I ? I[t + 2] : t + 2; const A = new THREE.Vector3().fromBufferAttribute(P, i0).applyMatrix4(W), B = new THREE.Vector3().fromBufferAttribute(P, i1).applyMatrix4(W), C = new THREE.Vector3().fromBufferAttribute(P, i2).applyMatrix4(W);
-      if (A.distanceToSquared(palm) > R2 && B.distanceToSquared(palm) > R2 && C.distanceToSquared(palm) > R2) continue; const N = B.clone().sub(A).cross(C.clone().sub(A)); if (N.lengthSq() < 1e-14) continue; T.push([A, B, C, N.normalize()]); } });
+    for (let t = 0; t < n; t += 3) { const i0 = I ? I[t] : t, i1 = I ? I[t + 1] : t + 1, i2 = I ? I[t + 2] : t + 2; _fgS1.fromBufferAttribute(P, i0).applyMatrix4(W); _fgS2.fromBufferAttribute(P, i1).applyMatrix4(W); _fgS3.fromBufferAttribute(P, i2).applyMatrix4(W);
+      if (_fgS1.distanceToSquared(palm) > R2 && _fgS2.distanceToSquared(palm) > R2 && _fgS3.distanceToSquared(palm) > R2) continue; const A = _fgS1.clone(), B = _fgS2.clone(), C = _fgS3.clone(), N = B.clone().sub(A).cross(C.clone().sub(A)); if (N.lengthSq() < 1e-14) continue; T.push([A, B, C, N.normalize()]); } });
   return T.length ? T : null; }
 function fgCpt(p, a, b, c, o) { const ab = _fgB.subVectors(b, a), ac = _fgC.subVectors(c, a), ap = _fgP.subVectors(p, a), d1 = ab.dot(ap), d2 = ac.dot(ap); if (d1 <= 0 && d2 <= 0) return o.copy(a);
-  const bp = p.clone().sub(b), d3 = ab.dot(bp), d4 = ac.dot(bp); if (d3 >= 0 && d4 <= d3) return o.copy(b); const vc = d1 * d4 - d3 * d2; if (vc <= 0 && d1 >= 0 && d3 <= 0) return o.copy(a).addScaledVector(ab, d1 / (d1 - d3));
-  const cp = p.clone().sub(c), d5 = ab.dot(cp), d6 = ac.dot(cp); if (d6 >= 0 && d5 <= d6) return o.copy(c); const vb = d5 * d2 - d1 * d6; if (vb <= 0 && d2 >= 0 && d6 <= 0) return o.copy(a).addScaledVector(ac, d2 / (d2 - d6));
-  const va = d3 * d6 - d5 * d4; if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) return o.copy(b).addScaledVector(c.clone().sub(b), (d4 - d3) / ((d4 - d3) + (d5 - d6)));
+  const bp = _fgS1.subVectors(p, b), d3 = ab.dot(bp), d4 = ac.dot(bp); if (d3 >= 0 && d4 <= d3) return o.copy(b); const vc = d1 * d4 - d3 * d2; if (vc <= 0 && d1 >= 0 && d3 <= 0) return o.copy(a).addScaledVector(ab, d1 / (d1 - d3));
+  const cp = _fgS1.subVectors(p, c), d5 = ab.dot(cp), d6 = ac.dot(cp); if (d6 >= 0 && d5 <= d6) return o.copy(c); const vb = d5 * d2 - d1 * d6; if (vb <= 0 && d2 >= 0 && d6 <= 0) return o.copy(a).addScaledVector(ac, d2 / (d2 - d6));
+  const va = d3 * d6 - d5 * d4; if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) return o.copy(b).addScaledVector(_fgS1.subVectors(c, b), (d4 - d3) / ((d4 - d3) + (d5 - d6)));
   const den = 1 / (va + vb + vc); return o.copy(a).addScaledVector(ab, vb * den).addScaledVector(ac, vc * den); }
-function fgSD(p, T) { let best = 1e9, s = 1e9; for (const [A, B, C, N] of T) { fgCpt(p, A, B, C, _fgO); const d = p.distanceToSquared(_fgO); if (d < best) { best = d; s = Math.sqrt(d) * (_fgN.subVectors(p, _fgO).dot(N) < 0 ? -1 : 1); } } return s; }
+function fgSD(p, T) { let best = 1e9, s = 1e9; for (let i = 0; i < T.length; i++) { const q = T[i], N = q[3]; fgCpt(p, q[0], q[1], q[2], _fgO); const d = p.distanceToSquared(_fgO); if (d < best) { best = d; s = Math.sqrt(d) * (_fgN.subVectors(p, _fgO).dot(N) < 0 ? -1 : 1); } } return s; }
 // a chain's sample points (the middle + end joints, the mid-segments and the pad at the tip; the LAST one is the tip)
 function fgPts(c) { const P = c.ch.map(b => b.getWorldPosition(new THREE.Vector3())), n = P.length, tip = c.end ? c.end.getWorldPosition(new THREE.Vector3()) : P[n - 1].clone().addScaledVector(P[n - 1].clone().sub(P[n - 2]), .85);
   P.push(tip); const out = [P[1]]; for (let i = 2; i < P.length; i++) { out.push(P[i - 1].clone().lerp(P[i], .5), P[i]); } return out; } /* from the first knuckle out: the proximal bone lies in the palm's grip */
@@ -2575,7 +2576,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   { const CC = craneAt(p); if (CC) { craneHurt(CC, dmg, p); return 'block_metal'; } } // (build 202) and the crane's parts (05c)
   { const HV = hiveAt(p); if (HV) { hiveHurt(HV, dmg, p.clone()); return 'block_metal'; } } // (build 216) the hive's hubs + beacon (05d)
   for (const K of kasas) if (K.alive) for (const R of K.rocks) if (R.alive && bhnWP(R.m, _t).distanceTo(p) < .42) { kasaHurt(K, dmg, dir.clone(), p.clone()); return 'stone'; }
-  for (const G of (BHN.gl || golems)) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .6) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.6)) { hurtGolem(G, dmg, dir.clone(), p.clone()); enemyHitFx(G, dmg, dir, p, !G.alive); return G.robot || G.mech ? 'robot' : 'golem'; } // (build 180) a mech rings as metal
+  for (const G of (BHN.gl || golems)) if (G.alive && G.drop <= 0 && (p.x - G.pos.x) ** 2 + (p.z - G.pos.z) ** 2 < (G.r || .6) ** 2 && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.6)) { hurtGolem(G, dmg, dir.clone(), p.clone()); enemyHitFx(G, dmg, dir, p, !G.alive); return G.robot || G.mech ? 'robot' : 'golem'; } // (build 180) a mech rings as metal
   { const R = propAt(p, 0, BHN.pr || PROPS); if (R) { hurtProp(R, dmg, dir, p.clone()); return R.kind === 'set' ? 'stone' : 'block_wood'; } }
   { const vh = voxShot(p, dir); if (vh) return vh; } /* (build 250) the voxel sandbox (02b) */
   if (p.y <= 0 && !ugAir(p.x, p.y, p.z)) return 'ground';
@@ -2588,7 +2589,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
     cellsDirty(); return 'block_' + mat;
   }
   for (const b of (BHN.st || STATIC)) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return 'stone';
-  for (const b of (BHN.br || barrels)) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .6 && Math.abs(p.y - b.pos.y) < .75) { b.fuse = .001; return 'barrel'; }
+  for (const b of (BHN.br || barrels)) if (b.alive && (p.x - b.pos.x) ** 2 + (p.z - b.pos.z) ** 2 < .36 && Math.abs(p.y - b.pos.y) < .75) { b.fuse = .001; return 'barrel'; }
   return false;
 }
 // THE STREAK (his: "the bullets look like they don't come out of the gun, they just disappear"): a shot that meets something in its first frames

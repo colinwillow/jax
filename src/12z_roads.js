@@ -59,7 +59,12 @@ function rdProf(au, w, nk) { if (au <= w - RDK.kin) return 0; if (au <= w + RDK.
 const rdNK = (r, i, u) => r.NK[i] & (u < 0 ? 1 : 2);
 
 // ---- THE MESHES: the road (one row of columns per sample, quads unshared along it) + the neon edge strips
-function rdRoadGeo(r) { const KD = typeof TA !== 'undefined' && TA.on && !r.grey ? .6 : 1;   /* (12zr) the modelled kerb blocks stand over the drawn strip near the camera: it sits lower. The driven shape (rdProf) is unchanged */ const C = RDK.C, pos = [], col = [], idx = [], wet = [], rdc = [], LN = rdLine(r), c = new THREE.Color(); let wk = 0; const push = (x, y, z, hex, k) => { c.setHex(hex); pos.push(x, y, z); col.push(c.r * k, c.g * k, c.b * k); wet.push(wk); return pos.length / 3 - 1; };
+/* KERB RUNS: per sample + side, the signed distance along the road to the nearest end of its kerb run (m; + = beside a kerb, - = past its end, clamped at 9).
+   The shader rounds the pale edge band about each run's end with it (the band wraps the island noses, Colin's micro-detail refs) */
+function rdKerbD(r) { if (r.KDs) return r.KDs; const n = r.n, out = [-1, 1].map(sd => { const bit = sd < 0 ? 1 : 2, on = new Uint8Array(r.segs), D = new Float32Array(n); for (let i = 0; i < r.segs; i++) on[i] = !(r.NK[i] & bit) && !r.GP[i] && !r.DT[i] ? 1 : 0;
+    const loop = r.segs === n, seg = i => loop ? on[((i % n) + n) % n] : i < 0 || i >= r.segs ? 2 : on[i];   /* (2 = the road's own end: no nose there) */
+    for (let i = 0; i < n; i++) { const a = seg(i - 1), b = seg(i); if ((a === 0 && b === 1) || (a === 1 && b === 0)) { D[i] = 0; continue; } const me = b === 2 ? a : b; let q = 1; for (; q <= 3; q++) if ((seg(i + q) !== me && seg(i + q) !== 2) || (seg(i - 1 - q) !== me && seg(i - 1 - q) !== 2)) break; D[i] = (me ? 1 : -1) * Math.min(9, q * RDK.ds); } return D; }); return r.KDs = out; }
+function rdRoadGeo(r) { const KD = typeof TA !== 'undefined' && TA.on && !r.grey ? .6 : 1;   /* (12zr) the modelled kerb blocks stand over the drawn strip near the camera: it sits lower. The driven shape (rdProf) is unchanged */ const C = RDK.C, pos = [], col = [], idx = [], wet = [], rdc = [], rex = [], KDs = rdKerbD(r), LN = rdLine(r), c = new THREE.Color(); let wk = 0, lw = 0, lj = 0; const push = (x, y, z, hex, k) => { c.setHex(hex); pos.push(x, y, z); col.push(c.r * k, c.g * k, c.b * k); wet.push(wk); return pos.length / 3 - 1; };
   /* the cross-section, - side to + side: [u, dy (null = the profile), band colour key to the next column]. The kerb is 7 columns (a rounded top); the slab's side
      face is a vertical band (the same u, dy 0 -> -.65); a deck's face drops further (its underside is the roadside's) */
   const half = (w, dk, sd, nk) => { const K = []; const fb = dk ? -.65 : -.65;
@@ -70,13 +75,13 @@ function rdRoadGeo(r) { const KD = typeof TA !== 'undefined' && TA.on && !r.grey
   for (let i = 0; i < r.segs; i++) { const a = i, b = (i + 1) % r.n, wa = r.W[a], wb = r.W[b], dk = r.BR[a]; if (r.GP[a]) continue;   /* a JUMP GAP: no road */
     const colsFor = w => { const L = half(w, dk, -1, r.NK[a] & 1), R = half(w, dk, 1, r.NK[a] & 2).reverse().map(([u, dy], q, arr) => [u, dy, q < arr.length - 1 ? arr[q + 1][2] : null]);
       /* R reversed: its band keys shift by one (a band's key belongs to its inner column) */ return [...L, [-.09, 0, 'dash'], [.09, 0, 'asph'], ...R]; };
-    const UA = colsFor(wa), UB = colsFor(wb), dash = (i >> 1) % 2 === 0 && !r.noCentre, kerb = (i % 2) ? C.kerbB : KD < 1 ? 0xe04a2c : C.kerbA, n1 = Math.sin(i * 12.9898) * 43758.5453, k = .9 + (n1 - Math.floor(n1)) * .16;
+    const UA = colsFor(wa), UB = colsFor(wb), kerb = (i % 2) ? C.kerbB : KD < 1 ? 0xe04a2c : C.kerbA, n1 = Math.sin(i * 12.9898) * 43758.5453, k = .9 + (n1 - Math.floor(n1)) * .16;
     const AS = r.DT[a] ? 0x7c5436 : r.grey ? 0x8c9098 : C.asph, FC = r.DT[a] ? 0x5a3e2a : C.face;   /* dirt: brown, no kerbs (tyres line it); the side road: pale grey */
-    const hexOf = key => key === 'face' ? [FC, .9] : key === 'lip' ? [r.DT[a] ? 0x6a4a32 : C.lip, 1] : key === 'kerb' ? [kerb, 1] : key === 'line' ? [C.line, 1] : key === 'dash' ? (dash ? [C.line, 1] : [AS, k]) : [AS, k];
+    const hexOf = key => key === 'face' ? [FC, .9] : key === 'lip' ? [r.DT[a] ? 0x6a4a32 : C.lip, lw ? .3 : !r.DT[a] && (r.NK[a] & (UA[lj][0] < 0 ? 1 : 2)) && !r.grey ? .55 : 1] : key === 'kerb' ? [kerb, 1] : key === 'line' ? [C.line, 1] : [AS, k];   /* (the centre dashes are painted by the shader) */
     const vt = (s, u, w, dy) => { const nx = -r.TZ[s], nz = r.TX[s], au = Math.abs(u); return [r.X[s] + nx * u, r.Y[s] + u * r.G[s] + (dy === null ? rdProf(au, w, rdNK(r, s, u)) * KD : dy), r.Z[s] + nz * u]; };
-    for (let j = 0; j < UA.length - 1; j++) { const key = UA[j][2]; if (!key) continue; wk = key === 'asph' || key === 'dash' || key === 'line' ? (r.DT[a] ? -1 : 1) : 0;   /* 1 = asphalt, -1 = the mud, 0 = kerb / lip / face */ const [hex, kk] = hexOf(key), p0 = vt(a, UA[j][0], wa, UA[j][1]), p1 = vt(a, UA[j + 1][0], wa, UA[j + 1][1]), p2 = vt(b, UB[j + 1][0], wb, UB[j + 1][1]), p3 = vt(b, UB[j][0], wb, UB[j][1]);
-      const i0 = push(...p0, hex, kk), i1 = push(...p1, hex, kk), i2 = push(...p2, hex, kk), i3 = push(...p3, hex, kk); idx.push(i0, i1, i2, i0, i2, i3); const sa = i * RDK.ds, sb = sa + RDK.ds; rdc.push(UA[j][0], UA[j][0] - LN[a], wa - RDK.kin, sa, UA[j + 1][0], UA[j + 1][0] - LN[a], wa - RDK.kin, sa, UB[j + 1][0], UB[j + 1][0] - LN[b], wb - RDK.kin, sb, UB[j][0], UB[j][0] - LN[b], wb - RDK.kin, sb); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aWet', new THREE.Float32BufferAttribute(wet, 1)); g.setAttribute('aRd', new THREE.Float32BufferAttribute(rdc, 4));   /* (across, off the racing line, half-width, along) m */ g.setIndex(idx); g.computeVertexNormals();
+    for (let j = 0; j < UA.length - 1; j++) { const key = UA[j][2]; if (!key) continue; lw = r.WL[a] & (UA[j][0] < 0 ? 1 : 2);   /* the lip under a wall: a dark contact line */ wk = key === 'asph' || key === 'dash' || key === 'line' ? (r.DT[a] ? -1 : 1) : 0;   /* 1 = asphalt, -1 = the mud, 0 = kerb / lip / face */ lj = j; const [hex, kk] = hexOf(key), p0 = vt(a, UA[j][0], wa, UA[j][1]), p1 = vt(a, UA[j + 1][0], wa, UA[j + 1][1]), p2 = vt(b, UB[j + 1][0], wb, UB[j + 1][1]), p3 = vt(b, UB[j][0], wb, UB[j][1]);
+      const i0 = push(...p0, hex, kk), i1 = push(...p1, hex, kk), i2 = push(...p2, hex, kk), i3 = push(...p3, hex, kk); idx.push(i0, i1, i2, i0, i2, i3); const sa = i * RDK.ds, sb = sa + RDK.ds; rdc.push(UA[j][0], UA[j][0] - LN[a], wa - RDK.kin, sa, UA[j + 1][0], UA[j + 1][0] - LN[a], wa - RDK.kin, sa, UB[j + 1][0], UB[j + 1][0] - LN[b], wb - RDK.kin, sb, UB[j][0], UB[j][0] - LN[b], wb - RDK.kin, sb); { const um = (UA[j][0] + UA[j + 1][0]) / 2, Kd = KDs[um < 0 ? 0 : 1], ka = Kd[a], kb = Kd[b], pf = r.grey ? 0 : r.noCentre ? 1 : 2; rex.push(ka, pf, ka, pf, kb, pf, kb, pf); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aWet', new THREE.Float32BufferAttribute(wet, 1)); g.setAttribute('aRd', new THREE.Float32BufferAttribute(rdc, 4));   /* (across, off the racing line, half-width, along) m */ g.setAttribute('aEx', new THREE.Float32BufferAttribute(rex, 2));   /* (along to the kerb run's end; paint: 0 the grey side road, 1 no centre line, 2 all) */ g.setIndex(idx); g.computeVertexNormals();
   const h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.Float32BufferAttribute([], 3)); h.setAttribute('color', new THREE.Float32BufferAttribute([], 3)); h.setIndex([]);
   rdBake(g.attributes.position.array, g.attributes.color.array); return [g, h]; }
 
@@ -517,10 +522,10 @@ function rdGroundReal(mat) { const ob = mat.onBeforeCompile; mat.onBeforeCompile
   mat.customProgramCacheKey = (k => () => (k ? k() : '') + 'rdgr2')(mat.customProgramCacheKey); mat.needsUpdate = true; }
 function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1; RDM.U = { tMir: { value: null }, mirMat: { value: RDM.mat }, mirOn: { value: 0 }, mirLift: { value: .06 } };
   rdTable(); mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, RDM.U, RDLK.U, RDT.U);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aWet; attribute vec4 aRd; varying float vWet; varying vec4 vMirUv, vRd; varying vec2 vWp; uniform mat4 mirMat;')
-      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvWet = aWet; vRd = aRd; vec4 wp4 = modelMatrix * vec4(transformed, 1.0); vWp = wp4.xz; vMirUv = mirMat * wp4;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aWet; attribute vec4 aRd; attribute vec2 aEx; varying vec2 vEx; varying float vWet; varying vec4 vMirUv, vRd; varying vec2 vWp; uniform mat4 mirMat;')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvWet = aWet; vRd = aRd; vEx = aEx; vec4 wp4 = modelMatrix * vec4(transformed, 1.0); vWp = wp4.xz; vMirUv = mirMat * wp4;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D tMir, tN, tW; uniform float mirOn, mirLift, uReal, uSt, uLv, uT; uniform vec4 uRip[6]; varying float vWet; varying vec4 vMirUv, vRd; varying vec2 vWp;
+      uniform sampler2D tMir, tN, tW; uniform float mirOn, mirLift, uReal, uSt, uLv, uT; uniform vec4 uRip[6]; varying vec2 vEx; varying float vWet; varying vec4 vMirUv, vRd; varying vec2 vWp;
       float rdPH(vec2 p) { return texture2D(tN, p / 96.).r * .8 + texture2D(tN, p.yx / 31. + .37).r * .2; }   /* = rdPudH */
       vec4 rdDice(vec2 id) { return texelFetch(tN, ivec2(mod(id * vec2(17., 59.) + vec2(5., 11.), 256.)), 0); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -530,17 +535,24 @@ function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1;
           wF = smoothstep(-.0025, .0025, e); damp = smoothstep(-.03, -.002, e);   /* the sheet, and the thin DAMP RIM soaked round it */
           if (uSt > .5) { vec3 c = diffuseColor.rgb; float u = vRd.x, v = vRd.y, sl = vRd.w, ed = vRd.z - abs(u), mid = texture2D(tN, vWp / 47. + .21).r, aw = fwidth(u) + .004;
             if (asp > .5) {
-              c *= .66 * (.72 + .56 * agg) * (.8 + .4 * nr) * (.72 + .56 * mid);   /* AGGREGATE at two sizes + the slow tone drift of old tarmac */
-              vec2 id = vec2(floor(sl / 19.), step(0., u)); vec4 d = rdDice(id); float ps = sl - (id.x + .5) * 19. - (d.g - .4) * 5., pu = u - (id.y * 2. - 1.) * vRd.z * .5, hl = 2.2 + d.a * 5., hw = vRd.z * (.24 + .2 * d.r);
-              float bx = max(abs(ps) - hl, abs(pu) - hw), has = step(d.a, .34), pt = has * smoothstep(aw, -aw, bx), seam = has * smoothstep(.07 + aw, .03, abs(bx));   /* PATCHED REPAIRS: a younger, darker rectangle with a tar seam */
-              c *= mix(1., .7 + .1 * d.g, pt);
-              float ck = texture2D(tN, vWp / 24.).b, zone = smoothstep(.54, .66, texture2D(tN, vWp / 71. + .6).r) * (1. - pt), cw = fwidth(ck) + .001;
-              float crack = zone * smoothstep(.02 + cw, .004, ck);   /* CRACKS: a net, only where the road is tired */
-              c *= 1. - .55 * crack; c *= 1. - .6 * seam; gloss = max(seam, crack * .4);
-              float str = texture2D(tN, vec2(v / 5.2, sl / 170.)).g, trk = exp(-pow((abs(v) - .95) / .42, 2.)), ln = exp(-pow(v / 2.1, 2.));
-              c *= 1. - (.2 * ln + .34 * trk) * (.45 + .9 * str); gloss = max(gloss, trk * .35);   /* the RACING LINE: rubber in two wheel tracks, streaked along the road */
-              float dst = smoothstep(1.9, 0., ed + (mid - .5) * 3.4 + (nr - .5) * 1.2); c = mix(c, vec3(.30, .255, .20) * (.7 + .6 * agg), dst * .62);   /* DUST blown to the edges */
-              bmp = agg * .006 + (1. - crack) * .008;
+              c = mix(c, vec3(dot(c, vec3(.3333))) * vec3(1.2, 1.03, .8), .85) * .62 * (.9 + .2 * agg) * (.92 + .16 * nr) * (.8 + .4 * mid);   /* fine grain, a slow soft drift: his tarmac is SMOOTH, warm, clean */
+              vec2 id = vec2(floor(sl / 23.), step(0., u)); vec4 d = rdDice(id); float ps = sl - (id.x + .5) * 23. - (d.g - .4) * 5., pu = u - (id.y * 2. - 1.) * vRd.z * .5, hl = 2.2 + d.a * 9., hw = vRd.z * (.24 + .2 * d.r), bx = max(abs(ps) - hl, abs(pu) - hw);
+              float has = step(d.a, .16), pt = has * smoothstep(aw, -aw, bx), seam = has * smoothstep(.05 + aw, .02, abs(bx)); c *= (1. - .14 * pt) * (1. - .35 * seam);   /* a repair here and there */
+              float ck = texture2D(tN, vWp / 24.).b, cw = fwidth(ck) + .001, crack = smoothstep(.62, .74, texture2D(tN, vWp / 71. + .6).r) * (1. - pt) * smoothstep(.014 + cw, .003, ck) * smoothstep(.05, .015, cw); c *= 1. - .35 * crack;   /* hairline cracks, only in the few tired spots */
+              float str = texture2D(tN, vec2(v / 5.2, sl / 170.)).g, tm = 0.;
+              for (int k = 0; k < 3; k++) { float q = sl / 58. + float(k) * .37, f = fract(q); vec4 h = rdDice(vec2(floor(q), 40. + float(k))); float o = (h.r - .5) * 3.4 + (h.g - .5) * 5. * f * f, w = .15 + .1 * h.a; vec2 z = (abs(vec2(v - o - .85, v - o + .85))) / w; tm += (exp(-z.x * z.x) + exp(-z.y * z.y)) * smoothstep(0., .22, f) * smoothstep(1., .55, f) * step(.25, h.a) * (.5 + .5 * h.b); }
+              c *= 1. - min(.55, .5 * tm * (.55 + .7 * str)) - .1 * exp(-pow(v / 2.4, 2.)); gloss = min(.6, tm * .3 + seam * .5);   /* long soft TYRE MARKS in pairs, sweeping along the driving line */
+              float wob = (nr - .5) * .05 + (mid - .5) * .05, au = abs(u) + wob;   /* nothing computer-perfect: every painted edge wanders a centimetre or two */
+              vec2 nb = vec2(vRd.z - au, -(vEx.x + .42)); float kd = length(max(nb, 0.)) + min(max(nb.x, nb.y), 0.);   /* the distance to the kerb's own rounded outline (its nose .42 m past the run) */
+              c *= 1. - .3 * exp(-max(kd - .38, 0.) / .22) * step(.0, kd);   /* grime caught along the band */
+              float ba = smoothstep(-aw, aw, kd - .02) * smoothstep(aw, -aw, kd - .38), sm = smoothstep(.03 + aw, .0, abs(kd)); vec3 bc = vec3(.58, .52, .43) * (.84 + .3 * nr) * (.9 + .2 * agg) * (1. - .22 * smoothstep(.5, .68, mid));
+              float mouth = step(.5, vEx.y) * smoothstep(-.45, -.8, vEx.x), ln = mouth * smoothstep(aw, -aw, abs(au - vRd.z + .2) - .17); ba = max(ba, ln);   /* across a JUNCTION's mouth: the solid grey line */
+              bmp = agg * .002 + .03 * smoothstep(.0, .07, kd - .02) * smoothstep(.0, .07, .38 - kd);   /* the band stands a little proud, bevelled */
+              float aS = fwidth(sl) + .004, wear = 1. - .55 * smoothstep(.56, .7, texture2D(tN, vWp / 5.3).r) - .25 * smoothstep(.55, .8, agg);
+              float ds = abs(fract(sl / 4.6) - .5) * 4.6, dash = step(1.5, vEx.y) * smoothstep(aS, -aS, ds - 1.25 + wob) * smoothstep(aw, -aw, abs(u + wob) - .14);   /* the CENTRE LINE: short crisp dashes, worn at the ends */
+              float dg = abs(fract((sl + au * .75) / 1.7) - .5) * 1.7, da = fwidth(sl + au * .75) + .004, diag = mouth * smoothstep(da, -da, dg - .5) * smoothstep(aw, -aw, abs(au - vRd.z + 1.35) - .62);   /* + the row of DIAGONAL dashes beside the junction's line */
+              c = mix(c, bc, ba); c *= 1. - .8 * sm * step(kd, .05); c = mix(c, vec3(.92, .86, .74), max(dash, diag) * wear * (1. - .35 * min(1., tm)));
+              float dst = smoothstep(.9, 0., ed + (mid - .5) * 3.) * (1. - ba); c = mix(c, vec3(.30, .255, .20) * (.7 + .6 * agg), dst * .22);
             } else { float trk = exp(-pow((abs(v) - .95) / .5, 2.)), cl = texture2D(tN, vWp / 6.).g; c *= (.7 + .6 * cl) * (.75 + .5 * mid) * (1. - .38 * trk * (.6 + .8 * nr)); bmp = cl * .03 - trk * .03; }   /* the MUD: clods + two worn ruts */
             c = mix(c, c * vec3(.42, .43, .46), damp);   /* wet = darker */
             diffuseColor.rgb = c; }
@@ -554,7 +566,7 @@ function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1;
           vec2 mu = vMirUv.xy / vMirUv.w + dis; vec3 m = texture2D(tMir, mu).rgb; float lm = dot(m, vec3(.299, .587, .114)); m = mix(vec3(lm), m, mix(.22, .7, uSt)); m = mix(m * (1.05 - mirLift * 4.) + mirLift, m * .96, uSt); m *= 1. + crest * .5;
           float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.), fr = mix(mix(1., .35 + .65 * pow(1. - ndv, 2.), uReal), .22 + .78 * pow(1. - ndv, 1.6), uSt); outgoingLight = mix(outgoingLight, m, wF * (asp > .5 ? .92 : .6) * fr); }   /* the sheet: a fresnel mirror, clear at your feet, white ahead */
         #include <opaque_fragment>`); };
-  mat.customProgramCacheKey = () => 'rdmir4'; mat.needsUpdate = true; return mat; }
+  mat.customProgramCacheKey = () => 'rdmir5'; mat.needsUpdate = true; return mat; }
 /* THE WATER (ponds, channels, the sea): the one plane, its material patched. The bed's real height under every pixel (tD: the terrain grid, read on the
    ground's own triangles, so the shoreline is exact) gives the depth: wet sand -> his turquoise -> deep teal; a thin breathing foam line at the edge; two
    drifting wave layers; the sky + trees reflected from the ROAD's mirror (looked up by direction: the plane is 1.65 m lower), stronger at a glance. 0 passes */

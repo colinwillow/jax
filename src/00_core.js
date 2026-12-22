@@ -8,8 +8,8 @@ import KTX2LIST from './vendor/ktx2/list.js';
 import { DRACOLoader } from './vendor/DRACOLoader.js';
 import { mergeGeometries } from './vendor/BufferGeometryUtils.js';
 import { clone as skClone } from './vendor/SkeletonUtils.js';
-import { makeGI } from './gi.js?v=102';
-import { KL, LSU, LOOKU, kSweep, bevTag, postDraw } from './look.js?v=2492';
+import { makeGI } from './gi.js?v=103';
+import { KL, LSU, LOOKU, kSweep, kPatch, bevTag, postDraw } from './look.js?v=2492';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js?v=324';
 import { cbox, kitMats, kitBuild, kitTick, irisHatch } from './kit.js?v=64';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
@@ -111,6 +111,13 @@ function ctxReg(key, t) { if (typeof WeakRef !== 'function') return; let S = CTX
     tex = L1.call(this, url, onL, onProg, e => again(1, e)); try { tex.userData.turl = (self.path || '') + url; ctxReg('url', tex); } catch (e) {} return tex; }; }
 
 /* GOD MODE (his: "we should have God mode on -- turns off health and turns on infinite ammo"): ON by default while he tests; a perf-panel switch. */
+/* (SANDBOX = ISOLATED; Colin: 'you boot in the city and then the sandbox is somewhere else, above or below it ... a whole other version of the game loading 1000 m below it') a sandbox that FLOATS
+   on its own names itself in SBISO.list (one word, its ?sb= name): then the city under it is not built, streamed, ticked or spawned (01 buildLevel / updateChunks, 10 the boot spawns, 05d the
+   hives, and the hub's hand-made pieces leave the scene before anything uploads: 12zz_sbiso). The skyline, the far mountains, the sky + its ships stay: those are what is seen from up there.
+   A sandbox that stands IN the city (grind, tunnel, metro, city2, citygrid, sewer, gawkers ...) stays off the list. Perf PERFORMANCE: SANDBOX ALONE (jax.sbiso, next load) */
+const SBISO = { list: ['drive', 'roads', 'horde', 'workshop', 'clam', 'holster', 'reach', 'door', 'sigilpad', 'boombox', 'nightalley', 'neonwater', 'w1cube', 'w1sphere', 'w1pads', 'w1bld', 'w1core'],
+  sb: (/[?&]sb=([\w-]+)/.exec(location.search) || [])[1] || '', want: (() => { try { return localStorage.getItem('jax.sbiso') !== '0'; } catch (e) { return true; } })(), on: false, gone: [], box: 0, err: null };
+SBISO.on = SBISO.want && SBISO.list.includes(SBISO.sb);
 const ENEMY = { on: (() => { try { return localStorage.getItem('jax.enemies') !== '0'; } catch (e) { return true; } })(), cen: true }; /* ENEMIES switch (10_update) */
 const GOD = { on: (() => { try { return localStorage.getItem('jax.god') !== '0'; } catch (e) { return true; } })() };
 /* ONLINE (11_net.js): declared here, early, because the grid warp (03b) and the shot paths (05 / 09) read it from their hooks -- a const read before its declaration = a blank page */
@@ -118,7 +125,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 2567; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 2572; // (build 179) the game is CYANIDE (his working title + her name)
 /* (2010, Colin for footage: "every page needs a new tap before audio plays ... if he does tap, the tap makes his hero JUMP") FIRST TAP UNLOCK ONLY: while
    this page's audio has never run, the FIRST gesture (touch / pointer / mouse / key) ONLY unlocks audio: it resumes the AudioContext inside the gesture and
    is swallowed whole (down, moves, up and the synthesised mouse / click, until 400 ms after the last finger lifts) before any game handler sees it -- no jump,
@@ -658,3 +665,12 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'RELEASE TEXTURE BITMAPS: ' + (MEMREL.on ? 'ON (' + MEMREL.n + ' maps, ' + MEMREL.cv + ' canvases, -' + (MEMREL.saved / 1048576).toFixed(0) + ' MB CPU)' : 'OFF') + (MEMSAFE.cap ? '' : ' (phones only)'); lb(); setInterval(lb, 3000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MEMREL.on = !MEMREL.on; lb(); try { localStorage.setItem('jax.memrel', MEMREL.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); if (window.JAX) window.JAX.MEMREL = MEMREL; }, 0);
+/* (perf audit item 10) SWEEPS STAGGERED: ~10 timed whole-scene walks (texture shrink, HUD layout, far cull, shared geometry, shadow cuts, accents, factions ...)
+   each ran on its own setInterval, and several could land between the same two frames = a hitch of their SUM. sweepEvery() is setInterval for those: one side
+   loop runs AT MOST ONE due sweep a frame, the most overdue (in its own periods) first; it runs before the frame's draw, as a timer did. Same work, spread. */
+const SWP = { L: [], n: 0, late: 0, on: true };
+function sweepEvery(name, ms, fn) { const S = { name, ms, fn, at: performance.now() + ms * (1 + .13 * (SWP.L.length % 5)), n: 0 }; SWP.L.push(S); return S; }
+{ const f = () => { requestAnimationFrame(f); const now = performance.now(); let best = null, bo = 0; for (let i = 0; i < SWP.L.length; i++) { const S = SWP.L[i], o = (now - S.at) / S.ms; if (o >= 0 && (!best || o > bo)) { best = S; bo = o; } }
+    if (!best) return; best.at = now + best.ms; best.n++; SWP.n++; if (bo > 1) SWP.late++; try { best.fn(); } catch (e) { if (!best.err) { best.err = 1; console.warn('[sweep] ' + best.name, e); } } };
+  requestAnimationFrame(f); }
+setTimeout(() => { if (window.JAX) { window.JAX.SWP = SWP; window.JAX.GI = GI; } }, 0);
