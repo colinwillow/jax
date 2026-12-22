@@ -139,3 +139,8 @@ The rain (12zo_rain; built by tools/sfx_real.py rain; every source a real record
 - rn_plop_1..4: "40 CC0 water / splash / slime SFX" by rubberduck (CC0): https://opengameart.org/content/40-cc0-water-splash-slime-sfx
 - rn_plink_1..4: a drop from the above + metal_hit_01 / 04 / 05, metal_sheet_02 of "100 CC0 metal and wood SFX" by rubberduck (CC0): https://opengameart.org/content/100-cc0-metal-and-wood-sfx
 - rn_roof, rn_drum: loops scattered from the drops, pats + plinks above
+
+Behind the locked doors (12xi_doors; built by tools/sfx_real.py doors; all recordings CC0, OpenGameArt)
+- dr_dog: "Dog barking mono" by Brandon Morris, submitted by HaelDB (offered as CC0 or OGA-BY 3.0; used as CC0): https://opengameart.org/content/dog-barking-mono
+- dr_tv (a TV audience), layered from: "Group giggling" by AuraVoice, submitted by Nocturnal_Vanguard (CC0): https://opengameart.org/content/group-giggling ;
+  "Do you remember laughter?" by archpablo (CC0): https://opengameart.org/content/do-you-remember-laughter ; "Applause in a large hall or church" (CC0): https://opengameart.org/content/applause-in-a-large-hall-or-church

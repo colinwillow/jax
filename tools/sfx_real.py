@@ -27,6 +27,8 @@
 #                   loop 2" (Kresiek The Furry), rn_gutter <- "Rain gutter loop" (Ogrebane), rn_thunder <- "Rain long thunder" (WuxiaScrub), rn_drop / rn_tick <- single
 #                   drops cut from "Water drops" (CeoxBlackj), rn_plop <- "40 CC0 water splash / slime SFX" splashes (rubberduck); BUILT from those: rn_plink (a
 #                   drop + the ring of a real metal tap, "100 CC0 metal and wood SFX": an awning / dumpster), rn_pat (a drop's dull front: cloth / a bag), rn_roof (a dense roof-patter loop), rn_drum (a car body drumming loop)
+#   group doors   : behind the LOCKED DOORS (12xi), all CC0 OpenGameArt: dr_dog <- "Dog barking mono" (Brandon Morris / HaelDB, offered as CC0 or OGA-BY; used as CC0); dr_tv = a laughing
+#                   studio audience built from "Group giggling" (AuraVoice / Nocturnal_Vanguard), "Do you remember laughter?" (archpablo), "Applause in a large hall or church"
 import sys, os, subprocess
 import numpy as np
 FS = 44100
@@ -279,3 +281,17 @@ if GROUP == 'rain':
     sc = lambda L, E, dens: scatter(L, [n1(x) for x in E], rng, dens, 0)
     save(padloop(lp2(sc(6.1, A + D, 42) + .35 * sc(6.1, A, 60), 3000)), 'rn_roof', None, target=.07)
     save(padloop(lp2(sc(5.3, A + A + K, 38), 3200)), 'rn_drum', None, target=.07); print('  loops rn_roof 6.1, rn_drum 5.3')
+
+
+if GROUP == 'doors':
+    DR = lambda *a: os.path.join(SRC, *a); hp = lambda x, fc: x - lp(x, fc)
+    d = rate(load(DR('dog_mono.wav')), .9); y = np.zeros(int(3.0 * FS)); n = min(len(d), len(y)); y[:n] += d[:n]; e = rate(d[:int(.55 * FS)], 1.04); k = int(2.32 * FS); m = min(len(e), len(y) - k); y[k:k + m] += .8 * e[:m]
+    save(shape(y, 2.95, .25, hp=90), 'dr_dog', None, target=.16)
+    g = load(DR('giggle.ogg')); l = load(DR('laugh2.ogg')); a = load(DR('clap.ogg'), 5, 5); L = int(3.6 * FS); y = np.zeros(L); rng = np.random.default_rng(4); nz = lambda x: x / rms(x)
+    for r, st, t0, v in ((.74, .0, .0, 1), (.82, .9, .05, 1), (.9, 1.7, .12, .8), (.68, 2.2, .02, 1), (1.0, .4, .2, .55), (.78, 2.9, .3, .9)):   # one small group, six times over: men + women, never in step
+        x = nz(rate(g[int(st * FS):], r)); i = int(t0 * FS); m = min(len(x), L - i); y[i:i + m] += v * x[:m]
+    for (s0, s1), t0, r, v in (((.7, 1.9), .25, .85, .8), ((2.4, 4.0), .5, .8, .8), ((23.6, 25.6), .1, .82, 1.0), ((7.2, 8.6), 1.1, .9, .6)):   # a few voices that stand out
+        x = nz(rate(l[int(s0 * FS):int(s1 * FS)], r)); i = int(t0 * FS); m = min(len(x), L - i); y[i:i + m] += v * x[:m]
+    t = np.arange(L) / FS; y *= np.minimum(1, t / .22) * np.where(t < 1.5, 1, np.exp(-(t - 1.5) * 1.1)); c = nz(a)[:L] * np.clip((t - 1.1) / .9, 0, 1) * np.where(t < 2.6, 1, np.exp(-(t - 2.6) * 1.5)); y = y + 1.5 * c
+    y = np.tanh(hp(lp(lp(y, 3400), 3800), 260) * .35)   # a television's small speaker
+    save(shape(y, 3.55, .7), 'dr_tv', None, target=.15)
