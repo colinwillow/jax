@@ -436,6 +436,7 @@ function pmShow(sub) { PMENU.sub = sub === 'main' ? '' : sub; const c = document
   const txt = h => { const d = document.createElement('div'); d.className = 'txt'; d.innerHTML = h; c.appendChild(d); };
   const two = (a, b) => { const r = document.createElement('div'); r.className = 'r two'; for (const x of [a, b]) r.appendChild(x.firstChild); c.appendChild(r); };
   if (!PMENU.sub) { c.appendChild(pmBtn('RESUME', pmClose)); c.appendChild(pmBtn('RESTART', () => pmShow('restart'))); c.appendChild(pmBtn('OPTIONS', pmOptions));
+    if (typeof sbOpen === 'function') c.appendChild(pmBtn('DEV: GO TO A PLACE', () => sbOpen()));   /* (Colin: 'nice to have a dev menu in the start menu') the title's DEV list, without quitting; it opens over this card */
     { const rec = RECS[charId], S = rec && rec.def.skins; if (S && S.length > 1) { /* (1318) her SKIN, switchable in play: ◀ NAME ▶ */ const r = document.createElement('div'); r.className = 'r two';
         const lab = () => 'SKIN: ' + S[rec.skin || 0].name + '  (' + ((rec.skin || 0) + 1) + '/' + S.length + ')';
         const mk = (t, d) => { const b = document.createElement('button'); b.textContent = t; if (d) b.style.flex = '0 0 54px'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); let i = rec.skin || 0;
