@@ -608,7 +608,7 @@ function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1;
           float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.), fr = mix(mix(1., .35 + .65 * pow(1. - ndv, 2.), uReal), (.1 + .88 * pow(1. - ndv, 2.4)) * mix(.3, 1., smoothstep(.0, .05, hWet)), uSt); outgoingLight = mix(outgoingLight, m, wF * (asp > .5 ? .92 : krb > .5 ? .5 : .6) * fr); }   /* the sheet: looking down (or in its shallow edge) you see the wet tarmac through it; the mirror takes over at low angles */
         ${RD.city ? ST_WETADD : ''}
         #include <opaque_fragment>`); };
-  mat.customProgramCacheKey = () => RD.city ? 'rdmir14w' : 'rdmir14'; mat.needsUpdate = true; return mat; }
+  mat.customProgramCacheKey = () => RD.city ? 'rdmir15w' : 'rdmir14'; mat.needsUpdate = true; return mat; }
 /* THE WATER (ponds, channels, the sea): the one plane, its material patched. The bed's real height under every pixel (tD: the terrain grid, read on the
    ground's own triangles, so the shoreline is exact) gives the depth: wet sand -> his turquoise -> deep teal; a thin breathing foam line at the edge; two
    drifting wave layers; the sky + trees reflected from the ROAD's mirror (looked up by direction: the plane is 1.65 m lower), stronger at a glance. 0 passes */
