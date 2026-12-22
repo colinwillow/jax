@@ -5,9 +5,9 @@
 //   BOTH JETS PUSH THE CAR'S OWN WAY (Colin: 'when I rotate the car so the jets are pointing backwards, the car doesn't go forward, and it should'): the up jet along the car's own UP, in full 3-D, as the forward jet along its
 //   nose: level = up, nose down = forward, nose up = back, on its side = sideways, upside down = down. While it burns nothing levels the car and it turns past straight down. UP JET: FOLLOWS CAR / STRAIGHT UP.
 //   THE ROLLS + FLIPS ARE PUSHED BY JETS: short bursts from the corners whose push gives that turn (ajSign: torque = r x F). Pad: A held = up, right stick down held / LB = forward. Keys: Space held = up, Shift = forward, I K J L = flips / rolls.
-const AJ = { on: 1, swap: 1, hold: .18, press: .14, up: 46, upMax: 8, fw: 1, drain: .42, burst: 1, look: 9, own: 1, err: 0, stats: { up: 0, fw: 0, flips: 0 } };
+const AJ = { on: 1, swap: 0, hold: .18, press: .14, up: 46, upMax: 8, fw: 1, drain: .42, burst: 1, look: 9, own: 1, err: 0, stats: { up: 0, fw: 0, flips: 0 } };
 const AJK = ['on', 'hold', 'press', 'up', 'upMax', 'fw', 'drain', 'burst', 'look', 'own', 'swap'];
-try { const s = JSON.parse(localStorage.getItem('jax.airjets') || '{}'); for (const k of AJK) if (typeof s[k] === 'number') AJ[k] = s[k]; } catch (e) {}
+try { const s = JSON.parse(localStorage.getItem('jax.airjets') || '{}'); for (const k of AJK) if (typeof s[k] === 'number') AJ[k] = s[k]; if (!localStorage.getItem('jax.airswap2')) { AJ.swap = 0; localStorage.setItem('jax.airswap2', '1'); if (localStorage.getItem('jax.airjets')) ajSave(); } } catch (e) {}   /* once: an old saved air layout goes to press = UP, pull down = FORWARD (Colin after 2721) */
 function ajSave() { try { const o = {}; for (const k of AJK) o[k] = AJ[k]; localStorage.setItem('jax.airjets', JSON.stringify(o)); } catch (e) {} }
 const ajS = T => T._aj || (T._aj = { up: 0, fw: 0, upW: false, fwW: false, rid: null, t0: 0, org: '', dn: 0, used: false, upL: false, pd: 0, k: {}, spT: 0, snd: false, g: null });
 const ajAir = T => ctrTouch(T) === 0 || T.hopT > 0 || T.hopLoad > 0;
