@@ -182,6 +182,7 @@
 12zs_surface
 12zr_trackassets
 12z_roads
+12zt_range
 12zv_vehicles
 12zw_drivesnd
 12zx_cartricks
