@@ -189,6 +189,7 @@
 12zx_cartricks
 12zy_rambler
 12zz_carbody
+12zzb_hover
 12zzc_caraim
 12zzd_rideon
 12zze_hands
