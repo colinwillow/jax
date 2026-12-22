@@ -14,10 +14,20 @@ Colin's art. Player: `src/12z_alleyads.js`. Art, table and the packed texture: `
 | screen | slot | plays |
 |---|---|---|
 | the billboard | 4 | DON'T SHOOT (first; made for the puzzle, Colin may replace the art), BLINK LESS, CHEW-FREE, THINK LITE (him), THINK LITE (her), with NEURO BLISS for 5 s between them |
-| 'pillar', left wall, z 14.5 | 7 | SIT PRO MAX (orange) |
+| 'pillar', left wall, z 14.5 | 7 | SIT PRO MAX (orange), SIT PRO MAX (pink) |
 | 'big', left wall, z 3.6 | 8 | SIT PRO MAX (her) |
 | vending machine | 9 | CHEW-FREE, the square one |
-| 'last', over the plate | 10 | SIT PRO MAX (pink): "a chair you never have to leave" |
+| the BIG SCREEN, over the plate (3.8 x 2.14 m, 16:9) | 10 | MORE ("LOSING WEIGHT? THERE'S A CURE."), then one WEIGH TO WIN! card; live while somebody is on the plate (below) |
+
+## The big screen over the plate: MORE and WEIGH TO WIN! (`src/12z_alleyweigh.js`)
+
+- **Nobody on the plate:** Colin's whole ad 3 s, his four close-ups in his order (top left, top right, bottom left, bottom right) 1.5 s each, the whole ad 3 s, the WEIGH TO WIN! HIGHEST SCORE WINS! card 3.2 s, and round again. Hard cuts with a short dip.
+- **Live, off the plate's real load** (the same number the scale rolls): only her: her 120 LB, then "TOO HEALTHY. PLEASE EAT." and a sad buzzer; slackjaws, too few: "SO CLOSE! ADD A FRIEND!" and the bar to the JACKPOT line; enough: "JACKPOT! NEW HIGH SCORE!"; when the door opens: "YOUR PRIZE: A DOOR." The JACKPOT line is `ALP.need`, so it is always the door's real threshold.
+- **The art:** `images/ads/more.webp` (1664 x 932), an `"own": true` line in `ads.json`: its own texture, `more.ktx2` (2.0 MB with mips), not in the atlas. The close-ups are crops of it (`views`: x, y, w, h from the top left as parts of the picture, then seconds), so they cost nothing.
+- **To swap it:** a new 16:9 picture as `images/ads/more.webp` (sizes a multiple of 4), its `views`, `node tools/adpack.mjs`.
+- **The seams:** the ad came as four quarters that were a few pixels off where they meet. Only an 18 px band each side of the two joins was bent into line; the rest is untouched. The original: `images/reference/ads/more_full.webp`.
+- **The show's cards** are drawn on one 768 x 432 canvas (1.3 MB), in `fonts/anton.woff2` (free licence beside it), only when something changes, 12 times a second at most.
+- Debug: `JAX.weigh.card(k)` (0-5 the ad, 6 the card), `JAX.weigh.WTW.hold = 'her' | 'short' | 'jack' | 'prize'` pins a state (null: off).
 
 ## How it works
 
