@@ -509,6 +509,50 @@ Per-hero pools (06 `VO_HCNT`): kill 7, spawn 4, taunt 6. She never says her own 
 
 ---
 
+### 2.14 KURO (`ku`): PROPOSED, NOT RECORDED (voice: Emily E., Voice Library; Colin's pick)
+**PROPOSED: nothing below is recorded or in the game until Colin says yes.** (The ids have no backticks on purpose, so tools/vo_eleven.py skips these rows. On a yes: add the backticks, record, then wire `ku` in 06 `VO_HERO` / `VO_HCNT` / `VO_TIER` and drop the door-only key in 12zp_doorlines.)
+**Voice character:** dry, bored, few words. She would rather be at home. She talks about the situation or herself: never her own name, never at the player, never three beats.
+Per-hero pools: kill 7, spawn 4, taunt 6, pickup 2, plus `low` 2 (NEW: no hero has low-health lines today, so it needs a small hook) and 4 T1 reacts. `spawn` is also what the select screen says. The `hurt` and `effort` lines would replace the quiet grunts she has now; they can be left out.
+35 lines, 554 characters of speech, about 1700 with the direction tags.
+
+| id | text | delivery |
+|---|---|---|
+| vo_ku_kill_1 | That's one. | flat, ~0.8 s |
+| vo_ku_kill_2 | Well. That's done. | mildly relieved, ~1.4 s |
+| vo_ku_kill_3 | That looked expensive. | dry, ~1.3 s |
+| vo_ku_kill_4 | I barely moved. | bored, ~1.0 s |
+| vo_ku_kill_5 | Somebody will sweep that up. | indifferent, ~1.6 s |
+| vo_ku_kill_6 | Shame about the jacket. | faintly sorry, ~1.3 s |
+| vo_ku_kill_7 | And now it's quiet. | content, ~1.3 s |
+| vo_ku_death_1 | Oh. Great. | weak, deadpan, ~1.2 s |
+| vo_ku_death_2 | There goes my evening… | fading, ~1.4 s |
+| vo_ku_death_3 | [exhales] Typical… | fading, ~1.2 s |
+| vo_ku_spawn_1 | Fine. I'll go. | resigned, ~1.3 s |
+| vo_ku_spawn_2 | Let's get it over with. | bored, ~1.3 s |
+| vo_ku_spawn_3 | I was comfortable. | mildly put out, ~1.2 s |
+| vo_ku_spawn_4 | Okay. I'm up. | sleepy, ~1.2 s |
+| vo_ku_taunt_1 | I could be asleep right now. | bored, ~1.5 s |
+| vo_ku_taunt_2 | This is my excited face. | deadpan, ~1.4 s |
+| vo_ku_taunt_3 | I've seen scarier laundry. | unimpressed, ~1.5 s |
+| vo_ku_taunt_4 | So this is the hard part. | doubtful, ~1.4 s |
+| vo_ku_taunt_5 | Loud bunch. | mildly annoyed, ~0.9 s |
+| vo_ku_taunt_6 | I've had worse Tuesdays. | dry, ~1.4 s |
+| vo_ku_hurt_1 | Ow. | flat, ~0.4 s |
+| vo_ku_hurt_2 | Tch. | annoyed, ~0.3 s |
+| vo_ku_hurt_3 | [grunts] Rude. | under the breath, ~0.7 s |
+| vo_ku_low_1 | That's a lot of blood. | mildly interested, ~1.4 s |
+| vo_ku_low_2 | I should probably sit down. | tired, ~1.5 s |
+| vo_ku_revive_1 | Thanks. I was nearly asleep. | dry, a little warm, ~1.7 s |
+| vo_ku_pickup_1 | Don't mind if I do. | casual, ~1.1 s |
+| vo_ku_pickup_2 | Free is free. | shrugging, ~1.0 s |
+| vo_ku_effort_1 | Hup. | jump, ~0.25 s |
+| vo_ku_effort_2 | Hah. | attack, ~0.3 s |
+| vo_ku_effort_3 | Hngh. | double jump, ~0.3 s |
+| vo_ku_t1_1 | Okay. | under the breath, ~0.5 s |
+| vo_ku_t1_2 | Next. | under the breath, ~0.4 s |
+| vo_ku_t1_3 | Huh. | faintly surprised, ~0.4 s |
+| vo_ku_t1_4 | Done. | under the breath, ~0.4 s |
+
 ## 3. Totals
 - Announcer: 32 lines (7 kill callouts, 9 match flow, 8 ROBUGS, 6 rarity, 2 level up).
 - Heroes: 10 heroes × 22 = 220 lines. ROBOTHEAD and ROACH use Sound Effects for the non-verbal ones (~25 prompts).
@@ -842,7 +886,7 @@ Walk up to a hero living in the hub, hold interact: she turns to you and says ON
 
 ## 9. LOCKED DOORS (12zp_doorlines; Colin: "we could use a few, not the same thing over and over")
 What she says when a door won't open (docs/DOORS.md). Dry, under her breath, amused; about the door or herself, NEVER at the player. About one try in two, the whole set before any repeats, ~8 s apart, never over another voice. `home` = only right after something answers from inside. A hero with no lines here stays silent.
-KURO: no voice yet. Auditions (Emily E. / Antonia / Sarah): audio_feedback/kuro_auditions.mp3, not in the game.
+KURO (`ku`, Emily E., Voice Library; Colin picked her from audio_feedback/kuro_auditions.mp3): the same six lines, flat, bored, quiet. They play only at doors; everything else of hers is still the quiet grunts (her full set is PROPOSED in 2.14).
 | id | text | delivery |
 |---|---|---|
 | `vo_cy_door_1` | Damn. Locked. | muttering dryly under her breath, ~1.2 s |
@@ -851,3 +895,9 @@ KURO: no voice yet. Auditions (Emily E. / Antonia / Sarah): audio_feedback/kuro_
 | `vo_cy_door_4` | It's always the nice doors. | wry and quiet under her breath, ~1.6 s |
 | `vo_cy_door_5` | Fine. Didn't want to come in. | muttering, mock indifferent, ~1.9 s |
 | `vo_cy_home_1` | Somebody's home. | quiet and amused under her breath, ~1.1 s |
+| `vo_ku_door_1` | Damn. Locked. | ~2.2 s |
+| `vo_ku_door_2` | That's a very serious lock. | ~2.6 s |
+| `vo_ku_door_3` | Okay. Good door. | ~2.2 s |
+| `vo_ku_door_4` | It's always the nice doors. | ~2.6 s |
+| `vo_ku_door_5` | Fine. Didn't want to come in. | ~3.0 s |
+| `vo_ku_home_1` | Somebody's home. | ~2.0 s |

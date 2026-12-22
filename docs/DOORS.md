@@ -18,3 +18,9 @@ What happens: the shared ring says TRY (tap it, or hold as before); she steps up
 The alley registers its own three back doors and the roller shutter (`lkdAlley`): leaf and handle are index-only meshes on the pack's vertices, made on the first frames, shown only while they shake (+1 to +2 draws for .5 s, no new program).
 
 Perf MISC: LOCKED DOORS. Debug: `JAX.doors.try(i)`, `.pop(i)`, `.answer(i)`, `.LKD.hold = seconds` freezes a try. Test: `node tools/alleydoors.mjs <outdir>`.
+
+## The symbols (2711 was too big on the screen; now things in the world)
+Extruded ink shapes with real thickness: a symbol is .27 m tall (never bigger than her head), up and to the side of her head; the bubble is .8 m wide, on the door. Real perspective, hidden by what stands in front, fogged, self-lit. One plain vertex-colour material, warmed under the loading cover; 1 draw while it shows. `o.bub: [right, up, out]` moves the bubble on a door. New shape = one function in `LKS` on a 100-unit sheet.
+
+## The answers
+`dog` and `tv` are CC0 recordings (audio/CREDITS.txt, `tools/sfx_real.py doors`), fetched when she first stands at such a door; the made ones play if they are missing. `LKD.ansT` = seconds of the last answer (12zp_doorlines waits for it). As heard through the door: audio_feedback/door_answers.mp3.

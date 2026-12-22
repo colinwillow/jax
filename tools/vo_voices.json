@@ -81,5 +81,11 @@
     "stability": 0.5,
     "energy": true,
     "tag": "bubbly, buzzy"
+  },
+  "ku": {
+    "name": "Emily E. - First-Person Games & Audiobooks (Voice Library): KURO, dry, bored, few words (no energy tags); so far only her door lines",
+    "voice_id": "jT8mmBPqq9y1EwCWYWKS",
+    "stability": 0.5,
+    "tag": "flat, bored, quiet"
   }
 }
