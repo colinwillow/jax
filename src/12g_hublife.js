@@ -212,6 +212,17 @@ function hubSayText(el, text, accent, name) { if (!HUBSAY.maxW) { const m = Math
 /* place it over the speaker's screen point (x, y px): clamped to the screen, the tail slid back onto the speaker */
 function hubSayPos(el, x, y) { const w = el._w || 120, h = el._h || 40, m = 8, half = w / 2; let cx = Math.max(half + m, Math.min(innerWidth - half - m, x)), cy = Math.max(h + 22 + m, Math.min(innerHeight - m, y - 14));
   const tx = Math.max(-half + 18, Math.min(half - 18, x - cx)); el.style.left = cx.toFixed(0) + 'px'; el.style.top = cy.toFixed(0) + 'px'; el.style.setProperty('--tx', tx.toFixed(0) + 'px'); }
+/* WHO MAY TALK NOW (Colin: the alley robot's bubble showed through the wall). One rule for every bubble in the game: she is close (d m; a little more to lose it), the speaker's head is in the picture, and nothing
+   solid stands between the camera and that head. Looked at every sixth call, for somebody close only; what comes back is the bubble's strength 0..1, eased, so it fades as she walks off or round a corner.
+   id: anything that names the speaker; p: his head, in the world; o.d (5.5), o.no = never now (she or he is somewhere it must not play), o.now = look at once. saying(id) = the last answer, for a voice. */
+const HSAYG = new Map(), _hsA = new THREE.Vector3();
+function sayGate(id, p, o = {}) { let S = HSAYG.get(id); if (!S) HSAYG.set(id, S = { on: false, k: 0, n: 0, t: performance.now() }); const t = performance.now(), dt = Math.min(.1, (t - S.t) / 1000); S.t = t; const D = o.d || 5.5, P = player.pos, d = Math.hypot(P.x - p.x, P.z - p.z);
+  if (o.no || d > D + .9 || Math.abs(P.y - p.y) > 4) S.on = false; else if (o.now || --S.n <= 0) { S.n = 6; _hsA.copy(p).project(camera); S.on = d < D + (S.on ? .9 : 0) && _hsA.z < 1 && Math.abs(_hsA.x) < 1.05 && Math.abs(_hsA.y) < 1.05 && sayClear(camera.position, p); }
+  S.k = S.on ? Math.min(1, S.k + dt * 7) : Math.max(0, S.k - dt * 4); return S.k; }
+const saying = id => { const S = HSAYG.get(id); return !!(S && S.on); };
+/* a straight look from a to b past the world's solid boxes; one that holds either end (his own box, a wall the camera may sit in) does not count */
+function sayClear(a, b) { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, inn = (B, p, m) => p.x > B.min.x - m && p.x < B.max.x + m && p.y > B.min.y - m && p.y < B.max.y + m && p.z > B.min.z - m && p.z < B.max.z + m;
+  for (const B of STATIC) { let lo = .01, hi = .98; for (const [q, d, u, v] of [[a.x, dx, B.min.x, B.max.x], [a.y, dy, B.min.y, B.max.y], [a.z, dz, B.min.z, B.max.z]]) { if (Math.abs(d) < 1e-6) { if (q < u || q > v) { lo = 2; break; } continue; } let s = (u - q) / d, e = (v - q) / d; if (s > e) { const w = s; s = e; e = w; } if (s > lo) lo = s; if (e < hi) hi = e; if (lo > hi) break; } if (lo > hi || inn(B, b, .12) || inn(B, a, 0)) continue; return false; } return true; }
 const HUBACC = { peaches: '#ff8fc0', rodeo: '#ff5a3a', bunny: '#ff7ad8', moussa: '#ffc23a', robot: '#ff8030', pink: '#ff3aa8' };
 function hubSayAcc(id) { try { if (typeof HLUM !== 'undefined' && HLUM.acc && HLUM.acc[id]) return HLUM.acc[id]; } catch (e) {} return HUBACC[id] || '#36f4ff'; }
 function hubTalkLine(N) { const L = HUBTALK[N.id] || HUBTALK._; if (!N.deck || !N.deck.length) { N.deck = L.map((_, i) => i); for (let i = N.deck.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [N.deck[i], N.deck[j]] = [N.deck[j], N.deck[i]]; }
@@ -230,8 +241,8 @@ function hubTalkTick(dt) { const P = player, R = pads.R, keyH = !!(keys.KeyG || 
   if (show) { hubTalkP.style.left = (R && R.ox > 0 ? R.ox : innerWidth * .8) + 'px'; hubTalkP.style.top = (R && R.oy > 0 ? R.oy : innerHeight * .72) + 'px'; const u = Math.min(1, HUBTALK.hold / HUBTALK.holdT); if (hubTalkP._u !== u) { hubTalkP._u = u; hubTalkF.setAttribute('stroke-dashoffset', (402.1 * (1 - u)).toFixed(1)); } }
   // the bubbles: over her head, in the world; fade in .15 s, out over the last .5 s; hidden off screen
   for (const N of HUBL.list) { if (!N.bub) continue; N.bubT = (N.bubT || 0) + dt; const a = N.bubT < .15 ? N.bubT / .15 : N.bubT > HUBTALK.show - .5 ? Math.max(0, (HUBTALK.show - N.bubT) / .5) : 1;
-    _hublV.set(CON.c.x + N.x, N.y + (N.headY || 2.05), CON.c.z + N.z).project(camera); const on = a > 0 && _hublV.z < 1 && Math.abs(_hublV.x) < 1.1 && Math.abs(_hublV.y) < 1.1;
-    N.bub.style.opacity = on ? a.toFixed(2) : '0'; if (on) hubSayPos(N.bub, (_hublV.x + 1) / 2 * innerWidth, (1 - _hublV.y) / 2 * innerHeight); } }
+    _hublV.set(CON.c.x + N.x, N.y + (N.headY || 2.05) - .3, CON.c.z + N.z); const gk = a > 0 ? sayGate(N, _hublV) : 0; _hublV.y += .3; _hublV.project(camera); const on = a > 0 && gk > 0 && _hublV.z < 1 && Math.abs(_hublV.x) < 1.1 && Math.abs(_hublV.y) < 1.1;
+    N.bub.style.opacity = on ? (a * gk).toFixed(2) : '0'; if (on) hubSayPos(N.bub, (_hublV.x + 1) / 2 * innerWidth, (1 - _hublV.y) / 2 * innerHeight); } }
 const _hublV = new THREE.Vector3();
 // ---------------------------------------------------------------- HITS (Colin, Dec 13: "you can HIT the hub characters ... they react like they got punched, but never get hurt")
 // A melee swing, a shot, a grenade going off nearby or the player running into one at speed: a REACTION in the hit's direction, never damage, never a
