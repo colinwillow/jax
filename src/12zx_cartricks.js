@@ -68,7 +68,7 @@ function ctrPay(T, n) { const k = Math.min(3, .6 + .4 * n); CTR.stats.landed += 
   if (T === TRK) DRVW.fovK = Math.max(DRVW.fovK, Math.min(1, .55 * k)); else T.fovK = Math.max(T.fovK || 0, Math.min(1, .55 * k));
   try { sfxSet('launch', Math.min(.75, .4 + .12 * n), 1 + .1 * n, 1.1 + .1 * n); sfxSet('land', .5, .7, .85); } catch (e) {} }
 /* the drawn body (after 05mt tkOrient / 12zv vehOrient set it level): the wheelie about the rear tyres, the trick about its middle, never into the floor */
-function ctrOrient(T, o) { const S = T._tr, tn = !!(S && (S.cur || S.wh)); if (T.glow) T.glow.visible = !tn;   /* (the truck's underglow is a flat card under the belly: not shown from below) */ if (!tn) return;
+function ctrOrient(T, o) { const S = T._tr, tn = !!(S && (S.cur || S.wh)); if (T.glow) T.glow.visible = !tn && !rfLoose(T);   /* (the truck's underglow is a flat card under the belly: not shown from below) */ if (!tn) return;
   if (S.wh) { const t = S.wh.t, u = t / CTR.whT, a = CTR.whA * (u < .3 ? 1 - Math.pow(1 - u / .3, 3) : u < .68 ? 1 + .05 * Math.sin((u - .3) * 16) : 1 - Math.pow((u - .68) / .32, 2)); _ctQ.setFromAxisAngle(_ctX, -a); _ctA.set(0, T.mountY - T.rest - T.wR, -T.base); }
   else { const C = S.cur, a = ctrEase(Math.min(1, C.u), C.wind) * Math.PI * 2 * C.dir; _ctQ.setFromAxisAngle(C.ax === 'roll' ? _ctZ : _ctX, -a); _ctA.set(0, T === TRK ? .35 : (T.D.midY || .1), 0); }
   _ctB.copy(_ctA).applyQuaternion(o.quaternion); o.position.add(_ctB); o.quaternion.multiply(_ctQ); _ctB.copy(_ctA).applyQuaternion(o.quaternion); o.position.sub(_ctB);

@@ -94,7 +94,7 @@ function vehInput(V) { const m = VEH.dbg ? { x: VEH.dbg[0], y: VEH.dbg[1] } : in
 /* a point of the car that was ALREADY inside something solid must not hold it there (every move was taken back: stuck for good); the points still outside keep it from going deeper */
 function carInside(p, ax, d) { p[ax] -= d; const r = solidAt(p); p[ax] += d; return r; }
 function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 120))), h = dt / n; V._thr = I.thr; V._st = I.steer;
-  for (let s = 0; s < n; s++) { vehFrame(V); let fy = 0, tp = 0, tr = 0, hits = 0;
+  if (!rfRun(V, dt, I)) /* (12zzk) REAL FLIPS: loose in the air, on its side, on its roof */ for (let s = 0; s < n; s++) { vehFrame(V); let fy = 0, tp = 0, tr = 0, hits = 0;
     for (const W of V.wheels) { const m = vehLocal(V, W.lx, V.mountY, W.lz, _vhA), gh = floorBelow(m.x, m.z, m.y + .3), len = m.y - (gh + V.wR), droop = V.rest + V.travel * .5;
       W.hit = len < droop; W.h = gh; W.load = 0;   /* (pass 2) TOUCHING = the tyre within its droop; it only GRIPS / drives by its spring's load (a hanging wheel no longer grips) */
       if (W.hit) { const comp = clamp(V.rest - len, -V.travel * .5, V.travel), vs = (len - (W.lenPrev ?? len)) / h; let F = V.k * comp - (vs < 0 ? V.c : V.cR) * vs; if (len < .02) F += Math.min(.3, .02 - len) * 700; F = clamp(F, 0, 300);
