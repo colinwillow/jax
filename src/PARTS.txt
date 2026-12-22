@@ -215,6 +215,7 @@
 12z_alleypuzzle
 12zm_mart
 12zmb_clerk
+12zmc_machines
 12zn_out
 12z_gawkcarry
 12z_alleyads
