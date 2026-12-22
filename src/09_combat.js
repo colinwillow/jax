@@ -1059,7 +1059,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 setTimeout(() => { if (window.JAX) window.JAX.barrelW = () => { const wr = handBone(); if (!wr || !model) return null; model.updateMatrixWorld(true); const v = new THREE.Vector3(); if (!((gripPis() || gripDual()) && gripBarrel('Right', v))) wrBarrel(wr, v); return v.normalize().toArray(); }; }, 0);
 function aimChest() {
   const P = player, wr = handBone(), dt = P.dtLast || .016;
-  const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && (((weapon() === 'pistol' || weapon() === 'uzi') /* (build 824) the uzi's barrel turned onto her heading too (it pointed 40 deg left) */ && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
+  const on = (P.holdUp || P.downT > 0) && spine2 && wr && !(P.swapT < SWAP.half * 2) && (((weapon() === 'pistol' || weapon() === 'uzi' || weapon() === 'arc' || weapon() === 'ink') /* (build 824) the uzi's barrel turned onto her heading too (it pointed 40 deg left) */ && PISTOL.glb && !pick.visible) || P.posedRpg || (isLong() && P.posed && !pick.visible));
   if (!on) { P.aimFix = damp(P.aimFix || 0, 0, 8, dt); if (DOWNARM.on && (weapon() === 'dual' || (isTube() && HOMING.downOn && (P.downT > 0 || (P.downK || 0) > .01))) && spine2 && wr && !(P.swapT < SWAP.half * 2)) { aimDown(wr, dt); return; } /* (1453) dual pistols' down shot too; (Dec 10, Colin: "my character didn't bend down") the LAUNCHERS' down shot too -- in the air she is not in the RPG pose, so the bow (AIMLIM.downTube) never ran for either launcher */ P.downK = 0; P.downBend = 0; return; }
   /* (LONG GUNS, Colin on Bunny's minigun: "it goes from straight to pointing LEFT, like a 90 deg turn") measured: the run's motion swings a two-handed gun up to
      110 deg off her heading each stride -- past the backward-heading guard (cos < 0 -> no correction at all), past the 80 deg clamp, and the rate-14 ease lagged
@@ -1947,7 +1947,7 @@ const OH = { rate: 9, down: (() => { try { const v = parseFloat(localStorage.get
    hero holds the pistol / uzi one-handed (the right arm up by code, the left arm relaxed -- ohLeftArm) BY DEFAULT; a hero who really wants a two-hand pistol
    stance opts in with def.pisTwoHand: true (none does). The old rule (only heroes on CYANIDE's clips without their own pistol clip) left every hero with
    his own clips or his own pose_pistol on the two-hand / rifle grips */
-const ONEHAND = { pistol: 1, uzi: 1, arc: 1 };
+const ONEHAND = { pistol: 1, uzi: 1, arc: 1, ink: 1 }; /* (12qb) ink: it was left on the old bent-wrist clip */
 function pisOneHandOn(def) { return !!def && !def.pisTwoHand; }
 function pisOneUse() { const rec = RECS[charId]; return !!rec && pisOneHandOn(rec.def) && !!ONEHAND[weapon()]; }
 function pisOneHandTick(dt) { const rec = RECS[charId], P = player; if (!rec || !pisOneHandOn(rec.def) || selecting || !model || !B.RightHand) return;

@@ -15,13 +15,18 @@ const flmTongue = () => 16 + (Math.random() * 3 | 0) * 4, flmSmoke = () => 28 + 
 const _flV = new THREE.Vector3(), _flW = new THREE.Vector3(), _flD = new THREE.Vector3(), _flZ = new THREE.Vector3();
 // is a point inside the flame's reach (a cone that widens a little, cut at the wall distance)? returns the distance or -1
 function flmIn(from, dir, p, reach, pad = .5) { _flV.copy(p).sub(from); const d = _flV.dot(dir); if (d < 0 || d > reach + pad) return -1; const perp = Math.sqrt(Math.max(0, _flV.lengthSq() - d * d)); return perp <= pad + d * FLM.cone ? d : -1; }
+/* (12qb) WHERE THE STREAM IS SEEN TO START: the shot itself leaves from safeMuzzle's point (often her shoulder, not the gun); the picture leaves from the real nozzle and meets the shot's own
+   line at its end, so nothing about reach or hits changes. null = the nozzle is hidden, far off, or behind something */
+const _nzl = new THREE.Vector3(), _nzE = new THREE.Vector3(), _nzD = new THREE.Vector3();
+function nozzleAt(from, dir) { const L = LONG[weapon()]; if (!L || !L.muzzle || !longGun.visible) return null; longGun.updateWorldMatrix(true, false); _nzl.copy(L.muzzle).applyMatrix4(longGun.matrixWorld); const d = _nzl.distanceTo(from); if (d > 1.5 || _nzD.subVectors(_nzl, player.pos).dot(dir) < 0) return null; try { if (d > .1 && !losClear(from, _nzl)) return null; } catch (e) {} return _nzl; }
 function flameShot(from, dir) { const now = clock; if (FLM.aimAt) { dir = dir.clone(); const h = Math.hypot(dir.x, dir.z) || 1, a = Math.atan2(FLM.aimAt[0] - from.x, FLM.aimAt[1] - from.z); dir.x = Math.sin(a) * h; dir.z = Math.cos(a) * h; }   /* (test hook: the aim held on a point) */ if (FLM.fuel <= 0) { if (now - (FLM.sput || 0) > .25) { FLM.sput = now; try { puff(from.clone(), dir.clone().multiplyScalar(2), .4, .2, .5, 0x666666, 0x333333, false, .5); sfxSet('ui', .2, .5, .55); } catch (e) {} } return; }
   FLM.last = now; FLM.shots++; FLM.fuel = Math.max(0, FLM.fuel - FLM.drain * GUNS.flame.cd); let reach = FLM.range; try { const h = rayHitD(from, dir, FLM.range); if (h < reach) reach = Math.max(.6, h); } catch (e) {}
   // the stream: flames thrown down the aim (spread), sized up along it; a wisp of smoke at the tail now and then
   //   (born ALONG the line, not only at the nozzle: the stream reads as one long tongue at any frame rate; small + fast at the nozzle, fat + slow at the tip)
-  for (let k = 0; k < 7; k++) { const u = k === 0 ? rand(0, .08) : Math.pow(Math.random(), .8) * .85, d0 = u * reach;
-    _flD.copy(dir).add(_flW.set(rand(-1, 1), rand(-.6, 1), rand(-1, 1)).multiplyScalar(FLM.cone * (.25 + .5 * u))).normalize(); const sp = (4 + 9 * (1 - u)) * rand(.8, 1.1); /* (slow: the line itself is the reach -- they don't have to fly it) */
-    _flV.copy(from).addScaledVector(_flD, d0); try { const tg = flmTongue(), late = u > .25 ? 1 : 0; fireEmit(_flV.x, _flV.y, _flV.z, (.8 + .8 * u) * rand(.85, 1.15), _flD.multiplyScalar(sp), tg + late, 4 - late); /* (past the nozzle a tongue skips its small ignition frame) */ } catch (e) {} }
+  const nz = nozzleAt(from, dir), F0 = nz || from, D0 = nz ? _nzD.copy(from).addScaledVector(dir, reach).sub(nz) : dir, R0 = nz ? D0.length() : reach; if (nz) D0.normalize(); FLM.nzV = (FLM.nzV || new THREE.Vector3()).copy(D0); FLM.nzD = (FLM.nzD || new THREE.Vector3()).copy(dir); FLM.nzF = (FLM.nzF || new THREE.Vector3()).copy(from);
+  for (let k = 0; k < 8; k++) { const u = k === 0 ? rand(0, .05) : k === 7 ? rand(.03, .14) : Math.pow(Math.random(), .8) * .85, d0 = u * R0;
+    _flD.copy(D0).add(_flW.set(rand(-1, 1), rand(-.6, 1), rand(-1, 1)).multiplyScalar(FLM.cone * (.25 + .5 * u))).normalize(); const sp = (4 + 9 * (1 - u)) * rand(.8, 1.1); /* (slow: the line itself is the reach -- they don't have to fly it) */
+    _flV.copy(F0).addScaledVector(_flD, d0); try { const tg = flmTongue(), late = u > .25 ? 1 : 0; fireEmit(_flV.x, _flV.y, _flV.z, (nz ? .45 + 1.15 * Math.min(1, u * 1.6) : .8 + .8 * u) * rand(.85, 1.15), _flD.multiplyScalar(sp), tg + late, 4 - late); /* (past the nozzle a tongue skips its small ignition frame) */ } catch (e) {} }
   // the sheet's SMOKE wisps off the tip (rising, lit from below) + EMBER clusters thrown down the stream
   if (FLM.shots % 3 === 0) try { const t = from.clone().addScaledVector(dir, reach * rand(.75, 1)); fireEmit(t.x, t.y + rand(.1, .5), t.z, rand(1.3, 1.9), null, flmSmoke(), 1); } catch (e) {}
   if (FLM.shots % 2 === 0) try { const u = rand(.3, .95), t = from.clone().addScaledVector(dir, reach * u); fireEmit(t.x, t.y, t.z, rand(.45, .7), _flW.copy(dir).multiplyScalar(rand(3, 6)).add(_flZ.set(rand(-1, 1), rand(.5, 2), rand(-1, 1))), flmEmber(), 1); } catch (e) {}
@@ -64,6 +69,8 @@ function flmScorchPut(s) { const m = flmScorchMesh(), M = new THREE.Matrix4().co
   m.setMatrixAt(s.i, M); m.instanceMatrix.needsUpdate = true; const A = m.geometry.attributes.aA; A.setXY(s.i, s.t, s.seed); A.needsUpdate = true; }
 // ---- each frame: the burning bodies, fuel, the roar, the bar
 function flmTick(dt) { const now = clock, firing = now - FLM.last < .12 && weapon() === 'flame';
+  /* the ROOT of the fire: three small tongues on the nozzle every frame (as the water jet's) */
+  if (firing && now - FLM.last < .09 && FLM.nzD) { const n = nozzleAt(FLM.nzF, FLM.nzD); if (n) for (let k = 0; k < 3; k++) { const d = .06 + k * .2; fireEmit(n.x + FLM.nzV.x * d, n.y + FLM.nzV.y * d - .05, n.z + FLM.nzV.z * d, .42 + k * .12, _flW.copy(FLM.nzV).multiplyScalar(.5), flmTongue() + 1, 3); const i = (FLAME.i + FLAME.max - 1) % FLAME.max; FLAME.pos[i * 3] = n.x + FLM.nzV.x * d; FLAME.pos[i * 3 + 2] = n.z + FLM.nzV.z * d; FLAME.lf[i] = dt * 3; FLAME.age[i] = dt * .9; } }
   if (flmScM) flmScM.material.uniforms.uT.value = now;
   if (!firing && now - FLM.last > FLM.regenWait) FLM.fuel = Math.min(1, FLM.fuel + FLM.regen * dt);
   for (const G of golems) { if (!(G.burnT > 0)) continue; if (!G.alive) { G.burnT = 0; continue; } G.burnT -= dt; G.burnAcc = (G.burnAcc || 0) + dt; const y = G.pos.y + (G.cy || .8);

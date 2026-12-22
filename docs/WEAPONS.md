@@ -178,3 +178,7 @@ Colin on the super cannon: "design ALL the weapons". Every gun is built in the p
 - FLAME, WATER, ARC, INK: arc and ink are one-hand guns (`ARZ.P1`), flame and water long guns with `cont` (the action runs while the jet runs). LIQUID = glow code 3 in the kit's shader: y is its level in gun space, `uMv.y` the slope of its surface (`arzSlosh`: level in the world, plus a slop).
 - Menu icons: `ARZ.icon`, outlines traced from the models.
 - The hold: `ARZ.at` / `ARZ.atL` put the grip inside each closed fist; `geometry.fgx` is the grip column alone, which the finger solver (09 `fgTris`) closes on.
+- **Check pass** (after the fourteen): the water and the fire are SEEN to leave the nozzle (`nozzleAt`, 12r_flame): the shot itself still starts at `safeMuzzle` (her shoulder), only the picture starts
+  at the gun and meets the shot's line at its end; a few sprites are laid on the nozzle every frame (the root), so there is no gap between two shots. Reach and hits unchanged, OLD guns get it too. The ink gun uses the one-hand
+  hold (`ONEHAND`). The flamethrower's tanks sit outboard of her neck (`arzGeo`). A reload cut short by a swap no longer leaves a magazine hanging in the air (`rlaMagOff`, 09h: an old bug).
+  Long guns are not carried on her back in this game: put away, only the thigh pistol shows.

@@ -38,6 +38,7 @@ function wtrArc(from, v0) { let n = 0, t = 0, hit = false; const dt = .05; _wtS[
   _wtH.copy(_wtS[n - 1]); WTR.tHit = t; WTR.hitOk = hit; return n; }
 // the nearest distance from p to the arc's polyline (the stream, for what it passes)
 function wtrNear(p, n) { let best = 1e9; for (let k = 1; k < n; k++) { const a = _wtS[k - 1], b = _wtS[k]; _wtD.subVectors(b, a); const L = _wtD.lengthSq() || 1e-6; const u = Math.max(0, Math.min(1, _wtV.subVectors(p, a).dot(_wtD) / L)); _wtV.copy(a).addScaledVector(_wtD, u); const d = _wtV.distanceTo(p); if (d < best) best = d; } return best; }
+const _wtN = new THREE.Vector3(), _wtW = new THREE.Vector3();
 function wtrShot(from, dir) { const now = clock; if (typeof FLM !== 'undefined' && FLM.aimAt) { dir = dir.clone(); const h = Math.hypot(dir.x, dir.z) || 1, a = Math.atan2(FLM.aimAt[0] - from.x, FLM.aimAt[1] - from.z); dir.x = Math.sin(a) * h; dir.z = Math.cos(a) * h; }   /* (test hook: the aim held on a point, whatever her turn rate) */ if (WTR.tank <= 0) { if (now - (WTR.sput || 0) > .3) { WTR.sput = now; try { spawnDebris(from.x, from.y, from.z, dir.x * 2, .5, dir.z * 2, 0xbfe6ff, .05, .3, 4); sfxSet('ui', .2, .7, .8); } catch (e) {} } return; }
   WTR.last = now; WTR.shots++; WTR.tank = Math.max(0, WTR.tank - WTR.drain * GUNS.water.cd);
   // THE ARC LANDS WHERE SHE POINTS (desktop mouse, top-down): the cursor's ground point sets the pressure (range ~ speed^2), 3..12 m; a pad / TPS aim keeps the full arc
@@ -47,10 +48,11 @@ function wtrShot(from, dir) { const now = clock; if (typeof FLM !== 'undefined' 
   WTR.spU = sp; const v0 = _wtB.copy(dir); v0.y += WTR.up; v0.normalize().multiplyScalar(sp); const n = wtrArc(from, v0), T = WTR.tHit, H = _wtH;
   // the droplets: born along the curve (its position + velocity at a random time), a little spread that grows with the time; they die at the hit
   // the stream: ROPE segments + DROPLET clusters born along the curve (its position + velocity at a random time; a spread that grows with the time); they die at the hit
-  for (let k = 0; k < 13; k++) { const t0 = k === 0 ? rand(0, .04) : Math.random() * T * .95, j = .25 + 2.2 * t0, u = t0 / Math.max(T, .05), drop = Math.random() < .12 + .5 * u;
-    wtrPut(drop ? 1 : 0, from.x + v0.x * t0 + rand(-.04, .04) * j, from.y + v0.y * t0 - .5 * WTR.g * t0 * t0 + rand(-.04, .04) * j, from.z + v0.z * t0 + rand(-.04, .04) * j,
-      v0.x + rand(-1, 1) * j * .5, v0.y - WTR.g * t0 + rand(-1, 1) * j * .4, v0.z + rand(-1, 1) * j * .5, Math.max(.03, T - t0 + rand(-.03, .05)),
-      drop ? rand(.35, .6) : (.38 + .5 * u) * rand(.9, 1.15), drop ? rand(.5, .8) : (.45 + .55 * u), 1, drop ? 4 + (Math.random() * 4 | 0) : (Math.random() * 4 | 0)); }
+  { const nz = T > .08 ? nozzleAt(from, dir) : null, f0 = nz ? _wtN.copy(nz) : from, w0 = nz ? _wtW.subVectors(from, nz).divideScalar(T).add(v0) : v0; WTR.w0 = (WTR.w0 || new THREE.Vector3()).copy(w0); WTR.nzD = (WTR.nzD || new THREE.Vector3()).copy(dir); WTR.nzF = (WTR.nzF || new THREE.Vector3()).copy(from); /* (12qb, 12r nozzleAt) seen from the nozzle, landing on the same spot at the same time */
+  for (let k = 0; k < 15; k++) { const t0 = k < 3 ? rand(.01, .07) : Math.random() * T * .95, j = .25 + 2.2 * t0, u = t0 / Math.max(T, .05), drop = Math.random() < .12 + .5 * u;
+    wtrPut(drop ? 1 : 0, f0.x + w0.x * t0 + rand(-.04, .04) * j, f0.y + w0.y * t0 - .5 * WTR.g * t0 * t0 + rand(-.04, .04) * j, f0.z + w0.z * t0 + rand(-.04, .04) * j,
+      w0.x + rand(-1, 1) * j * .5, w0.y - WTR.g * t0 + rand(-1, 1) * j * .4, w0.z + rand(-1, 1) * j * .5, Math.max(.03, T - t0 + rand(-.03, .05)),
+      drop ? rand(.35, .6) : (.38 + .5 * u) * rand(.9, 1.15), drop ? rand(.5, .8) : (.45 + .55 * u), 1, drop ? 4 + (Math.random() * 4 | 0) : (Math.random() * 4 | 0)); } }
   { const P = WTR.P; P.m.material.uniforms.uScale.value = renderer.domElement.height * .5 / Math.tan(camera.fov * Math.PI / 360); P.m.material.uniforms.uAsp.value = renderer.domElement.width / Math.max(1, renderer.domElement.height); }
   // the hit: a SPLASH burst now and then (its 4 frames), splash flecks, a MIST puff drifting off
   if (WTR.hitOk) { if (WTR.shots % 2 === 0) wtrPut(2, H.x + rand(-.15, .15), H.y + .35, H.z + rand(-.15, .15), 0, 0, 0, rand(.3, .42), rand(.7, .9), rand(1.3, 1.7), 0, 8);
@@ -100,12 +102,14 @@ function wtrWetPut(s) { const m = wtrWetMesh(), M = new THREE.Matrix4().compose(
 function wtrTick(dt) { const now = clock, firing = now - WTR.last < .12 && weapon() === 'water';
   if (wtrWetM) wtrWetM.material.uniforms.uT.value = now;
   if (!firing && now - WTR.last > WTR.regenWait) WTR.tank = Math.min(1, WTR.tank + WTR.regen * dt);
+  /* THE ROOT of the stream: five pieces laid on the nozzle every frame (the shots come every 40 ms and fly on: between two of them the jet hung in the air a metre off the gun) */
+  const root = () => { if (!firing || now - WTR.last > .09 || !WTR.w0) return; const n = nozzleAt(WTR.nzF, WTR.nzD); if (!n) return; for (let k = 0; k < 5; k++) { const t = .008 + k * .017, i = wtrPut(0, n.x + WTR.w0.x * t, n.y + WTR.w0.y * t, n.z + WTR.w0.z * t, WTR.w0.x, WTR.w0.y, WTR.w0.z, dt * .5, .2 + k * .05, .3, 1, (Math.random() * 4 | 0)), P = WTR.P; P.a[i] = .9; } };
   const P = WTR.P; if (P && P.live) { let live = 0; for (let i = 0; i < WTR.N; i++) { if (P.life[i] <= 0) continue; P.life[i] -= dt; if (P.life[i] <= 0) { P.p[i * 3 + 1] = -999; P.a[i] = 0; continue; } live++;
       const k = P.k[i], u = 1 - P.life[i] / P.l0[i]; P.v[i * 3 + 1] -= WTR.g * P.gk[i] * dt; if (k >= 3) { const dr = Math.exp(-dt * 1.2); P.v[i * 3] *= dr; P.v[i * 3 + 2] *= dr; }
       P.p[i * 3] += P.v[i * 3] * dt; P.p[i * 3 + 1] += P.v[i * 3 + 1] * dt; P.p[i * 3 + 2] += P.v[i * 3 + 2] * dt; P.sz[i] = P.s0[i] + (P.s1[i] - P.s0[i]) * (k >= 2 ? Math.sqrt(u) : u);
       P.a[i] = k <= 1 ? Math.min(1, u * 10 + .3) * .9 : k === 2 ? Math.pow(1 - u, 1.3) : k === 3 ? Math.min(1, u * 4) * (1 - u) * .55 : Math.min(1, u * 5) * (1 - u) * .8;
       if (k === 2) P.c[i] = P.cb[i] + Math.min(3, Math.floor(u * 4)); }
-    const G = P.m.geometry.attributes; G.position.needsUpdate = G.aV.needsUpdate = G.aC.needsUpdate = G.aS.needsUpdate = G.aA.needsUpdate = true; WTR.liveN = live; if (!live) { P.live = 0; P.m.visible = false; } }
+    root(); const G = P.m.geometry.attributes; G.position.needsUpdate = G.aV.needsUpdate = G.aC.needsUpdate = G.aS.needsUpdate = G.aA.needsUpdate = true; WTR.liveN = live; if (!live) { P.live = 0; P.m.visible = false; } }
   for (const G of golems) if (G.soak > 0 && now - (G.soakT || 0) > 1.5) G.soak = 0;   /* (it dries off: a soak needs a held stream) */
   if (typeof NAT !== 'undefined' && !NAT.on && typeof NATW !== 'undefined' && NATW.sow.length) try { natWaterTick(dt); } catch (e) {}
   wtrSnd(firing); wtrHud(weapon() === 'water' && !selecting); }

@@ -196,18 +196,20 @@ function rlaProps(dt) { for (let i = 0; i < RLA.props.length; i++) { const o = R
   if (o.rest < 0) { o.v.y -= 9.8 * dt; o.m.position.addScaledVector(o.v, dt); o.m.rotation.x += o.w * dt; o.m.rotation.z += o.w * .7 * dt;
     const fy = typeof floorBelow === 'function' ? floorBelow(o.m.position.x, o.m.position.z, o.m.position.y + .2) : 0; if (o.m.position.y <= fy + .02) { o.m.position.y = fy + .02; o.rest = o.t; o.m.rotation.x = Math.PI / 2; if (o.t < 1.5) sfxSet('deb_tok', .12, 1.6, 2); } }
   const age = o.rest < 0 ? 0 : o.t - o.rest; if (age > .9 || o.t > 3) { const k = Math.max(0, 1 - (age - .9) / .4); o.m.scale.multiplyScalar(k > 0 ? .92 : 0); if (k <= 0 || o.t > 3.4) { scene.remove(o.m); RLA.props.splice(i--, 1); } } } }
+/* the fresh magazine leaves her hand, however the reload ends (12qb check pass: a swap in mid reload left it hanging in the air for good) */
+function rlaMagOff(A) { if (!A || !A.newMag) return; scene.remove(A.newMag.m); const i = RLA.props.indexOf(A.newMag); if (i >= 0) RLA.props.splice(i, 1); A.newMag = null; }
 function rlaTick(dt) { rlaProps(dt); const S = AR.st, P = player;
-  if (!RLA.on || selecting || !model) { RLA.a = null; return; }
+  if (!RLA.on || selecting || !model) { rlaMagOff(RLA.a); RLA.a = null; return; }
   let A = RLA.a;
-  if (S && (!A || A.w !== S.w || A.gone)) A = RLA.a = { w: S.w, F: RLA.fam[rlaFam(S.w)], p: 0, k: 0, fin: 0, jam: null, dropped: false, slapped: false, racked: false, newMag: null, doneN: AR.doneN || 0 };
+  if (S && (!A || A.w !== S.w || A.gone)) rlaMagOff(A), A = RLA.a = { w: S.w, F: RLA.fam[rlaFam(S.w)], p: 0, k: 0, fin: 0, jam: null, dropped: false, slapped: false, racked: false, newMag: null, doneN: AR.doneN || 0 };
   if (!A) return;
   if (S && S.w === A.w) { const u = clamp((S.t - S.lead) / S.L, 0, 1);
     if (S.res === 'JAM' && !A.jam) A.jam = { t: 0, T: Math.max(.4, S.end - S.t), p0: A.p };
     if (A.jam) { A.jam.t += dt; } else A.p = Math.max(A.p, u); }
   else if (!A.fin) { if ((AR.doneN || 0) !== A.doneN) { const res = AR.last && AR.last.res; A.fin = res === 'PERFECT' ? RLA.snap : res === 'GOOD' ? RLA.good : .25; A.fp0 = A.p; A.ft = 0; A.jam = null; }
-    else A.gone = true; }   /* a cancel (a swap, a ride, a knockdown): out */
+    else { A.gone = true; rlaMagOff(A); } }   /* a cancel (a swap, a ride, a knockdown): out */
   if (A.fin && !A.gone) { A.ft += dt; A.p = A.fp0 + (1 - A.fp0) * clamp(A.ft / A.fin, 0, 1); if (A.ft >= A.fin + .2) A.gone = true; }
-  const live = !A.gone && A.p < .99; A.k = damp(A.k, live ? 1 : 0, live ? RLA.inR : RLA.outR, dt); if (A.gone && A.k < .01) { if (A.newMag) { scene.remove(A.newMag.m); A.newMag = null; } RLA.a = null; return; }
+  const live = !A.gone && A.p < .99; A.k = damp(A.k, live ? 1 : 0, live ? RLA.inR : RLA.outR, dt); if (A.gone && A.k < .01) { rlaMagOff(A); RLA.a = null; return; }
   const B = wrBones(); if (!B) return; model.updateMatrixWorld(true);
   const F = A.F, yaw = P.visYaw ?? P.yaw; _rF.set(Math.sin(yaw), 0, Math.cos(yaw)); _rR.set(-_rF.z, 0, _rF.x);   /* her forward / right (10's convention) */
   const J = A.jam, jq = J ? clamp(J.t / J.T, 0, 1) : 0;
@@ -238,7 +240,7 @@ function rlaTick(dt) { rlaProps(dt); const S = AR.st, P = player;
     if (dual) rlaProp(B.LeftHand.getWorldPosition(new THREE.Vector3()).addScaledVector(_rU, -.08), F.mag, true); }
   if (!A.newMag && p >= .36 && p < .55 && !dual) A.newMag = rlaProp(offH, F.mag, false);
   if (A.newMag) { A.newMag.m.position.copy(offH).addScaledVector(_rU, .03); A.newMag.m.quaternion.copy(B.LeftHand.getWorldQuaternion(_rQ)); }
-  if (!A.slapped && p >= .53) { A.slapped = true; if (A.newMag) { scene.remove(A.newMag.m); RLA.props.splice(RLA.props.indexOf(A.newMag), 1); A.newMag = null; } sfxSet('imp_metal', .28, 1.3, 1.5); sfxSet('clang', .12, 2.4, 2.6); }
+  if (!A.slapped && p >= .53) { A.slapped = true; rlaMagOff(A); sfxSet('imp_metal', .28, 1.3, 1.5); sfxSet('clang', .12, 2.4, 2.6); }
   if (!A.racked && p >= .73) { A.racked = true; sfxSet('clang', J ? .4 : .22, J ? 1.3 : 1.9, J ? 1.4 : 2.1); if (J && typeof haptic === 'function') haptic(20); } }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'RELOAD ANIM: ' + (RLA.on ? 'ON' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RLA.on = !RLA.on; try { localStorage.setItem('jax.rla', RLA.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PLAYER & MOVES', b);
