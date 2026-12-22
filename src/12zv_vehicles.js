@@ -71,8 +71,8 @@ function vehWheelGeo(wR, tw) { const L = [], ty = tkTyreGeo(wR - .05, tw, wR * .
 function vehMake(id) { const D = VEHD[id], V = Object.assign({ id, D, name: D.name, root: null, ride: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, yr: 0, pitch: 0, pv: 0, roll: 0, rv: 0, speed: 0,
     wheels: [], air: 0, hold: 0, near: false, offT: 0, camP: new THREE.Vector3(), camYaw: 0, camSnap: true, q: new THREE.Quaternion(), bst: 1, boosting: false, jT: 0, jArm: false, hopT: 0, flames: [], keyLock: false, armT: 0,
     stats: { boosts: 0, hops: 0, maxAir: 0, landings: 0 } }, vehTuneLoad(id));
-  const R = V.root = D.model(); R.userData.noLook = true; V.wheelGeo = D.wheel ? null : vehWheelGeo(V.wR, V.tyreW); const lk = D.linkGeo || VEHLINK, coilG = D.coilGeo || VEHD._coil || (VEHD._coil = bkCol(tkCoilGeo(6, .09, .02), VBC.CY));   /* (D.wheel / linkGeo / coilGeo: a vehicle's own parts, 12zy) */
-  for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const w = new THREE.Group(), sp = D.wheel ? D.wheel(sx, sz) : new THREE.Mesh(V.wheelGeo, BKM.body); sp.castShadow = true; w.add(sp); w.position.set(sx * V.track, V.mountY - V.rest, sz * V.base); R.add(w);
+  const R = V.root = D.model(); R.userData.noLook = true; V.wheelGeo = D.wheel ? null : vehWheelGeo(V.wR, V.tyreW); const lk = VEHLINK, coilG = VEHD._coil || (VEHD._coil = bkCol(tkCoilGeo(6, .09, .02), VBC.CY));   /* (D.wheel, D.rig: a vehicle's own wheels + suspension, 12zy) */
+  for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const w = new THREE.Group(), sp = D.wheel ? D.wheel(sx, sz) : new THREE.Mesh(V.wheelGeo, BKM.body); sp.castShadow = true; w.add(sp); w.position.set(sx * V.track, V.mountY - V.rest, sz * V.base); R.add(w); w.name = 'wheel_' + (sz > 0 ? 'F' : 'R') + (sx > 0 ? 'L' : 'R'); if (D.rig) { V.wheels.push({ g: w, sp, lx: sx * V.track, lz: sz * V.base, sx, sz, front: sz > 0, s: V.rest, hit: false, h: 0, spin: 0 }); continue; }   /* (12zy) its own instanced suspension */
     const armU = new THREE.Mesh(lk, BKM.body), armL = new THREE.Mesh(lk, BKM.body), coil = new THREE.Group(), cc = new THREE.Mesh(coilG, BKM.glow), rod = new THREE.Mesh(lk, BKM.body);
     rod.scale.set(.03, 1, .03); rod.position.y = .5; coil.add(cc, rod); R.add(armU, armL, coil);
     V.wheels.push({ g: w, sp, lx: sx * V.track, lz: sz * V.base, sx, sz, front: sz > 0, s: V.rest, hit: false, h: 0, spin: 0, armU, armL, coil }); }
@@ -121,10 +121,11 @@ function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 12
   const L0 = V.mass * V.g / 4;
   for (const W of V.wheels) { W.sq = (W.sq || 0) + (clamp((W.load / L0 - 1.25) * .07, 0, V.squash || 0) - (W.sq || 0)) * Math.min(1, 22 * dt);   /* TYRE SQUASH: a hard landing flattens the tyre (about its hub; the hub drops by as much) */
     W.g.scale.set(1, 1 - W.sq, 1 + W.sq * .6); W.g.position.y = V.mountY - W.s - V.wR * W.sq; W.spin += W.front || !(V.hbOn && V.ride && typeof DRV !== 'undefined' && DRV.ebWhip) ? V.speed * dt / V.wR : 0; /* the e-brake locks the REAR wheels */ W.sp.rotation.x = W.spin; W.g.rotation.y = W.front ? (typeof drvWheelSteer === 'function' ? drvWheelSteer(V, W, st) : st * .45) : 0;
-    const hubY = V.mountY - W.s, hx = W.sx * (V.track - V.tyreW / 2 - .04), z = W.lz;
+    if (V.D.rig) continue; const hubY = V.mountY - W.s, hx = W.sx * (V.track - V.tyreW / 2 - .04), z = W.lz;
     tkLink(W.armU, _vhA.set(W.sx * .5, V.mountY - .02, z), _vhB.set(hx, hubY + .1, z), .03); tkLink(W.armL, _vhA.set(W.sx * .5, V.mountY - .32, z), _vhB.set(hx, hubY - .1, z), .03);
-    const cl = V.D.coil, top = cl ? _vhA.set(W.sx * cl[0], cl[1], z) : _vhA.set(W.sx * .56, V.mountY + .32, z - W.sz * .2), bot = cl ? _vhB.set(W.sx * cl[0], hubY - .02, z) : _vhB.set(W.sx * (V.track - V.tyreW / 2 - .14), hubY - .06, z - W.sz * .06), d = _vhC.copy(top).sub(bot), L = d.length();
-    W.coil.position.copy(bot); W.coil.quaternion.setFromUnitVectors(_vhU, d.divideScalar(L)); W.coil.scale.set(1, L, 1); } }
+    const top = _vhA.set(W.sx * .56, V.mountY + .32, z - W.sz * .2), bot = _vhB.set(W.sx * (V.track - V.tyreW / 2 - .14), hubY - .06, z - W.sz * .06), d = _vhC.copy(top).sub(bot), L = d.length();
+    W.coil.position.copy(bot); W.coil.quaternion.setFromUnitVectors(_vhU, d.divideScalar(L)); W.coil.scale.set(1, L, 1); }
+  if (V.D.rig) V.D.rig(V, dt); }
 
 /* (2552) THE ROAD KIT'S WALLS stop the buggy too (12z_roads rdWalls knows only the truck + the bike: it drove through the barriers): its 4 corners, the deepest one pushes; true = a touch */
 function vehRoadWall(V) { if (typeof rdWallPen !== 'function' || typeof RD === 'undefined' || !RD.on) return false; vehFrame(V); const feet = V.pos.y - (V.rest + V.wR - V.mountY); let best = null; const ex = V.track + V.tyreW / 2, ez = V.base + V.wR;
