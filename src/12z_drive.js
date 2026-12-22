@@ -16,13 +16,15 @@ var DRV = { sb: /[?&]sb=drive\b/.test(location.search), built: false, lot: null,
   hbOn: (() => { try { return localStorage.getItem('jax.drvhb') !== 'OFF'; } catch (e) { return true; } })(),
   /* tuning */ latG: 2.2, hbGrip: .45, hbYaw: .75, align: 3, powerYaw: .65, scrub: .7, driftHold: (() => { try { return localStorage.getItem('jax.drvhold') !== 'OFF'; } catch (e) { return true; } })(),
   driftAng: .6, driftK: 7, driftIn: .5, driftGrip: .85, driftScrub: .35, driftLet: .35, steerRate: 16, steerFall: .15, steerMax: .55, swTurn: 2.4, boostKick: 3.5, boostPunch: 3.5, shakeK: 0, stickHB: .7, stickOn: true, planted: true, yawGrip: .92, driftAuto: false, dampG: .96, steerMode: (() => { try { return localStorage.getItem('jax.carsteer2') === 'CAMERA' ? 'CAMERA' : 'CLASSIC'; } catch (e) { return 'CLASSIC'; } })(),   /* (2552, Colin: direct steering back as the DEFAULT; a new key, so a saved CAMERA does not stick) */
-  gasMode: (() => { try { return localStorage.getItem('jax.cargas') === 'THUMB' ? 'THUMB' : 'STICK'; } catch (e) { return 'STICK'; } })(),
+  gasMode: (() => { try { return localStorage.getItem('jax.cargas2') === 'STICK' ? 'STICK' : 'THUMB'; } catch (e) { return 'THUMB'; } })(),
   /* (Colin on 2592: "a little too sensitive, it turns too much, now that you can drift into sharp returns... too wobbly") CALM: a wider plain turn, a softer middle of the stick, the
      wheels + the nose ease in instead of snapping. The e-brake keeps its full whip. 0 = the old steering */ calm: 1,
   /* (Colin on 2646: 'I like the steering better but you can't make the turns, even going slow... the stick isn't sensitive but you can still make sharp turns') SHARP: the first half of the stick stays as calm
      as it was; pushed further it reaches FULL lock by sharpAt (gas + steer share one stick, a thumb 30 deg off straight up was giving 40 % of the turn), and full lock is a tighter circle (x sharpR), biting at once */
   sharp: (() => { try { return localStorage.getItem('jax.drvsharp') !== 'OFF'; } catch (e) { return true; } })(), /* (Colin: 'the E brake is instant, there's no in-between... it goes from not sensitive at all to the sharpest you can make') PROGRESSIVE: a touch of it = the normal turn, tightened; it builds to the full whip over ebRamp s of holding */
-  ebProg: (() => { try { return localStorage.getItem('jax.ebprog') !== 'OFF'; } catch (e) { return true; } })(), ebRamp: .9,
+  ebProg: (() => { try { return localStorage.getItem('jax.ebprog') !== 'OFF'; } catch (e) { return true; } })(), ebRamp: .9, again: 240,
+  /* SLOW ONLY (Colin on 2653: 'the sensitive turn makes the E brake pointless, there's no skill to it... go back to wide turning, and the E brake does the turns'): the sharp turn is for crawling pace (full below sharpLo m/s, gone by sharpHi); at speed the turn is wide again and the e-brake makes the corner */
+  sharpAll: (() => { try { return localStorage.getItem('jax.drvsharp') === 'ALL'; } catch (e) { return false; } })(), sharpLo: 7, sharpHi: 15,
   sharpAt: .8, sharpR: .75,
   /* THE E-BRAKE (drvWhip) */ ebWhip: (() => { try { return localStorage.getItem('jax.ebwhip') !== 'OFF'; } catch (e) { return true; } })(), ebTurn: 1.15, ebAng: .8, ebK: 6, ebBrake: 10, ebHold: .85,
   /* THE ARCADE TURN (drvArc) */ arc: true, arcR: 4.9, arcA: 42, arcLift: .88, arcBrake: .74, arcBite: 16, arcExpo: 1.25, arcRoll: 13,
@@ -47,11 +49,13 @@ function drvQ(T, k) { const v = T[k]; return typeof v === 'number' ? v : DRV[k];
    runs wide. The handbrake / a held drift use the old, lower grip (latG). Returns the yaw rate */
 function drvArcR(T, v, sg, tk) { const a = drvQ(T, 'arcA') * sg, r = drvQ(T, 'arcR'); return Math.sqrt(r * r + (v * v / a) * (v * v / a)) * (tk ?? 1); }
 function drvArc(T, vf, sg, h, I) { const want = I.thr < -.1 && vf > 1 ? DRV.arcBrake : I.thr < .1 && !T.boosting ? DRV.arcLift : 1; T._tk = (T._tk ?? 1) + (want - (T._tk ?? 1)) * Math.min(1, 9 * h);
-  if (DRV.sharp) { const a = Math.abs(I.steer); return Math.sign(I.steer) * Math.pow(Math.min(1, a / DRV.sharpAt), DRV.arcExpo + .65 * DRV.calm) * vf / (drvArcR(T, vf, sg, T._tk) * (1 - (1 - DRV.sharpR) * drvHard(a))); }
-  const s = Math.sign(I.steer) * Math.pow(Math.min(1, Math.abs(I.steer)), DRV.arcExpo + .35 * DRV.calm); return s * vf / (drvArcR(T, vf, sg, T._tk) * (1 + .17 * DRV.calm)); }
+  const s = Math.sign(I.steer) * Math.pow(Math.min(1, Math.abs(I.steer)), DRV.arcExpo + .35 * DRV.calm); const w0 = s * vf / (drvArcR(T, vf, sg, T._tk) * (1 + .17 * DRV.calm)), sl = DRV.sharp ? drvSlow(vf) : 0; if (!sl) return w0;
+  const a = Math.abs(I.steer), w1 = Math.sign(I.steer) * Math.pow(Math.min(1, a / DRV.sharpAt), DRV.arcExpo + .65 * DRV.calm) * vf / (drvArcR(T, vf, sg, T._tk) * (1 - (1 - DRV.sharpR) * drvHard(a))); return w0 + (w1 - w0) * sl; }
 /* how hard the stick is pushed over: 0 up to half way, 1 from sharpAt on */
 function drvHard(a) { if (!DRV.sharp) return 0; const u = clamp((Math.abs(a) - .45) / Math.max(.05, DRV.sharpAt - .45), 0, 1); return u * u * (3 - 2 * u); }
-function drvEase(T, a) { const eb = T.drift || T.hbOn ? (DRV.ebProg && DRV.ebWhip ? T._ebK || 0 : 1) : 0; return Math.max(.25, 1 - .45 * DRV.calm * (1 - Math.max(drvHard(a), eb))); }
+/* how much of the sharp turn there is at this speed: 1 crawling, 0 at speed */
+function drvSlow(v) { if (DRV.sharpAll) return 1; const u = clamp((Math.abs(v) - DRV.sharpLo) / Math.max(1, DRV.sharpHi - DRV.sharpLo), 0, 1); return 1 - u * u * (3 - 2 * u); }
+function drvEase(T, a) { const eb = T.drift || T.hbOn ? (DRV.ebProg && DRV.ebWhip ? T._ebK || 0 : 1) : 0; return Math.max(.25, 1 - .45 * DRV.calm * (1 - Math.max(drvHard(a) * drvSlow(T.speed || 0), eb))); }
 function drvBite(T) { return DRV.arcBite * drvEase(T, T._st || 0); }
 function drvRollA(a) { const m = DRV.on && DRV.arc && DRV.planted ? DRV.arcRoll : 0; return m ? m * Math.tanh(a / m) : a; }   /* the body lean levels off: the arcade side pull would lift its inside wheels */
 /* THE E-BRAKE WHIPS HER ROUND (Colin on 2578: "the back does a sharp return, you whip around a corner sharper... as it stands it just makes your turn go straight cause you just skid").
@@ -107,12 +111,13 @@ function drvBikeGrip(B) { if (!DRV.on) return 1; const s = drvSurf(B.pos.x, B.po
 /* CAR CONTROLS (Colin, after 2631: boost the same on the ground and in the air), the right thumb. BOOST DOWN (default): pulled down + held = BOOST, ground + air, straight through a jump; held in place = the HANDBRAKE / DRIFT
    on the ground, the up jet in the air (12zzg); a tap = jump; hold, then pull down = drift into boost. A press is the ground's or the air's by where it BEGAN. Pad: right stick down = boost, A held = drift, LB = handbrake.
    Keys: Shift = boost, Space tap = jump, held = drift. BOOST HOLD = as before (held in place = boost, pulled down = handbrake; Shift = handbrake, Space held = boost) */
-const CM = { down: 1, k: {}, kT: 0, dn: .06 };
-try { if (localStorage.getItem('jax.carcontrols') === 'HOLD') CM.down = 0; } catch (e) {}
+/* (Colin on 2660: 'holding down on the right stick is gas, up on the left stick too; pulling down is the E brake; let go, press again and hold = boost; a tap = jump') = BOOST AGAIN, the default with CAR GAS: RIGHT THUMB */
+const CM = { down: 0, bike: 1, k: {}, kT: 0, dn: .06 };
+try { if (localStorage.getItem('jax.carcontrols2') === 'DOWN') CM.down = 1; } catch (e) {}
 const cmGnd = T => !T || typeof T.wheels === 'undefined' || (ctrTouch(T) > 0 && !(T.hopT > 0) && !(T.hopLoad > 0));
 /* a key / button held past a tap, that went down on the ground */
 function cmHeld(n, h, T) { const now = performance.now(), S = CM.k[n] || (CM.k[n] = { h: false, t: 0, g: false }); if (h && !S.h) { S.t = now; S.g = cmGnd(T); } S.h = h; return h && S.g && now - S.t > 220; }
-setTimeout(() => { if (window.JAX) window.JAX.carControls = CM; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CAR CONTROLS: ' + (CM.down ? 'BOOST DOWN (pull down = boost, hold = drift, tap = jump)' : 'BOOST HOLD (hold = boost, pull down = handbrake)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CM.down = CM.down ? 0 : 1; try { localStorage.setItem('jax.carcontrols', CM.down ? 'DOWN' : 'HOLD'); } catch (er) {} l(); }); perfRow('VEHICLES', b); }, 0);
+setTimeout(() => { if (window.JAX) window.JAX.carControls = CM; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CAR CONTROLS: ' + (CM.down ? 'BOOST DOWN (pull down = boost, hold = drift, tap = jump)' : 'BRAKE DOWN (pull down = e-brake; let go, press again + hold = boost; tap = jump)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CM.down = CM.down ? 0 : 1; try { localStorage.setItem('jax.carcontrols2', CM.down ? 'DOWN' : 'AGAIN'); } catch (er) {} l(); }); perfRow('VEHICLES', b); }, 0);
 function drvHB(B) { return DRV.on && DRV.hbOn && DRV.hb && !!B.ride; }
 
 // ---- THE HANDBRAKE INPUT: Shift, the pad's LB while riding, the DRIFT hex on touch
@@ -131,10 +136,10 @@ function drvInput(dtIn) { let pad = false, ry = 0; const carRide = (typeof TRK !
   /* (2552) THE BOOST BY TOUCH. (The still hold never reached the cars: 06's hoverHeldNow wants her airborne, and a seated driver is 'grounded'.) CAR GAS LEFT STICK: the right thumb
      held STILL .22 s. CAR GAS RIGHT THUMB: a tap, then press again and HOLD (the hop waits out the double tap). Two quick taps still get her out */
   { const now = performance.now(), held = carRide && on; C.gas = held; if (gpOn) C.touch = false; else if (on) C.touch = true;
-    if (held && C.rid !== R.id) { C.rid = R.id; C.t0 = now; C.dbl = now - C.tapAt < 320; C.boost = C.hold = C.wasH = false; C.dnT = 0; C.gnd = cmGnd(ctrRide()); }
-    if (held) { const t = now - C.t0; if (!CM.down) { if (!C.boost && R.trav < .25 && t > 220 && (DRV.gasMode !== 'THUMB' || C.dbl)) C.boost = true; }
+    if (held && C.rid !== R.id) { if (C.rid !== null) C.upAt = now;   /* lifted and pressed again between two frames */ C.rid = R.id; C.t0 = now; C.dbl = now - (DRV.gasMode === 'THUMB' && C.upAt ? C.upAt : C.tapAt) < (DRV.gasMode === 'THUMB' ? DRV.again : 320); C.boost = C.hold = C.wasH = false; C.dnT = 0; C.gnd = cmGnd(ctrRide()); }
+    if (held) { const t = now - C.t0; if (!CM.down) { if (!C.boost && R.trav < .25 && t > (DRV.gasMode === 'THUMB' ? 110 : 220) && (DRV.gasMode !== 'THUMB' || C.dbl)) C.boost = true; }
       else { const y = R.y || 0, x = R.x || 0; if (y > .45 && y > Math.abs(x) * .8) { if (!C.dnT) C.dnT = now; C.hold = false; C.boost = now - C.dnT >= CM.dn * 1000; } else { C.dnT = 0; C.boost = false; if (C.gnd && (C.wasH ? Math.hypot(x, y) < .4 : R.trav < .25 && t > 220 && (DRV.gasMode !== 'THUMB' || C.dbl))) C.hold = C.wasH = true; } } }
-    else { if (C.rid !== null && now - C.t0 < 220 && now - CTR.fastT > 150) C.tapAt = now; C.rid = null; C.boost = C.hold = C.wasH = false; C.dnT = 0; } }
+    else { if (C.rid !== null) C.upAt = now; if (C.rid !== null && now - C.t0 < 220 && now - CTR.fastT > 150) C.tapAt = now; C.rid = null; C.boost = C.hold = C.wasH = false; C.dnT = 0; } }
   if (carRide) { const turn = typeof BK !== 'undefined' ? BK.camTurn : 2.6, dir = typeof camTurnDir === 'function' ? camTurnDir() : -1;
     if (!fast && Math.abs(rx) > .25 && Math.abs(rx) > Math.abs(rY) * .8) { C.off = Math.atan2(Math.sin(C.off + rx * turn * dt * dir), Math.cos(C.off + rx * turn * dt * dir)); C.offT = 1.2; }
     else if ((C.offT = (C.offT || 0) - dt) <= 0) C.off = damp(C.off, 0, 1.4, dt);
@@ -142,7 +147,7 @@ function drvInput(dtIn) { let pad = false, ry = 0; const carRide = (typeof TRK !
     if (!fast && C.gp && C.gp[1] < -.55) C.fire = true; } else { C.off = 0; C.offT = 0; }
   if (CM.down) { const T = carRide ? ctrRide() : null, gd = !on && ry > .55; if (gd && !C.gdT) C.gdT = performance.now(); if (!gd) C.gdT = 0; ry = carRide && C.hold ? 1 : 0; if (carRide) { if ((gd && performance.now() - C.gdT >= CM.dn * 1000) || keys.ShiftLeft || keys.ShiftRight) C.boost = true; const a = cmHeld('spc', !!keys.Space, T), b = cmHeld('a', typeof padA !== 'undefined' && !!padA.held, T); if ((a || b) && !C.boost) ry = 1; } }
   if (DRV.dbgStick) ry = Math.max(ry, DRV.dbgStick); if (C.dbgFire) C.fire = true;
-  DRV.hbStick = carRide && DRV.stickOn ? clamp((ry - .35) / .45, 0, 1) : 0; const full = !!((!CM.down && (keys.ShiftLeft || keys.ShiftRight)) || pad || DRV.hbTouch);
+  DRV.hbStick = carRide && DRV.stickOn ? clamp((ry - .35) / .45, 0, 1) : 0; const full = !!((!CM.down && carRide && (keys.ShiftLeft || keys.ShiftRight)) || pad || DRV.hbTouch);
   DRV.hbAmt = full ? 1 : DRV.hbStick * DRV.stickHB; DRV.hb = DRV.hbAmt > .04; DRV.padHB = pad; }
 /* (2543) THE CAR CAMERA'S YAW, the bike's (05m bkCam): toward the car's heading (leaning 60% toward its velocity when moving), plus his orbit OFFSET; at BK.camRate,
    x2.5 while he holds the turn; returns the step (05mt truckPost / 12zv vehCam add it) */
@@ -159,12 +164,14 @@ function drvCamSteer(T, m) { if (!DRV.on || DRV.steerMode !== 'CAMERA') return n
   if (ae > DRV.camBack) { if (sp > 2) return { thr: -mag, steer: 0 }; const e2 = Math.atan2(Math.sin(want + Math.PI - T.yaw), Math.cos(want + Math.PI - T.yaw)); return { thr: -mag * .8, steer: -clamp(e2 / DRV.camSpan, -1, 1) }; }
   return { thr: mag * (ae < 1.2 ? 1 : .75), steer: clamp(e / DRV.camSpan, -1, 1) }; }
 /* (2552) CAR GAS RIGHT THUMB: a tap's hop waits out the double tap (tap + hold = boost): drvHopWait parks it, drvHopDue lets it go once no second press came */
-function drvHopWait(T, held) { if (DRV.gasMode !== 'THUMB' || !DRVCAM.touch || held || keys.Space) return false; T._hopAt = performance.now() + 330; return true; }
+function drvHopWait(T, held) { return false; /* the jump is INSTANT: the boost is a lift + a new hold, it never starts with a tap */ if (DRV.gasMode !== 'THUMB' || !DRVCAM.touch || held || keys.Space) return false; T._hopAt = performance.now() + DRV.again + 10; return true; }
 function drvHopDue(T) { if (!T._hopAt) return false; if (DRVCAM.rid !== null) { T._hopAt = 0; return false; } if (performance.now() < T._hopAt) return false; T._hopAt = 0; return true; }
 /* (2552) CLASSIC, THE DIRECT STICK: left / right = the wheel, up = gas, down = brake then reverse. The round pad is squared (a full diagonal = full lock AND full gas), and a
    sideways thumb a little below level is not a brake. CAR GAS: RIGHT THUMB (touch): the right thumb down anywhere = the gas; the left stick only steers (pulled well down it still brakes) */
 function drvDirect(m) { const mag = Math.min(1, Math.hypot(m.x, m.y)), k = mag / Math.max(Math.abs(m.x), Math.abs(m.y), 1e-4), x = clamp(m.x * k, -1, 1); let y = clamp(m.y * k, -1, 1);
-  y = Math.abs(y) < .2 ? 0 : Math.sign(y) * (Math.abs(y) - .2) / .8; if (DRV.gasMode === 'THUMB' && DRVCAM.touch) y = y < -.5 ? y : DRVCAM.gas ? 1 : 0; return { thr: y, steer: -x }; }
+  y = Math.abs(y) < .2 ? 0 : Math.sign(y) * (Math.abs(y) - .2) / .8; if (DRV.gasMode === 'THUMB' && DRVCAM.touch) { const T = ctrRide(), air = T && T.wheels && ctrTouch(T) === 0 && !(T.hv && T.hv.live); y = air ? y : y < -.5 ? y : Math.max(DRVCAM.gas ? 1 : 0, y);
+    /* the e-brake is the gas thumb pulled down: going straight it BRAKES, turning it keeps the power on (the drift) */
+    const e = DRV.hbStick; if (!air && e > .05 && y > 0 && T && T.vel) { const k = clamp(Math.abs(x) * 1.8, 0, 1), sp = Math.hypot(T.vel.x, T.vel.z); y = y * k - (1 - k) * e * (sp > 2.5 ? .8 : 0); } }   /* (either thumb is the gas; in the air the held thumb must not tip the nose down) */ return { thr: y, steer: -x }; }
 /* (2540) FIRE FROM THE CAR (the right thumb pushed UP / the pad's right stick up): the truck's roof gun (05mt tkGuns), the buggy fires her gun from the seat -- down the camera, like on foot */
 function drvCarFire(dt) { if (typeof carShoot === 'function') return;   /* (12zz) fired after the car's camera is set: from here it aimed down her on-foot camera */ const C = DRVCAM; C.gunT -= dt; if (!C.fire || !DRV.on) return;
   if (typeof TRK !== 'undefined' && TRK.ride) { const f = input.firing; input.firing = true; try { tkGuns(dt); } catch (e) {} input.firing = f; return; }
@@ -388,10 +395,10 @@ setTimeout(() => { if (window.JAX) window.JAX.drive = { DRV, bar: () => ({ RDCB,
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RDCB.on = !RDCB.on; try { localStorage.setItem('jax.rdbar', RDCB.on ? 'ON' : 'OFF'); } catch (er) {} lb(); }); perfRow('VEHICLES', b); }
   { const b = document.createElement('button'), lb = () => b.textContent = 'E-BRAKE: ' + (DRV.ebProg ? 'BUILDS UP (a touch = tighter, held = the full whip)' : 'INSTANT (as 2646)'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DRV.ebProg = !DRV.ebProg; try { localStorage.setItem('jax.ebprog', DRV.ebProg ? 'ON' : 'OFF'); } catch (er) {} lb(); }); perfRow('VEHICLES', b); }
-  { const b = document.createElement('button'), lb = () => b.textContent = 'CARS: SHARP TURNS: ' + (DRV.sharp ? 'ON (calm in the middle, tight when pushed over)' : 'OFF (as 2646)'); lb();
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DRV.sharp = !DRV.sharp; try { localStorage.setItem('jax.drvsharp', DRV.sharp ? 'ON' : 'OFF'); } catch (er) {} lb(); }); perfRow('VEHICLES', b); }
-  { const b = document.createElement('button'), lb = () => b.textContent = 'CAR GAS: ' + (DRV.gasMode === 'THUMB' ? 'RIGHT THUMB (hold it anywhere = gas; tap, then press + hold = boost)' : 'LEFT STICK (up = gas; right thumb held still = boost)'); lb();
-    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DRV.gasMode = DRV.gasMode === 'THUMB' ? 'STICK' : 'THUMB'; try { localStorage.setItem('jax.cargas', DRV.gasMode); } catch (er) {} lb(); }); perfRow('VEHICLES', b); }
+  { const b = document.createElement('button'), lb = () => b.textContent = 'CARS: SHARP TURNS: ' + (!DRV.sharp ? 'OFF' : DRV.sharpAll ? 'ALWAYS (as 2653)' : 'SLOW ONLY (at speed the e-brake makes the corner)'); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (!DRV.sharp) { DRV.sharp = true; DRV.sharpAll = false; } else if (!DRV.sharpAll) DRV.sharpAll = true; else { DRV.sharp = DRV.sharpAll = false; } try { localStorage.setItem('jax.drvsharp', !DRV.sharp ? 'OFF' : DRV.sharpAll ? 'ALL' : 'SLOW'); } catch (er) {} lb(); }); perfRow('VEHICLES', b); }
+  { const b = document.createElement('button'), lb = () => b.textContent = 'CAR GAS: ' + (DRV.gasMode === 'THUMB' ? 'EITHER THUMB (right held = gas, left stick up = gas too)' : 'LEFT STICK ONLY (up = gas)'); lb();
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DRV.gasMode = DRV.gasMode === 'THUMB' ? 'STICK' : 'THUMB'; try { localStorage.setItem('jax.cargas2', DRV.gasMode); } catch (er) {} lb(); }); perfRow('VEHICLES', b); }
   for (const [k, lab] of [['arc', 'ARCADE TURN (tight, bites at once; off = the 2543 cap)'], ['planted', 'PLANTED GRIP (corners turn: no slide without the handbrake)'], ['driftAuto', 'DRIFT FROM A SLIDE (off = handbrake only)'], ['stickOn', 'RIGHT STICK DOWN = HANDBRAKE (truck + buggy)'], ['accCurve', 'ACCEL CURVE (speed builds, a higher top)'], ['slideIn', 'SLIDE TACKLE INTO A CAR = GET IN']]) { const b = document.createElement('button'), lb = () => b.textContent = lab + ': ' + (DRV[k] ? 'ON' : 'OFF'); lb();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DRV[k] = !DRV[k]; lb(); }); perfRow('VEHICLES', b); }
   { const b = document.createElement('button'); b.textContent = 'DRIVE LOT: RESET (cones up, skids cleared, vehicles to the start)'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); drvReset(); }); perfRow('VEHICLES', b); }
