@@ -108,20 +108,20 @@ function naaMat() { return NAA.mat || (NAA.mat = new THREE.ShaderMaterial({ unif
         else if (abs(id - 11.) < .5) { gl = .8; base *= .9 + .2 * step(.5, n3); base = mix(base, vec3(.12, .06, .04), step(.72, n1 * .6 + n2 * .4)); }   /* printed TIN / waxed paper */
         else if (abs(id - 8.) < .5) { vec2 p = vec2(vU.x, -vU.y); float a = abs(p.x) * .866 + p.y * .5, t = max(a, -p.y) - .28, tr = smoothstep(.075, .06, abs(t)); base = mix(vCol, vec3(.035, .02, .04), tr); base *= .7 + .5 * n1; gl = .3; }   /* the STICKER: the triangle sigil */
         base *= mix(.5, 1., ao) * (1. - .4 * max(-edge, 0.)); base *= 1. - .3 * smoothstep(.55, .8, st) * near;
-        vec3 light = vec3(.02, .026, .038), spec = vec3(0.); vec3 rimc = vec3(0.); float fa = .02, fb = .012; float pw = mix(12., 60., gl);
+        vec3 light = vec3(.02, .026, .038), spec = vec3(0.); vec3 sunE = naDay(vW, N); light += sunE; vec3 rimc = vec3(0.); float fa = .02, fb = .012; float pw = mix(12., 60., gl);
         for (int i = 0; i < ${NAL}; i++) { vec3 toL; vec3 e = naLamp(i, vW, toL); float nl = dot(N, toL), dl = length(uLp[i].xyz - vW); vec3 sc = uLc[i] * uLp[i].w * exp(-dl * 1.15) * .55; light += e * (max(nl, 0.) * .9 + .1) + sc * (max(nl, 0.) + .04); float le = dot(e + sc * .6, vec3(.333)); fa += le; fb += le * smoothstep(-.25, .75, nl); spec += e * step(0., nl) * pow(max(dot(N, normalize(toL + V)), 0.), pw); }
         for (int j = 0; j < ${NAN}; j++) { if (float(j) >= uNcap) break; vec4 S = uNp[j]; vec3 d = S.xyz - vW; float dd = length(d), f = S.w * clamp(1. - dd / uNr[j], 0., 1.); d /= max(dd, .001); float nl = dot(N, d); rimc += uNc[j] * S.w * max(nl + .55, 0.) / (1. + dd * dd * .035); vec3 e = uNc[j] * f * f * (j == 4 ? .45 : 1.); light += e * (max(nl, 0.) * .85 + .15); { float le = dot(e, vec3(.333)); fa += le; fb += le * smoothstep(-.25, .75, nl); } spec += e * step(0., nl) * pow(max(dot(N, normalize(d + V)), 0.), pw); }
         float lum = dot(light, vec3(.3, .59, .11)), band = lum < .05 ? lum * .6 : lum < .32 ? .16 + (lum - .05) * .2 : .3 + .42 * (1. - exp(-(lum - .32) * 2.2)); vec3 tint = light / max(lum, 1e-3);   /* the alley's own ramp */
         float k0 = smoothstep(.04, .055, lum); band = mix(lum * .6, band, k0);
         float form = fb / fa; form = .32 + .24 * smoothstep(.22, .27, form) + .42 * smoothstep(.55, .6, form) + .5 * smoothstep(.84, .88, form);   /* CEL: the form in four painted tones, whatever the lights' strength */
-        c = base * tint * band * form * 3.4; c /= 1. + max(0., dot(c, vec3(.3, .59, .11)) - .62) * 1.4;
+        c = base * tint * band * form * 3.4 + base * naAmb(vW, N) * 2.4 + sunE * base * .35 * ao; c /= 1. + max(0., dot(c, vec3(.3, .59, .11)) - .62) * 1.4;
         float sl = dot(spec, vec3(.3, .59, .11)); c += spec * smoothstep(.1, .16, sl) * gl * .5;   /* WET: a hard-edged highlight */
         c += vec3(.03, .036, .07) * pow(1. - max(dot(N, V), 0.), 3.) * (.35 + .65 * max(N.y, 0.)) * (.4 + gl);   /* the night sky's thin rim */
         { float nv = 1. - max(dot(N, V), 0.); c += naRim(rimc, nv, max(edge, 0.), gl) * mix(.55, 1., ao); }   /* a cold RIM from the signs: the silhouette out of the dark */
-        if (abs(id - 6.) < .5 && dot(vCol, vec3(1.)) > .3) { float bl = step(.42, fract(vU.y * 11.)); c = c * .25 + vCol * (.38 + .5 * smoothstep(-.7, .7, vU.y)) * (.72 + .28 * bl) * (.85 + .3 * step(.5, n1)); }   /* a lit WINDOW behind its blind */
+        if (abs(id - 6.) < .5 && dot(vCol, vec3(1.)) > .3) { float bl = step(.42, fract(vU.y * 11.)); c = c * .25 + vCol * (.38 + .5 * smoothstep(-.7, .7, vU.y)) * (.72 + .28 * bl) * (.85 + .3 * step(.5, n1)) * (.35 + .65 * nAn + .3 * nAm.w); }   /* a lit WINDOW behind its blind */
         if (enam) { vec3 hot = vOwn.rgb / max(max(vOwn.r, vOwn.g), .01); float g = ao * ao; float s5 = g * 5. + n1 * .4, t5 = (floor(s5) + smoothstep(.75, 1., fract(s5))) / 5.; c = mix(c, mix(pow(hot, vec3(1.9)) * .34, hot * 1.7 + .12, t5) * (.88 + .12 * n2), vOwn.w); }   /* the REFLECTOR: lit from inside, in painted steps */
         }
-      c = mix(c, uFogC, 1. - exp(-fd * uFogD));
+      c = mix(c, uFogC, 1. - exp(-fd * uFogD)); c = naMistC(c, vW, fd);
       vec3 rd = -V; for (int i = 0; i < ${NAL}; i++) { vec4 L = uLp[i]; if (L.w < .01) continue; vec3 Lo = L.xyz - cameraPosition; float t0 = dot(Lo, rd), h = sqrt(max(dot(Lo, Lo) - t0 * t0, .09)); c += uLc[i] * L.w * ((atan((fd - t0) / h) - atan(-t0 / h)) / h) * (vP.x < -.5 ? .0025 : .007); }   /* the lamps' halo, as on the walls */
       gl_FragColor = vec4(c, 1.); }` })); }
 // ================================================================ 1. THE STREET LAMP: a cast fluted foot, a pipe pole with couplings + a strapped conduit, a gooseneck with a scroll, an enamel bell
