@@ -570,7 +570,7 @@ function netShellTick(S, on, t, hitP, root) { const U = S.mat.uniforms; U.uT.val
   if (on) U.uK.value = t < 2 ? (Math.sin(t * (14 + (2 - t) * 10)) > -.2 ? .9 : .15) : 1;
   if (on && hitP) { U.uHit.value[S.hits++ % 4].set(hitP[0], hitP[1], hitP[2], clock); _nV.set(hitP[0], hitP[1], hitP[2]);
     for (let q = 0; q < 10; q++) spark(_nV.clone(), new THREE.Vector3(rand(-3, 3), rand(-.5, 2.5), rand(-3, 3)), rand(.2, .35), rand(.08, .15), 8 + (q % 4), q % 3 ? [.4, 1.8, 2.6] : [2.2, .5, 1.9], { drag: 3 });
-    const dCam = player.pos.distanceTo(_nV); if (dCam < 30) { if (LASERFIX.on) sfxSet('imp_metal', .25 * (1 - dCam / 30), 1.15, 1.35); else if (!sfxSet('plasmaHit', .25 * (1 - dCam / 30), 1.6, 1.85)) sfxSet('ping', .2, 1.4, 1.6); } }
+    const dCam = player.pos.distanceTo(_nV); if (dCam < 30) { sfxSet('imp_metal', .25 * (1 - dCam / 30), 1.15, 1.35); } }
   for (const m of S.list) m.visible = on && m.userData.src.visible && root.visible;
   if (S.was && !on && root.visible) { root.updateMatrixWorld(true); root.getWorldPosition(_nV2); _nV2.y += 1;     /* it ran out (or broke): it shatters off the silhouette */
     for (const m of S.list) { if (!m.userData.src.visible) continue; m.visible = true; const n = m.geometry.attributes.position.count;

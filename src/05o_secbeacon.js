@@ -141,7 +141,7 @@ function secPulse(B) { const c = B.c.clone().setY(B.c.y + .2), R = secArea(B), P
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 64, 1, true).translate(0, .5, 0), SECPM.wall); wall.position.copy(c); wall.frustumCulled = false; scene.add(wall);
   B.pulse = { t: 0, R, c, wall, hit: new Set() }; ringFx(c.clone(), { kind: 'shock', r: R, T: SECP.T, tint: [1, .35, .85] }); ringFx(c.clone().setY(c.y + 1.5), { kind: 'shock', r: R * .6, T: SECP.T * .8, tint: [1, .5, .9] });
   if (typeof empCrackle === 'function') { empCrackle(c.clone().setY(c.y + .6), R, true); const F = EMP.fx[EMP.fx.length - 1]; if (F) { F.L.material.color.setRGB(1, .35, .85); F.T = SECP.T; } }
-  HST.t = Math.max(HST.t, .2); shk('big', .6); haptic(80); if (typeof empThoom === 'function') empThoom(true); sfxSet('crash', .6, .45, .5); setTimeout(() => { sfxSet('ping', .4, 1.5, 1.8); sfxSet('imp_metal', .3, 1.6, 1.9); }, 60);
+  HST.t = Math.max(HST.t, .2); shk('big', .6); haptic(80); sfxSlamX(.9, .5, .6); sfxSet('crash', .6, .45, .5); setTimeout(() => { sfxSet('ping', .4, 1.5, 1.8); sfxSet('imp_metal', .3, 1.6, 1.9); }, 60);
   flash.color.setRGB(1, .3, .8); flash.position.copy(c).setY(c.y + 3); flash.intensity = 60;
   if (SECP.flip) secFlip(B, R); }
 function secPulseTick(B, dt) { for (const f of B.flips || []) if (f.t < f.T) { f.t += dt; const on = f.t >= f.T || Math.floor(f.t * 14 + f.ph) % 2 === 0; f.m.material = on ? f.pink : f.orig; }
@@ -192,7 +192,7 @@ function secDomeStart(B) { if (!SECD.on || B.dome || B.rb) return; /* ROBUGS: no
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(.35, .5, 1, 12, 1, true).translate(0, .5, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .55, 1.9), transparent: true, opacity: .75, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); beam.position.copy(c); beam.scale.y = .01; beam.frustumCulled = false; scene.add(beam);
   const core = new THREE.Mesh(new THREE.CylinderGeometry(.12, .16, 1, 8, 1, true).translate(0, .5, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 2.2, 3.2), toneMapped: false })); core.position.copy(c); core.scale.y = .01; core.frustumCulled = false; scene.add(core);
   const mat = secDomeMat(), dome = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 24, 0, Math.PI * 2, 0, Math.PI / 2), mat); dome.position.copy(c); dome.frustumCulled = false; dome.visible = false; dome.renderOrder = 8; scene.add(dome);
-  B.dome = { R, t: 0, beam, core, mesh: dome, U: mat.userData.U, done: false }; sfxSet('whoosh', .6, .5, .6); if (typeof empThoom === 'function') setTimeout(() => empThoom(false), 120); }
+  B.dome = { R, t: 0, beam, core, mesh: dome, U: mat.userData.U, done: false }; sfxSet('whoosh', .6, .5, .6); setTimeout(() => sfxSlamX(.5, .5, .6), 120); }
 function secDomeTick(B, dt) { if (!B.dome && B.armed && !B.pulse && SECD.on && (B.domeWait = (B.domeWait || 0) + dt) > SECD.delay) secDomeStart(B); const D = B.dome; if (!D) return; D.t += dt;
   const h = D.R, ub = Math.min(1, D.t / SECD.beamT); D.beam.scale.set(1 + .15 * Math.sin(D.t * 9), h * (1 - Math.pow(1 - ub, 3)), 1 + .15 * Math.sin(D.t * 9)); D.core.scale.y = D.beam.scale.y; D.beam.material.opacity = .45 + .3 * Math.sin(D.t * 5);
   if (ub >= 1 && !D.hitTop) { D.hitTop = true; D.mesh.visible = true; ringFx(B.c.clone().setY(B.c.y + h), { kind: 'shock', r: 6, T: .5, tint: [1, .4, .9] }); sfxSet('crash', .35, 1.2, 1.4); sfxSet('ping', .4, .7, .8); }

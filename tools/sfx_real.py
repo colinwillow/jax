@@ -328,3 +328,35 @@ if GROUP == 'tram':   # (the city street's tram, 12zh_tramsnd) sources in one fo
     sq = sum(v * nz(biq_bp(y, f, 5)) for f, v in ((720, 1.0), (1040, .55), (1580, .22)))
     y = (.8 * nz(sq) + .25 * nz(lp(lp(y, 1800), 1800)) + .4 * nz(lp(rub, 700))) * np.minimum(1, t / .5) * np.where(t < 1.9, 1, np.clip((3.05 - t) / 1.15, 0, 1) ** 1.3)
     save(shape(lp(np.tanh(y * .5), 3200), 3.05, .3, hp=120), 'tram_brake', None, target=.12)
+
+
+if GROUP == 'melee':   # her kicks / punches by what they hit + the slam landing (06 sfxMelHit / sfxSlamLand); all CC0, see audio/CREDITS.txt
+    ML = lambda f: load(os.path.join(SRC, f)); n1 = lambda x: x / (np.abs(x).max() + 1e-9); hp1 = lambda x, fc: x - lp(x, fc)
+    def hit(f):   # from the blow itself (these recordings start with the arm's whoosh)
+        x = ML(f); i = int(np.argmax(np.abs(x) > .6 * np.abs(x).max())); y = x[max(0, i - int(.006 * FS)):].copy(); y[:int(.002 * FS)] *= np.linspace(0, 1, int(.002 * FS)); return y
+    def mix(parts, T, drive=2.8):   # (sample, rate, gain, start s, decay 1/s, lowpass, highpass)
+        N = int(T * FS); y = np.zeros(N)
+        for x, r, g, t0, dec, lo, hi in parts:
+            x = rate(x, r); x = lp(lp(x, lo), lo) if lo else x; x = hp1(x, hi) if hi else x; x = n1(x); k = int(t0 * FS); m = min(len(x), N - k); y[k:k + m] += g * x[:m] * np.exp(-np.arange(m) / FS * dec)
+        return np.tanh(y * drive)
+    P = lambda i: hit(f'qubodupPunch0{i}.flac'); H = lambda n: hit(f'hit{n:02d}.flac'); O = lambda f: onset(ML(f))
+    for i, (h, p, c, cr) in enumerate(((23, 4, 'bfh1_breaking_02.ogg', .7), (36, 5, 'bfh1_wood_breaking_04.ogg', .62), (31, 1, 'bfh1_breaking_03.ogg', .66), (7, 4, 'bfh1_breaking_02.ogg', .58)), 1):
+        save(shape(mix([(H(h), .92, .8, 0, 9, 5200, 0), (P(p), .85, .75, 0, 7, 4500, 0), (O(c), cr, .3, .012, 16, 3600, 250)], .42), .42, .2, hp=50), f'mk_body_{i}', None, target=.3)
+    for i, (h, p, a, c, cr) in enumerate(((36, 4, '003', 'metal_slam_01.ogg', .85), (23, 5, '000', 'metal_sheet_04.ogg', .7), (31, 1, '004', 'metal_slam_01.ogg', .72), (7, 2, '003', 'metal_sheet_01.ogg', .62)), 1):
+        save(shape(mix([(H(h), .85, .7, 0, 10, 4500, 0), (P(p), .8, .6, 0, 8, 4000, 0), (O(f'impactMetal_{a}.ogg'), (1.25, 1.1, 1.4, .95)[i - 1], .55, 0, 6, 0, 0), (O(c), cr, .5, .006, 12, 4200, 150), (O('bfh1_metal_falling_03.ogg'), .5, .2, .02, 18, 3800, 300)], .5), .5, .25, hp=50), f'mk_metal_{i}', None, target=.3)
+    for i, (h, p, c, cr) in enumerate(((23, 5, 'bfh1_rock_breaking_01.ogg', .75), (36, 4, 'bfh1_rock_falling_01.ogg', .6), (31, 2, 'stones_01.ogg', .55), (7, 1, 'bfh1_rock_breaking_03.ogg', .5)), 1):
+        save(shape(mix([(H(h), .85, .7, 0, 9, 4500, 0), (P(p), .8, .7, 0, 8, 4000, 0), (ML('break_stone.wav')[:int(.35 * FS)], .95, .5, 0, 9, 4200, 90), (O(c), cr, .4, .01, 7, 4500, 250)], .52), .52, .25, hp=50), f'mk_stone_{i}', None, target=.3)
+    for i, (h, b, r) in enumerate(((21, 7, .8), (33, 24, .74), (35, 20, .7)), 1):   # the finisher's weight, under the hit
+        save(shape(mix([(H(h), r, .9, 0, 6, 2600, 0), (H(b), r * .9, .5, .015, 7, 1800, 0), (P(4), .6, .5, 0, 8, 3000, 0)], .6, 3.0), .6, .35, hp=40), f'mk_fin_{i}', None, target=.3)
+    for i, (h, b, r) in enumerate(((21, 24, .62), (24, 33, .58), (35, 20, .6), (33, 21, .55)), 1):   # the slam: one deep thump (harmonics a phone can play, not only sub)
+        save(shape(mix([(H(h), r, .95, 0, 4.5, 2200, 0), (H(b), r * .85, .5, .02, 5, 1500, 0), (hit('crush.wav'), .8, .5, 0, 6, 1800, 0), (P(1 + i % 4), .5, .5, 0, 7, 2600, 0)], .85, 3.2), .85, .5, hp=38), f'slm_thump_{i}', None, target=.32)
+    bs = ML('break_stone.wav')
+    for i, (a, r, c, cr, c2) in enumerate(((0, .8, 'bfh1_rock_breaking_01.ogg', .6, 'stones_03.ogg'), (.12, .7, 'bfh1_rock_falling_01.ogg', .5, 'stones_01.ogg'), (.3, .85, 'bfh1_rock_breaking_03.ogg', .42, 'stones_02.ogg'), (.05, .62, 'bfh1_breaking_03.ogg', .5, 'stones_03.ogg')), 1):   # concrete cracking
+        save(shape(mix([(bs[int(a * FS):int((a + .9) * FS)], r, .8, 0, 4, 4200, 80), (O(c), cr, .6, .004, 5, 5000, 180), (O(c2), .6, .3, .06, 5, 4200, 250)], .8), .8, .4, hp=70), f'slm_crack_{i}', None, target=.26)
+    rng = np.random.default_rng(8); bits = [O(f'bfh1_rock_falling_0{k}.ogg') for k in (2, 4, 5, 6, 8, 9)] + [O(f'stones_0{k}.ogg')[:int(.3 * FS)] for k in (1, 3, 4)]
+    for i in (1, 2, 3):   # debris settling: chunks coming down, fewer + softer
+        ev = []; t = .02
+        while t < 1.05: ev.append((bits[rng.integers(len(bits))], rng.uniform(.45, .8), .75 * np.exp(-t * 1.9) * rng.uniform(.5, 1), t, 9, 3800, 220)); t += rng.uniform(.03, .08) * (1 + 2.2 * t)
+        save(shape(mix(ev, 1.3, 1.2), 1.3, .4, hp=90), f'slm_debris_{i}', None, target=.09)
+    for i, (a, ra, b, rb) in enumerate((('splash_02.ogg', .6, 'splash_10.ogg', .5), ('splash_11.ogg', .62, 'splash_04.ogg', .7), ('splash_08.ogg', .55, 'splash_10.ogg', .42)), 1):   # into water: a slap + a big slosh, the thump under it
+        save(shape(mix([(O(b), rb, .8, 0, 5, 3500, 0), (O(a), ra, .8, .01, 2.6, 6500, 0), (O('splash_13.ogg'), .6, .4, .12, 3, 5000, 0), (H(21), .6, .4, 0, 7, 900, 0)], 1.1), 1.1, .5, hp=60), f'slm_splash_{i}', None, target=.2)

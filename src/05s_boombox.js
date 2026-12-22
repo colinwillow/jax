@@ -303,7 +303,7 @@ function bbxTone(kind, k = 1, up = true) { if (!BBXS.on || typeof AC === 'undefi
     if (kind === 'servo') { const o = AC.createOscillator(), bp = AC.createBiquadFilter(); o.type = 'sawtooth'; bp.type = 'bandpass'; bp.Q.value = 6; const f0 = up ? 180 : 420, f1 = up ? 460 : 170;
       o.frequency.setValueAtTime(f0, now); o.frequency.exponentialRampToValueAtTime(f1, now + .26); bp.frequency.setValueAtTime(f0 * 3, now); bp.frequency.exponentialRampToValueAtTime(f1 * 3, now + .26);
       g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(V * .16, now + .03); g.gain.linearRampToValueAtTime(0, now + .3); o.connect(bp); bp.connect(g); o.start(now); o.stop(now + .32); }
-    else { const o = AC.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(kind === 'latch' ? 240 : 120, now); o.frequency.exponentialRampToValueAtTime(45, now + .12);
+    else { const o = AC.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(kind === 'latch' ? 130 : 120, now); o.frequency.exponentialRampToValueAtTime(45, now + .12);
       g.gain.setValueAtTime(V * (kind === 'latch' ? .35 : .6), now); g.gain.exponentialRampToValueAtTime(.001, now + .16); o.connect(g); o.start(now); o.stop(now + .18);
       const n = AC.createBufferSource(), L = AC.sampleRate * .05 | 0, b = AC.createBuffer(1, L, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < L; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / L, 3);
       const hp = AC.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = kind === 'latch' ? 3200 : 1600; hp.Q.value = 1.2; const g2 = AC.createGain(); g2.gain.value = V * .5; n.buffer = b; n.connect(hp); hp.connect(g2); g2.connect(OUT()); n.start(now); } } catch (e) {} }

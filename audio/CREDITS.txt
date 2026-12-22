@@ -7,7 +7,7 @@ impact_chip_a / chip_b / hit_a / knock_a.mp3  stone impacts, CC0 (from Korajin's
 impact_thud_a_1 / thud_a_2.mp3  body hits, from Korajin's audio/hit_sounds
 (build 52's two .22 shots from https://opengameart.org/content/gunshots (CC0) are replaced)
 ui_tick_1 / ui_tick_2.mp3  Korajin's menu tick -- "RPG Sound Pack" (inventory/metal-small1, 2), CC0. https://opengameart.org/content/rpg-sound-pack
-k_*.mp3  from Korajin's audio (his own game, same owner): k_slam = plasma_canon, k_ground_* = hit_sounds/hit_sound_ground, k_swoosh_* = swoosh_01..04,
+k_*.mp3  from Korajin's audio (his own game, same owner): (k_slam = plasma_canon: removed, it played on her slam + kicks), k_ground_* = hit_sounds/hit_sound_ground, k_swoosh_* = swoosh_01..04,
          k_hit_* = hit_sounds/hit_sound_01..03, k_boom = explosion_small, k_plasma_* = plasma_sounds/plasma_01..03, k_plasma_hit, k_zap = electricity_beam_01,
          k_pop = metal_ping_01, k_powerup = powerup_01 -- sources and licences as listed in Korajin's audio credits
 
@@ -152,3 +152,9 @@ The city tram (12zh_tramsnd; built by tools/sfx_real.py tram; all real recording
 - tram_door: "Elevator door" by PagDev (CC0): https://opengameart.org/content/elevatordoor
 - tram_hum: "Electronic device loop" (a hard disk's motor) by qubodup (CC0): https://opengameart.org/content/electronic-device-loop ; "Generator loop" by YCbCr (CC0): https://opengameart.org/content/generator-loop
 - tram_brake: "Scrapes" scrape-4 / 5 / 7 / 8 (CC0), slowed: https://opengameart.org/content/scrapes
+
+Her kicks, punches + the slam landing (06 sfxMelHit / sfxSlamLand; built by tools/sfx_real.py melee; all recordings, all CC0)
+- mk_body, mk_metal, mk_stone, mk_fin, slm_thump: "37 hits/punches" hit07 / 20 / 21 / 23 / 24 / 31 / 33 / 35 / 36 (independent.nu, CC0): https://opengameart.org/content/37-hitspunches ; "Punch" by qubodup (CC0): https://opengameart.org/content/punch
+- the crunch by material + slm_crack + slm_debris: "75 CC0 breaking / falling / hit sfx" by rubberduck (CC0): https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx ; "80 CC0 RPG SFX" stones_01..04 by rubberduck (CC0): https://opengameart.org/content/80-cc0-rpg-sfx ;
+  "100 CC0 metal and wood SFX" metal_slam_01, metal_sheet_01 / 04 (CC0): https://opengameart.org/content/100-cc0-metal-and-wood-sfx ; Kenney impactMetal_000 / 003 / 004 (CC0): https://kenney.nl/assets/impact-sounds ; crush.wav + break_stone.wav from "Various sound effects" (CC0): https://opengameart.org/content/various-sound-effects-0
+- slm_splash: "40 CC0 water / splash / slime SFX" by rubberduck (CC0): https://opengameart.org/content/40-cc0-water-splash-slime-sfx
