@@ -1234,9 +1234,9 @@ for (const n of ['rifle', 'rifle_auto']) gunModel(n, sc => {
 const GLIGHT = { I: 14, dist: 16, angle: .32, cone: 7, laser: 40, laserCol: 0xff2a55 };
 const gunSpot = new THREE.SpotLight(0xdff4ff, 0, GLIGHT.dist, GLIGHT.angle, .55, 1.4); gunSpot.castShadow = false; scene.add(gunSpot, gunSpot.target); /* (1638) world, as the lamps */ // (build 240) her head lamps' light, in her pose frame
 const beamMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide,
-  uniforms: { uC: { value: new THREE.Color(0xbfe8ff) }, uA: { value: .13 } },
+  uniforms: { uC: { value: new THREE.Color(0xbfe8ff) }, uA: { value: .13 }, uS: { value: .06 } }, /* uS: how far along the beam it fades in */
   vertexShader: 'varying float vL; varying vec3 vN, vV; void main(){ vL = position.z; vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
-  fragmentShader: 'uniform vec3 uC; uniform float uA; varying float vL; varying vec3 vN, vV; void main(){ float l = clamp(vL, 0., 1.); float edge = pow(abs(dot(vN, vV)), 1.5); gl_FragColor = vec4(uC, uA * (1. - l) * (1. - l) * edge * smoothstep(0., .06, l)); }' });
+  fragmentShader: 'uniform vec3 uC; uniform float uA, uS; varying float vL; varying vec3 vN, vV; void main(){ float l = clamp(vL, 0., 1.); float edge = pow(abs(dot(vN, vV)), 1.5); gl_FragColor = vec4(uC, uA * (1. - l) * (1. - l) * edge * smoothstep(0., uS, l)); }' });
 const beamGeo = new THREE.ConeGeometry(Math.tan(GLIGHT.angle), 1, 24, 1, true); beamGeo.rotateX(-Math.PI / 2); beamGeo.translate(0, 0, .5); // apex at 0, along +Z, length 1 (z 0..1)
 const beam = new THREE.Mesh(beamGeo, beamMat); beam.frustumCulled = false; beam.visible = false; beam.renderOrder = 7; scene.add(beam);
 const laserCore = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 6, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(GLIGHT.laserCol).multiplyScalar(3), transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
@@ -1283,6 +1283,7 @@ function headLamps(dt) {
   // (build 639, his: "he has a FLASHLIGHT in his face ... ONE SPOTLIGHT coming out of his face, where that circle beam is"): a hero with def.faceLamp
   // (ROBOTHEAD) gets no side lamps -- ONE beam from the lens on the front of his TV head (fwd / up off the head bone, measured from his mesh), aimed
   // where the head faces (pitch: a touch down), and the same single spot light (no shadow) from there
+  beamMat.uniforms.uS.value = RECS[charId] && RECS[charId].def.lampAim === 'body' ? .01 : .06; /* (KURO, all black: the 33 cm fade-in made the beam start in the middle of her chest; hers is lit from the lens) */
   const FL = RECS[charId] && RECS[charId].def.faceLamp, pitch = FL ? FL.pitch : HLAMP.pitch;
   if (lampMount() !== 'posts') for (const g of HLAMPS) if (g.userData.post) { g.userData.post = false; g.children[0].scale.setScalar(1); g.children[1].scale.setScalar(1); g.children[1].position.z = .018; }
   if (!FL && lampMount() === 'shoulder' && shoulderLamp(pitch)) return;
@@ -1319,6 +1320,9 @@ function shoulderLamp(pitch) { if (lsModel !== model) { lsModel = model; lsB = l
       const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight, okB = o.skeleton.bones.map(bn => LMNT.seatBones.test(bn.name));
       for (let i = 0; i < n; i += 2) { if (si && sw) { let wb = -1, ib = 0; for (let k = 0; k < 4; k++) { const w = sw.getComponent(i, k); if (w > wb) { wb = w; ib = si.getComponent(i, k); } } if (!okB[ib]) continue; } o.getVertexPosition(i, v); v.applyMatrix4(o.matrixWorld); const d = v.clone().sub(m), h = d.dot(U); if (h < -.05 || h > LMNT.hMax) continue; /* the shoulder's own surface -- not the head / beard / hair above it */ const flat = d.addScaledVector(U, -h); if (flat.length() > LMNT.r) continue; if (h > best) { best = h; bp = v.clone(); } } });
     const seat = (bp ? m.clone().addScaledVector(U, best) : m.clone().addScaledVector(U, .06)).addScaledVector(U, LMNT.lift).addScaledVector(F, LMNT.fwd); lsB.userData.lampSeat = lsB.worldToLocal(seat); lsB.userData.lampH = +best.toFixed(3); }
+  /* def.lampAim 'body' (KURO): the shared idle leans + twists the chest, so the beam fell ~38 deg down ACROSS her own body; it leaves where her BODY faces
+     (her root's forward / up, which carry the wall / ramp tilt), and goes back to the chest's axes as she tumbles (a flip, a roll) */
+  if (RECS[charId] && RECS[charId].def.lampAim === 'body') { root.getWorldQuaternion(_wq); const ru = new THREE.Vector3(0, 1, 0).applyQuaternion(_wq), k = THREE.MathUtils.smoothstep(U.dot(ru), .2, .6); F.lerp(new THREE.Vector3(0, 0, 1).applyQuaternion(_wq), k).normalize(); U.lerp(ru, k); U.addScaledVector(F, -U.dot(F)).normalize(); }
   const cp = Math.cos(pitch), sp = Math.sin(pitch); _gd.copy(F).multiplyScalar(cp).addScaledVector(U, -sp); const p = lsB.localToWorld(lsB.userData.lampSeat.clone());
   HLAMPS.forEach((g, i) => { g.visible = i === 0; if (i) return; g.children[0].visible = g.children[1].visible = true; g.position.copy(p); g.up.copy(U); g.lookAt(_lp.copy(p).add(_gd)); g.children[2].scale.set(.5, .5, HLAMP.cone); });
   gunSpot.intensity = HLAMP.I; gunSpot.position.copy(p).addScaledVector(_gd, .05); gunSpot.target.position.copy(p).addScaledVector(_gd, 6); return true; }
