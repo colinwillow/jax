@@ -175,5 +175,6 @@ Colin on the super cannon: "design ALL the weapons". Every gun is built in the p
 - LONG GUNS (sniper, auto rifle, machine gun): `arzLong` changes each `LONG[n]` record in place (his own kept in `L.old`), timings in `ARZ.L3`. `arzLeft` carries her left palm onto the fore-end (`ARZ.lh`) whatever the clip, and lets go for a reload. The reload (09h) drives the parts: the magazine leaves, slaps home, the bolt racks (`arzMagOut`, `arzRack`).
 - ONE-HAND guns (pistol, uzi): one mesh per hand, its geometry follows the weapon; muzzle and flash in `ARZ.P1`. Shotgun = a long gun whose pump takes her left hand with it.
 - LAUNCHERS (`arzTube`, one mesh in the launcher's group): a low rail past her cheek so her eyes show; `ARZ.dgl` lowers her left hand onto the foregrip; the rocket leaves with the shot and the next slides up (channel 3).
+- FLAME, WATER, ARC, INK: arc and ink are one-hand guns (`ARZ.P1`), flame and water long guns with `cont` (the action runs while the jet runs). LIQUID = glow code 3 in the kit's shader: y is its level in gun space, `uMv.y` the slope of its surface (`arzSlosh`: level in the world, plus a slop).
 - Menu icons: `ARZ.icon`, outlines traced from the models.
 - The hold: `ARZ.at` / `ARZ.atL` put the grip inside each closed fist; `geometry.fgx` is the grip column alone, which the finger solver (09 `fgTris`) closes on.
