@@ -50,7 +50,7 @@ function taMats() { if (TA.mat) return TA.mat; const map = taAtlasTex(), sway = 
   const m = new THREE.MeshLambertMaterial({ map, vertexColors: true, alphaTest: .42, side: THREE.DoubleSide }); m.name = 'track foliage';
   m.onBeforeCompile = s => { sway(s); s.vertexShader = s.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
     #ifdef USE_INSTANCING_COLOR
-      vColor.xyz = color.xyz * mix(vec3(1.), instanceColor.xyz, aF.y); { float hi = smoothstep(.62, 1.25, color.r) * aF.y; vColor.xyz += vec3(.6, .24, .17) * hi * instanceColor.r; }
+      vColor.xyz = color.xyz * mix(vec3(1.), instanceColor.xyz, aF.y); { float hi = smoothstep(.62, 1.25, color.r) * aF.y; vColor.xyz += vec3(.45, .17, .1) * hi * instanceColor.r; }
     #endif`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * .26;');   /* (light through the leaves) */ };
   m.customProgramCacheKey = () => 'tafol'; const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: .42, side: THREE.DoubleSide }); d.onBeforeCompile = sway; d.customProgramCacheKey = () => 'tafold'; TA.dep = d; return TA.mat = m; }
