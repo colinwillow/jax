@@ -299,6 +299,7 @@ function solidAt(p) {
   if (p.y <= 0 && !ugAir(p.x, p.y, p.z)) return true; /* (958) the street plane is solid -- but not inside a tunnel / a manhole column (01b) */
   if (GF.kind === 'cube' && !solidAt.noBox && gfInBody(p)) return true; /* the cube planet's BODY stops rockets / grenades (nadeFly tests the ROUNDED body itself) */
   if (cellAt(p.x, p.y, p.z)) return true;
+  if (typeof rdSolidP === 'function' && RD.on && rdSolidP(p.x, p.y, p.z)) return true; /* (12z_roads) the lap: its ground, road, decks, cliffs, boulders + walls (Colin: grenades 'just fall through' there) */
   if (typeof arnSolid === 'function' && arnSolid(p)) return true; /* (05y) the arena ball: rockets burst on it, grenades bounce off it */
   if (typeof conSolid === 'function' && conSolid(p)) return true; /* (05za) the Construct's loose cubes */
   if (craneAt(p)) return true; // (build 202) the crane's parts stop rockets / grenades (05c)
@@ -458,6 +459,7 @@ function drawGuide(from, vel, T, dt) {
   pr.needsUpdate = ps.needsUpdate = true; ribbonMat.uniforms.uLen.value = len; ribbonMat.uniforms.uT.value += dt; reticleMat.uniforms.uT.value += dt;
 }
 const nadeTarget = new THREE.Vector3();
+function nadeTopY(d) { return typeof RD !== 'undefined' && RD.built && RD.on ? player.pos.y + 12 : d; }   /* (12z_roads) the lap + its lot stand 120 m up: the target's ground is looked for from above HER, not from the city's 40 / 50 m */
 let nadeCd = 0;
 function throwVel(from, to, out) { // a lob that lands on `to`: the flight is longer the further it goes
   const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz), T = (.45 + d * .055) * (typeof slLoft === 'function' ? slLoft() : 1); /* (12d) the sling's flatter loft: the apex scales by slLoft^2 */
@@ -537,8 +539,8 @@ function grenadeAim(dt, aimNow) {
   if (showPad || showMouse || showQ) {
     if (!showQ && GF.kind !== 'flat') { /* (12i, Colin on the cube: 'the grenade line is straight') off the flat world the ground under the target is HER face, ~her height (in her frame): the old query looked under 50 m -- the world street 0, 320 m below the cube */
       let y = ngiOn() ? P.pos.y : groundUnder(nadeTarget.x, nadeTarget.z, P.pos.y + 12); if (!(y > P.pos.y - 14)) y = P.pos.y; /* (06 NADE GUIDE = INPUT ONLY) */ nadeY = arc.visible ? damp(nadeY, y, 10, dt) : y; nadeTarget.y = nadeY; }
-    else if (!showQ) { nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50);
-    const cTop = Math.max(floorBelow(nadeTarget.x, nadeTarget.z, 40), (() => { let y = nadeTarget.y; for (let j = 0; j < 60; j++) if (cellAt(nadeTarget.x, (j + .5) * CELL, nadeTarget.z)) y = Math.max(y, (j + 1) * CELL); return y; })()); // (build 173) every surface: blocks, street decks, sky pads, static boxes
+    else if (!showQ) { nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, nadeTopY(50));
+    const cTop = Math.max(floorBelow(nadeTarget.x, nadeTarget.z, nadeTopY(40)), (() => { let y = nadeTarget.y; for (let j = 0; j < 60; j++) if (cellAt(nadeTarget.x, (j + .5) * CELL, nadeTarget.z)) y = Math.max(y, (j + 1) * CELL); return y; })()); // (build 173) every surface: blocks, street decks, sky pads, static boxes
     nadeY = arc.visible ? damp(nadeY, cTop, 10, dt) : cTop; nadeTarget.y = nadeY; } /* glides onto a ledge, never snaps */
     handPos(_hand); throwVel(_hand, nadeTarget, _tv);
     drawGuide(_hand, _tv, throwVel.T, dt); /* the lob's OWN flight time (slLoft included): the drawn arc ended past the ring (into the cube) whenever the loft was not 1 */
@@ -558,13 +560,13 @@ function grenadeAim(dt, aimNow) {
       for (const G of golems) { if (!G.alive || G.drop > 0) continue; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d < 2 || d > 22) continue;
         const c = (dx * dir.x + dz * dir.z) / d; if (c > .866 && c / d > bs) { bs = c / d; best = G; } }
       if (best) nadeTarget.set(best.pos.x, groundUnder(best.pos.x, best.pos.z, best.pos.y + 1), best.pos.z);
-      else { nadeTarget.set(P.pos.x + dir.x * 11, 0, P.pos.z + dir.z * 11); nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50); }
+      else { nadeTarget.set(P.pos.x + dir.x * 11, 0, P.pos.z + dir.z * 11); nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, nadeTopY(50)); }
       P.yaw = Math.atan2(nadeTarget.x - P.pos.x, nadeTarget.z - P.pos.z);
     } else if (ok && throwReq.z === 1) { // a quick release that never showed an arc: from the stick
       const m = clamp((Math.hypot(throwReq.x, throwReq.y) - .3) / .7, 0, 1), dist = 3 + m * 15;
       const dir = _tv.copy(camR).multiplyScalar(throwReq.x).addScaledVector(camF, throwReq.y).normalize();
       P.yaw = Math.atan2(dir.x, dir.z);
-      nadeTarget.set(P.pos.x + dir.x * dist, 0, P.pos.z + dir.z * dist); nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, 50);
+      nadeTarget.set(P.pos.x + dir.x * dist, 0, P.pos.z + dir.z * dist); nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, nadeTopY(50));
     }
     if (ok) { P.throwYaw = P.yaw; P.throwT = 0; P.nadePend = nadeTarget.clone(); nadeCd = throwReq.z === 2 ? .38 : .6; sfxWhoosh(); } // released at the throw's release frame (updateThrow)
     throwReq.set(0, 0, 0);

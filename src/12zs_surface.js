@@ -47,7 +47,7 @@ function srfTabR(u, v) { const n = SRF.n, F = SRF.a, x = (u - Math.floor(u)) * n
 function srfPud(x, z) { return srfTabR(x / 132, z / 132) * .93 + srfTabR(z / 43 + .37, x / 43 + .37) * .07; }   /* = the shader's srfPud */
 function srfWet(x, z) { srfTables(); return Math.max(0, Math.min(1, (srfPud(x, z) - SRF.U.srfLv.value) / .008 + .5)); }
 
-// ---- RIPPLES: a ring buffer of 12 (x, z, born, strength). A zone with water adds a test to SRF.wet ((x, z, y) => true over water), so steps on dry ground never use up the pool
+// ---- RIPPLES: a ring buffer of 12 (x, z, born, strength). A zone with water adds a test to SRF.wet ((x, z, y) => true over water), so steps on dry ground never use up the pool (y may be missing or 0 = 'any height': a zone off height 0 must accept that)
 const srfNow = () => (performance.now() / 1000) % 4096;
 function srfOnWater(x, z, y = 0) { for (const f of SRF.wet) try { if (f(x, z, y)) return true; } catch (e) {} return false; }
 function rippleAt(x, z, strength = .5, sure = false) { if (!SRF.on || (!sure && !srfOnWater(x, z))) return false; SRF.U.srfRip.value[SRF.h = (SRF.h + 1) % (SRF.lowUsed ? 6 : SRF.NR)].set(x, z, srfNow(), Math.max(0, Math.min(1.2, strength))); SRF.stats.ripples++; SRF.live = performance.now(); SRF.U.srfOn.value = 1; return true; }

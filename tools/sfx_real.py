@@ -207,3 +207,27 @@ if GROUP == 'drive':
         save(padloop(L), nm, None, target=.12); print('  loop', nm, round(len(L) / FS, 4))
     save(shape(load(Cc('car_engine_start_up_0.ogg')), 1.9, .35, hp=30), 'drv_eng_start', None, target=.12)
     save(shape(load(Cc('car_engine_turning_off_0.ogg')), 1.9, .5, hp=30), 'drv_eng_off', None, target=.08)
+
+if GROUP == 'drive2':   # (Dec 22, Colin on his iPhone: "it doesn't make any noise like it's actually going") the 2540 loops held 94-97 % of their energy under 80 Hz: a phone speaker plays none of it
+    # SRC holds the downloads: loop_0.wav, loop_4_0.wav ("Racing car engine sound loops", domasx2), some/ = "Some sounds" (Ziph) motorseamless*.wav + fire_seamless.wav, rocket_engine.001.wav
+    # ("Rocket Engine", theMinesAreShakin), explosion_dull.flac ("Dull explosion", qubodup), flame_0.ogg ("Catching fire", themightyglider). All CC0, OpenGameArt.
+    R = lambda n: os.path.join(SRC, n); N = lambda x: x / rms(x)
+    h1 = lambda x, fc: x - lp(x, fc)
+    hpf = lambda x, fc: h1(h1(x, fc), fc)   # 12 dB / octave: no headroom spent on what a phone cannot play
+    def drive(x, g, bias=.25): y = np.tanh(N(x) * g + bias); return N(y - y.mean())   # an asymmetric soft clip: the sub's energy becomes its harmonics (octaves + fifths up to ~2 kHz)
+    def tile(x, secs, k):   # k whole copies of a loop in exactly secs (a hair of resampling), so the result still loops
+        n = int(secs * FS); src = np.concatenate([np.tile(x - x.mean(), k), x[:1] - x.mean()]); return np.interp(np.arange(n) * (len(src) - 1) / n, np.arange(len(src)), src)
+    def fit(x, secs): n = int(secs * FS); src = np.concatenate([x, x[:1]]); return np.interp(np.arange(n) * (len(src) - 1) / n, np.arange(len(src)), src)
+    S = 4.0; mot = lambda i: N(fit(load(R(f'some/motorseamless{i:02d}.wav')), S))
+    wrap = lambda f, x: f(np.concatenate([x, x, x]))[len(x):2 * len(x)]   # a filter run round the loop (no edge)
+    a = tile(load(R('loop_0.wav')), S, 5); b = tile(load(R('loop_4_0.wav')), S, 7)
+    idle = N(wrap(lambda x: hpf(lp(drive(x, 3.4), 1900), 105), a)) + .55 * wrap(lambda x: hpf(x, 90), mot(13)) + .2 * wrap(lambda x: hpf(x, 600), mot(1))
+    rev = N(wrap(lambda x: hpf(lp(drive(x, 4.2, .35), 2600), 110), b)) + .4 * wrap(lambda x: hpf(x, 120), mot(12)) + .3 * wrap(lambda x: hpf(x, 700), mot(3))
+    save(padloop(idle), 'drv2_idle', None, target=.13); save(padloop(rev), 'drv2_rev', None, target=.13)
+    rk = load(R('rocket_engine.001.wav')); rk = rk[int(.5 * FS):int(5.4 * FS)]; fi = load(R('some/fire_seamless.wav'))[:len(rk)]
+    jet = N(hpf(lp(drive(rk, 5, .4), 1500), 130)) + .75 * N(hpf(lp(drive(fi, 5, .3), 1900), 190)) + .45 * N(hpf(lp(drive(rk, 12, .2), 2400), 420))
+    save(padloop(loopify(jet, .5)), 'drv2_jet', None, target=.14)
+    ex = load(R('explosion_dull.flac')); t = np.arange(int(1.15 * FS)) / FS; slow = np.interp(np.arange(0, len(ex) - 1, .55), np.arange(len(ex)), ex); th = np.zeros(len(t)); th[:min(len(th), len(slow))] = N(slow)[:len(th)]
+    th = drive(lp(th, 900), 2.2, .1) * np.minimum(1, np.exp(-(t - .12) * 9)); fl = load(R('flame_0.ogg')); f2 = np.zeros(len(t)); q = int(.03 * FS); f2[q:q + len(fl)] = N(fl)[:len(t) - q]
+    j2 = N(jet)[:len(t)] * np.minimum(1, (t / .16) ** 1.5) * np.exp(-np.maximum(0, t - .22) * 4.2); x = 1.5 * hpf(th, 45) + .8 * drive(f2, 2, .1) * np.exp(-t * 5) + 1.0 * j2
+    save(shape(x, 1.15, .5, hp=40), 'drv2_ignite', None, target=.2)

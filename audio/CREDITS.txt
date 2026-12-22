@@ -124,3 +124,8 @@ Real-sample swaps (build 1808+, tools/sfx_real.py; all CC0, OpenGameArt)
 - drv_eng_idle / drv_eng_rev (the DRIVING engine loops, 12zw_drivesnd): "Racing car engine sound loops" loop_0 / loop_4 by domasx2 (CC0): https://opengameart.org/content/racing-car-engine-sound-loops
 - drv_eng_start / drv_eng_off: "Car sound effects pack (low quality)" car_engine_start_up / car_engine_turning_off by GGBotNet (CC0): https://opengameart.org/content/car-sound-effects-pack-low-quality
   (the tyre squeal / grass rustle / wet spray and the suspension spring are synthesised; the gravel crunch is sk_scrape, the thuds / hits existing CC0 sets)
+- drv2_idle / drv2_rev / drv2_jet / drv2_ignite (the DRIVING engine + boost a phone speaker can play, 12zw_drivesnd; built by tools/sfx_real.py drive2 from recordings, all CC0, OpenGameArt):
+  "Racing car engine sound loops" loop_0 / loop_4 by domasx2: https://opengameart.org/content/racing-car-engine-sound-loops
+  "Some sounds" motorseamless01 / 03 / 12 / 13 + fire seamless by Ziph: https://opengameart.org/content/some-sounds-0
+  "Rocket Engine" by theMinesAreShakin: https://opengameart.org/content/rocket-engine
+  "Dull explosion" by qubodup: https://opengameart.org/content/dull-explosion ; "Catching fire" by themightyglider: https://opengameart.org/content/catching-fire

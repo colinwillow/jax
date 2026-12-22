@@ -194,11 +194,11 @@ const PARTS = [], PUFFB = (() => {
   const pl = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = pl.index; g.setAttribute('position', pl.attributes.position); g.setAttribute('uv', pl.attributes.uv);
   const n = 340, ip = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3), ic = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), isr = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
   for (const a of [ip, ic, isr]) a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iPos', ip); g.setAttribute('iCol', ic); g.setAttribute('iSR', isr); g.instanceCount = 0;
-  const m = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: puffTex }, uSmk: { value: smokeTex } }]), fog: true, transparent: true, depthWrite: false,
+  const m = new THREE.ShaderMaterial({ uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { map: { value: puffTex }, uSmk: { value: smokeTex }, uNear: { value: 0 } }]), fog: true, transparent: true, depthWrite: false,
     blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-    vertexShader: `attribute vec3 iPos; attribute vec4 iCol; attribute vec3 iSR; varying vec2 vUv; varying vec4 vCol; varying float vAdd;
+    vertexShader: `uniform float uNear; attribute vec3 iPos; attribute vec4 iCol; attribute vec3 iSR; varying vec2 vUv; varying vec4 vCol; varying float vAdd;   /* uNear (12z_roads, over the lap): a big puff fades out as it reaches the lens */
       #include <fog_pars_vertex>
-      void main() { vUv = uv; vCol = iCol; vAdd = iSR.z; vec4 mvPosition = modelViewMatrix * vec4(iPos, 1.0); vec2 c = position.xy * iSR.x; float s = sin(iSR.y), co = cos(iSR.y);
+      void main() { vUv = uv; vCol = iCol; vAdd = iSR.z; vec4 mvPosition = modelViewMatrix * vec4(iPos, 1.0); vCol.a *= mix(1., smoothstep(.35, 1.8, -mvPosition.z / max(iSR.x, .5)), uNear); vec2 c = position.xy * iSR.x; float s = sin(iSR.y), co = cos(iSR.y);
         mvPosition.xy += vec2(co * c.x - s * c.y, s * c.x + co * c.y); gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
@@ -211,7 +211,7 @@ const PARTS = [], PUFFB = (() => {
         #include <fog_fragment>
         gl_FragColor = vec4(gl_FragColor.rgb * gl_FragColor.a, vAdd > .5 && vAdd < 1.5 ? 0.0 : gl_FragColor.a);
       }` });
-  const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.visible = false; scene.add(me); return { me, g, ip, ic, isr, order: [] }; })();
+  const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.visible = false; scene.add(me); return { me, g, ip, ic, isr, order: [], uNear: m.uniforms.uNear }; })();
 for (let i = 0; i < 340; i++) PARTS.push({ s: { position: new THREE.Vector3(), sc: 1, rot: 0, add: false, col: new THREE.Color(), op: 0 }, v: new THREE.Vector3(), age: 0, life: 1, s0: 1, s1: 2, c0: new THREE.Color(), c1: new THREE.Color(), a: 1, drag: 1, rise: 0, live: false });
 let partHead = 0;
 function puff(p, v, life, s0, s1, c0, c1, add, a = 1, drag = 2, rise = 0) {
