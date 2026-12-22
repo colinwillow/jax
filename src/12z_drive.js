@@ -148,7 +148,7 @@ function drvInput(dtIn) { let pad = false, ry = 0; const carRide = (typeof TRK !
    x2.5 while he holds the turn; returns the step (05mt truckPost / 12zv vehCam add it) */
 const DRVCAM = { off: 0, offT: 0, fire: false, gp: null, dbgFire: false, gunT: 0, gas: false, touch: ('ontouchstart' in window), boost: false, rid: null, tapAt: -1e9, dbl: false, hopAt: 0 };
 function drvCamYaw(T, dt, rate) { const W = a => Math.atan2(Math.sin(a), Math.cos(a)); if (!DRV.on) return W(T.yaw - T.camYaw) * (1 - Math.exp(-rate * dt)); const C = DRVCAM;
-  let ty = T.yaw; const hs = Math.hypot(T.vel.x, T.vel.z); if (hs > 4 && (T.speed || 0) > 0) ty = T.yaw + W(Math.atan2(T.vel.x, T.vel.z) - T.yaw) * .6; ty += C.off;
+  let ty = T.yaw; const hs = Math.hypot(T.vel.x, T.vel.z); if (hs > 4 && (T.speed || 0) > 0) ty = T.yaw + W(Math.atan2(T.vel.x, T.vel.z) - T.yaw) * .6 * (1 - (T._aj && T._aj.cam || 0)) /* (12zzg) the up jet can throw it sideways: stay behind the nose */; ty += C.off;
   const r0 = typeof BK !== 'undefined' ? BK.camRate : 4.5, r = C.offT > 0 ? r0 * 2.5 : r0; return W(ty - T.camYaw) * (1 - Math.exp(-r * dt)); }
 /* (2540, Colin: 'left stick UP = drive the way the CAMERA faces... like the rollerblades') CAR STEER: CAMERA -- the stick, relative to the camera, is the HEADING he wants:
    the car steers toward it within its own limits (the eased steer, the yaw rates: it turns like a car), throttle by the stick's push (kept up through a turn);

@@ -172,8 +172,8 @@ function tkPhys(dt, I) { const T = TRK, n = Math.min(6, Math.max(1, Math.ceil(dt
       T.rv += -(typeof drvRollA === 'function' ? drvRollA(T.yr * vf) : T.yr * vf) * T.rollTurn * g * 60 * h; T.pv += (vf - (T.vfPrev ?? vf)) / Math.max(h, 1e-4) * T.pitchAcc * g * 60 * h * .05; }   /* the body rolls OUT of the turn; squats under throttle, dives on the brake */
     else { vl *= Math.exp(-T.airGrip * h); T.yr *= Math.exp(-.6 * h); }
     T.vfPrev = vf; T.vel.x = f.x * vf + r.x * vl; T.vel.z = f.z * vf + r.z * vl; T.yaw += T.yr * h;
-    T.pv = clamp(T.pv, -4, 4); T.rv = clamp(T.rv, -4, 4); T.pitch = clamp(T.pitch + T.pv * h, -1.35, 1.35); T.roll = clamp(T.roll + T.rv * h, -1.0, 1.0);
-    if (!hits) { T.pitch *= Math.exp(-.25 * h); T.roll *= Math.exp(-.4 * h); }   /* in the air it levels a little (the stick is not an air control: a blockout) */
+    T.pv = clamp(T.pv, -4, 4); T.rv = clamp(T.rv, -4, 4); T.pitch = ajTilt(T, T.pitch + T.pv * h, 1.35, true); T.roll = ajTilt(T, T.roll + T.rv * h, 1);
+    if (!hits && !(T._aj && T._aj.up > .25)) { T.pitch *= Math.exp(-.25 * h); T.roll *= Math.exp(-.4 * h); }   /* in the air it levels a little (the stick is not an air control: a blockout) */
     /* move, with the walls: a step at a time; at speed BLOCK walls break (the melee smash's carve), static walls stop it */
     const sp = Math.hypot(T.vel.x, T.vel.z); T.speed = vf;
     for (const ax of ['x', 'z']) { const d = T.vel[ax] * h; if (!d) continue; T.pos[ax] += d;
