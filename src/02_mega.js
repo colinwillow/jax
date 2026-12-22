@@ -397,12 +397,12 @@ setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) 
 function collapse(sids) {
   const seeds = [];
   for (const sid of sids) { const set = structs.get(sid); if (set) for (const K of set) { const c = cells.get(K); if (c) seeds.push(c); } }
-  for (const [i, j, k] of REMOVED) for (const [a, b, d] of NB6) { const n = cells.get(key(i + a, j + b, k + d)); if (n) seeds.push(n); }
+  for (const q of REMOVED) { const K0 = key(q[0], q[1], q[2]); for (let q6 = 0; q6 < 6; q6++) { const n = cells.get(K0 + NB6K[q6]); if (n) seeds.push(n); } }
   REMOVED.length = 0;
   const region = new Set(), stack = [];
   for (const c of seeds) if (!region.has(c.K)) { region.add(c.K); stack.push(c); }
   while (stack.length && region.size < 30000) { const c = stack.pop();
-    for (const [a, b, d] of NB6) { const K = key(c.i + a, c.j + b, c.k + d); if (region.has(K)) continue; const n = cells.get(K); if (n) { region.add(K); stack.push(n); } } }
+    for (let q6 = 0; q6 < 6; q6++) { const K = c.K + NB6K[q6]; if (region.has(K)) continue; const n = cells.get(K); if (n) { region.add(K); stack.push(n); } } }
   /* (1378, his: "shot out the whole BASE of a tower and the building stayed floating") support spreads from the GROUND / a static floor through every touching
      block -- but a FLOATING structure (ANCHSID: the block sky pads, shafts) used to anchor the same way, so a sky pad touching a tower held the whole tower up
      after its base was gone (measured: 1,636 blocks over a cut base, held by a pad at j 19-28). Now a floating structure holds only ITS OWN blocks. */
@@ -411,10 +411,10 @@ function collapse(sids) {
   /* ...and support passes BETWEEN structures only UPWARD (a building resting ON another stands; one merely touching a neighbour's wall does not -- measured: a
      45-high tower with its whole base shot out stayed up through two side walls it shared with the next buildings) */
   while (stack.length) { const c = stack.pop();
-    for (const [a, b, d] of NB6) { const K = key(c.i + a, c.j + b, c.k + d); if (held.has(K) || !region.has(K)) continue; const n = cells.get(K); if (n.sid !== c.sid && b !== 1 && COLL.sideHold === false) continue; held.add(K); stack.push(n); } }
+    for (let q6 = 0; q6 < 6; q6++) { const K = c.K + NB6K[q6]; if (held.has(K) || !region.has(K)) continue; const n = cells.get(K); if (n.sid !== c.sid && q6 !== 2 && COLL.sideHold === false) continue; held.add(K); stack.push(n); } }
   for (const c of self) { if (held.has(c.K)) continue; held.add(c.K); stack.push(c); }
   while (stack.length) { const c = stack.pop();
-    for (const [a, b, d] of NB6) { const K = key(c.i + a, c.j + b, c.k + d); if (held.has(K) || !region.has(K)) continue; const n = cells.get(K); if (n.sid !== c.sid) continue; held.add(K); stack.push(n); } }
+    for (let q6 = 0; q6 < 6; q6++) { const K = c.K + NB6K[q6]; if (held.has(K) || !region.has(K)) continue; const n = cells.get(K); if (n.sid !== c.sid) continue; held.add(K); stack.push(n); } }
   const drift = new Map(), loose = [];
   for (const K of region) { if (held.has(K)) continue; const c = cells.get(K); if (c) loose.push(c); }
   // (optimization pass) COLLAPSE CHUNKS: one debris piece per loose block let a felled tower spawn the whole 1400-piece ring in one frame (a 2745-block
@@ -432,7 +432,7 @@ function collapse(sids) {
     spawnDebris((B.x / B.n + .5) * CELL, (B.y / B.n + .5) * CELL, (B.z / B.n + .5) * CELL, dv.x + rand(-.4, .4), rand(-.5, .5), dv.z + rand(-.4, .4), _c.getHex(), CELL * .98 * sz, rand(5, 8), .6, c.fam); }
   /* removeCell per block re-showed each block's covered neighbours -- mostly blocks about to go too: all leave first, then the survivors they uncover show */
   for (const c of loose) { hideCell(c); if (REMOVED.length < 4000) REMOVED.push([c.i, c.j, c.k]); cells.delete(c.K); structs.get(c.sid)?.delete(c.K); if (BSEAL.m.size && BSEAL.m.has(c.sid)) bfUnseal(c.sid); }
-  for (const c of loose) for (const [a, b, d] of NB6) { const n = cells.get(key(c.i + a, c.j + b, c.k + d)); if (n) cellUncover(n); }
+  for (const c of loose) for (let q6 = 0; q6 < 6; q6++) { const n = cells.get(c.K + NB6K[q6]); if (n) cellUncover(n); }
   REMOVED.length = 0;
   archLantern();
 }

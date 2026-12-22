@@ -662,9 +662,9 @@ const _gc = new THREE.Color();
 // one pass over the level fills a field (near: every GIM.every s; far: every GIM.farEvery s, ~3x the area at ~1 m texels)
 function giFill(F) {
   const P = player; F.begin(P.pos.x, P.pos.z);
-  for (const c of cells.values()) { const x = c.i * CELL, z = c.k * CELL, y = c.j * CELL; if (!F.inside(x, z)) continue;
-    const e = GICOL[c.fam]; if (e && y < GIM.emitH) { _gc.setRGB(e[0], e[1], e[2]); F.emit(x + CELL / 2, z + CELL / 2, CELL * .6, _gc, e[3] * Math.exp(-y / 3)); continue; }
-    if (y < GIM.occH) F.occ(x, z, x + CELL, z + CELL); }
+  cells.forEach(c => { const x = c.i * CELL, z = c.k * CELL, y = c.j * CELL; if (!F.inside(x, z)) return; /* (perf audit item 7) forEach: no iterator object per block */
+    const e = GICOL[c.fam]; if (e && y < GIM.emitH) { _gc.setRGB(e[0], e[1], e[2]); F.emit(x + CELL / 2, z + CELL / 2, CELL * .6, _gc, e[3] * Math.exp(-y / 3)); return; }
+    if (y < GIM.occH) F.occ(x, z, x + CELL, z + CELL); });
   for (const b of STATIC) if (b.min.y < GIM.occH && b.max.y - Math.max(b.min.y, 0) > .5 && F.inside(b.min.x, b.min.z, 400)) F.occ(b.min.x, b.min.z, b.max.x, b.max.z);
   for (const L of LAMPS) F.emit(L.pos.x, L.pos.z, .7, _gc.setHex(L.col), 2.2);
   for (const b of barrels) if (b.alive) F.emit(b.pos.x, b.pos.z, .6, _gc.setRGB(1, .45, .12), 2.4); // (build 126) the barrel fires
@@ -683,6 +683,9 @@ function giSweep(root) { root.traverse(o => { if (!o.isMesh || !o.material) retu
 /* (946, his: "it loads, PRESS START, the title -- then it RESETS (iOS killed the tab: memory)") the BOOT warm is the TITLE's only: the material patches + the
    stage's programs. The play world's textures (~170 MB decoded, more with mips on the GPU) are no longer uploaded behind the title -- the play loader's
    warmAll does that at START, as it always also did */
+/* (perf audit item 10) the twice-a-second look + GI sweeps in ONE walk of the scene (it was walked twice); each material still gets look first, then GI: the same programs */
+function lookGiOne(m, sk) { kPatch(m); if (m && (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) GI.patch(m, sk); }
+function lookGiSweep(root) { root.traverse(o => { const ms = o.material; if (!ms) return; const mesh = o.isMesh; if (Array.isArray(ms)) { for (let i = 0; i < ms.length; i++) if (mesh) lookGiOne(ms[i], o.isSkinnedMesh); else kPatch(ms[i]); } else if (mesh) lookGiOne(ms, o.isSkinnedMesh); else kPatch(ms); }); }
 function warmTitle() { const t0 = performance.now(); try { warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene);
   const culled = []; stage.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } }); postDraw(renderer, stage, camera); renderer.render(stage, camera); for (const o of culled) o.frustumCulled = true; } catch (e) { console.warn('warm title', e); }
   console.log('[warm title] programs', renderer.info.programs.length, Math.round(performance.now() - t0) + ' ms'); }
@@ -1370,7 +1373,7 @@ function drawReport() { const R = renderer, rows = new Map(), orig = R.renderBuf
    batches...) still went through the renderer each frame -- program, uniforms, a draw of nothing; 5-8 of them in a street view. The list is rebuilt
    every second; each frame an empty one's layer mask is 0 (no camera, no shadow camera sees it) and back to what it was once it holds something. */
 const IM0 = { list: [] };
-setInterval(() => { const L = []; scene.traverse(o => { if (o.isInstancedMesh) { if (o.userData.lm0 === undefined) o.userData.lm0 = o.layers.mask; L.push(o); } }); IM0.list = L; }, 1000);
+sweepEvery('instanced list', 1000, () => { const L = []; scene.traverse(o => { if (o.isInstancedMesh) { if (o.userData.lm0 === undefined) o.userData.lm0 = o.layers.mask; L.push(o); } }); IM0.list = L; });
 /* FOG CULL (optimization pass, his street: ~500k tris, half of it city blocks): a block shard (one per chunk square) lying wholly beyond the fog's far
    distance (x FOGC.k) is drawn as pure fog colour -- skip it (+10 % margin). Default ON; perf panel FOG CULL ON / OFF (jax.fogcull). */
 const FOGC = { on: (() => { try { return localStorage.getItem('jax.fogcull') !== '0'; } catch (e) { return true; } })(), k: 1.1, n: 0 };
@@ -1592,7 +1595,7 @@ setTimeout(() => { if (window.JAX) window.JAX.DBUD = DBUD; if (typeof perfRow !=
   if (typeof perfStep === 'function') perfStep('LOW DRAW BUDGET (draws)', () => DBUD.budget, v => { DBUD.budget = v; try { localStorage.setItem('jax.dbudn', v); } catch (e) {} }, 20, 120, 500, v => v + ' draws', 'LOOK'); }, 0);
 function lookRender(sc, dt) { if (sc === scene) hiresTick(); if (sc === scene && typeof SKPK !== 'undefined' && SKPK.cam) skpCam(); if (sc === scene && HXW_READY && HXW.on && HXW.plan) { ground.visible = false; try { for (const S of WSH.list) S.group.visible = false; } catch (e) {} }   /* (12p) the islands are the ground: no flat plane / line sheet at y 0 over the cliffs + clouds */ if (sc === scene && HXW_READY && HXW.cam) { const o = HXW.cam; camera.position.set(o[0], o[1], o[2]); camera.lookAt(o[3], o[4], o[5]); if (o[6] && camera.fov !== o[6]) { camera.fov = o[6]; camera.updateProjectionMatrix(); } } if (sc === scene && CGR_READY && CGR.cam) { const o = CGR.cam; camera.position.set(o[0], o[1], o[2]); camera.lookAt(o[3], o[4], o[5]); if (o[6] && camera.fov !== o[6]) { camera.fov = o[6]; camera.updateProjectionMatrix(); } }
   if (NEWOBJ.length) newObjPatch(sc);
-  lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; kSweep(sc); xraySweep(); for (const id in RECS) { const R = RECS[id], x = R.xray; if (x) x.visible = !selecting; if (R.scene && (selecting || R.xrayOn !== true)) { R.xrayOn = !selecting; R.scene.traverse(o => { if (o.userData.xray) o.visible = !selecting; }); } } /* (1218) the twin MESHES themselves: on the PLAY STORY ring (and every title screen) her x-ray still showed -- the hero build's material patch gave the twins a material other than rec.xray */ /* (1178) no X-RAY silhouette on the title: his soles dip under the chamber deck and showed as glowing blue feet */ if (SHMODE.chars) shadowSweep(); if (sc === scene) giSweep(sc); }
+  lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; if (sc === scene) lookGiSweep(sc); else kSweep(sc); xraySweep(); for (const id in RECS) { const R = RECS[id], x = R.xray; if (x) x.visible = !selecting; if (R.scene && (selecting || R.xrayOn !== true)) { R.xrayOn = !selecting; R.scene.traverse(o => { if (o.userData.xray) o.visible = !selecting; }); } } /* (1218) the twin MESHES themselves: on the PLAY STORY ring (and every title screen) her x-ray still showed -- the hero build's material patch gave the twins a material other than rec.xray */ /* (1178) no X-RAY silhouette on the title: his soles dip under the chamber deck and showed as glowing blue feet */ if (SHMODE.chars) shadowSweep(); }
   // (heat pass) the GI field lies on the ground (its light fades with height over ~1.6 m): with her far above it -- the cube planet, 300 m up -- nothing
   // it lights is in view, so it is neither refilled nor sampled (uGiK 0 = every patched material skips its two texture reads); back down, it resumes
   const giUse = GI.on && Math.abs(player.pos.y - GI.U.uGiY.value) < 40; if (GI.on) GI.U.uGiK.value = giUse ? GI.K : 0;
@@ -2235,17 +2238,17 @@ function smcSolid(x, y, z) { for (const b of STATIC) { const mn = b.min, mx = b.
   return cells.size > 0 && cells.has(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL))); }
 // genuinely INSIDE: a ceiling within 4 m over her head and >= 3 of 4 sides closed within 5 m
 function smcEnclosed(px, py, pz) { if (smcSolid(px, py, pz) || !(smcCast(px, py, pz, 0, 1, 0, .2, 4, 0) < 4)) return false; /* inside the wall itself (smashing through it) is not 'inside a room' */ let n = 0;
-  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (smcCast(px, py, pz, dx, 0, dz, .3, 5, 0) < 5) n++; return n >= 3; }
+  if (smcCast(px, py, pz, 1, 0, 0, .3, 5, 0) < 5) n++; if (smcCast(px, py, pz, -1, 0, 0, .3, 5, 0) < 5) n++; if (smcCast(px, py, pz, 0, 0, 1, .3, 5, 0) < 5) n++; if (smcCast(px, py, pz, 0, 0, -1, .3, 5, 0) < 5) n++; return n >= 3; }
 // the first hit along pivot + dir * t (t in [t0, t1]) against the block grid (a .2 m march) and the wide STATIC boxes (slab test, grown by r); Infinity if none
 function smcCast(px, py, pz, dx, dy, dz, t0, t1, r) { let best = Infinity;
-  for (const b of STATIC) { const mn = b.min, mx = b.max; if (!mn || (mx.x - mn.x < SMC.thin && mx.z - mn.z < SMC.thin)) continue; /* thin: faded, not a pull-in */
-    let lo = t0, hi = Math.min(t1, best), ok = true;
-    for (const [o, d, a, c] of [[px, dx, mn.x - r, mx.x + r], [py, dy, mn.y - r, mx.y + r], [pz, dz, mn.z - r, mx.z + r]]) {
-      if (Math.abs(d) < 1e-6) { if (o < a || o > c) { ok = false; break; } continue; }
-      let ta = (a - o) / d, tb = (c - o) / d; if (ta > tb) { const q = ta; ta = tb; tb = q; } if (ta > lo) lo = ta; if (tb < hi) hi = tb; if (lo > hi) { ok = false; break; } }
-    if (ok && lo >= t0 && lo < best) best = lo; }
-  if (cells.size) for (let t = t0; t < Math.min(t1, best); t += .2) { const x = px + dx * t, y = py + dy * t, z = pz + dz * t;
-    if (cells.has(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL)))) { best = Math.max(t0, t - .1); break; } }
+  for (let n = 0; n < STATIC.length; n++) { const b = STATIC[n], mn = b.min, mx = b.max; if (!mn || (mx.x - mn.x < SMC.thin && mx.z - mn.z < SMC.thin)) continue; /* thin: faded, not a pull-in */
+    let lo = t0, hi = best < t1 ? best : t1, ta, tb; /* (perf audit item 7) the three axes written out: five little arrays a box a ray, ~330 KB a frame, gone */
+    if (dx < 1e-6 && dx > -1e-6) { if (px < mn.x - r || px > mx.x + r) continue; } else { if (dx > 0) { ta = (mn.x - r - px) / dx; tb = (mx.x + r - px) / dx; } else { ta = (mx.x + r - px) / dx; tb = (mn.x - r - px) / dx; } if (ta > lo) lo = ta; if (tb < hi) hi = tb; if (lo > hi) continue; }
+    if (dy < 1e-6 && dy > -1e-6) { if (py < mn.y - r || py > mx.y + r) continue; } else { if (dy > 0) { ta = (mn.y - r - py) / dy; tb = (mx.y + r - py) / dy; } else { ta = (mx.y + r - py) / dy; tb = (mn.y - r - py) / dy; } if (ta > lo) lo = ta; if (tb < hi) hi = tb; if (lo > hi) continue; }
+    if (dz < 1e-6 && dz > -1e-6) { if (pz < mn.z - r || pz > mx.z + r) continue; } else { if (dz > 0) { ta = (mn.z - r - pz) / dz; tb = (mx.z + r - pz) / dz; } else { ta = (mx.z + r - pz) / dz; tb = (mn.z - r - pz) / dz; } if (ta > lo) lo = ta; if (tb < hi) hi = tb; if (lo > hi) continue; }
+    if (lo >= t0 && lo < best) best = lo; }
+  if (cells.size) { const end = Math.min(t1, best); let li = 1e9, lj = 1e9, lk = 1e9; for (let t = t0; t < end; t += .2) { const i = Math.floor((px + dx * t) / CELL), j = Math.floor((py + dy * t) / CELL), k = Math.floor((pz + dz * t) / CELL);
+    if (i === li && j === lj && k === lk) continue; li = i; lj = j; lk = k; /* still in the block just looked up */ if (cells.has(key(i, j, k))) { best = Math.max(t0, t - .1); break; } } }
   return best; }
 function smartCam(P, dt) { if (typeof CAMDT !== 'undefined' && CAMDT.on) dt = Math.min(dt, CAMDT.max); const S = SMC; NFU.uNfHero.value.set(P.pos.x, P.pos.y + 1.2, P.pos.z);
   if ((S.sweepT -= dt) <= 0) { S.sweepT = 2.5; nfSweep(); }

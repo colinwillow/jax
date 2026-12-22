@@ -154,8 +154,8 @@ function shadowCuts() { scene.traverse(o => { if (!o.isMesh || !o.castShadow || 
     const s = o.getWorldScale(_dcV), r = g.boundingSphere.radius * Math.max(s.x, s.y, s.z); if (r < .45) { o.castShadow = false; o.userData.dcS = 1; DCUT.small++; } });
   try { const P = player.pos; for (const B of BOT.list) { const far = !!(B.root && B.root.position.distanceTo(P) > 22); if (B.dcFar === far) continue; B.dcFar = far; (B.root || B.m).traverse(o => { if (o.isMesh) { if (o.userData.dcC === undefined) o.userData.dcC = o.castShadow; o.castShadow = far ? false : o.userData.dcC; } }); } } catch (e) {} }
 const _dcV = new THREE.Vector3();
-setInterval(() => { if (!DCUT.on || !MEMSAFE.cap || selecting) return; try { geoShare(); } catch (e) { console.warn('[dcut] share', e); } }, 6000);
-setInterval(() => { if (!DCUT.on || !MEMSAFE.cap || selecting) return; try { shadowCuts(); } catch (e) {} }, 1000);
+sweepEvery('shared geometry', 6000, () => { if (!DCUT.on || !MEMSAFE.cap || selecting) return; try { geoShare(); } catch (e) { console.warn('[dcut] share', e); } });
+sweepEvery('shadow cuts', 1000, () => { if (!DCUT.on || !MEMSAFE.cap || selecting) return; try { shadowCuts(); } catch (e) {} });
 { const f = () => { try { const c = renderer.info.render.calls, now = performance.now(); if (!selecting && !(typeof WARMUP !== 'undefined' && (WARMUP.hold || WARMUP.noDraw)) && c > DCUT.dmax && now - DCUT.dT > 3000) { DCUT.dmax = c; DCUT.dT = now; const by = new Map();   /* (1287) not under the loader: the warm-up draws everything un-culled */
       const lab = q => { if (q.name) return q.name; let nm = ''; const gk = new Map(); let wp = null; q.traverse(x => { if (!nm && x !== q && x.name) nm = x.name; if (x.isMesh) { if (!wp) wp = x.getWorldPosition(new THREE.Vector3()); const k = (x.geometry && x.geometry.type || '').replace('Geometry', '').replace('Buffer', 'Buf') + '/' + (x.material && (x.material.name || x.material.type || '').replace('Material', '').replace('Mesh', '')); gk.set(k, (gk.get(k) || 0) + 1); } });
         const top = [...gk].sort((a, b) => b[1] - a[1])[0]; return (nm ? '[' + nm + ']' : q.type) + (q.userData._by ? '<' + q.userData._by + '>' : '') + (wp ? '@' + Math.round(wp.x) + ',' + Math.round(wp.z) : '') + (top ? ' ' + top[0] : ''); };   /* (1307) an unnamed group: where it is + what it is mostly made of */   /* each top-level object on its own (1287 summed every unnamed Group into one) */
@@ -257,7 +257,7 @@ function farCull() { const F = FARCULL, fog = scene.fog, now = performance.now()
 // the hiding happens only AROUND the main scene's render (visible is restored right after): whoever owns a set keeps full say over its own .visible
 { const r0 = renderer.render.bind(renderer), tmp = []; renderer.render = function (s, c) { if (s !== scene || !FARCULL.set.size) return r0(s, c);
     for (const o of FARCULL.set) if (o.visible) { o.visible = false; tmp.push(o); } try { return r0(s, c); } finally { for (const o of tmp) o.visible = true; tmp.length = 0; } }; }
-setInterval(() => { try { farCull(); } catch (e) { console.warn('[farcull]', e); } }, FARCULL.ms);
+sweepEvery('far cull', FARCULL.ms, () => { try { farCull(); } catch (e) { console.warn('[farcull]', e); } });
 setInterval(() => { try { if (typeof JETV === 'undefined' || !JETV.root) return; const R = JETV.root; const far = FARCULL.on && !selecting && !JETV.ride && R.position.distanceTo(camera.position) > FARCULL.jet;
   if (far && R.visible) { R.visible = false; JETV._farHid = true; FARCULL.n++; } else if (!far && JETV._farHid) { R.visible = true; JETV._farHid = false; } } catch (e) {} }, 400);
 setTimeout(() => { if (window.JAX) window.JAX.FARCULL = FARCULL; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'FAR CULL (past the fog; parked jet > ' + FARCULL.jet + ' m): ' + (FARCULL.on ? 'ON (' + FARCULL.hid + ' sets, ~' + FARCULL.draws + ' draws hidden)' : 'OFF'); lb(); setInterval(lb, 2000);
@@ -519,8 +519,8 @@ setTimeout(() => { if (window.JAX) window.JAX.frameRenders = () => FWHO.rs; wind
    (material.forceSinglePass): the sun shafts, holo cards, glows ... the same pixels, half their draws in every pass they are in. Swept every 2 s.
    Perf PERFORMANCE: ADDITIVE SINGLE PASS (jax.addsp). */
 const ADDSP = { on: (() => { try { return localStorage.getItem('jax.addsp') !== '0'; } catch (e) { return true; } })(), n: 0, seen: new WeakSet() };
-setInterval(() => { if (!ADDSP.on || selecting) return; scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m || ADDSP.seen.has(m)) continue; ADDSP.seen.add(m);
-  if (m.transparent && m.side === THREE.DoubleSide && m.blending === THREE.AdditiveBlending && !m.forceSinglePass) { m.forceSinglePass = true; ADDSP.n++; } } }); }, 2000);
+sweepEvery('additive single pass', 2000, () => { if (!ADDSP.on || selecting) return; scene.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { if (!m || ADDSP.seen.has(m)) continue; ADDSP.seen.add(m);
+  if (m.transparent && m.side === THREE.DoubleSide && m.blending === THREE.AdditiveBlending && !m.forceSinglePass) { m.forceSinglePass = true; ADDSP.n++; } } }); });
 setTimeout(() => { if (window.JAX) window.JAX.ADDSP = ADDSP; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'ADDITIVE SINGLE PASS (additive double-sided cards drawn once, not twice): ' + (ADDSP.on ? 'ON (' + ADDSP.n + ' materials)' : 'OFF'); l(); setInterval(l, 3000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ADDSP.on = !ADDSP.on; l(); try { localStorage.setItem('jax.addsp', ADDSP.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 /* (2463) INK MASK REUSE (look.js INKFX.every): the TOON ink's FX mask (every transparent / additive object drawn once more, ~36 draws) is redrawn every 2nd

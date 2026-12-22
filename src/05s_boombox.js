@@ -1952,7 +1952,7 @@ setTimeout(() => {
   /* ONE MAP, cube paint: the trackball cube (or the FLAT net) in the minimap's slot, the minimap hidden under its frame */
   if (typeof cpMapTick === 'function') cpMapTick = (f => function (dt, show) { const r = f.apply(this, arguments); try { hlayCubeSlot(show); } catch (e) {} return r; })(cpMapTick);
   /* (his, on 2067) ONE FPS = the old fps pill on the right again (tap it = the debug panel); the filter button has no fps of its own */
-  setInterval(() => { try { document.body.classList.toggle('hlay', HLAY.on); if (!HLAY.on) document.body.classList.remove('hlfold'); hlayRun(); } catch (e) { if (!HLAY.err) { HLAY.err = 1; console.warn('hud layout', e); } } }, HLAY.ms);
+  sweepEvery('hud layout', HLAY.ms, () => { try { document.body.classList.toggle('hlay', HLAY.on); if (!HLAY.on) document.body.classList.remove('hlfold'); hlayRun(); } catch (e) { if (!HLAY.err) { HLAY.err = 1; console.warn('hud layout', e); } } });
   addEventListener('resize', () => setTimeout(() => { try { hlayRun(); } catch (e) {} }, 80));
   if (typeof perfRow === 'function') { const b = document.createElement('button'), l = () => b.textContent = 'HUD LAYOUT RULE: ' + (HLAY.on ? 'ON (panels register + get placed clear of every HUD button; one map, one fps)' : 'OFF (the old placements)'); l();
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HLAY.on = !HLAY.on; try { localStorage.setItem('jax.hlay', HLAY.on ? '1' : '0'); } catch (er) {} if (!HLAY.on) { document.body.classList.remove('hlay', 'hlfold', 'cpslot'); try { flbPlace(); } catch (er) {} } l(); }); perfRow('LOOK', b); }
