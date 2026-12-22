@@ -499,8 +499,8 @@ const RDLK = { look: (() => { try { const v = localStorage.getItem('jax.rdlook')
    mirror's layer 9 too (the wet sheets reflect his grey sky, not our violet one). 1 draw, 384 tris; fog off, no tone map (it is display colour) */
 function rdSkyDome() { if (RDLK.sky) return RDLK.sky; rdTable(); const m = new THREE.Mesh(new THREE.SphereGeometry(650, 16, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, toneMapped: false,
     uniforms: Object.assign({ uK: { value: 1 } }, RDT.U), vertexShader: 'varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform float uK, uT; uniform sampler2D tN; varying vec3 vD; void main() { vec3 d = normalize(vD); float h = max(d.y, 0.); vec2 q = d.xz / (h + .22);
-      float a = texture2D(tN, q * .16 + uT * .0006).r, b = texture2D(tN, q.yx * .41 - uT * .001).r, k = smoothstep(.34, .66, a * .68 + b * .32) * smoothstep(0., .16, h);   /* soft cloud banks (the same table) */
+    fragmentShader: `uniform float uK, srfT; uniform sampler2D srfTN; varying vec3 vD; void main() { vec3 d = normalize(vD); float h = max(d.y, 0.); vec2 q = d.xz / (h + .22);
+      float a = texture2D(srfTN, q * .16 + srfT * .0006).r, b = texture2D(srfTN, q.yx * .41 - srfT * .001).r, k = smoothstep(.34, .66, a * .68 + b * .32) * smoothstep(0., .16, h);   /* soft cloud banks (the same table) */
       vec3 hz = vec3(.80, .83, .86), up = mix(vec3(.47, .53, .61), vec3(.80, .83, .86), k); vec3 c = mix(hz, up, smoothstep(0., .38, h)); if (d.y < 0.) c = mix(hz, vec3(.55, .58, .61), min(1., -d.y * 5.)); gl_FragColor = vec4(c, uK); }` }));
   m.renderOrder = -9; m.frustumCulled = false; m.name = 'lap overcast sky'; m.userData.noLook = true; m.layers.enable(9); m.visible = false; m.onBeforeRender = function (r, sc, cam) { this.position.copy(cam.position); this.updateMatrixWorld(true); }; scene.add(m); return RDLK.sky = m; }
 function rdLookTick() { if (typeof KL === 'undefined' || !KL.cg) return; const T = RD.terr, cp = RDLF.cam || camera.position;
@@ -530,22 +530,25 @@ function rdGroundReal(mat) { const ob = mat.onBeforeCompile; mat.onBeforeCompile
       float wsd = uSt * smoothstep(.42, .08, vGy - uSea); diffuseColor.rgb *= 1. - .5 * wsd;   /* WET SAND: the shore darkens + shines just above the water */
       if (uReal > 0.) { float gl = dot(diffuseColor.rgb, vec3(.299, .587, .114)); diffuseColor.rgb = mix(diffuseColor.rgb, gl * vec3(1.12, 1.04, .78), uStraw * uReal) * mix(1., vAO, uReal); }   /* (12z LAP LOOK REAL) straw-toned grass + the baked AO */`); };
   mat.customProgramCacheKey = (k => () => (k ? k() : '') + 'rdgr3')(mat.customProgramCacheKey); mat.needsUpdate = true; }
+/* cut a merged (un-indexed) mesh into squares of cell metres, so the camera culls what it does not see (the ribbon used to be drawn whole, 32k tris in every view) */
+function rdSquares(g, cell) { const P = g.attributes.position.array, by = new Map(), out = []; for (let t = 0; t < P.length; t += 9) { const K = Math.floor((P[t] + P[t + 3] + P[t + 6]) / 3 / cell) * 4099 + Math.floor((P[t + 2] + P[t + 5] + P[t + 8]) / 3 / cell); let L = by.get(K); if (!L) by.set(K, L = []); L.push(t / 9); }
+  for (const L of by.values()) { const h = new THREE.BufferGeometry(); for (const k in g.attributes) { const A = g.attributes[k], n = A.itemSize * 3, B = new Float32Array(L.length * n); L.forEach((t, q) => B.set(A.array.subarray(t * n, t * n + n), q * n)); h.setAttribute(k, new THREE.BufferAttribute(B, A.itemSize)); } out.push(h); } return out; }
 function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1; RDM.U = { tMir: { value: null }, mirMat: { value: RDM.mat }, uSky: { value: new THREE.Vector3(.6, .6, .66) }, mirOn: { value: 0 }, mirLift: { value: .06 } };
   rdTable(); mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, RDM.U, RDLK.U, RDT.U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aWet; attribute vec4 aRd; attribute vec2 aEx; varying vec2 vEx; varying float vWet; varying vec4 vMirUv, vRd; varying vec2 vWp; uniform mat4 mirMat;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\nvWet = aWet; vRd = aRd; vEx = aEx; vec4 wp4 = modelMatrix * vec4(transformed, 1.0); vWp = wp4.xz; vMirUv = mirMat * wp4;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       ${SRF.glsl} uniform sampler2D tMir; uniform vec3 uSky; uniform float mirOn, mirLift, uReal, uSt; varying vec2 vEx; varying float vWet; varying vec4 vMirUv, vRd; varying vec2 vWp;
-      vec4 rdDice(vec2 id) { return texelFetch(tN, ivec2(mod(id * vec2(17., 59.) + vec2(5., 11.), 256.)), 0); }`)
+      vec4 rdDice(vec2 id) { return texelFetch(srfTN, ivec2(mod(id * vec2(17., 59.) + vec2(5., 11.), 256.)), 0); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float krb = step(1.5, vWet), asp = step(.5, vWet) * (1. - krb), mud = step(vWet, -.5), srf = asp + mud + krb, wF = 0., hWet = 0., damp = 0., agg = .5, gloss = 0., bmp = 0.;
-        if (srf > .5) { float hh = srfPud(vWp), nr = .5; agg = texture2D(tN, vWp / 2.6).g;
-          float e = hh - uLv + (agg - .5) * .0012; hWet = max(0., hh - uLv);   /* (how deep: the shallows near the edge stay clear) */   /* the stones nibble the water's edge */
+        if (srf > .5) { float hh = srfPud(vWp), nr = .5; agg = texture2D(srfTN, vWp / 2.6).g;
+          float e = hh - srfLv + (agg - .5) * .0012; hWet = max(0., hh - srfLv);   /* (how deep: the shallows near the edge stay clear) */   /* the stones nibble the water's edge */
           wF = smoothstep(-.0025, .0025, e); damp = smoothstep(-.006, -.0005, e);   /* the sheet, and the thin DAMP RIM soaked round it */
-          if (uSt > .5) { vec3 c = diffuseColor.rgb; float u = vRd.x, v = vRd.y, sl = vRd.w, ed = vRd.z - abs(u), mid = texture2D(tN, vWp / 47. + .21).r, aw = fwidth(u) + .004;
+          if (uSt > .5) { vec3 c = diffuseColor.rgb; float u = vRd.x, v = vRd.y, sl = vRd.w, ed = vRd.z - abs(u), mid = texture2D(srfTN, vWp / 47. + .21).r, aw = fwidth(u) + .004;
             if (asp > .5) {
               c = vec3(dot(c, vec3(.3333))) * vec3(1.13, 1.03, .87) * .6 * (.88 + .24 * agg) * (.92 + .16 * mid);   /* his tarmac: smooth, even, dark NEUTRAL grey (the tint only undoes the violet daylight); fine grain, a very slow drift */
-              float str = texture2D(tN, vec2(v / 5.2, sl / 170.)).g, tm = 0.;
+              float str = texture2D(srfTN, vec2(v / 5.2, sl / 170.)).g, tm = 0.;
               for (int k = 0; k < 2; k++) { float q = sl / 58. + float(k) * .37, f = fract(q); vec4 h = rdDice(vec2(floor(q), 40. + float(k))); float o = (h.r - .5) * 3.4 + (h.g - .5) * 5. * f * f, w = .15 + .1 * h.a; vec2 z = (abs(vec2(v - o - .85, v - o + .85))) / w; tm += (exp(-z.x * z.x) + exp(-z.y * z.y)) * smoothstep(0., .22, f) * smoothstep(1., .55, f) * step(.25, h.a) * (.5 + .5 * h.b); }
               c *= 1. - min(.55, .5 * tm * (.55 + .7 * str)) - .1 * exp(-pow(v / 2.4, 2.)); gloss = min(.6, tm * .3);   /* long soft TYRE MARKS in pairs, sweeping along the driving line */
               float wob = (mid - .5) * .07 + (agg - .5) * .012, au = abs(u) + wob;   /* nothing computer-perfect: every painted edge wanders a centimetre or two */
@@ -560,7 +563,7 @@ function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1;
               c = mix(c, bc, ba); c *= 1. - .8 * sm * step(kd, .05); c = mix(c, vec3(.92, .86, .74), max(dash, diag) * wear * (1. - .35 * min(1., tm)));
               float dst = smoothstep(.9, 0., ed + (mid - .5) * 3.) * (1. - ba); c = mix(c, vec3(.30, .255, .20) * (.7 + .6 * agg), dst * .22);
             } else if (krb > .5) { c = mix(c, vec3(dot(c, vec3(.33))) + .12, .3 * wF); }   /* the kerb under the sheet: its red washed out */
-            else { float trk = exp(-pow((abs(v) - .95) / .5, 2.)), cl = texture2D(tN, vWp / 6.).g; c *= (.7 + .6 * cl) * (.75 + .5 * mid) * (1. - .38 * trk * (.6 + .8 * nr)); bmp = cl * .03 - trk * .03; }   /* the MUD: clods + two worn ruts */
+            else { float trk = exp(-pow((abs(v) - .95) / .5, 2.)), cl = texture2D(srfTN, vWp / 6.).g; c *= (.7 + .6 * cl) * (.75 + .5 * mid) * (1. - .38 * trk * (.6 + .8 * nr)); bmp = cl * .03 - trk * .03; }   /* the MUD: clods + two worn ruts */
             c = mix(c, c * .66, damp);   /* wet = darker */
             diffuseColor.rgb = c; }
           else { wF *= asp; diffuseColor.rgb *= 1. - .3 * asp * (1. - wF); } }`)
@@ -572,7 +575,7 @@ function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1;
           vec2 mu = vMirUv.xy / vMirUv.w + dis; vec3 m = mirOn > .5 ? texture2D(tMir, mu).rgb : uSky;   /* (no mirror pass: the flat sky, so a puddle never flashes dark) */ float lm = dot(m, vec3(.299, .587, .114)); m = mix(vec3(lm), m, mix(.22, .7, uSt)); m = mix(m * (1.05 - mirLift * 4.) + mirLift, m * mix(.62, .84, smoothstep(.15, .75, lm)), uSt);   /* the picture in the water: a step darker than the thing itself, the darks deeper (trees, walls + kerbs stand out of the pale sky) */ m *= 1. + crest * .5;
           float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.), fr = mix(mix(1., .35 + .65 * pow(1. - ndv, 2.), uReal), (.1 + .88 * pow(1. - ndv, 2.4)) * mix(.3, 1., smoothstep(.0, .05, hWet)), uSt); outgoingLight = mix(outgoingLight, m, wF * (asp > .5 ? .92 : krb > .5 ? .5 : .6) * fr); }   /* the sheet: looking down (or in its shallow edge) you see the wet tarmac through it; the mirror takes over at low angles */
         #include <opaque_fragment>`); };
-  mat.customProgramCacheKey = () => 'rdmir9'; mat.needsUpdate = true; return mat; }
+  mat.customProgramCacheKey = () => 'rdmir10'; mat.needsUpdate = true; return mat; }
 /* THE WATER (ponds, channels, the sea): the one plane, its material patched. The bed's real height under every pixel (tD: the terrain grid, read on the
    ground's own triangles, so the shoreline is exact) gives the depth: wet sand -> his turquoise -> deep teal; a thin breathing foam line at the edge; two
    drifting wave layers; the sky + trees reflected from the ROAD's mirror (looked up by direction: the plane is 1.65 m lower), stronger at a glance. 0 passes */
@@ -583,24 +586,24 @@ function rdWaterMat(mat) { if (mat.userData.wat) return mat; mat.userData.wat = 
       float rdBed(vec2 p) { ivec2 n = textureSize(tD, 0); vec2 q = clamp((p - uDb.xy) / uDb.z, vec2(0.), vec2(n) - 1.001), f = fract(q); ivec2 i = ivec2(q); float b = texelFetch(tD, i + ivec2(1, 0), 0).r, c = texelFetch(tD, i + ivec2(0, 1), 0).r;
         return f.x + f.y <= 1. ? texelFetch(tD, i, 0).r * (1. - f.x - f.y) + b * f.x + c * f.y : texelFetch(tD, i + 1, 0).r * (f.x + f.y - 1.) + b * (1. - f.y) + c * (1. - f.x); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float dp = max(0., uSea - rdBed(vWq.xz)), far = smoothstep(160., 30., length(vViewPosition)); vec2 wv = (texture2D(tW, vWq.xz / 9. + vec2(uT * .021, uT * .013)).rg + texture2D(tW, vWq.zx / 3.7 - vec2(uT * .03, uT * .017)).rg - 1.) * mix(.35, 1., far); vec3 bn = srfBend(vWq.xz); wv += bn.xy * 4. * far; float foam = 0.;
-        if (uSt > .5) { float nz = texture2D(tN, vWq.xz / 23. + uT * .004).r; vec3 w = mix(vec3(.17, .50, .46), vec3(.05, .31, .32), smoothstep(.15, 1.3, dp)); w = mix(w, vec3(.015, .10, .13), smoothstep(1., 3.6, dp)); w = mix(vec3(.33, .27, .18), w, smoothstep(0., .4, dp + (nz - .5) * .15));
-          float sw = dp - .05 - .035 * sin(uT * .7 + nz * 14.); foam = smoothstep(.055, .0, abs(sw)) * .85 + smoothstep(.62, .7, nz + wv.x * .3) * smoothstep(.5, .1, dp) * .35; diffuseColor.rgb = mix(w * (.9 + .25 * nz), vec3(.8, .84, .82), clamp(foam, 0., 1.)); }`)
+        float dp = max(0., uSea - rdBed(vWq.xz)), far = smoothstep(160., 30., length(vViewPosition)); vec2 wv = (texture2D(srfTW, vWq.xz / 9. + vec2(srfT * .021, srfT * .013)).rg + texture2D(srfTW, vWq.zx / 3.7 - vec2(srfT * .03, srfT * .017)).rg - 1.) * mix(.35, 1., far); vec3 bn = srfBend(vWq.xz); wv += bn.xy * 4. * far; float foam = 0.;
+        if (uSt > .5) { float nz = texture2D(srfTN, vWq.xz / 23. + srfT * .004).r; vec3 w = mix(vec3(.17, .50, .46), vec3(.05, .31, .32), smoothstep(.15, 1.3, dp)); w = mix(w, vec3(.015, .10, .13), smoothstep(1., 3.6, dp)); w = mix(vec3(.33, .27, .18), w, smoothstep(0., .4, dp + (nz - .5) * .15));
+          float sw = dp - .05 - .035 * sin(srfT * .7 + nz * 14.); foam = smoothstep(.055, .0, abs(sw)) * .85 + smoothstep(.62, .7, nz + wv.x * .3) * smoothstep(.5, .1, dp) * .35; diffuseColor.rgb = mix(w * (.9 + .25 * nz), vec3(.8, .84, .82), clamp(foam, 0., 1.)); }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (uSt > .5) roughnessFactor = mix(.09, .7, clamp(foam, 0., 1.));')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (uSt > .5) normal = normalize(normal + (viewMatrix * vec4(wv.x * .22, 0., wv.y * .22, 0.)).xyz);')
       .replace('#include <opaque_fragment>', `if (uSt > .5) { vec3 C = cameraPosition; vec3 D = vWq - vec3(C.x, 2. * uSea - C.y, C.z); vec4 q = mirMat * vec4(D, 0.); vec3 m = mirOn > .5 ? texture2D(tMir, q.xy / q.w + wv * .045).rgb : uSky; float lm = dot(m, vec3(.299, .587, .114)); m = mix(vec3(lm), m, .6);
           float ndv = clamp(dot(normal, normalize(vViewPosition)), 0., 1.); outgoingLight = mix(outgoingLight, m, (.07 + .75 * pow(1. - ndv, 3.)) * (1. - clamp(foam, 0., 1.)) * smoothstep(0., .12, dp)); }
         #include <opaque_fragment>`); };
-  mat.customProgramCacheKey = () => 'rdwat3'; mat.needsUpdate = true; return mat; }
+  mat.customProgramCacheKey = () => 'rdwat4'; mat.needsUpdate = true; return mat; }
 /* THE KERBS UNDER WATER (his frame: a puddle lies over the tarmac AND the kerb foot, the red showing through washed out): the asset modeler's kerb blocks get the same field + mirror.
    Their texture's top three rows are the blocks (v > .25); the concrete walls below stay dry */
 function rdKerbFilm(mat) { if (!mat || mat.userData.film) return; mat.userData.film = 1; const ob = mat.onBeforeCompile, ok = mat.customProgramCacheKey; mat.onBeforeCompile = function (sh, r) { if (ob) ob.call(this, sh, r); Object.assign(sh.uniforms, RDM.U, RDT.U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vKm; varying vec2 vKw; uniform mat4 mirMat;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvec4 kwp = modelMatrix * vec4(transformed, 1.); vKw = kwp.xz; vKm = mirMat * kwp;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SRF.glsl + 'uniform sampler2D tMir; uniform vec3 uSky; uniform float mirOn, uSt; varying vec4 vKm; varying vec2 vKw; float kF = 0.;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nif (uSt > .5 && vMapUv.y > .25) { float e = srfPud(vKw) - uLv; kF = smoothstep(-.002, .003, e); diffuseColor.rgb *= 1. - .35 * smoothstep(-.006, -.0005, e) * (1. - kF); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.33))) + .12, .3 * kF); }')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (uSt > .5 && vMapUv.y > .25) { float e = srfPud(vKw) - srfLv; kF = smoothstep(-.002, .003, e); diffuseColor.rgb *= 1. - .35 * smoothstep(-.006, -.0005, e) * (1. - kF); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.33))) + .12, .3 * kF); }')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .12, kF);')
       .replace('#include <opaque_fragment>', 'if (kF > .01) { vec3 m = mirOn > .5 ? texture2D(tMir, vKm.xy / vKm.w + srfBend(vKw).xy * .42).rgb : uSky; float nv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.); outgoingLight = mix(outgoingLight, m * .8, kF * .5 * (.45 + .55 * pow(1. - nv, 1.6))); }\n#include <opaque_fragment>'); };
-  mat.customProgramCacheKey = function () { return (ok ? ok.call(this) : '') + 'rdfilm3'; }; mat.needsUpdate = true; }
+  mat.customProgramCacheKey = function () { return (ok ? ok.call(this) : '') + 'rdfilm4'; }; mat.needsUpdate = true; }
 function rdBedTex() { const T = RD.terr, t = new THREE.DataTexture(new Float32Array(T.H), T.nx, T.nz, THREE.RedFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; if (RDT.U.tD.value) RDT.U.tD.value.dispose(); RDT.U.tD.value = t; RDT.U.uDb.value.set(T.x0, T.z0, T.gs, 0); RDT.U.uSea.value = RD.O.y - 1.6; }
 /* is any WATER in view? 40 screen rays onto the ground (jittered each time), 4 x a second; a hit keeps the mirror on for 2.5 s. No water in view, or away from the lap: no mirror pass at all */
 const _rdSee = new THREE.Vector3();
@@ -714,19 +717,19 @@ function rdBuild(mode = 'sb') { RD.built = true; RD.mode = mode; const t0 = perf
   const side = rdRoadside(), bodyL = [], glowL = side.glow.slice(); for (const r of RD.roads) { const [g, h] = rdRoadGeo(r); bodyL.push(g); h.dispose(); } rdTrees(side.body); rdBakeAO(tg);
   RD.roadMat = RD.roadMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .34, metalness: .06, envMapIntensity: .8 });   /* the wet-look asphalt (the same program as the ground's) */
   const rgeo = mergeGeometries(bodyL.map(g => g.index ? g.toNonIndexed() : g)); rdWarm(rgeo.attributes.color.array);   /* the road surface: wet where the field says (aWet) */
-  rdMirMat(RD.roadMat); const road = new THREE.Mesh(rgeo, RD.roadMat); road.onBeforeRender = (rr, sc, cam) => { if (cam !== RDM.cam) (RDLF.cam || (RDLF.cam = new THREE.Vector3())).copy(cam.position); };   /* (the leaves follow the RENDER camera) */
-  const sgeo = mergeGeometries(side.body); rdWarm(sgeo.attributes.color.array); const rside = new THREE.Mesh(sgeo, RD.mat); rside.name = 'road roadside + trees'; rside.castShadow = true; rside.receiveShadow = true; rside.layers.enable(9); G.add(rside); road.receiveShadow = true; road.castShadow = true; road.name = 'road ribbon + roadside + trees';
+  rdMirMat(RD.roadMat); const roads = rdSquares(rgeo, 130).map(g => { const m = new THREE.Mesh(g, RD.roadMat); m.name = 'road ribbon'; m.receiveShadow = m.castShadow = true; return m; }); rgeo.dispose();
+  const sgeo = mergeGeometries(side.body); rdWarm(sgeo.attributes.color.array); const rside = new THREE.Mesh(sgeo, RD.mat); rside.name = 'road roadside + trees'; rside.castShadow = true; rside.receiveShadow = true; rside.layers.enable(9); G.add(rside); 
   for (const g of glowL) if (g.attributes.normal) g.deleteAttribute('normal');   /* (the glow material is unlit: no normals) */
   const neon = new THREE.Mesh(mergeGeometries(glowL), BKM.glow); neon.name = 'road neon'; neon.layers.enable(10);   /* (in the mirror after dusk only: 9k tris by day for nothing) */
   if (side.night.length) { for (const g of side.night) if (g.attributes.normal) g.deleteAttribute('normal'); RDP.nightMat = RDP.nightMat || new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, color: 0 });
-    const nm = new THREE.Mesh(mergeGeometries(side.night), RDP.nightMat); nm.name = 'road night neon'; nm.renderOrder = 2; nm.layers.enable(10); nm.visible = false; RD.nightMesh = nm; G.add(nm); side.night.forEach(g => g.dispose()); } bodyL.concat(side.body, glowL).forEach(g => g.dispose()); G.add(road, neon, tm);
+    const nm = new THREE.Mesh(mergeGeometries(side.night), RDP.nightMat); nm.name = 'road night neon'; nm.renderOrder = 2; nm.layers.enable(10); nm.visible = false; RD.nightMesh = nm; G.add(nm); side.night.forEach(g => g.dispose()); } bodyL.concat(side.body, glowL).forEach(g => g.dispose()); G.add(...roads, neon, tm);
   RDP.mat = RDP.mat || new THREE.MeshStandardMaterial({ map: rdAtlas(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, roughness: .55, metalness: 0 });
   const pl = rdPaint(); if (pl.length) { const pm = new THREE.Mesh(mergeGeometries(pl), RDP.mat); pm.name = 'road paint'; pm.renderOrder = 1; pm.receiveShadow = true; G.add(pm); pl.forEach(g => g.dispose()); }
   RDP.wet.length = 0;   /* (the white wet splats retired: the wet MIRROR sheets) */
   { const T = RD.terr, cx = T.x0 + T.nx * T.gs / 2, cz = T.z0 + T.nz * T.gs / 2, sz = Math.max(T.nx, T.nz) * T.gs + 900; RDP.seaMat = RDP.seaMat || new THREE.MeshStandardMaterial({ color: 0x2fb6b4, roughness: .12, metalness: 0, envMapIntensity: .35 }); rdWaterMat(RDP.seaMat); rdBedTex();
     const sg = new THREE.PlaneGeometry(sz, sz); sg.rotateX(-Math.PI / 2); const sea = new THREE.Mesh(sg, RDP.seaMat); sea.position.set(cx, RD.O.y - 1.6, cz); sea.name = 'road sea'; sea.receiveShadow = true; G.add(sea); }
   try { if (typeof taBuild === 'function') taBuild(G); try { if (typeof TA !== 'undefined' && TA.kerbMat) rdKerbFilm(TA.kerbMat); if (typeof TAK !== 'undefined' && TAK.mesh) TAK.mesh.layers.enable(9);   /* the kerbs show in the puddles */ } catch (e) { console.warn('roads kerb film', e); } } catch (e) { console.warn('track assets', e); }   /* (12zr) the track models */
-  scene.add(G); RD.G = G; RD.draws = G.children.length; RD.tris = 0; RD.trisBy = {}; G.traverse(o => { if (o.geometry) { const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; RD.tris += n; RD.trisBy[o.name] = n; } });
+  scene.add(G); RD.G = G; RD.draws = G.children.length; RD.tris = 0; RD.trisBy = {}; G.traverse(o => { if (o.geometry) { const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; RD.tris += n; RD.trisBy[o.name] = (RD.trisBy[o.name] || 0) + n; } });
   const r = RD.roads[0], s0 = 6; RD.home = new THREE.Vector3(r.X[s0], r.Y[s0] + .3, r.Z[s0]); RD.homeYaw = Math.atan2(r.TX[s0], r.TZ[s0]);
   RD.parked = mode !== 'drive';   /* (in the lot: the truck + the bike are parked on the track's grid once they exist -- the truck's first frame places it by her) */
   if (mode === 'sb') { P.pos.copy(RD.home); P.vel.set(0, 0, 0); P.yaw = RD.homeYaw; try { camYaw = RD.homeYaw; } catch (e) {} P.safe = P.pos.clone(); P.grounded = true; rdPark(); }
@@ -745,8 +748,9 @@ function rdKeep() { const P = player, lo = RD.O.y - 25;   /* whoever fell off th
   if (typeof BIKE !== 'undefined' && BIKE.root && BIKE.pos.y < lo) { const rode = BIKE.ride; if (rode) bikeOff(false); rdParkBike(); if (rode) P.pos.copy(RD.home); RD.falls = (RD.falls || 0) + 1; } }
 function rdShow(on) { RD.on = on; if (RD.G) RD.G.visible = on; }
 
+/* (+ the frame's camera for the track models' near / far pick, 12zr: it used to hang on the one road mesh, now cut into squares) */
 /* the mirror + the horizon run at DRAW time, once the frame's camera is final (in the update they saw LAST frame's camera: the reflection trailed every turn) */
-lookRender = (lr => function (sc, dt) { if (sc === scene) try { RDLF.cam = (RDLF.cam || new THREE.Vector3()).copy(camera.position); rdHorizon(); rdMirTick(); } catch (e) { if (RD.err++ < 3) console.warn('roads mirror', e); } return lr.apply(this, arguments); })(lookRender);
+lookRender = (lr => function (sc, dt) { if (sc === scene) try { RDLF.cam = (RDLF.cam || new THREE.Vector3()).copy(camera.position); rdHorizon(); rdMirTick(); if (typeof TAF !== 'undefined' && RD.built) { camera.updateMatrixWorld(); TAF.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); TAF.cp.setFromMatrixPosition(camera.matrixWorld); TAF.vi.copy(camera.matrixWorld); TAF.has = true; } } catch (e) { if (RD.err++ < 3) console.warn('roads mirror', e); } return lr.apply(this, arguments); })(lookRender);
 update = (up => function (dt) { const r = up.apply(this, arguments);
   try { if (RD.sb && !RD.built && model && !selecting && !document.getElementById('load')) rdBuild('sb');
     if (RD.drive && !RD.built && typeof DRV !== 'undefined' && DRV.lot) rdBuild('drive');   /* (piece 3) the TEST TRACK east of the drive lot, once the lot is made */
