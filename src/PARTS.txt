@@ -199,6 +199,7 @@
 12zc_pitlook
 12zd_boards
 12ze_parked
+12zg_plants
 12zv_vehicles
 12zw_drivesnd
 12zx_cartricks
