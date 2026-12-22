@@ -47,9 +47,9 @@ function reHipPivot() { let h = null; try { const bn = typeof bkBones === 'funct
 // wait: the bike's boost, the jet's own), a SECOND within RIDE_DT.win s = true -> the caller throws her off (a real jump, the ride's momentum, airborne).
 // The mount clears it (a tap before getting on never counts). Perf BIKE: DISMOUNT: DOUBLE TAP / BUTTON ONLY, EXIT BUTTON: SHOW / HIDE, DOUBLE TAP WINDOW.
 /* (2611, Colin: "double tap gets him out by accident": BUTTON ONLY is the default, EXIT sits BOTTOM CENTRE; new save key, so an old saved double tap is dropped) */
-const RIDE_DT = { on: 0, win: .3, btn: 1, low: 1, last: -1e9, n: 0 };   /* btn: EXIT BUTTON SHOW (Colin 1301: keep it) */
-try { const s = JSON.parse(localStorage.getItem('jax.ridedt2') || 'null'); if (s) for (const k of ['on', 'win', 'btn', 'low']) if (typeof s[k] === 'number') RIDE_DT[k] = s[k]; } catch (e) {}
-function rideDtSave() { try { localStorage.setItem('jax.ridedt2', JSON.stringify({ on: RIDE_DT.on, win: RIDE_DT.win, btn: RIDE_DT.btn, low: RIDE_DT.low })); } catch (e) {} }
+const RIDE_DT = { on: 0, win: .3, btn: 1, place: 0 /* the EXIT button: 0 = the right column under the grenade button (Colin, Dec 22), 1 = bottom centre */, last: -1e9, n: 0 };   /* btn: EXIT BUTTON SHOW (Colin 1301: keep it) */
+try { const s = JSON.parse(localStorage.getItem('jax.ridedt3') || 'null'); if (s) for (const k of ['on', 'win', 'btn', 'place']) if (typeof s[k] === 'number') RIDE_DT[k] = s[k]; } catch (e) {}
+function rideDtSave() { try { localStorage.setItem('jax.ridedt3', JSON.stringify({ on: RIDE_DT.on, win: RIDE_DT.win, btn: RIDE_DT.btn, place: RIDE_DT.place })); } catch (e) {} }
 function rideTapReset() { RIDE_DT.last = -1e9; }
 function rideJumpTap() { if (!input.jump || !RIDE_DT.on) return false; const now = performance.now(); if (now - RIDE_DT.last < RIDE_DT.win * 1000) { RIDE_DT.last = -1e9; RIDE_DT.n++; return true; } RIDE_DT.last = now; return false; }
 function rideExitBtnOn() { return !RIDE_DT.on || !!RIDE_DT.btn; }   /* BUTTON ONLY always shows it */
@@ -64,6 +64,7 @@ function resetOnFoot(P, yaw) { flipMountStop(); RE_FLIP.pv = null;
   P.combatT = 0; P.combatYaw = P.yaw; P.aimNow = false; P.throwYaw = null; P.airStickA = null; P.airStickT = 0; P.aflip = null; P.rideOffs = (P.rideOffs || 0) + 1;
   try { if (typeof QN !== 'undefined' && QN.held && !gb) QN.held = false; } catch (e) {}   /* a throw aim latched with no thumb on the grenade button: let it go */
   RIDE_WD.offAt = performance.now(); RIDE_WD.airT = 0; }
+// (Dec 22: a round GLASS button in the right column under the grenade button, a clean tap only; the notes below are the older places)
 // (Colin, 1301: "the exit button is fine, it's a bit more obvious than double tapping ... it should feel intentional, reachable but not crowded, off to the
 // side, and look like it belongs") ONE EXIT button for every ride (the bike, the jet, any mount: rideExitReg(name, isRiding, getOff)). Its HOME is the
 // right-hand WEAPON column: right-aligned with the weapon pill (#wswap), ABOVE the stack (clear of its - button) when the stack sits low (portrait), BELOW
@@ -73,22 +74,23 @@ function resetOnFoot(P, yaw) { flipMountStop(); RE_FLIP.pv = null;
 const RIDE_EXIT = { el: null, on: false, who: [], n: 0, ht: 0, at: '' };
 function rideExitReg(name, active, exit) { RIDE_EXIT.who.push({ name, active, exit }); }
 function rideExitEl() { if (RIDE_EXIT.el) return RIDE_EXIT.el; const b = document.createElement('div'); b.id = 'rideExit';
-  b.innerHTML = '<svg viewBox="0 0 48 54" width="48" height="54" style="position:absolute;left:0;top:0;overflow:visible"><polygon points="24,2 45,14 45,40 24,52 3,40 3,14" fill="rgba(12,10,28,.58)" stroke="rgba(54,244,255,.9)" stroke-width="1.6"/>'
-    + '<polyline points="3,21 3,14 9.5,10.3" fill="none" stroke="#ff2fc4" stroke-width="2.2" stroke-linecap="round"/><polyline points="45,33 45,40 38.5,43.7" fill="none" stroke="#ff2fc4" stroke-width="2.2" stroke-linecap="round"/>'
-    + '<g transform="translate(13.5,11)" fill="none" stroke="#c8fbff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5H3.5v15H9"/><path d="M8 10h12M16.5 6.5L20 10l-3.5 3.5"/></g>'
-    + '<text x="24" y="41.5" text-anchor="middle" font-size="8.5" font-weight="800" letter-spacing="1.5" fill="#c8fbff" font-family="ui-monospace,Menlo,monospace">EXIT</text></svg>';
-  b.style.cssText = 'position:fixed;left:0;top:0;width:48px;height:54px;z-index:7;display:none;opacity:0;transform:scale(.8);transition:opacity .22s ease,transform .22s cubic-bezier(.3,1.4,.5,1);pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent';
+  b.setAttribute('role', 'button'); b.setAttribute('aria-label', 'exit');   /* (Dec 22) the reload / grenade buttons' round glass, the door-and-arrow glyph */
+  b.innerHTML = '<svg viewBox="0 0 52 52" width="52" height="52" style="position:absolute;left:-1px;top:-1px;overflow:visible"><g transform="translate(14.6,8.6)" fill="none" stroke="#fff" stroke-opacity=".92" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5H3.5v15H9"/><path d="M8 10h12M16.5 6.5L20 10l-3.5 3.5"/></g>'
+    + '<text x="26.6" y="39.5" text-anchor="middle" font-size="8" font-weight="800" letter-spacing="1.1" fill="#fff" fill-opacity=".85" font-family="system-ui,sans-serif">EXIT</text></svg>';
+  b.style.cssText = 'position:fixed;left:0;top:0;width:52px;height:52px;box-sizing:border-box;border-radius:26px;background:rgba(10,14,10,.3);border:1px solid rgba(255,255,255,.3);z-index:7;display:none;opacity:0;transform:scale(.8);transition:opacity .22s ease,transform .22s cubic-bezier(.3,1.4,.5,1);pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent';
   const go = e => { e.preventDefault(); e.stopPropagation(); if (!RIDE_EXIT.on) return; for (const W of RIDE_EXIT.who) if (W.active()) { try { sfxSet('ui', .4, .9, 1); } catch (er) {} W.exit(); break; } };
-  b.addEventListener('pointerdown', go); b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); document.body.appendChild(b); return (RIDE_EXIT.el = b); }
+  /* it sits by the right thumb: only a clean TAP on it gets off (a drag or a long hold that starts there does nothing) */
+  let dn = null; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); dn = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }; try { b.setPointerCapture(e.pointerId); } catch (er) {} b.style.background = 'rgba(54,244,255,.25)'; });
+  const up = e => { b.style.background = 'rgba(10,14,10,.3)'; const d = dn; dn = null; if (e.type === 'pointerup' && d && d.id === e.pointerId && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 16 && performance.now() - d.t < 600) go(e); else e.stopPropagation(); };
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('touchstart', e => e.stopPropagation(), { passive: true }); document.body.appendChild(b); return (RIDE_EXIT.el = b); }
 function rideExitPlace(b) { const W = innerWidth, H = innerHeight, vis = e => !!e && e.style.display !== 'none' && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
-  if (RIDE_DT.low) { let base = H; for (const id of ['vcbbtn', 'hbsum', 'gog', 'thrpick', 'skbtn']) { const d = document.getElementById(id); if (vis(d)) { const r = d.getBoundingClientRect(); if (r.top > H * .5) base = Math.min(base, r.top); } } const l = Math.round(W / 2 - 24), t = Math.round(Math.max(H * .5, base - 54 - 14)), a = l + ',' + t; if (a !== RIDE_EXIT.at) { RIDE_EXIT.at = a; b.style.left = l + 'px'; b.style.top = t + 'px'; } return; }
-  const ws = document.getElementById('wswap'), bb = document.getElementById('bombbtn'), mp = document.getElementById('thudmap'), ref = vis(ws) ? ws.getBoundingClientRect() : vis(bb) ? bb.getBoundingClientRect() : null;
-  const right = ref ? ref.right : W - 14, left = Math.round(right - 48), low = ref ? ref.top + ref.height / 2 > H * .45 : true;
-  let top = !ref ? H * .3 : low ? ref.top - 54 - 50 : ref.bottom + 16;   /* low stack: above it, past its - button; high stack: below it */
-  const mapB = vis(mp) ? mp.getBoundingClientRect().bottom + 10 : 10;
-  for (const e of [bb, mp]) { if (!vis(e)) continue; const r = e.getBoundingClientRect(); if (left < r.right + 6 && left + 48 > r.left - 6 && top < r.bottom + 8 && top + 54 > r.top - 8) top = low ? r.top - 62 : r.bottom + 10; }
-  top = Math.round(clamp(top, mapB, H * .62 - 54));   /* never in the lower right pad's thumb zone */
-  const at = left + ',' + top; if (at !== RIDE_EXIT.at) { RIDE_EXIT.at = at; b.style.left = left + 'px'; b.style.top = top + 'px'; } }
+  const set = (l, t) => { l = Math.round(l); t = Math.round(t); const a = l + ',' + t; if (a !== RIDE_EXIT.at) { RIDE_EXIT.at = a; b.style.left = l + 'px'; b.style.top = t + 'px'; } }, S = 52, el = id => document.getElementById(id), box = id => vis(el(id)) ? el(id).getBoundingClientRect() : null;
+  if (RIDE_DT.place) { let base = H; for (const id of ['vcbbtn', 'hbsum', 'gog', 'thrpick', 'skbtn']) { const r = box(id); if (r && r.top > H * .5) base = Math.min(base, r.top); } return set(W / 2 - S / 2, Math.max(H * .5, base - S - 14)); }
+  /* THE COLUMN: the reload button's low place (05s rlbPlace: the gun's x, 10 px under the grenade button); while the reload button itself shows, one step further down, or beside it where the bottom bar is too near */
+  const g = box('wswap'), q = box('bombbtn'), a = box('arBtn'), cx = g ? g.left + g.width / 2 : W - 14 - S / 2; let l = cx - S / 2, t = Math.max(g ? g.bottom : 0, q ? q.bottom : 0) + 10; if (!g && !q) t = H * .62;
+  let floor = H - (typeof SAFE !== 'undefined' ? SAFE.b : 0) - 8; if (typeof HUDL !== 'undefined' && HUDL.rect && document.body.classList.contains('corebar')) { const h = HUDL.rect; if (cx + S / 2 > h.x - 6 && cx - S / 2 < h.x + h.w + 6) floor = Math.min(floor, h.y - 8); }
+  if (a && a.left < l + S && a.right > l && a.top < t + S + 6 && a.bottom > t - 6) { if (a.bottom + 10 + S <= floor) t = a.bottom + 10; else l = a.left - S - 10; }
+  set(l, Math.min(t, floor - S)); }
 // (Colin, 1305: "got off ... everything twisted ... tried to throw a bomb, it got stuck ... just floating there") THE RIDE WATCHDOG: for 15 s after any
 // dismount it checks (once a frame): a mount FLIP still running while she rides nothing ('flip'); her root's Euler flipped ('euler'); AIRBORNE and moving
 // < .35 m vertically over 1 s while no jetpack / wall run / grind / knockdown and no hover budget left ('float'). Any of them: logged to the FPS chip
@@ -121,7 +123,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
   { const c = document.createElement('button'), lc = () => c.textContent = 'SLIDE INTO RIDE: ' + (RIDE_EASE.aim ? 'AIMED (boards only a bike / jet ahead of the slide; the leap carries only her speed toward the seat)' : 'OLD (any slide within reach; the leap carried her whole slide speed: flung forward, then yanked back)'); lc(); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDE_EASE.aim = RIDE_EASE.aim ? 0 : 1; lc(); rideEaseSave(); }); perfRow('BIKE', c); }
   { const c = document.createElement('button'), lc = () => c.textContent = 'JUMP-ON MOUNT (land on the seat = riding, no flip; bike + jet): ' + (RIDE_EASE.jumpOn ? 'ON' : 'OFF'); lc(); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDE_EASE.jumpOn = RIDE_EASE.jumpOn ? 0 : 1; lc(); rideEaseSave(); }); perfRow('BIKE', c); }
   { const c = document.createElement('button'), lc = () => c.textContent = 'MOUNT FLIP: ' + (RIDE_EASE.back ? 'BACK' : 'FRONT'); lc(); c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDE_EASE.back = RIDE_EASE.back ? 0 : 1; lc(); rideEaseSave(); }); perfRow('BIKE', c); }
-  for (const [k, lb] of [['on', v => 'DISMOUNT: ' + (v ? 'DOUBLE TAP JUMP' : 'BUTTON ONLY')], ['btn', v => 'EXIT BUTTON (every ride): ' + (v ? 'SHOW' : 'HIDE (shows anyway with BUTTON ONLY)')], ['low', v => 'EXIT BUTTON PLACE: ' + (v ? 'BOTTOM CENTRE' : 'WEAPON SIDE')]]) { const c = document.createElement('button'), l = () => c.textContent = lb(RIDE_DT[k]); l();
+  for (const [k, lb] of [['on', v => 'DISMOUNT: ' + (v ? 'DOUBLE TAP JUMP' : 'BUTTON ONLY')], ['btn', v => 'EXIT BUTTON (every ride): ' + (v ? 'SHOW' : 'HIDE (shows anyway with BUTTON ONLY)')], ['place', v => 'EXIT BUTTON PLACE: ' + (v ? 'BOTTOM CENTRE' : 'RIGHT COLUMN (under the grenade button)')]]) { const c = document.createElement('button'), l = () => c.textContent = lb(RIDE_DT[k]); l();
     c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RIDE_DT[k] = RIDE_DT[k] ? 0 : 1; l(); rideDtSave(); }); perfRow('BIKE', c); }
   if (typeof perfStep === 'function') perfStep('DOUBLE TAP WINDOW (s)', () => RIDE_DT.win, v => { RIDE_DT.win = v; rideDtSave(); }, .02, .15, .6, v => (+v).toFixed(2), 'BIKE');
   if (typeof perfStep === 'function') for (const [l, k, st, lo, hi] of [['MOUNT CAM EASE (s)', 'camT', .05, 0, 1.5], ['MOUNT FLIP (s)', 'flipT', .05, .2, 1.5], ['MOUNT FLIP HEIGHT', 'flipH', .1, 0, 4], ['JUMP-ON SETTLE (s)', 'landT', .02, .02, .6]])

@@ -1817,7 +1817,7 @@ setTimeout(() => {
 // buttons), on the right half, inside the safe area. Recomputed on a resize / rotate and once a second (layout changes), never per frame. Only WHERE the ring
 // is drawn: the hold itself (thumb held still anywhere on the right pad, G, the pad's bound button) is unchanged. FOLLOW THUMB = the old (the last touch-down).
 var ISPOT = { on: (() => { try { return localStorage.getItem('jax.ispot') !== 'FOLLOW'; } catch (e) { return true; } })(), r: 64, pad: 12, t: 0, xy: null, key: '',
-  pref: { P: [.74, .73], L: [.74, .66] }, ids: ['bombbtn', 'wswap', 'arBtn', 'thrring', 'minimap', 'thudmap', 'mapframe', 'hudstack', 'vcbbtn', 'gog', 'hbsum', 'cam', 'bbxbtn', 'pwrail', 'jvExit', 'perfbtn', 'menu'] };
+  pref: { P: [.74, .73], L: [.74, .66] }, ids: ['bombbtn', 'wswap', 'arBtn', 'thrring', 'minimap', 'thudmap', 'mapframe', 'hudstack', 'vcbbtn', 'gog', 'hbsum', 'cam', 'bbxbtn', 'pwrail', 'jvExit', 'rideExit', 'perfbtn', 'menu'] };
 function ispotRects() { const out = [], vis = e => e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
   for (const id of ISPOT.ids) { const e = document.getElementById(id); if (!vis(e) || (id === 'arBtn' && RLB.on)) continue; const q = e.getBoundingClientRect(); if (q.width > 2 && q.height > 2) out.push([q.left, q.top, q.right, q.bottom]); }
   if (RLB.on) { const ws = document.getElementById('wswap'), bb = document.getElementById('bombbtn'); const g = ws && ws.getBoundingClientRect(), q = bb && vis(bb) ? bb.getBoundingClientRect() : null;   /* the reload button's LOW place, shown or not */
