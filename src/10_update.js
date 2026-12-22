@@ -1563,9 +1563,9 @@ function hiresTick() { if (!HIRES.act() || !HIRES.virt) { KL.hiK = 0; if (HIRES.
   for (const r of now) { HIRES.roots.add(r); r.traverse(o => { if (o.isLight) o.layers.enable(L); else if (o.layers.mask !== 1 << L) o.layers.set(L); }); }
   try { heroBoxCalc(now); } catch (e) { KL.heroBox = null; }
   if ((HIRES.lt -= 1) <= 0) { HIRES.lt = 60; HIRES.lights.length = 0; scene.traverse(o => { if (o.isLight) HIRES.lights.push(o); }); }
-  for (const l of HIRES.lights) { l.layers.enable(L); l.layers.enable(HIRES.FX); if (l.shadow && l.shadow.camera) l.shadow.camera.layers.enable(L); }
+  for (const l of HIRES.lights) { l.layers.enable(L); l.layers.enable(HIRES.FX); l.layers.enable(HIRES.LMP); if (l.shadow && l.shadow.camera) l.shadow.camera.layers.enable(L); }
   /* (1645) the TRANSPARENT fx layer (look.js hiPass 3b): every 30 frames, each world object drawing a transparent material joins it (its own layer kept) */
-  KL.fxLayer = HIRES.fx ? HIRES.FX : 0; if (HIRES.fx && (HIRES.ft -= 1) <= 0) { HIRES.ft = 30; const F = HIRES.FX; scene.traverse(o => { const u = o.userData, l0 = u.lm0 !== undefined && !o.layers.mask; if (!o.material || !(o.layers.isEnabled(0) || (l0 && (u.lm0 & 1)))) return; const ms = o.material; if (Array.isArray(ms) ? ms.some(hiFxMat) : hiFxMat(ms)) { if (l0) u.lm0 |= 1 << F; else { o.layers.enable(F); HBOX.fx.add(o); } /* (1761) an EMPTY instance pool (IM0: mask 0 till it holds something) gets the fx layer in its saved mask */ for (const m of [].concat(ms)) if (m && m.blending === THREE.AdditiveBlending) HIRES.addM.add(m); } }); } try { hxBehind(); } catch (e) {} /* (1997) FX BEHIND HER, every frame */ }
+  KL.fxLayer = HIRES.fx ? HIRES.FX : hiLampFace() ? HIRES.LMP : 0; if (HIRES.fx && (HIRES.ft -= 1) <= 0) { HIRES.ft = 30; const F = HIRES.FX; scene.traverse(o => { const u = o.userData, l0 = u.lm0 !== undefined && !o.layers.mask; if (!o.material || !(o.layers.isEnabled(0) || (l0 && (u.lm0 & 1)))) return; const ms = o.material; if (Array.isArray(ms) ? ms.some(hiFxMat) : hiFxMat(ms)) { if (l0) u.lm0 |= 1 << F; else { o.layers.enable(F); HBOX.fx.add(o); } /* (1761) an EMPTY instance pool (IM0: mask 0 till it holds something) gets the fx layer in its saved mask */ for (const m of [].concat(ms)) if (m && m.blending === THREE.AdditiveBlending) HIRES.addM.add(m); } }); } try { hxBehind(); } catch (e) {} /* (1997) FX BEHIND HER, every frame */ }
 /* (1738, his: the hub's floating cubes / particles / hologram text looked BEHIND her with hi-res) a material that writes NO depth -- transparent, depthWrite off, or
    additive / custom blending (holograms, sprites, glows drawn in the opaque pass) -- leaves nothing for her depth test, so she was drawn over it: all of those
    ride the fx-over-her pass now, not only material.transparent */
@@ -1573,6 +1573,13 @@ function hiresTick() { if (!HIRES.act() || !HIRES.virt) { KL.hiK = 0; if (HIRES.
    for alpha): alpha there means 'covers her', and a glow's alpha had dimmed her behind it. Blending is draw state, not the program: nothing recompiles */
 KL.fxPre = () => { for (const m of HIRES.addM) { if (m.blending !== THREE.AdditiveBlending) continue; m.userData._hb = 1; m.blending = THREE.CustomBlending; m.blendEquation = THREE.AddEquation; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneFactor; m.blendEquationAlpha = THREE.AddEquation; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; } };
 KL.fxPost = () => { for (const m of HIRES.addM) if (m.userData._hb) { m.userData._hb = 0; m.blending = THREE.AdditiveBlending; m.blendEquationAlpha = null; m.blendSrcAlpha = null; m.blendDstAlpha = null; } };
+/* (Colin on 2574, his LOW phone: "my little flashlight things on my head ... being drawn behind me") with FX OVER HER off (LOW's default) her hi-res body
+   covered her own head-lamp beams. The two cones ride a layer of their own, and the fx-over-her pass runs for them ALONE, only while they shine toward the
+   camera (the only time a beam crosses in front of her): 2 small draws, cropped to her box, nothing else from the world. */
+HIRES.LMP = 27; const _hlV = new THREE.Vector3(), _hlC = new THREE.Vector3();
+function hiLampFace() { if (typeof HLAMPS === 'undefined') return false; let on = false; for (const g of HLAMPS) { const c = g.children[2]; if (!c) continue;
+    if (!c.layers.isEnabled(HIRES.LMP)) { c.layers.enable(HIRES.LMP); HIRES.addM.add(c.material); }
+    if (g.visible && g.parent) { g.getWorldDirection(_hlV); camera.getWorldDirection(_hlC); if (_hlV.dot(_hlC) < .15) on = true; } } return on; }
 function hiFxMat(m) { return !!m && (m.transparent || m.depthWrite === false || (m.blending !== undefined && m.blending !== THREE.NormalBlending && m.blending !== THREE.NoBlending)); }
 /* (2005, Colin: YES to a LOW DRAW BUDGET) on LOW (MEMSAFE.low) in the city, a governor holds the frame's draws near DBUD.budget: over it, a hide distance D pulls in
    from DBUD.far toward DBUD.near (DBUD.up a second), under DBUD.ok x the budget it lets D back out (DBUD.down a second). A chunk wholly beyond D (her camera to the
