@@ -87,8 +87,8 @@ function scGeo() { const k = SCK(), T = SCT, X = [1, 0, 0], Z = [0, 0, 1], IV = 
   for (const [x, y, z, r] of [[.047, .2, .06, .008], [.047, .15, -.09, .007], [-.047, .206, .02, .008], [.0415, .212, .38, .007], [-.0415, .21, .26, .008], [.0345, .018, .46, .007], [-.0345, .012, .6, .008]]) k.set({ tile: T.gm, col: [1.7, 1.5, 1.7], M: TR(x, y, z).multiply(new THREE.Matrix4().makeRotationY(Math.sign(x) * Math.PI / 2)) }).lathe([[-.002, r], [.003, r * .85], [.004, 0]], 6);
   return k; }
 const SCG = { on: false, tris: 0, U: { uMv: { value: new THREE.Vector4() }, uGl: { value: new THREE.Vector4() } }, open: 0, openV: 0, plate: 0, plateV: 0, vent: 0, ventV: 0, spin: 0, spinV: 0, heat: 0, chg: 0, fire: 0, kick: 0, kickV: 0, tickT: 0, wasFire: false, coolT: 9, steam: null, last: 0, rest: new THREE.Quaternion(), M: new THREE.Matrix4() };
-function scMat() { const t = new THREE.TextureLoader().load('./textures/super_cannon.webp?v=' + BUILD); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  const m = new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: .58, metalness: .15 }), U = SCG.U;
+function scMat(U0) { const t = SCG.tex || (SCG.tex = new THREE.TextureLoader().load('./textures/super_cannon.webp?v=' + BUILD)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const m = new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: .58, metalness: .15 }), U = U0 || SCG.U;
   m.onBeforeCompile = function (sh) { Object.assign(sh.uniforms, U);
     sh.vertexShader = `attribute vec3 aPiv, aAx, aSl, aK; attribute vec2 aGl; attribute float aCh; uniform vec4 uMv, uGl; varying vec2 vScG; varying vec3 vScP;
       vec3 scRot(vec3 p, vec3 a, float t) { float c = cos(t), s = sin(t); return p * c + cross(a, p) * s + a * dot(a, p) * (1. - c); }\n` + sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
@@ -96,10 +96,11 @@ function scMat() { const t = new THREE.TextureLoader().load('./textures/super_ca
       vScG = aGl; vScP = position;
       if (aGl.x > 1.5) { float st = floor(uGl.z * 17. + aAx.x * 3.), h = fract(sin(st * 12.99 + aAx.x * 78.2) * 43758.5), on = step(1. - .75 * uGl.x, h) * step(.08, uGl.x); vec3 d = transformed - aPiv; d.z += sin(d.y * 90. + st * 2.3) * .016 * d.y / .09; d.y *= 1. + .35 * uMv.x; transformed = aPiv + d * on; }
       else { if (scA != 0.) transformed = aPiv + scRot(transformed - aPiv, aAx, scA); if (aGl.x > 1.1) { float w = .22 + .95 * uGl.x + .5 * uGl.w; w *= 1. + .25 * uGl.x * sin(position.z * 46. - uGl.z * 23.); transformed.xy = aPiv.xy + (transformed.xy - aPiv.xy) * w; transformed.y += .006 * uGl.x * sin(position.z * 21. - uGl.z * 13.); } transformed += aSl * (aCh < .5 ? uMv.x : aCh < 1.5 ? uMv.y : aCh < 2.5 ? uMv.z : uMv.w); }`);
-    sh.fragmentShader = 'uniform vec4 uGl; varying vec2 vScG; varying vec3 vScP;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+    sh.uniforms.uCl = U.uCl || (U.uCl = { value: 99 }); sh.fragmentShader = 'uniform vec4 uGl; uniform float uCl; varying vec2 vScG; varying vec3 vScP;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
       vec2 scUv = vMapUv, scX = dFdx(vMapUv), scY = dFdy(vMapUv); bool scPl = vScG.x > .9;
       if (scPl) { vec2 c = floor(vMapUv * 4.), l = fract(vMapUv * 4.); l.x = fract(l.x * .7 - uGl.z * (.5 + 1.6 * uGl.x)); l.y += .06 * sin(l.x * 9. + uGl.z * 7.); scUv = (c + .04 + .92 * clamp(l, 0., 1.)) / 4.; }
-      vec4 sampledDiffuseColor = textureGrad(map, scUv, scX, scY); diffuseColor *= sampledDiffuseColor;`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      vec4 sampledDiffuseColor = textureGrad(map, scUv, scX, scY); diffuseColor *= sampledDiffuseColor;`).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      reflectedLight.directDiffuse = min(reflectedLight.directDiffuse, diffuseColor.rgb * uCl); reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(uCl * .3)); /* (12qb) the muzzle light an arm away from the other gun bleached it white */`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { vec3 a = sampledDiffuseColor.rgb; float ph = clamp(vScG.y, 0., 1.), lit = smoothstep(ph - .02, ph + .1, uGl.x * 1.12), fl = .85 + .15 * sin(uGl.z * 31. + vScP.z * 40.);
         if (vScG.x > 1.5) totalEmissiveRadiance += vec3(2.3, .75, 1.7);
         else if (scPl) { totalEmissiveRadiance += (a * vec3(1., .75, .95)) * (.28 + lit * fl * (1.1 + .7 * uGl.w)); diffuseColor.rgb *= .25; }

@@ -1804,7 +1804,7 @@ function fgHeld(side) { const out = []; const add = (g, nm) => { if (g && g.visi
   if (selecting && typeof TGA !== 'undefined' && TGA.gun && TGA.side === side) add(TGA.gun, 'title'); if (SABERM.root) add(SABERM.root, 'saber'); if (ARMS.root && ARMS.k > .3) add(ARMS.root, 'blade'); return out; }
 // the held thing's triangles near the palm (world), or null when none is within reach
 function fgTris(g, palm, R) { const T = []; g.updateWorldMatrix(true, true); g.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || !o.visible || !o.geometry || !o.geometry.attributes.position) return; let v = o; while (v && v !== g) { if (!v.visible) return; v = v.parent; }
-    const G = o.geometry; if (!G.boundingSphere) G.computeBoundingSphere(); _fgA.copy(G.boundingSphere.center).applyMatrix4(o.matrixWorld); const sc = o.matrixWorld.getMaxScaleOnAxis(); if (_fgA.distanceTo(palm) > G.boundingSphere.radius * sc + R) return;
+    const G = o.geometry.fgx || o.geometry; /* (12qb) .fgx: the grip column alone -- the fingers close on that, not on the guard / the frame round it */ if (!G.boundingSphere) G.computeBoundingSphere(); _fgA.copy(G.boundingSphere.center).applyMatrix4(o.matrixWorld); const sc = o.matrixWorld.getMaxScaleOnAxis(); if (_fgA.distanceTo(palm) > G.boundingSphere.radius * sc + R) return;
     const P = G.attributes.position, I = G.index ? G.index.array : null, n = I ? I.length : P.count, W = o.matrixWorld, R2 = R * R;
     for (let t = 0; t < n; t += 3) { const i0 = I ? I[t] : t, i1 = I ? I[t + 1] : t + 1, i2 = I ? I[t + 2] : t + 2; _fgS1.fromBufferAttribute(P, i0).applyMatrix4(W); _fgS2.fromBufferAttribute(P, i1).applyMatrix4(W); _fgS3.fromBufferAttribute(P, i2).applyMatrix4(W);
       if (_fgS1.distanceToSquared(palm) > R2 && _fgS2.distanceToSquared(palm) > R2 && _fgS3.distanceToSquared(palm) > R2) continue; const A = _fgS1.clone(), B = _fgS2.clone(), C = _fgS3.clone(), N = B.clone().sub(A).cross(C.clone().sub(A)); if (N.lengthSq() < 1e-14) continue; T.push([A, B, C, N.normalize()]); } });
@@ -2337,7 +2337,7 @@ function dualTick() { const on = weapon() === 'dual' && model && !selecting && p
   /* (build 572, his: the LEFT gun's flash "shoots straight LEFT (sideways) instead of straight forward out of the barrel"): it was cloned from the right flash
      BEFORE the pistol model loaded (the procedural gun's barrel is +Z; the model's is -X, and only the right flash was re-turned then) -- now it sits and faces
      exactly as the right one does on its gun, every frame (its own random spin about the barrel kept) */
-  muzzleFlashL.position.copy(muzzleFlash.parent === pistol ? muzzleFlash.position : (PISTOL.glb ? _b.set(-.3, .09, 0) : _b.copy(PISTOL.muzzle).add(_cc.set(0, 0, .06))));
+  muzzleFlashL.position.copy(muzzleFlash.parent === pistol ? muzzleFlash.position : (PISTOL.glb ? _b.set(PISTOL.flx || -.3, PISTOL.fly || .09, 0) : _b.copy(PISTOL.muzzle).add(_cc.set(0, 0, .06))));
   muzzleFlashL.rotation.set(0, PISTOL.glb ? -Math.PI / 2 : 0, muzzleFlashL.rotation.z);
   pistol.updateMatrixWorld(true); const n = _a.set(MA === 0 ? 1 : 0, MA === 1 ? 1 : 0, MA === 2 ? 1 : 0).applyQuaternion(qm).normalize();
   const p = B.LeftArm && B.RightArm ? B.RightArm.getWorldPosition(_b).add(B.LeftArm.getWorldPosition(_cc)).multiplyScalar(.5) : model.getWorldPosition(_b), d = 2 * p.dot(n); /* through her shoulders' middle */

@@ -359,7 +359,7 @@ function update(dt) {
     gobj.updateMatrixWorld(true); muzzle.copy(isPis() ? PISTOL.muzzle : LONG[weapon()].muzzle).applyMatrix4(gobj.matrixWorld); safeMuzzle(muzzle, dir, gobj === pistolL ? -1 : 1); /* never from a gun mid-draw / twirl */
     // the flash rides the gun that fired (its barrel runs along -X in the joint frame, like the pistol's)
     if (gobj !== pistolL && muzzleFlash.parent !== gobj) gobj.add(muzzleFlash); /* the left dual gun keeps its own flash */
-    if (isPis()) muzzleFlash.position.set(-.3, .09, 0); else muzzleFlash.position.copy(LONG[weapon()].muzzle).add(new THREE.Vector3(-.06, 0, 0));
+    if (isPis()) muzzleFlash.position.set(PISTOL.flx || -.3, PISTOL.fly || .09, 0); else muzzleFlash.position.copy(LONG[weapon()].muzzle).add(new THREE.Vector3(-.06, 0, 0));
     // AIM ASSIST (his, build 52: "my bullets were going over their heads" -- her muzzle is ~1.45 m up, a golem 1.4 m tall): the shot bends
     // to the chest of the nearest golem inside a narrow cone ahead (PISTOL.assist), else it flies level
     if (TPS.on && TPS.tgt) { if (!airPadLevel(muzzle, dir)) dir.subVectors(gravPt(TPS.tgt), muzzle).normalize(); } else { aimY(muzzle, dir); P.shotPitch = Math.asin(clamp(dir.y, -1, 1)); P.shotT = clock; } /* (build 612) the touch assist's pitch: her body aims along it (09 tpsPitch) */ // (build 187) gamepad / mouse: straight at the crosshair's point
