@@ -84,7 +84,7 @@ addEventListener('pointerup', e => { try { const p = pads.R; if (!CTR.on || p.id
   if (Math.hypot(x, y) < CTR.at) return; CTR.swipe = { k: ctrDir(x, y), t: now }; } catch (er) {} }, true);
 /* each frame (12z drvInput): hands the swipe over; true = the thumb / stick is moving FAST, so 'held up = fire' and 'sideways = orbit' wait for it to settle */
 const CTRP = { h: [], out: null };
-function ctrInput(T, R, on, gp) { const now = performance.now(), C = CTR; if (!C.on || !T) { C.swipe = null; return false; } let sw = null; if (C.swipe) { if (now - C.swipe.t < 200) sw = C.swipe.k; C.swipe = null; }
+function ctrInput(T, R, on, gp) { const now = performance.now(), C = CTR; if (!C.on || !T) { C.swipe = null; return false; } let sw = null; if (C.swipe) { if (now - C.swipe.t < 400 /* (a slow frame must not lose it) */) sw = C.swipe.k; C.swipe = null; }
   if (on && R.hist) { let a = null; const n = R.hist.length; for (let i = n - 1; i >= 0 && now - R.hist[i].t < 90; i--) a = R.hist[i]; const b = R.hist[n - 1]; if ((a && Math.hypot(b.x - a.x, b.y - a.y) > .3) || (R.pend && now - R.pend.t < 60)) C.fastT = now; }
   if (gp && !on) { const x = gp[0] || 0, y = gp[1] || 0, m = Math.hypot(x, y), P = CTRP; P.h.push([now, m]); while (P.h.length && now - P.h[0][0] > 130) P.h.shift();
     if (!P.out && m > .8 && P.h.some(q => q[1] < .3)) { P.out = { t: now, k: ctrDir(x, y) }; } if (P.out) { if (now - P.out.t < 170) C.fastT = now; if (m < .35) { if (now - P.out.t < 230) sw = P.out.k; P.out = null; } } }   /* the pad: out fast and back = a flick; out and HELD = the orbit / fire / e-brake as before */

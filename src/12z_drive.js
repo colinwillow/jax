@@ -92,6 +92,15 @@ function drvWheelSteer(T, W, st) { if (!DRV.on) return clamp(st, -1, 1) * .45; c
   T._wd = d; return Math.sign(d) * Math.atan(L / Math.max(.5, R + (inner ? -t / 2 : t / 2))); }
 // ---- THE BIKE (called from 05m bkDrive, its pure block: these are guarded there): the grip on wet / dirt, the handbrake drift
 function drvBikeGrip(B) { if (!DRV.on) return 1; const s = drvSurf(B.pos.x, B.pos.z); B.surf = s; return drvGripK(s, true); }
+/* CAR CONTROLS (Colin, after 2631: boost the same on the ground and in the air), the right thumb. BOOST DOWN (default): pulled down + held = BOOST, ground + air, straight through a jump; held in place = the HANDBRAKE / DRIFT
+   on the ground, the up jet in the air (12zzg); a tap = jump; hold, then pull down = drift into boost. A press is the ground's or the air's by where it BEGAN. Pad: right stick down = boost, A held = drift, LB = handbrake.
+   Keys: Shift = boost, Space tap = jump, held = drift. BOOST HOLD = as before (held in place = boost, pulled down = handbrake; Shift = handbrake, Space held = boost) */
+const CM = { down: 1, k: {}, kT: 0, dn: .06 };
+try { if (localStorage.getItem('jax.carcontrols') === 'HOLD') CM.down = 0; } catch (e) {}
+const cmGnd = T => !T || typeof T.wheels === 'undefined' || (ctrTouch(T) > 0 && !(T.hopT > 0) && !(T.hopLoad > 0));
+/* a key / button held past a tap, that went down on the ground */
+function cmHeld(n, h, T) { const now = performance.now(), S = CM.k[n] || (CM.k[n] = { h: false, t: 0, g: false }); if (h && !S.h) { S.t = now; S.g = cmGnd(T); } S.h = h; return h && S.g && now - S.t > 220; }
+setTimeout(() => { if (window.JAX) window.JAX.carControls = CM; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CAR CONTROLS: ' + (CM.down ? 'BOOST DOWN (pull down = boost, hold = drift, tap = jump)' : 'BOOST HOLD (hold = boost, pull down = handbrake)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CM.down = CM.down ? 0 : 1; try { localStorage.setItem('jax.carcontrols', CM.down ? 'DOWN' : 'HOLD'); } catch (er) {} l(); }); perfRow('VEHICLES', b); }, 0);
 function drvHB(B) { return DRV.on && DRV.hbOn && DRV.hb && !!B.ride; }
 
 // ---- THE HANDBRAKE INPUT: Shift, the pad's LB while riding, the DRIFT hex on touch
@@ -110,16 +119,18 @@ function drvInput(dtIn) { let pad = false, ry = 0; const carRide = (typeof TRK !
   /* (2552) THE BOOST BY TOUCH. (The still hold never reached the cars: 06's hoverHeldNow wants her airborne, and a seated driver is 'grounded'.) CAR GAS LEFT STICK: the right thumb
      held STILL .22 s. CAR GAS RIGHT THUMB: a tap, then press again and HOLD (the hop waits out the double tap). Two quick taps still get her out */
   { const now = performance.now(), held = carRide && on; C.gas = held; if (gpOn) C.touch = false; else if (on) C.touch = true;
-    if (held && C.rid !== R.id) { C.rid = R.id; C.t0 = now; C.dbl = now - C.tapAt < 320; C.boost = false; }
-    if (held) { const t = now - C.t0; if (!C.boost && R.trav < .25 && t > 220 && (DRV.gasMode !== 'THUMB' || C.dbl)) C.boost = true; }
-    else { if (C.rid !== null && now - C.t0 < 220 && now - CTR.fastT > 150) C.tapAt = now; C.rid = null; C.boost = false; } }
+    if (held && C.rid !== R.id) { C.rid = R.id; C.t0 = now; C.dbl = now - C.tapAt < 320; C.boost = C.hold = C.wasH = false; C.dnT = 0; C.gnd = cmGnd(ctrRide()); }
+    if (held) { const t = now - C.t0; if (!CM.down) { if (!C.boost && R.trav < .25 && t > 220 && (DRV.gasMode !== 'THUMB' || C.dbl)) C.boost = true; }
+      else { const y = R.y || 0, x = R.x || 0; if (y > .45 && y > Math.abs(x) * .8) { if (!C.dnT) C.dnT = now; C.hold = false; C.boost = now - C.dnT >= CM.dn * 1000; } else { C.dnT = 0; C.boost = false; if (C.gnd && (C.wasH ? Math.hypot(x, y) < .4 : R.trav < .25 && t > 220 && (DRV.gasMode !== 'THUMB' || C.dbl))) C.hold = C.wasH = true; } } }
+    else { if (C.rid !== null && now - C.t0 < 220 && now - CTR.fastT > 150) C.tapAt = now; C.rid = null; C.boost = C.hold = C.wasH = false; C.dnT = 0; } }
   if (carRide) { const turn = typeof BK !== 'undefined' ? BK.camTurn : 2.6, dir = typeof camTurnDir === 'function' ? camTurnDir() : -1;
     if (!fast && Math.abs(rx) > .25 && Math.abs(rx) > Math.abs(rY) * .8) { C.off = Math.atan2(Math.sin(C.off + rx * turn * dt * dir), Math.cos(C.off + rx * turn * dt * dir)); C.offT = 1.2; }
     else if ((C.offT = (C.offT || 0) - dt) <= 0) C.off = damp(C.off, 0, 1.4, dt);
-    if (rY > .45 && rY > Math.abs(rx) * .8) { if (DRV.stickOn) ry = Math.max(ry, rY); } else if (!fast && rY < -.45 && -rY > Math.abs(rx) * .8) C.fire = true;
+    if (rY > .45 && rY > Math.abs(rx) * .8) { if (DRV.stickOn && !CM.down) ry = Math.max(ry, rY); } else if (!fast && rY < -.45 && -rY > Math.abs(rx) * .8) C.fire = true;
     if (!fast && C.gp && C.gp[1] < -.55) C.fire = true; } else { C.off = 0; C.offT = 0; }
+  if (CM.down) { const T = carRide ? ctrRide() : null, gd = !on && ry > .55; if (gd && !C.gdT) C.gdT = performance.now(); if (!gd) C.gdT = 0; ry = carRide && C.hold ? 1 : 0; if (carRide) { if ((gd && performance.now() - C.gdT >= CM.dn * 1000) || keys.ShiftLeft || keys.ShiftRight) C.boost = true; const a = cmHeld('spc', !!keys.Space, T), b = cmHeld('a', typeof padA !== 'undefined' && !!padA.held, T); if ((a || b) && !C.boost) ry = 1; } }
   if (DRV.dbgStick) ry = Math.max(ry, DRV.dbgStick); if (C.dbgFire) C.fire = true;
-  DRV.hbStick = carRide && DRV.stickOn ? clamp((ry - .35) / .45, 0, 1) : 0; const full = !!(keys.ShiftLeft || keys.ShiftRight || pad || DRV.hbTouch);
+  DRV.hbStick = carRide && DRV.stickOn ? clamp((ry - .35) / .45, 0, 1) : 0; const full = !!((!CM.down && (keys.ShiftLeft || keys.ShiftRight)) || pad || DRV.hbTouch);
   DRV.hbAmt = full ? 1 : DRV.hbStick * DRV.stickHB; DRV.hb = DRV.hbAmt > .04; DRV.padHB = pad; }
 /* (2543) THE CAR CAMERA'S YAW, the bike's (05m bkCam): toward the car's heading (leaning 60% toward its velocity when moving), plus his orbit OFFSET; at BK.camRate,
    x2.5 while he holds the turn; returns the step (05mt truckPost / 12zv vehCam add it) */
