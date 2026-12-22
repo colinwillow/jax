@@ -61,3 +61,17 @@ Colin's idea: lure them with screens onto PRESSURE PLATES, as a puzzle. Break th
 Running through them costs her speed by how many bellies press on her (`GWK.slow`: 1 about half, 4 about a quarter left), and each one shoves her softly aside (`GWK.nudge`, at most 1.9 m/s). Never a stop, no camera shake. Her shoulder leads, chest turned, her free arm up. A slide or a roll keeps more of its speed. Measured: 5 rows take 2.8 s (open floor .84), slowest 1.7 m/s.
 
 `gwkGlance(p, secs, max)`: up to `max` standing ones within 5 m of a point turn head and shoulders to it, then back to their screen (for things that land near them). Looks only.
+
+## His models (the default since the drooler)
+
+`GWKM` in `src/12z_gawkers.js` lists them, men and women, one line a file: `{ name, splay, mouth, phone }`. Every person is one of them at random (no women yet: the men stand in). BOX is the switch in perf DEBUG (SLACKJAW MODEL, reload), and what you get if a file fails to load.
+
+**A new file:** put his GLB in `models/NPCs/name.glb` (never changed), then `cd tools && npm i`, `node tools/npcpack.mjs name`, and add its line to `GWKM`. The tool writes `models/NPCs/game/`:
+
+- `name.json`: one merged body on the crowd's 20 bones, a NEAR and a FAR (900 triangle) index list sharing the vertices, the rest joints, the mean colour of each part.
+- `name.ktx2`: one 1K atlas of all its textures (compressed), edges bled so nothing seams.
+- `name_mask.ktx2`: which texel is skin, shirt, shorts or accent (cap, pack, straps), found by colour and by where it sits on the body.
+
+**In the game:** still instanced, no skeletons, no mixers: one draw for the near bodies, one for the far ones (past `GWK.lodD` = 10 m), one material, one program. Self-lit with the heroes' own term (SLACKJAW SELF-LIT in perf DEBUG). Tints per person come from `GWKP` through the mask; height .92 to 1.05, belly .93 to 1.1. The lowest point of every pose is measured on the real body at load, so soles and fallen bodies meet the floor. The carry fits itself to the belly's depth.
+
+**Cost, 30 in the alley, KURO, LOW (box people -> the drooler):** her start 135.6k -> 122.2k triangles, 89 -> 89 draws; the plaza 117.2k -> 104.5k, 87 -> 86 draws; in the pack 109.8k -> 100.2k.
