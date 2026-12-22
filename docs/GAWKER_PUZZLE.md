@@ -6,21 +6,24 @@ Colin's idea: she is shut in the alley; the door beside the billboard opens only
 
 ## The rules
 
-- **Weight:** she counts 8 (a cyborg), a slackjaw 1, a loose prop .4. At 8 the plate is down and the door opens. The 8 side lights show the count, so 3 slackjaws left on it after she steps off show 3 of 8.
-- **Lock:** 8 slackjaws on it (standing or lying, so thrown ones count) for half a second: it locks, green, for good.
+- **Weight:** a slackjaw is 180, she is 60, a loose prop 9 (`ALP.kg`, `GWK.herW`). 1440 opens the door: a crowd of 8. She alone only shows what the plate does.
+- **You can read it:** the SCALE on the back wall counts live, with a bar of 8 and the mark to reach; the cable lights PART of the way in proportion; the bar over the door shows the same share. The first body on it gets one short look at the scale and the lit piece (2.5 s, a tap skips).
+- **Lock:** enough weight for half a second (standing or lying, so thrown ones count): it locks, green, for good.
 - **What a slackjaw wants:** it stays with its screen until that goes dark. Then the nearest lit screen it can see from where it stands (in front of the glass, no wall between); if it sees none, the nearest lit one anyway. Lamps and neon signs do not count. Knocked down or thrown, it chooses again from where it gets up: thrown down the alley, it stays for the screen there.
+- **Glued:** all of them stare at their screen, lit in its frame's colour; at a cut they sway together, at an ad's last frame they lean in (`gwkCut`).
+- **The call:** when their screen dies they are lost in the dark for 1.5 s; then the next screen stutters on at twice its light, sweeps them with it and rings (`alpCall`); every head turns, then they walk. The watched screen stays the brightest, the others idle low, the lamps within 11 m of it draw in a little.
 - **Never stuck:** the last screen comes back by itself after 6 s; every other dark screen comes back 60 s after the last shot, until it is solved. So any order works: shoot whatever they are watching, and only the last one always comes back.
 - **The door:** two slabs, one sinks, one rises. It will not close on her or on a slackjaw, and it stays open while she is in the passage.
 - **The plate** lies BEHIND where she starts (z -37.2, 2.8 x 2.6 m, room for 8): the opening view shows none of it. A slackjaw counts with half his belly over the edge; if a few stand on it and it is still short, the nearest one waiting beside it shuffles in.
 - **The power story:** weight wakes the generator, light runs along the cable, the sign over the door goes from red NO POWER to green POWER with a ding, then the door opens. Off the plate: all of it back.
-- **Camera:** the first step and the solve follow the light along the cable to the door and come back (6 and 6.8 s; a tap skips it). Later steps: none. `alpRun(u)`: the light and the camera are one clock.
+- **Camera:** only the solve rides the light along the cable to the door and back (6.8 s; a tap skips it). `alpRun(u)`: the light and the camera are one clock.
 - **The little robot** by the door (`src/12z_alleybuddy.js`) wants in for a drink and says why he can't: the hint. His lines are `ALB.say`.
 
 ## Breaking a screen (build A, after Colin played it)
 
 - One hit from anything breaks it: a round, melee, a slide, a blast, a slackjaw thrown or kicked through it.
 - What counts as the screen is its glass AND its housing (`S.bk`, how deep the housing goes; `GWKBK` by slot). The TV on the crate faces the plaza, and rounds from the alley used to stop in the crate's back.
-- Her vertical aim assist picks lit screens she faces (tier 2, under every enemy, up / down only).
+- Her vertical aim assist picks lit screens she faces (tier 2, under every enemy, up / down only), then lit street lamps and light boxes (tier 3, within 15 m).
 - A round on its way to a lit screen goes past the slackjaws in between (`gwkToScreen`).
 - A kick sends them along the kick, low (about 5 m out, .5 m up), with a thud, a short hit-stop and dust (`gwkSmack`); a kicked body ploughs on through its neighbours.
 
