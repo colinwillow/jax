@@ -46,3 +46,11 @@ One table for the models and the logic: `NAPS` in `src/12xb_alleypuzzle.js` (pla
 ## Containment (not fixed, Colin's call)
 
 Wall runs reach 9.5 m from a run (measured on the near wall, which is 9 m), and by the code's own numbers 13.8 m off a double jump. The near wall (9 m) and the plaza's two shoulders (12 m) are low enough. Past them there is only a drop, which puts her back at the start.
+
+## Lift, carry, throw (build C)
+
+Code: `src/12z_gawkcarry.js`. Hold the interact by a slackjaw: she squats, gets her arms round him, heaves him to her chest, staggers back, dips under and presses him over her head (1.25 s). She walks heavy with him: slow, short steps, knees bent; he wobbles a beat behind. The flick or fire is a two-handed throw-in: lean back, step, whip forward (he leaves her hands at .3 s), follow through.
+
+It is one pose layer over her clips (`gkcBody`), driven by tables of keys (`GKS`: lift, idle, walk, throw; the numbers are explained above the table).
+
+**Colin's own clips:** four slots with the same names. `gkcSlot('lift', 'file.glb', { from, to })` (a Mixamo clip in `models/anims/reach`, or a path; from / to in seconds of the clip) lays the clip over her body; the keys then only carry the slackjaw and her hands. A clip is fitted to the slot's length: lift 1.25 s, throw .82 s with the release at .3 s; idle and walk loop. Try one live: `JAX.carry.slot('lift', 'Picking_Up_Object.glb')`.
