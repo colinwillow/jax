@@ -108,3 +108,10 @@ Running through them costs her speed by how many bellies press on her (`GWK.slow
 
 - `GWK.self` (1.15; Perf DEBUG: SLACKJAW SELF-LIT) x the heroes' share (`HLU.uHLum`), x the paint, with the dark paint getting more than the light paint (`GWK.uSelfG` .42), so shorts, packs and hair are never crushed to black. The mart's four take half of it (`MWK.selfK`), as the shop is lit.
 - Measured in the darkest corner (skin, of 255): 67 before, 89 now, KURO 90; the whole body 30 before, 47 to 52 now.
+
+## Slackjaws at the food pit's TV (`src/12z_pitjaws.js`)
+
+- Five round the TV, backs to the street side, as in his concept (`PJW.spots`, pit metres). Same scheme as the mart's four: `mwkIn(fn, PJW.set)`.
+- Light: the pit's own lamps that reach the corner (`PITL`) + the TV's picture (its frame's main colour), day and night from the street.
+- Triangles: 559 a person past 8 m (`low` in the packed model, `tools/npclow.mjs`; run it again after `npcpack`), 932 nearer. Hidden when `MK.isFar`.
+- Perf DEBUG: FOOD PIT SLACKJAWS ON / OFF. Debug: `JAX.pitjaws`.
