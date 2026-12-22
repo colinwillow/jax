@@ -1513,10 +1513,10 @@ function gscatShed() { if (GSCAT.mode !== 'AUTO' || GSCAT.autoK <= 0 || !(GVAR.o
 function gscatGrow() { if (GSCAT.mode === 'AUTO' && GSCAT.autoK < 1) GSCAT.autoK = Math.min(1, +(GSCAT.autoK + .25).toFixed(2)); }
 setInterval(() => { if (!GSCAT.mk || typeof player === 'undefined') return; const tg = gscatTarget(); GSCAT.den += (tg - GSCAT.den) * .06;   /* ~1.5 s to settle: the ground breathes */
   if (Math.abs(tg - GSCAT.den) < .002) GSCAT.den = tg; GSCAT.U.uGsD.value = GSCAT.den * 1.05; GSCAT.U.uGsP.value.copy(player.pos); GSCAT.U.uGsR.value = GSCAT.R;
-  const vis = GSCAT.den > .004 && ground.visible; for (const k of ['peb', 'scrap', 'tuft', 'crys']) GSCAT[k].visible = vis; if (gscatSet.lbl) gscatSet.lbl(); }, 50);
+  const vis = GSCAT.den > .004 && ground.visible && !SBISO.on; /* (12zz) a floating sandbox has no ground: no pebbles + tufts 120 m or more under it */ for (const k of ['peb', 'scrap', 'tuft', 'crys']) GSCAT[k].visible = vis; if (gscatSet.lbl) gscatSet.lbl(); }, 50);
 function gscatSet(m) { GSCAT.mode = m; try { localStorage.setItem('jax.gscat2', String(m)); } catch (e) {} if (gscatSet.lbl) gscatSet.lbl(); }
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button');
   gscatSet.lbl = () => { const t = 'GROUND SCATTER ' + (GSCAT.mode === 'AUTO' ? 'AUTO ' + Math.round(GSCAT.autoK * 100) + '%' : GSCAT.mode ? Math.round(GSCAT.mode * 100) + '%' : 'OFF'); if (b.textContent !== t) b.textContent = t; }; gscatSet.lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const M = GSCAT.modes; gscatSet(M[(M.indexOf(GSCAT.mode) + 1) % M.length]); }); row.appendChild(b); }, 0);
-sweepEvery('ground scatter', 250, () => { if (!GVAR.on || !GPAINT.on || typeof player === 'undefined' || !ground.visible) return; const P = player.pos; if (Math.abs(P.y) > 40) return;
+sweepEvery('ground scatter', 250, () => { if (SBISO.on || !GVAR.on || !GPAINT.on || typeof player === 'undefined' || !ground.visible) return; const P = player.pos; if (Math.abs(P.y) > 40) return;
   if (!GSCAT.at || Math.hypot(P.x - GSCAT.at[0], P.z - GSCAT.at[1]) > 4) { gscatSync(); gscatBuild(P.x, P.z); } });
