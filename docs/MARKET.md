@@ -20,3 +20,8 @@ Any order, never undone. On foot on the plate 2 s with every car over 60 m away:
 Debug: `JAX.market` { MK, go, hit, car, bullet, me, put }. Pictures: `tools/stcam.mjs`.
 
 Far: past 60 m (`MK.farD`) only the mesh's first quads are drawn, 2k of 7.4k tris (`mkFar`: ground, biggest faces, lights). The mesh keeps the name 'food pit': the puddles' mirror leaves it out by that name (12z_street).
+
+## The look (src/12zc_pitlook.js)
+One material, one program (`pitMat`), no lights in play: each corner carries baked night light (`PITL`) and how much sky it sees. The wet floor mirrors a fixed list of glowing rectangles (`PITR`). Day, evening, night and dream come from the street's shared uniforms (`ST.U`), never a private flag.
+Step 1 (done): tree, water, wet floor, rust, moss. Step 2: noodle bar, steam, robot cook, balconies, awnings, walls. Step 3: ads, vending machine, slackjaws at the TV, tables, cones, bags, smiley.
+The far version (4.4k tris) is used from the street past 36 m, and past 60 m from inside the pit.
