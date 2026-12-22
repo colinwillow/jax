@@ -1,0 +1,50 @@
+<!doctype html><meta charset=utf8><style>body{margin:0;background:#f4f1e6;font-family:Helvetica,Arial,sans-serif}</style><svg id=s width=1700 height=2150 viewBox="0 0 1700 2150"></svg>
+<script type=module>
+import { L, half, curve, side } from './layout.mjs';
+const K = 8.6, X = x => 860 + x * K, Y = y => 1500 - y * K, o = [], P = a => a.map(p => X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join(' ');
+const poly = (a, f, x = '') => o.push(`<polygon points="${P(a)}" fill="${f}" ${x}/>`), line = (a, c, w, x = '') => o.push(`<polyline points="${P(a)}" fill="none" stroke="${c}" stroke-width="${w}" ${x}/>`);
+const T = (x, y, s, z = 15, c = '#222', x2 = '') => o.push(`<text x="${x}" y="${y}" font-size="${z}" fill="${c}" ${x2}>${s}</text>`), R = r => [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]];
+const rd = L.roads.map(r => ({ ...r, c: curve(r.pts), H: half(r) })), by = id => rd.find(r => r.id === id);
+const strip = (r, a, b) => [...side(r.c, a), ...side(r.c, b).reverse()], WK = '#cfc8b8', AS = '#2f3b47';
+// sidewalks, then asphalt
+for (const r of rd) if (!r.deck) poly(strip(r, -r.H.l - r.walk, r.H.r + r.walk), WK);
+poly([[-14.4, -14.4], [23, -14.4], [23, 11], [-14.4, 11]], WK); poly([[14, -14.4], [70, -14.4], [70, -6.5], [14, -6.5]], WK); poly([[14, 6.5], [40, 6.5], [40, 11], [14, 11]], WK);
+poly(R(L.plaza.r), '#a9c08a'); poly(R(L.yard.r), '#b9b2a2'); for (const a of L.alleys) poly(R(a.r), '#8d8779');
+for (const r of rd) if (!r.deck) poly(strip(r, -r.H.l, r.H.r), AS);
+poly([[-8.4, -8.4], [8.4, -8.4], [8.4, 5], [-8.4, 5]], AS); poly([[8, -8.4], [12, -5], [12, 5], [8, 5]], AS);
+// parking bays
+const bays = (r, sd, from, to) => { const u = sd * (L.lane * r.lanes / 2), s = side(r.c, u), s2 = side(r.c, sd * (L.lane * r.lanes / 2 + L.park)); line(s.slice(from, to), '#8fa3b5', 1.6); for (let i = from; i < to; i += 3) line([s[i], s2[i]], '#8fa3b5', 1.6); };
+bays(by('main'), -1, 8, 44); bays(by('main'), 1, 8, 44); bays(by('west'), -1, 3, 32);
+for (const r of rd) if (!r.deck) line(r.c.slice(r.id === 'main' ? 4 : 3), '#f3e9c8', 2.6, 'stroke-dasharray="17 13"');
+// zebras
+const zeb = (x, y, w, h, v) => { for (let k = 0; k < (v ? h : w); k += 1.1) o.push(v ? `<rect x="${X(x)}" y="${Y(y + k + .6)}" width="${w * K}" height="${.6 * K}" fill="#eee"/>` : `<rect x="${X(x + k)}" y="${Y(y + h)}" width="${.6 * K}" height="${h * K}" fill="#eee"/>`); };
+zeb(-8.4, 6, 16.8, 3, 0); zeb(-12, -8.4, 3, 13.4, 1); zeb(9.4, -5, 3, 10, 1); o.push(`<g transform="rotate(30 ${X(6)} ${Y(-11.5)})">`); zeb(1, -13.2, 10, 3, 0); o.push('</g>');
+// buildings
+const shade = h => { const k = Math.min(1, h / 32); return `rgb(${196 - 80 * k | 0},${190 - 84 * k | 0},${206 - 66 * k | 0})`; };
+for (const b of L.b) { const p = b.p || R(b.r); poly(p.map(q => [q[0] + .9, q[1] - .9]), 'rgba(0,0,0,.18)'); poly(p, b.hero ? '#ff9ccb' : shade(b.h), `stroke="#3a3340" stroke-width="2"`); const cx = p.reduce((s, q) => s + q[0], 0) / p.length, cy = p.reduce((s, q) => s + q[1], 0) / p.length, m = 'text-anchor="middle"'; const w = b.n.split(' '); let l = [''], mx = b.p ? 13 : (p[1][0] - p[0][0]) * .95; for (const q of w) { if ((l.at(-1) + q).length > mx) l.push(''); l[l.length - 1] += q + ' '; } T(X(cx + (b.p ? 1 : 0)), Y(cy) - 8 - l.length * 6, b.h + ' m', 19, '#111', m + ' font-weight="700"'); l.forEach((q, i) => T(X(cx + (b.p ? 1 : 0)), Y(cy) + 12 + i * 14 - l.length * 4, q, 12.5, '#222', m)); }
+// the deck on top
+const rp = by('ramp'); poly(strip(rp, -6.2, 6.2).map(q => [q[0] + 1, q[1] - 1.2]), 'rgba(0,0,0,.22)'); poly(strip(rp, -6.2, 6.2), '#8a5a2c'); poly(strip(rp, -5, 5), '#4a5a69'); line(rp.c, '#f3e9c8', 2.6, 'stroke-dasharray="17 13"'); for (const q of [[44, 1], [75, 21], [74, 60], [20, 95]]) { const n = rp.c.reduce((a, c) => Math.hypot(c[0] - q[0], c[1] - q[1]) < Math.hypot(a[0] - q[0], a[1] - q[1]) ? c : a); o.push(`<rect x="${X(n[0]) - 27}" y="${Y(n[1]) - 12}" width="54" height="22" rx="5" fill="#fff"/>`); T(X(n[0]), Y(n[1]) + 5, '+' + n[2].toFixed(1), 14, '#8a5a2c', 'text-anchor="middle" font-weight="700"'); }
+o.push(`<path d="M${X(-52)} ${Y(103)} L${X(-49)} ${Y(97)} L${X(-52)} ${Y(94)} L${X(-49)} ${Y(89)}" stroke="#d33" stroke-width="4" fill="none"/>`);
+for (const [x, y] of L.trees) o.push(`<circle cx="${X(x)}" cy="${Y(y)}" r="12" fill="#4d7a4a" opacity=".9"/>`);
+for (const [x, y, a] of L.cars) o.push(`<rect x="${X(x) - 11}" y="${Y(y) - 19}" width="22" height="38" rx="6" fill="#2bc4d8" stroke="#114" transform="rotate(${a} ${X(x)} ${Y(y)})"/>`);
+for (const s of L.stops) { o.push(`<rect x="${X(s.x) - 9}" y="${Y(s.y) - 20}" width="18" height="40" fill="#e8b92c" stroke="#222"/>`); T(X(s.x) + 14, Y(s.y) + 5, 'bus', 12); }
+for (const [x, y] of [[-9.6, 6.4], [9.6, 6.4], [-9.6, -9.6], [11.5, -8]]) o.push(`<circle cx="${X(x)}" cy="${Y(y)}" r="6" fill="#d33" stroke="#fff" stroke-width="2"/>`);
+poly([[-60, 113], [40, 113], [40, 150], [-60, 150]], '#f4f1e6', 'opacity=".55"'); line([[-9, 111.5], [9, 111.5]], '#d33', 7, 'stroke-dasharray="14 8"'); T(X(12), Y(116), 'STREET CLOSED here for now: past the', 14, '#b22', 'font-weight="700"'); T(X(12), Y(114), 'highway it is only a backdrop', 14, '#b22');
+// where she comes from, the sightline, the tower
+line(L.comeFrom.p, '#e0288a', 5, 'stroke-dasharray="4 8"'); T(X(-6) + 12, Y(-55), 'she comes from the NIGHT ALLEY', 15, '#c01f76', 'font-weight="700"'); T(X(-6) + 12, Y(-57), 'puzzle door, tunnel, back door', 13, '#c01f76');
+const d = L.door; o.push(`<polygon points="${P([[d[0], d[1]], [-22, 146], [14, 146]])}" fill="#ffd23a" opacity=".16"/>`); line([d, [L.tower.x, 150]], '#e0a800', 3, 'stroke-dasharray="10 8"');
+o.push(`<circle cx="${X(-5)}" cy="${Y(159)}" r="62" fill="#ff9ccb" stroke="#3a3340" stroke-width="3"/><circle cx="${X(-5)}" cy="${Y(159)}" r="44" fill="none" stroke="#3a3340" stroke-width="2"/>`); T(X(-5), Y(159) - 4, 'THE TOWER', 17, '#111', 'text-anchor="middle" font-weight="700"'); T(X(-5), Y(159) + 16, '128 m, round top', 13, '#111', 'text-anchor="middle"'); T(X(-5) + 76, Y(161), 'not to scale here: it stands ~250 m', 14); T(X(-5) + 76, Y(159), 'from the mart door (y 238)', 14);
+for (const [n, x, y] of L.hero) { o.push(`<circle cx="${X(x)}" cy="${Y(y)}" r="16" fill="#111" stroke="#fff" stroke-width="3"/>`); T(X(x), Y(y) + 6, n, 17, '#fff', 'text-anchor="middle" font-weight="700"'); }
+for (const [x, y, s, dx, dy] of L.joins) { const a = X(x), b = Y(y); o.push(`<path d="M${a} ${b} l${dx * 46} ${-dy * 46}" stroke="#1a7f4b" stroke-width="6" marker-end="url(#a)"/>`); }
+o.unshift('<defs><marker id="a" markerWidth="5" markerHeight="5" refX="2" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5z" fill="#1a7f4b"/></marker></defs>');
+T(X(-58) - 130, Y(105) - 14, 'LATER: on to the RACE TRACK', 15, '#1a7f4b', 'font-weight="700"'); T(X(-80) - 78, Y(3), 'LATER:', 14, '#1a7f4b', 'font-weight="700"'); T(X(-80) - 78, Y(-3.6), 'city section', 14, '#1a7f4b', 'font-weight="700"'); T(X(38), Y(-57), 'LATER: canal side', 15, '#1a7f4b', 'font-weight="700"'); T(X(-28) - 170, Y(161), 'LATER: tower plaza', 15, '#1a7f4b', 'font-weight="700"');
+const rn = (x, y, s, a = 0) => T(X(x), Y(y), s, 15, '#fff', `text-anchor="middle" font-weight="700" transform="rotate(${a} ${X(x)} ${Y(y)})"`); rn(2.4, 52, 'TOWER STREET  (climbs 5 m)', -90); rn(-54, 1.6, 'MARKET STREET'); rn(20, -31, 'CANAL ST', 60);
+T(X(63), Y(-3), 'HIGHWAY RAMP: the right-hand arm', 14, '#8a5a2c', 'font-weight="700"'); T(X(63), Y(-5), 'climbs, swings round and crosses', 14, '#8a5a2c'); T(X(63), Y(-7), 'over the street at +10.8 m', 14, '#8a5a2c'); T(X(15.5), Y(27), 'POCKET PARK', 13, '#1e4020', 'font-weight="700"');
+T(X(-15) - 6, Y(-41), 'back court', 12); T(X(-46) - 4, Y(49) + 4, 'alley 2', 12, '#fff');
+// title + key
+T(40, 62, 'STREET STUDY 01', 40, '#111', 'font-weight="800"'); T(40, 92, 'One crossroads and the mart. Plan in metres, north up.', 17); 
+[['Lanes 5 m each: the truck is about 4 m wide', AS], ['Parking lane 3.4 m, both sides of Tower Street', '#8fa3b5'], ['Sidewalks 6 m: room to run and fight', WK], ['Building: the number is its height', '#a29ab0'], ['Hero building', '#ff9ccb'], ['Highway deck (height above the crossroads)', '#8a5a2c'], ['Tower sightline from the mart door', '#ffd23a'], ['Where it can grow later', '#1a7f4b']].forEach(([t, c], i) => { o.push(`<rect x="40" y="${116 + i * 25}" width="26" height="16" fill="${c}" stroke="#333"/>`); T(76, 130 + i * 25, t, 14.5); });
+L.hero.forEach(([n, , , s], i) => { const x = i < 4 ? 40 : 880, y = 2046 + (i % 4) * 27; o.push(`<circle cx="${x + 11}" cy="${y - 5}" r="11" fill="#111"/>`); T(x + 11, y, n, 13, '#fff', 'text-anchor="middle" font-weight="700"'); T(x + 32, y, s, 15); });
+const s0 = X(56), sy = Y(-50); line([[56, -50], [76, -50]], '#111', 4); T(s0, sy - 10, '20 m', 14);
+document.getElementById('s').innerHTML = o.join('');
+</script>
