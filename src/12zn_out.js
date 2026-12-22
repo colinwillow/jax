@@ -23,7 +23,8 @@ function wkoPrime(m) { const W = WKO; if (!W.sc) { W.sc = new THREE.Scene(); W.r
 function wkoCar() { const V = WKO.car, O = RD.O; if (!V || !RD.roads[0]) return; const x = O.x - 199.5, z = O.z + 115.9; vehSpawn('buggy', new THREE.Vector3(x, stHW(x, z), z), Math.PI / 2 + .06); V.root.visible = WKO.city; }
 
 // ---- THE CARRY (12zm martCarry: the shop, she, the camera + its springs, one rigid move)
-function wkoSwap(city) { const W = WKO, D = ST.door; martCarry(city ? { x: D.x - .3, y: D.y, z: D.z, q: 2 } : W.P0); W.city = city; if (!city) MART.real = false; if (!city) martOpen(false); RD.on = city; if (city && !W.warmed) { W.warmed = true; W.warm = 0; } W.stats.swaps++; W.log.push([city ? 'city' : 'alley', +clock.toFixed(1)]); if (W.car && !W.car.ride) W.car.root.visible = city; try { WXC.mode = city ? 'RAIN' : 'CLEAR'; SKYLIFE.on = city; } catch (e) {} }
+const P0sk = () => player.sk;
+function wkoSwap(city) { const W = WKO, D = ST.door; const y0 = martYaw(); martCarry(city ? { x: D.x - .3, y: D.y, z: D.z, q: 2 } : W.P0); { const K = P0sk(), a = martYaw() - y0; if (K) { _wkoQ.setFromAxisAngle(_wkoA.set(0, 1, 0), a); if (K.H && K.H.isVector3) K.H.applyQuaternion(_wkoQ); for (const k of ['steerAz', 'thA']) if (typeof K[k] === 'number') K[k] += a; } }   /* (on skates: her heading too) */ W.city = city; if (!city) MART.real = false; if (!city) martOpen(false); RD.on = city; if (city && !W.warmed) { W.warmed = true; W.warm = 0; } W.stats.swaps++; W.log.push([city ? 'city' : 'alley', +clock.toFixed(1)]); if (W.car && !W.car.ride) W.car.root.visible = city; try { WXC.mode = city ? 'RAIN' : 'CLEAR'; SKYLIFE.on = city; } catch (e) {} }
 
 // ---- WHAT RESTS while she is on the other side
 const WKORE = /^(night alley|alley |gawkers|cko (cube|wall|cable|pole|sway)|kit |rocking |chips)/;
