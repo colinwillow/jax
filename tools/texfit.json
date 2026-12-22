@@ -57,6 +57,11 @@
       "FX sheets (phones already upload them at 1024)"
     ],
     [
+      "^textures/graffiti_atlas\\.webp$",
+      0,
+      "the shared graffiti mask: 2048 (512 a cell), one channel on the GPU"
+    ],
+    [
       "^textures/",
       1024,
       "loose material / FX textures"
