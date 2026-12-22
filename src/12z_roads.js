@@ -538,9 +538,9 @@ function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1;
       ${SRF.glsl} uniform sampler2D tMir; uniform vec3 uSky; uniform float mirOn, mirLift, uReal, uSt; varying vec2 vEx; varying float vWet; varying vec4 vMirUv, vRd; varying vec2 vWp;
       vec4 rdDice(vec2 id) { return texelFetch(tN, ivec2(mod(id * vec2(17., 59.) + vec2(5., 11.), 256.)), 0); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float krb = step(1.5, vWet), asp = step(.5, vWet) * (1. - krb), mud = step(vWet, -.5), srf = asp + mud + krb, wF = 0., damp = 0., agg = .5, gloss = 0., bmp = 0.;
+        float krb = step(1.5, vWet), asp = step(.5, vWet) * (1. - krb), mud = step(vWet, -.5), srf = asp + mud + krb, wF = 0., hWet = 0., damp = 0., agg = .5, gloss = 0., bmp = 0.;
         if (srf > .5) { float hh = srfPud(vWp), nr = .5; agg = texture2D(tN, vWp / 2.6).g;
-          float e = hh - uLv + (agg - .5) * .0012;   /* the stones nibble the water's edge */
+          float e = hh - uLv + (agg - .5) * .0012; hWet = max(0., hh - uLv);   /* (how deep: the shallows near the edge stay clear) */   /* the stones nibble the water's edge */
           wF = smoothstep(-.0025, .0025, e); damp = smoothstep(-.006, -.0005, e);   /* the sheet, and the thin DAMP RIM soaked round it */
           if (uSt > .5) { vec3 c = diffuseColor.rgb; float u = vRd.x, v = vRd.y, sl = vRd.w, ed = vRd.z - abs(u), mid = texture2D(tN, vWp / 47. + .21).r, aw = fwidth(u) + .004;
             if (asp > .5) {
@@ -569,10 +569,10 @@ function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1;
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         if (srf > .5 && uSt > .5) { float hB = bmp * (1. - wF); vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); normal = normalize(abs(det) * normal - sign(det) * (dFdx(hB) * r1 + dFdy(hB) * r2) * smoothstep(60., 12., length(vViewPosition))); }   /* the stones + cracks catch the light (near only) */`)
       .replace('#include <opaque_fragment>', `if (wF > .01) { vec3 bn = uSt > .5 ? srfBend(vWp) : vec3(0.); vec2 dis = bn.xy * .42; float crest = bn.z;   /* the kit: drift, rain, RIPPLES where wheels + feet go */
-          vec2 mu = vMirUv.xy / vMirUv.w + dis; vec3 m = mirOn > .5 ? texture2D(tMir, mu).rgb : uSky;   /* (no mirror pass: the flat sky, so a puddle never flashes dark) */ float lm = dot(m, vec3(.299, .587, .114)); m = mix(vec3(lm), m, mix(.22, .7, uSt)); m = mix(m * (1.05 - mirLift * 4.) + mirLift, m * .96, uSt); m *= 1. + crest * .5;
-          float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.), fr = mix(mix(1., .35 + .65 * pow(1. - ndv, 2.), uReal), .22 + .78 * pow(1. - ndv, 1.6), uSt); outgoingLight = mix(outgoingLight, m, wF * (asp > .5 ? .92 : krb > .5 ? .5 : .6) * fr); }   /* the sheet: a fresnel mirror, clear at your feet, white ahead */
+          vec2 mu = vMirUv.xy / vMirUv.w + dis; vec3 m = mirOn > .5 ? texture2D(tMir, mu).rgb : uSky;   /* (no mirror pass: the flat sky, so a puddle never flashes dark) */ float lm = dot(m, vec3(.299, .587, .114)); m = mix(vec3(lm), m, mix(.22, .7, uSt)); m = mix(m * (1.05 - mirLift * 4.) + mirLift, m * mix(.62, .84, smoothstep(.15, .75, lm)), uSt);   /* the picture in the water: a step darker than the thing itself, the darks deeper (trees, walls + kerbs stand out of the pale sky) */ m *= 1. + crest * .5;
+          float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.), fr = mix(mix(1., .35 + .65 * pow(1. - ndv, 2.), uReal), (.1 + .88 * pow(1. - ndv, 2.4)) * mix(.3, 1., smoothstep(.0, .05, hWet)), uSt); outgoingLight = mix(outgoingLight, m, wF * (asp > .5 ? .92 : krb > .5 ? .5 : .6) * fr); }   /* the sheet: looking down (or in its shallow edge) you see the wet tarmac through it; the mirror takes over at low angles */
         #include <opaque_fragment>`); };
-  mat.customProgramCacheKey = () => 'rdmir8'; mat.needsUpdate = true; return mat; }
+  mat.customProgramCacheKey = () => 'rdmir9'; mat.needsUpdate = true; return mat; }
 /* THE WATER (ponds, channels, the sea): the one plane, its material patched. The bed's real height under every pixel (tD: the terrain grid, read on the
    ground's own triangles, so the shoreline is exact) gives the depth: wet sand -> his turquoise -> deep teal; a thin breathing foam line at the edge; two
    drifting wave layers; the sky + trees reflected from the ROAD's mirror (looked up by direction: the plane is 1.65 m lower), stronger at a glance. 0 passes */
@@ -599,8 +599,8 @@ function rdKerbFilm(mat) { if (!mat || mat.userData.film) return; mat.userData.f
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + SRF.glsl + 'uniform sampler2D tMir; uniform vec3 uSky; uniform float mirOn, uSt; varying vec4 vKm; varying vec2 vKw; float kF = 0.;')
       .replace('#include <color_fragment>', '#include <color_fragment>\nif (uSt > .5 && vMapUv.y > .25) { float e = srfPud(vKw) - uLv; kF = smoothstep(-.002, .003, e); diffuseColor.rgb *= 1. - .35 * smoothstep(-.006, -.0005, e) * (1. - kF); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.33))) + .12, .3 * kF); }')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .12, kF);')
-      .replace('#include <opaque_fragment>', 'if (kF > .01) { vec3 m = mirOn > .5 ? texture2D(tMir, vKm.xy / vKm.w + srfBend(vKw).xy * .42).rgb : uSky; float nv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.); outgoingLight = mix(outgoingLight, m * .96, kF * .5 * (.45 + .55 * pow(1. - nv, 1.6))); }\n#include <opaque_fragment>'); };
-  mat.customProgramCacheKey = function () { return (ok ? ok.call(this) : '') + 'rdfilm2'; }; mat.needsUpdate = true; }
+      .replace('#include <opaque_fragment>', 'if (kF > .01) { vec3 m = mirOn > .5 ? texture2D(tMir, vKm.xy / vKm.w + srfBend(vKw).xy * .42).rgb : uSky; float nv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.); outgoingLight = mix(outgoingLight, m * .8, kF * .5 * (.45 + .55 * pow(1. - nv, 1.6))); }\n#include <opaque_fragment>'); };
+  mat.customProgramCacheKey = function () { return (ok ? ok.call(this) : '') + 'rdfilm3'; }; mat.needsUpdate = true; }
 function rdBedTex() { const T = RD.terr, t = new THREE.DataTexture(new Float32Array(T.H), T.nx, T.nz, THREE.RedFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; if (RDT.U.tD.value) RDT.U.tD.value.dispose(); RDT.U.tD.value = t; RDT.U.uDb.value.set(T.x0, T.z0, T.gs, 0); RDT.U.uSea.value = RD.O.y - 1.6; }
 /* is any WATER in view? 40 screen rays onto the ground (jittered each time), 4 x a second; a hit keeps the mirror on for 2.5 s. No water in view, or away from the lap: no mirror pass at all */
 const _rdSee = new THREE.Vector3();
@@ -618,7 +618,8 @@ function rdMirTick() { if (!RDM.U) return; const nf = typeof TIME !== 'undefined
   const p = C.getWorldPosition(new THREE.Vector3()), d = C.getWorldDirection(new THREE.Vector3()), up = new THREE.Vector3(0, 1, 0).applyQuaternion(C.quaternion);
   M.position.set(p.x, 2 * py - p.y, p.z); M.up.set(up.x, -up.y, up.z); M.lookAt(p.x + d.x, 2 * py - (p.y + d.y), p.z + d.z); M.updateMatrixWorld(); M.matrixWorldInverse.copy(M.matrixWorld).invert();
   RDM.mat.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(M.projectionMatrix).multiply(M.matrixWorldInverse);
-  const prev = R.getRenderTarget(), au = R.shadowMap.autoUpdate, fog = scene.fog; R.shadowMap.autoUpdate = false; const I = R.info.render, c0 = I.calls, t0 = I.triangles; R.setRenderTarget(RDM.rt); R.clear(); R.render(scene, M); R.setRenderTarget(prev); RDM.cost = [I.calls - c0, I.triangles - t0]; RDM.passes = (RDM.passes || 0) + 1; R.shadowMap.autoUpdate = au; void fog; }
+  const prev = R.getRenderTarget(), au = R.shadowMap.autoUpdate, fog = scene.fog; R.shadowMap.autoUpdate = false; const I = R.info.render, c0 = I.calls, t0 = I.triangles; const mo = RDM.U.mirOn.value; RDM.U.mirOn.value = 0; RDM.U.tMir.value = null;   /* (the kerbs + walls wear the water film, which READS this picture: unhooked while it is being drawn, or the GPU refuses them and they vanish from the reflection) */
+  R.setRenderTarget(RDM.rt); R.clear(); try { R.render(scene, M); } finally { RDM.U.tMir.value = RDM.rt.texture; RDM.U.mirOn.value = mo; } R.setRenderTarget(prev); RDM.cost = [I.calls - c0, I.triangles - t0]; RDM.passes = (RDM.passes || 0) + 1; R.shadowMap.autoUpdate = au; void fog; }
 
 // ---- THE WALLS ARE SOLID: after the frame, her / the truck / the bike are pushed back off a barrier or tyre wall (their outward speed bounced away, a clunk)
 const _rdW = { h: 0, u: 0, w: 0, ri: 0, i: 0, t: 0 };
@@ -724,7 +725,7 @@ function rdBuild(mode = 'sb') { RD.built = true; RD.mode = mode; const t0 = perf
   RDP.wet.length = 0;   /* (the white wet splats retired: the wet MIRROR sheets) */
   { const T = RD.terr, cx = T.x0 + T.nx * T.gs / 2, cz = T.z0 + T.nz * T.gs / 2, sz = Math.max(T.nx, T.nz) * T.gs + 900; RDP.seaMat = RDP.seaMat || new THREE.MeshStandardMaterial({ color: 0x2fb6b4, roughness: .12, metalness: 0, envMapIntensity: .35 }); rdWaterMat(RDP.seaMat); rdBedTex();
     const sg = new THREE.PlaneGeometry(sz, sz); sg.rotateX(-Math.PI / 2); const sea = new THREE.Mesh(sg, RDP.seaMat); sea.position.set(cx, RD.O.y - 1.6, cz); sea.name = 'road sea'; sea.receiveShadow = true; G.add(sea); }
-  try { if (typeof taBuild === 'function') taBuild(G); try { if (typeof TA !== 'undefined' && TA.kerbMat) rdKerbFilm(TA.kerbMat); } catch (e) { console.warn('roads kerb film', e); } } catch (e) { console.warn('track assets', e); }   /* (12zr) the track models */
+  try { if (typeof taBuild === 'function') taBuild(G); try { if (typeof TA !== 'undefined' && TA.kerbMat) rdKerbFilm(TA.kerbMat); if (typeof TAK !== 'undefined' && TAK.mesh) TAK.mesh.layers.enable(9);   /* the kerbs show in the puddles */ } catch (e) { console.warn('roads kerb film', e); } } catch (e) { console.warn('track assets', e); }   /* (12zr) the track models */
   scene.add(G); RD.G = G; RD.draws = G.children.length; RD.tris = 0; RD.trisBy = {}; G.traverse(o => { if (o.geometry) { const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; RD.tris += n; RD.trisBy[o.name] = n; } });
   const r = RD.roads[0], s0 = 6; RD.home = new THREE.Vector3(r.X[s0], r.Y[s0] + .3, r.Z[s0]); RD.homeYaw = Math.atan2(r.TX[s0], r.TZ[s0]);
   RD.parked = mode !== 'drive';   /* (in the lot: the truck + the bike are parked on the track's grid once they exist -- the truck's first frame places it by her) */
