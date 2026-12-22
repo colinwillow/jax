@@ -133,7 +133,16 @@ setTimeout(() => { if (window.JAX) window.JAX.geoDups = (n = 12) => { const G = 
 // lookRender = submitting ~400 draws 12-14 ms a frame, the power-up GRID springs (warpTick + wsTick) 1.8 -> 6.2 ms when firing. So on a phone: the sun's shadow map
 // redraws every SECOND frame (its pass is a draw of every caster), and the grid takes the 4 nearest rounds (was 8) and 3 power sources (was 6). Switch above.
 setTimeout(() => { if (!MEMSAFE.cap || !PHLOW.cpu) return; try { WSH.nearN = Math.min(WSH.nearN, 4); } catch (e) {} try { GPW.maxSrc = Math.min(GPW.maxSrc, 3); } catch (e) {}
-  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; let fr = 0; const f = () => { fr++; if (!renderer.shadowMap.autoUpdate) renderer.shadowMap.needsUpdate = renderer.shadowMap.needsUpdate || (fr & 1) === 0 || selecting; requestAnimationFrame(f); }; requestAnimationFrame(f); }, 0);
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; SHF2.act = true; let fr = 0; const f = () => { fr++; if (!renderer.shadowMap.autoUpdate && !SHF2.on) renderer.shadowMap.needsUpdate = renderer.shadowMap.needsUpdate || (fr & 1) === 0 || selecting; requestAnimationFrame(f); }; requestAnimationFrame(f); }, 0);
+/* (perf audit item 3) SHADOWS TRULY EVERY 2ND FRAME (OFF by default: he compares): the loop above counts SCREEN REFRESHES, and below ~60 fps a game frame spans two
+   or more of them, so nearly every game frame redrew the shadow map after all -- the whole caster pass, exactly when the phone was slow. ON: GAME frames are
+   counted (one per frame drawn, right before it), so every second frame reuses the last map; her shadow then moves at half the frame rate. */
+SHF2.tick = () => { if (!SHF2.act || !SHF2.on || renderer.shadowMap.autoUpdate) return; if ((++SHF2.n & 1) === 0 || selecting) renderer.shadowMap.needsUpdate = true; };
+setTimeout(() => { if (window.JAX) window.JAX.SHF2 = SHF2; if (typeof perfRow !== 'function') return;
+  const b = document.createElement('button'), l = () => b.textContent = 'SHADOWS TRULY EVERY 2ND FRAME: ' + (SHF2.on ? 'ON (every 2nd GAME frame)' : 'OFF (every 2nd screen refresh: below 60 fps that is nearly every frame)') + (SHF2.act ? '' : ' -- phones only'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SHF2.on = !SHF2.on; renderer.shadowMap.needsUpdate = true; l(); try { localStorage.setItem('jax.shf2', SHF2.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b);
+  const c = document.createElement('button'), m = () => c.textContent = 'POST AT WORLD SIZE: ' + (KL.postW ? 'ON (bloom, FXAA + grade at the world\'s resolution; she stays full size)' : 'OFF (the whole canvas, as before)'); m();
+  c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); KL.postW = !KL.postW; m(); try { localStorage.setItem('jax.postw', KL.postW ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', c); }, 0);
 // ---------------------------------------------------------------- DRAW CUTS (1286, phones; PERFORMANCE: PHONE DRAW CUTS, on by default)
 // (1) SHARED GEOMETRY: JAX.geoDups found 284 extra copies of identical mesh data (8 x one 3600-vertex mesh ...). Every 6 s the scene's STATIC meshes (not
 //     skinned / instanced / morphing, not marked dynamic) are grouped by their full vertex data; each copy is pointed at one shared geometry and the copy freed

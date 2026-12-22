@@ -1513,6 +1513,8 @@ function newObjPatch(sc) { const L = NEWOBJ.splice(0); let enemy = false, fresh 
    the world's upsampled depth, then merged before the post (look.js hiPass). Every setPixelRatio still 'works' (the governor's number becomes the world's
    scale; getPixelRatio reports it), lights + shadow cameras see both layers (same programs, her shadow kept). Perf LOOK: PLAYER HI-RES (jax.hires2), default ON (1656). */
 /* (1645) + HER HELPER ROBOT / her drones (his: it read blurry next to her): hiRoots() */
+const SHF2 = { on: (() => { try { return localStorage.getItem('jax.shf2') === '1'; } catch (e) { return false; } })(), n: 0, act: false, tick: () => {} };   /* SHADOWS TRULY EVERY 2ND FRAME (12f) */
+KL.postW = (() => { try { return localStorage.getItem('jax.postw') === '1'; } catch (e) { return false; } })();   /* POST AT WORLD SIZE (look.js postWorld; switch in 12f) */
 const HIRES = { addM: new Set(), fx: (() => { try { const v = localStorage.getItem('jax.hiresfx'); if (v) return v !== '0'; } catch (e) {} return !(typeof MEMSAFE !== 'undefined' && MEMSAFE.low); })(),   /* (2465, the city frame cut) default OFF on LOW: the FX-over-her pass re-drew ~36 transparent things a frame; jax.hiresfx 1 / 0 overrides */ FX: 6, ft: 0, roots: new Set(), on: (() => { try { return localStorage.getItem('jax.hires2') !== '0'; } catch (e) { return true; } })(), L: 5, /* (1656, his 'we'll turn it on by default') ON by default: a new key, so a phone that saved OFF under jax.hires gets it */ virt: 0, was: false, lights: [], lt: 0 };
 HIRES.native = () => Math.min(devicePixelRatio, MEMSAFE.low ? 1.25 : 1.75); HIRES.act = () => HIRES.on && !selecting && KL.on && !(typeof GOG !== 'undefined' && GOG.on); /* (his: 'turning on the X-RAY GOGGLES draws her in normal COLOUR') the goggles' x-ray look (10c: the multiply tint over the frame) lives in the main pass -- her hi-res layer is drawn after it and missed it. While the goggles are up she is drawn in the main pass (the plain path), exactly the x-ray look; hi-res comes back when they drop */
 setTimeout(() => { const sp = renderer.setPixelRatio.bind(renderer), gp = renderer.getPixelRatio.bind(renderer);
@@ -1602,6 +1604,7 @@ function lookRender(sc, dt) { if (sc === scene) hiresTick(); if (sc === scene &&
   if (sc === scene && giUse) { giMap(dt); GI.run(); } // everything made since (chunks, rockets, characters) gets the patch
   if (!KL.on) { renderer.render(sc, camera); return; }
   if (sc === scene) try { dbudFog(); } catch (e) {}
+  if (sc === scene) SHF2.tick();
   postDraw(renderer, sc, camera);
   if (sc === scene) try { dbudTick(renderer.info.render.calls, dt); } catch (e) {}
 }
