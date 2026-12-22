@@ -190,7 +190,7 @@ function rlaOffTarget(F, p, h, b, r, f, hipP, side, out) { const well = _rC.copy
   else if (F.rack === 'cover') spot = _rD.copy(h).addScaledVector(b, .14).addScaledVector(_rU, .16 - .12 * pull);
   else spot = _rD.copy(h).addScaledVector(b, -.5 + .14 * pull).addScaledVector(_rU, -.02);
   return out.copy(well).lerp(spot, k); }
-function rlaProp(p, size, fall) { const m = new THREE.Mesh(_rMagGeo, _rMagMat); m.scale.set(size[0], size[1], size[2]); m.position.copy(p); scene.add(m);
+function rlaProp(p, size, fall) { const m = new THREE.Mesh(...(typeof arzMagM === 'function' && arzMagM() || [_rMagGeo, _rMagMat])); /* (12qb) the arsenal's painted magazine */ m.scale.set(size[0], size[1], size[2]); m.position.copy(p); scene.add(m);
   const o = { m, v: new THREE.Vector3(rand(-.4, .4), fall ? -.6 : 0, rand(-.4, .4)), w: rand(-6, 6), t: 0, fall, rest: -1 }; RLA.props.push(o); return o; }
 function rlaProps(dt) { for (let i = 0; i < RLA.props.length; i++) { const o = RLA.props[i]; if (!o.fall) continue; o.t += dt;
   if (o.rest < 0) { o.v.y -= 9.8 * dt; o.m.position.addScaledVector(o.v, dt); o.m.rotation.x += o.w * dt; o.m.rotation.z += o.w * .7 * dt;

@@ -16,5 +16,5 @@ Ground: `MK.R` = the pit's rectangles + heights, asked by `rdTerrAt` / `rdGround
 | both | | | the crown: fork to the freeway deck |
 Any order, never undone. On foot on the plate 2 s with every car over 60 m away: the wagon is brought to the ramp's foot.
 
-`zcBuild(G)` is a generator (the street builder may call it in slices); until `stfBuild` is one too, it runs in one go after it. Live pieces: `mkLive` (own small mesh; `grow` swells it out along its middle line, on the CPU, only while it grows).
+`zcBuild(G)` is a generator, run in slices right after `stfBuild`. Live pieces: `mkLive` (own small mesh; `grow` swells it out along its middle line, on the CPU, only while it grows).
 Debug: `JAX.market` { MK, go, hit, car, bullet, me, put }. Pictures: `tools/stcam.mjs`.

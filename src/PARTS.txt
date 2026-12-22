@@ -214,6 +214,7 @@
 12zz_sbiso
 12z_alleypuzzle
 12zm_mart
+12zn_out
 12z_gawkcarry
 12z_alleyads
 12z_alleybuddy
