@@ -18,3 +18,5 @@ Any order, never undone. On foot on the plate 2 s with every car over 60 m away:
 
 `zcBuild(G)` is a generator, run in slices right after `stfBuild`. Live pieces: `mkLive` (own small mesh; `grow` swells it out along its middle line, on the CPU, only while it grows).
 Debug: `JAX.market` { MK, go, hit, car, bullet, me, put }. Pictures: `tools/stcam.mjs`.
+
+Far: past 60 m (`MK.farD`) only the mesh's first quads are drawn, 2k of 7.4k tris (`mkFar`: ground, biggest faces, lights). The mesh keeps the name 'food pit': the puddles' mirror leaves it out by that name (12z_street).
