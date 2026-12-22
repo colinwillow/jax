@@ -31,6 +31,7 @@ for (const v of (process.env.VIEWS || 'wide,ref,lamp,floor').split(',')) { await
 if (process.env.LAND) { await page.setViewportSize({ width: 844, height: 390 }); await cam(...V.hero); await set({ look: 'MIX', ...ALL }); await shot('hero_mix_land', 4000); await set({ look: 'TOON' }); await shot('hero_toon_land', 2500); }   /* a LANDSCAPE check against the 16:9 ref */
 // the lamp SHOT OUT, REAL
 if (!process.env.VIEWS) { await cam(...V.lamp); await page.waitForTimeout(2000); await page.evaluate(([Y]) => JAX.alley.shoot([-2.4, Y + 1.4, -6.6], [-.4, 4.2, .6]), [Y]); await shot('out_real', 1800); await set({ look: 'TOON' }); await shot('out_toon', 1500); }
+if (process.env.EVAL) console.log('EVAL', JSON.stringify(await page.evaluate(e => { try { return (0, eval)(e); } catch (x) { return String(x); } }, process.env.EVAL)));
 console.log('flt', await page.evaluate(() => JAX.KL ? JAX.KL.flt.mode : 'n/a'));
 console.log('NEW PROGRAMS after the first REAL switch:', JSON.stringify(await page.evaluate(() => JAX.renderer.info.programs.filter(p => !(window.__k0 || []).includes(p.cacheKey)).map(p => p.name + ' :: ' + p.cacheKey.slice(0, 110)))));
 await browser.close(); srv.kill(); console.log('end');
