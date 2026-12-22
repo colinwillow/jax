@@ -99,7 +99,7 @@ function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 12
         fy += F; tp += F * W.lz; tr += F * W.lx; W.load = F; if (F > .5) hits++; W.s = clamp(len, .04, droop); }
       else W.s = Math.min(droop, W.s + 3.5 * h);   /* in the air the wheel droops on its spring, right down */
       W.lenPrev = len; }
-    V.vel.y += (fy / V.mass - V.g) * h; if (V.vel.y > 16) V.vel.y = 16; if (hits && !(V.hopT > 0) && V.vel.y > V.kick) V.vel.y = V.kick; if (V.hopT > 0) V.hopT -= h;
+    V.vel.y += (fy / V.mass - V.g) * h; if (V.vel.y > 16) V.vel.y = 16; { const kc = carKick(V); if (hits && !(V.hopT > 0) && V.vel.y > kc) V.vel.y = kc; } if (V.hopT > 0) V.hopT -= h;
     if (V.hopLoad > 0) { V.hopLoad -= h; V.vel.y = Math.min(V.vel.y, -(typeof DRV !== 'undefined' ? DRV.hopSink : 3)); if (V.hopLoad <= 0) { V.vel.y = Math.max(V.vel.y, ctrHopV(V, V.hopV)); V.hopT = .4; V.pv -= .3; try { sfxSet('land', .35, 1.25, 1.45); } catch (e) {} } }   /* (2530) THE HOP: the springs load, then fire */
     V.pv += (tp / (V.Ip * V.mass) - V.pv * V.angD) * h; V.rv += (-tr / (V.Ir * V.mass) - V.rv * V.angD) * h;
     const f = _vhB.set(Math.sin(V.yaw), 0, Math.cos(V.yaw)), r = _vhC.set(Math.cos(V.yaw), 0, -Math.sin(V.yaw)); let vf = V.vel.x * f.x + V.vel.z * f.z, vl = V.vel.x * r.x + V.vel.z * r.z; const g = hits / 4;

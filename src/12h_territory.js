@@ -276,7 +276,7 @@ const TERBLANK = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); TE
 //   Same program for every hero (per-material values are uniforms): no new program per hero.
 const HERO_SPOT = { _: '#ff3aa8', jax: '#ff8a2a', gillie: '#7cff4a', cyanb: '#ff3aa8', cyanrobe: '#b06cff', cyan: '#ff3aa8', cyber: '#ff3aa8', cyber2: '#ff4fd8', cyberx: '#ffd23c', cyanmin: '#3ad8ff', cyan3: '#ff3aa8', cyber3: '#ff6a3a',
   cyber4: '#ffb31a', robot: '#ff7a2a', roach: '#9cff3a', peaches: '#ff5a8a', hero_new: '#c23aff', pink: '#ff6ab8', pink2: '#ff3a7a', moussa: '#ffcf3a', relic: '#d8b46a', r0h4: '#ff4a4a',
-  stretch: '#ff9a3a', bunny: '#ff8ad8', bunnybase: '#ff8ad8', rodeo: '#e0702a', havoc: '#ff2a3a', bug: '#a0ff3a', mammoth: '#8aa0ff', kilo: '#ffde3a', bunnymix: '#ff8ad8' };
+  stretch: '#ff9a3a', bunny: '#ff8ad8', bunnybase: '#ff8ad8', rodeo: '#e0702a', havoc: '#ff2a3a', bug: '#a0ff3a', mammoth: '#8aa0ff', kilo: '#ffde3a', kuro: '#ff3a9a', bunnymix: '#ff8ad8' };
 const SPOT = { n: 0, on: 0, ids: {}, pend: [] };
 const SPOTU = { uTerOn: { value: 0 } };   /* (2065, Colin: 'the team tint LEAKS out of territory') OFF at load, everywhere: only a match in PLAY turns it on, each frame (terTick / cpTick: terTintOn) */
 function terTintOn(on) { SPOTU.uTerOn.value = on ? 1 : 0; if (!on) { for (const v of TERU.uTB.value) v.w = 0; } }

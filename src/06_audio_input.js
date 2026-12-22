@@ -540,6 +540,7 @@ const VOICES = {
   brute: { g: 1.3, kiai: 'bv_kiai', big: 'bv_big', light: 'bv_light', jump: 'bv_jump', djump: 'bv_djump', land: 'bv_land', hurtl: 'bv_hurtl', hurth: 'bv_hurth', down: 'bv_down', pickup: 'bv_pickup', taunt: 'bv_taunt', kill: 'kv_br' },
   /* (build 917, his: "a little more anime... smaller, cutie voice, female") CUTE, for PINK: hup! / hyah! efforts, eep hurts, a giggle or a yay on pickups + the jig */
   cute: { g: 1.0, kiai: 'qv_kiai', big: 'qv_big', light: 'qv_light', jump: 'qv_jump', djump: 'qv_djump', land: 'qv_land', hurtl: 'qv_hurtl', hurth: 'qv_hurth', down: 'qv_down', pickup: 'qv_pickup', taunt: 'qv_taunt', kill: 'kv_qt' },
+  quiet: { g: .85, kiai: 'yv_kiai', light: 'yv_light', hurtl: 'yv_hurtl', hurth: 'yv_hurth', down: 'yv_down' },   /* (KURO: flat, bored, quiet) YELLOW's performer -- the low, dry one -- a little softer, no spoken kill lines */
   robot: { synth: true } };
 // (build 870) VOICE SET slots beyond the core six: 'jump' / 'djump' fall back to 'light' (what a jump always played); 'land' (a hard landing), 'pickup' and
 // 'taunt' (the victory jig) are OPTIONAL -- they play only for a set that has them (BRUTE, ROBOT), so CYANIDE / PEACHES / YELLOW sound exactly as before.
