@@ -53,7 +53,12 @@ function makeField(renderer, N, W, EK, blurW) {
     for (let zz = Math.max(0, Math.floor(pz - R)); zz <= Math.min(N - 1, Math.ceil(pz + R)); zz++) for (let xx = Math.max(0, Math.floor(px - R)); xx <= Math.min(N - 1, Math.ceil(px + R)); xx++) {
       if ((xx - px) ** 2 + (zz - pz) ** 2 > R * R) continue; const i = (zz * N + xx) * 4;
       data[i] = Math.min(255, data[i] + col.r * v); data[i + 1] = Math.min(255, data[i + 1] + col.g * v); data[i + 2] = Math.min(255, data[i + 2] + col.b * v); } };
-  F.end = () => { sceneTex.needsUpdate = true; F.dirty = true; };
+  /* (perf audit item 4) an UNCHANGED map (same origin, every texel the same as the last build: she stood still, or walked inside the 3 m snap with nothing
+     glowing moved) is neither uploaded nor traced again -- the 9 passes would give the same field. F.forget() = the next build runs whatever it holds. */
+  const d32 = new Uint32Array(data.buffer), last = new Uint32Array(N * N); let lx = NaN, lz = NaN; F.skips = 0; F.skipOn = true;
+  F.forget = () => { lx = NaN; };
+  F.end = () => { let same = F.skipOn && F.origin[0] === lx && F.origin[1] === lz; if (same) for (let i = 0; i < d32.length; i++) if (d32[i] !== last[i]) { same = false; break; }
+    if (same) { F.skips++; return; } last.set(d32); lx = F.origin[0]; lz = F.origin[1]; sceneTex.needsUpdate = true; F.dirty = true; };
   F.run = () => { if (!F.dirty) return false; F.dirty = false; F.runs++;
     const prevRT = renderer.getRenderTarget(), prevAC = renderer.autoClear; renderer.autoClear = false;
     for (let i = nc - 1; i >= 0; i--) { const C = mC.uniforms; C.uI.value = i; C.uHasUp.value = i < nc - 1 ? 1 : 0; C.uUp.value = i < nc - 1 ? casc[i + 1].texture : sceneTex; quad.material = mC; renderer.setRenderTarget(casc[i]); renderer.render(qs, qc); }
@@ -74,6 +79,7 @@ export function makeGI(renderer, o = {}) {
   G.U = { uGiT: { value: G.near.tex }, uGiO: { value: new THREE.Vector2() }, uGiS: { value: G.near.W }, uGiT2: { value: G.far.tex }, uGiO2: { value: new THREE.Vector2() }, uGiS2: { value: G.far.W },
     uGiK: { value: G.K }, uGiK2: { value: o.K2 ?? .85 }, uGiXf: { value: o.xf ?? .22 }, uGiH: { value: o.H ?? 1.6 }, uGiHb: { value: o.Hb ?? .55 }, uGiSoft: { value: o.soft ?? 1.6 }, uGiY: { value: 0 } };
   G.run = () => { if (G.near.run()) G.U.uGiO.value.set(G.near.origin[0], G.near.origin[1]); if (G.far.run()) G.U.uGiO2.value.set(G.far.origin[0], G.far.origin[1]); };
+  G.forget = () => { G.near.forget(); G.far.forget(); }; renderer.domElement.addEventListener('webglcontextrestored', G.forget); /* the GPU lost the field: build it again */
   G.setOn = on => { G.on = on; G.U.uGiK.value = on ? G.K : 0; };
   G.patch = (m, body) => { if (!m || m.userData.gi || m.isShaderMaterial || !('emissive' in m)) return 0; m.userData.gi = 1; G.mats++;
     const prev = m.onBeforeCompile, pk = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';

@@ -1070,6 +1070,7 @@ function addCell(i, j, k, color, sid, fam = 'base') {
 // The moment a neighbour goes (removeCell), every buried neighbour is put back. Culled after the level builds and after a chunk lands.
 const REMOVED = []; // cells removed since the last collapse check (build 95)
 const NB6 = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const NB6K = NB6.map(d => (d[0] * 4096 + d[1]) * 65536 + d[2]);   /* (perf audit item 7) the same six as KEY steps: key(i + a, j + b, k + d) = key(i, j, k) + NB6K[n] -- no arrays per block */
 const CULL = { on: true, hidden: 0 };
 function showCell(c) {
   if (c.idx >= 0) return; let M = c.m = shardOf(c); const cap = (c.fam === 'base' ? MAXCELLS : c.fam.startsWith('crate') ? 3000 : 14000) * (M.userData.fm ? 3 : 1);
@@ -1517,5 +1518,5 @@ function gscatSet(m) { GSCAT.mode = m; try { localStorage.setItem('jax.gscat2', 
 setTimeout(() => { const row = document.querySelector('#perf .prow'); if (!row) return; const b = document.createElement('button');
   gscatSet.lbl = () => { const t = 'GROUND SCATTER ' + (GSCAT.mode === 'AUTO' ? 'AUTO ' + Math.round(GSCAT.autoK * 100) + '%' : GSCAT.mode ? Math.round(GSCAT.mode * 100) + '%' : 'OFF'); if (b.textContent !== t) b.textContent = t; }; gscatSet.lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const M = GSCAT.modes; gscatSet(M[(M.indexOf(GSCAT.mode) + 1) % M.length]); }); row.appendChild(b); }, 0);
-setInterval(() => { if (!GVAR.on || !GPAINT.on || typeof player === 'undefined' || !ground.visible) return; const P = player.pos; if (Math.abs(P.y) > 40) return;
-  if (!GSCAT.at || Math.hypot(P.x - GSCAT.at[0], P.z - GSCAT.at[1]) > 4) { gscatSync(); gscatBuild(P.x, P.z); } }, 250);
+sweepEvery('ground scatter', 250, () => { if (!GVAR.on || !GPAINT.on || typeof player === 'undefined' || !ground.visible) return; const P = player.pos; if (Math.abs(P.y) > 40) return;
+  if (!GSCAT.at || Math.hypot(P.x - GSCAT.at[0], P.z - GSCAT.at[1]) > 4) { gscatSync(); gscatBuild(P.x, P.z); } });

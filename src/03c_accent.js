@@ -86,7 +86,7 @@ function accentSweep(all) { accentPatch(cellMat, 'block');
   if (typeof HVM !== 'undefined') for (const k in HVM) accentPatch(HVM[k], 'hive');
   if (typeof barrelMat !== 'undefined') { accentPatch(barrelMat, 'prop'); for (const m of CRATEMAT) accentPatch(m, 'crate'); }
   if (typeof SKYM !== 'undefined') for (const k in SKYM) accentPatch(SKYM[k], 'pad'); }
-accentSweep(false); setTimeout(() => accentSweep(true), 0); setInterval(() => accentSweep(true), 1000);
+accentSweep(false); setTimeout(() => accentSweep(true), 0); sweepEvery('accents', 1000, () => accentSweep(true));
 setInterval(() => { ACCU.uAcN.value = Math.max(TIME.f, TIME.e * .6); }, 200);
 function accSet(on, k) { if (on !== undefined) ACC.on = on; if (k !== undefined) ACC.k = k; ACCU.uAcOn.value = ACC.on ? 1 : 0; ACCU.uAcK.value = ACC.k;
   try { localStorage.setItem('jax.acc', ACC.on ? '1' : '0'); localStorage.setItem('jax.acck', ACC.k); } catch (e) {} if (accSet.lbl) accSet.lbl(); }
