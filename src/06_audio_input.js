@@ -1979,3 +1979,22 @@ function sfxGoalBoom() { if (!GOALSND.boom || !AC || AC.state !== 'running') ret
   try { const m = typeof MUSIC !== 'undefined' ? MUSIC : null; if (m && m.g && !(typeof WARMUP !== 'undefined' && WARMUP.musicHeld)) { const G = m.g.gain, now = AC.currentTime, lo = m.vol * .5;
       G.cancelScheduledValues(now); G.setValueAtTime(G.value, now); G.linearRampToValueAtTime(lo, now + .05); G.setValueAtTime(lo, now + 1.5); G.linearRampToValueAtTime(m.vol, now + 2.3); } } catch (e) {}
   return true; }
+/* ---- SOUND NAMES (Colin: "a metal clink ping... I don't know what's playing it") a debug readout: every sound that starts is listed top-centre with its file and
+   the functions that asked for it, so a screenshot taken right after a stray noise names it. Perf AUDIO: SOUND NAMES (jax.sndnames, OFF). It hooks the browser's own
+   start(), so nothing gets round it; the hook is only installed once switched on. */
+const SNDN = { on: false, rows: [], hooked: false, el: null, tmr: 0, max: 9, keep: 12 };
+function sndnFrom() { try { return (new Error().stack || '').split('\n').map(l => { const m = l.match(/^\s*at (?:new )?([\w$.]+)/) || l.match(/^([\w$.]+)@/); return m ? m[1].split('.').pop() : ''; })
+  .filter(f => f && !/^(sndn|sfxSet$|start$|anonymous$|apply$|call$|Error$)/.test(f)).slice(0, 3).join(' < ') || '?'; } catch (e) { return '?'; } }
+function sndnAdd(name) { const by = sndnFrom(), now = performance.now(), k = name + '|' + by, r = SNDN.rows.find(q => q.k === k); if (r) { r.n++; r.t = now; } else SNDN.rows.push({ k, name, by, n: 1, t: now }); }
+function sndnHook() { if (SNDN.hooked) return; SNDN.hooked = true;
+  const wrap = (P, nm) => { if (!P) return; const st = P.start; P.start = function () { if (SNDN.on) { try { sndnAdd(nm(this)); } catch (e) {} } return st.apply(this, arguments); }; };
+  wrap(window.AudioBufferSourceNode && AudioBufferSourceNode.prototype, s => (s.buffer && Object.keys(SND).find(n => SND[n] === s.buffer) || 'made in code') + (s.loop ? ' (loop)' : ''));
+  wrap(window.OscillatorNode && OscillatorNode.prototype, o => 'synth ' + o.type + ' ' + Math.round(o.frequency.value) + ' Hz'); }
+function sndnDraw() { const now = performance.now(); SNDN.rows = SNDN.rows.filter(r => now - r.t < SNDN.keep * 1000).sort((a, b) => b.t - a.t).slice(0, 40);
+  const t = 'SOUNDS, newest first\n' + SNDN.rows.slice(0, SNDN.max).map(r => ((now - r.t) / 1000).toFixed(1) + 's  ' + r.name + (r.n > 1 ? ' x' + r.n : '') + '\n      ' + r.by).join('\n'); if (SNDN.el.textContent !== t) SNDN.el.textContent = t; }
+function sndnSet(on) { SNDN.on = on; clearInterval(SNDN.tmr); if (!on) { if (SNDN.el) SNDN.el.style.display = 'none'; return; } sndnHook();
+  if (!SNDN.el) { const d = SNDN.el = document.createElement('div'); d.style.cssText = 'position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 130px);transform:translateX(-50%);width:min(78vw,420px);z-index:9998;pointer-events:none;white-space:pre-wrap;font:11px/1.3 ui-monospace,Menlo,monospace;color:#fff;background:rgba(0,0,0,.72);padding:6px 8px;border-radius:6px'; document.body.appendChild(d); }
+  SNDN.el.style.display = 'block'; sndnDraw(); SNDN.tmr = setInterval(sndnDraw, 250); }
+setTimeout(() => { try { if (localStorage.getItem('jax.sndnames') === '1') sndnSet(true); } catch (e) {} if (window.JAX) window.JAX.sndnames = SNDN; if (typeof perfRow !== 'function') return;
+  const b = document.createElement('button'), l = () => b.textContent = 'SOUND NAMES ON SCREEN: ' + (SNDN.on ? 'ON' : 'OFF'); l();
+  b.addEventListener('click', () => { sndnSet(!SNDN.on); try { localStorage.setItem('jax.sndnames', SNDN.on ? '1' : '0'); } catch (e) {} l(); }); perfRow('AUDIO/SFX', b); }, 0);
