@@ -1,4 +1,6 @@
-# The gawkers
+# The slackjaws
+
+Colin named them on Dec 22. In the code they are still "gawkers" (`GWK`, `src/12z_gawkers.js`, `?sb=gawkers`).
 
 Code: `src/12z_gawkers.js`. Sandboxes: `?sb=gawkers`, `?sb=nightalley`.
 
@@ -28,21 +30,21 @@ Code: `src/12z_gawkers.js`. Sandboxes: `?sb=gawkers`, `?sb=nightalley`.
 
 - `gwkLaunch(G, nx, nz, out, up)`: a real arc (`GWK.g` 16). Colin's Korajin rule: hit in front it faces the blow and flies BACK, hit from behind it flies belly first; then the matching fall and get-up. The head leads along the path, about 4 in 10 of the hard-thrown turn a full somersault.
 - **Blast** (`gwkBlast`): everyone within 1.35 R + .7 m is thrown, the closest highest (3-6 m up, 6-11 m out, further if it slides or gets hit again); the ring outside topples or staggers. A grenade in the middle of the alley crowd: 13-17 of 30 in the air.
-- **Melee:** the kick, the last of a string and a slide tackle or slam launch along the hit; a punch shoves and spins. Her melee magnet (`melAim`) now takes a gawker when no enemy is in reach. At top speed (`GWK.bowl`) she can bowl one over.
+- **Melee:** the kick, the last of a string and a slide tackle or slam launch along the hit; a punch shoves and spins. Her melee magnet (`melAim`) now takes a slackjaw when no enemy is in reach. At top speed (`GWK.bowl`) she can bowl one over.
 - **In the air:** bowls over whoever it hits, bounces off walls, the billboard and the screens, hops once, slides. Any hit pops it back up (a juggle). A thud (3 voices at most) and wet spray in the alley, dust elsewhere.
 - No cap on flyers: they are the same 2 draws. The whole crowd's work with 17 in the air: 0.3 ms average, headless.
-- Perf DEBUG: GAWKERS: THROW THE ONES NEAR HER.
+- Perf DEBUG: SLACKJAWS: THROW THE ONES NEAR HER.
 
 ## Pick one up and throw it (2618)
 
 - `src/12z_gawkcarry.js`. Close and facing one: hold the interact (right thumb held still, G, the pad's button; the pickup's gold ring). It hangs limp over her head, its head still turning to the nearest screen. The melee flick or fire throws it, along the flick or the way she faces; hold the interact again to put it down. Guns holstered, no melee / grenade / roll while she carries; 22% slower. Hurt or on a ride, she drops it.
 - The throw is `gwkLaunch`: about 7 m, further off a run; it bowls others over, lands, gets up and takes the nearest screen from there.
 - None of them can go through the puzzle's door, so none can be shut in or hold it open.
-- Perf DEBUG: CARRY GAWKERS, GAWKER THROW POWER. Reuse: `gkcLift(G)`, `gkcThrow(dx, dz, power)`, `gkcDrop(soft)`.
+- Perf DEBUG: CARRY SLACKJAWS, SLACKJAW THROW POWER. Reuse: `gkcLift(G)`, `gkcThrow(dx, dz, power)`, `gkcDrop(soft)`.
 
 ## Who is standing on this?
 
-`massIn({ x0, x1, z0, z1, y0, y1 }, { air, pad })` -> `{ w, n, by: { gawker, her, prop }, list }`: the one query for anything that weighs or counts bodies (the pressure plate uses it). A gawker weighs 1, she 8 (9 with one over her head). Add other things with `MASSQ.push(add => add(kind, x, y, z, weight, ref, inAir))`.
+`massIn({ x0, x1, z0, z1, y0, y1 }, { air, pad })` -> `{ w, n, by: { gawker, her, prop }, list }`: the one query for anything that weighs or counts bodies (the pressure plate uses it). A slackjaw weighs 1, she 8 (9 with one over her head). Add other things with `MASSQ.push(add => add(kind, x, y, z, weight, ref, inAir))`.
 
 ## The rig
 
