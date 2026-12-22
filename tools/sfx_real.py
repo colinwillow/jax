@@ -295,3 +295,21 @@ if GROUP == 'doors':
     t = np.arange(L) / FS; y *= np.minimum(1, t / .22) * np.where(t < 1.5, 1, np.exp(-(t - 1.5) * 1.1)); c = nz(a)[:L] * np.clip((t - 1.1) / .9, 0, 1) * np.where(t < 2.6, 1, np.exp(-(t - 2.6) * 1.5)); y = y + 1.5 * c
     y = np.tanh(hp(lp(lp(y, 3400), 3800), 260) * .35)   # a television's small speaker
     save(shape(y, 3.55, .7), 'dr_tv', None, target=.15)
+
+
+if GROUP == 'tram':   # (the city street's tram, 12zh_tramsnd) sources in one folder; all CC0, see audio/CREDITS.txt
+    TR = lambda f: load(os.path.join(SRC, f)); n1 = lambda x: x / (np.abs(x).max() + 1e-9); hp1 = lambda x, fc: x - lp(x, fc); cut = lambda x, a, b: x[int(a * FS):int(b * FS)].copy()
+    # a wheel over a joint: a heavy low knock (Kenney's plate, slowed) + a slammed door's body + the short ring of the rail
+    for i, (k, r0, r1, rg, r2) in enumerate((('impactMetal_003.ogg', .8, .72, 'clank1.wav', .8), ('impactMetal_004.ogg', .72, .66, 'metal_hit_03.ogg', .72), ('impactMetal_001.ogg', .95, .78, 'clank1.wav', .68)), 1):
+        N = int(.42 * FS); a = at(n1(rate(onset(TR(k)), r0)), N); b = at(n1(rate(onset(TR('metal_slam_01.ogg')), r1)), N); c = at(n1(hp1(rate(onset(TR(rg)), r2), 300)), N)
+        t = np.arange(N) / FS; save(shape(np.tanh(1.5 * (.75 * a * np.exp(-t * 7) + .8 * b * np.exp(-t * 9) + .33 * lp(c, 4200) * np.exp(-t * 14))), .42, .25, hp=55), f'tram_clack_{i}', None, target=.17)
+    # two notes, falling (a real bell, bell_ding3, the second a major third lower; the mallet's knock held down so it rings), under 1 s
+    b = TR('bell_ding3.wav'); N = int(.95 * FS); y = np.zeros(N)
+    for r, t0, v in ((2.5, 0, .85), (2.0, .3, 1.0)):
+        x = rate(onset(b), r); q = np.arange(len(x)) / FS; x = n1(np.tanh(n1(x) * 3) * np.minimum(1, q / .006 + .15)); k = int(t0 * FS); m = min(len(x), N - k); y[k:k + m] += v * x[:m] * np.exp(-q[:m] * (4.5 if t0 == 0 else 2.2))
+    save(shape(lp(hp1(y, 350), 6500), .95, .3), 'tram_chime', None, target=.13)
+    # doors: the latch, the slide, the stop (an elevator door's own start, middle and end, the long slide cut out)
+    d = TR('elevator_door.wav'); N = int(.86 * FS); y = np.zeros(N)
+    for a0, a1, t0, v, fi, fo in ((.10, .36, 0, .8, .004, .12), (2.0, 2.62, .12, .62, .1, .12), (3.20, 3.52, .64, 1.25, .01, .15)):
+        x = cut(d, a0, a1); n = len(x); q = np.arange(n) / FS; x *= np.minimum(1, q / fi) * np.minimum(1, (n / FS - q) / fo); k = int(t0 * FS); m = min(n, N - k); y[k:k + m] += v * x[:m]
+    save(shape(hp1(y, 90), .86, .12), 'tram_door', None, target=.14)

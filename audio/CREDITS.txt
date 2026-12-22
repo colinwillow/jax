@@ -144,3 +144,9 @@ Behind the locked doors (12xi_doors; built by tools/sfx_real.py doors; all recor
 - dr_dog: "Dog barking mono" by Brandon Morris, submitted by HaelDB (offered as CC0 or OGA-BY 3.0; used as CC0): https://opengameart.org/content/dog-barking-mono
 - dr_tv (a TV audience), layered from: "Group giggling" by AuraVoice, submitted by Nocturnal_Vanguard (CC0): https://opengameart.org/content/group-giggling ;
   "Do you remember laughter?" by archpablo (CC0): https://opengameart.org/content/do-you-remember-laughter ; "Applause in a large hall or church" (CC0): https://opengameart.org/content/applause-in-a-large-hall-or-church
+
+The city tram (12zh_tramsnd; built by tools/sfx_real.py tram; all real recordings, all CC0)
+- tram_clack_1..3: "Impact Sounds" impactMetal_001 / 003 / 004 by Kenney (CC0): https://kenney.nl/assets/impact-sounds ; "100 CC0 metal and wood SFX" metal_slam_01, metal_hit_03 by rubberduck (CC0): https://opengameart.org/content/100-cc0-metal-and-wood-sfx ;
+  "Mechanical sounds" clank1 by BMacZero (CC0): https://opengameart.org/content/mechanical-sounds
+- tram_chime: "Bell dings/chimes" bell_ding3 (public domain / CC0): https://opengameart.org/content/bell-dingschimes
+- tram_door: "Elevator door" by PagDev (CC0): https://opengameart.org/content/elevatordoor
