@@ -371,14 +371,14 @@ function rdHedgePuff(x, y, z, yaw, rx, ry, rz, hex, seed) { const g = new THREE.
     const sh = .62 + .45 * (py * .5 + .5); C[v * 3] = c.r * sh; C[v * 3 + 1] = c.g * sh; C[v * 3 + 2] = c.b * sh;   /* (darker at the foot: a baked contact shade) */
     const cy = Math.cos(yaw), sy = Math.sin(yaw); P.setXYZ(v, x + X * cy + Z * sy, y + Y, z - X * sy + Z * cy); const nx = N[v * 3], nz = N[v * 3 + 2]; N[v * 3] = nx * cy + nz * sy; N[v * 3 + 2] = -nx * sy + nz * cy; }
   g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.normalizeNormals(); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.deleteAttribute('uv'); return g; }
-function rdTrees(body) { const T = RD.terr; RD.maples = []; if (!T) return; let sd = 77; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647, PAL = [0xff2f6e, 0xff5a34, 0xe0287e, 0x2fd8c8, 0xff7a2a, 0xf0408a], E = RDK.hw + .35;
+function rdTrees(body) { const T = RD.terr; RD.maples = []; RD.aoP = []; RD.treeSpots = []; const NEWT = typeof TA !== 'undefined' && TA.on;   /* (12zr) the modelled trees stand on these spots */ if (!T) return; let sd = 77; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647, PAL = [0xff2f6e, 0xff5a34, 0xe0287e, 0x2fd8c8, 0xff7a2a, 0xf0408a], E = RDK.hw + .35;
   let n = 0; for (let t = 0; t < 4000 && n < 135; t++) { const j = 2 + Math.floor(rn() * (T.nx - 4)), k = 2 + Math.floor(rn() * (T.nz - 4)), id = k * T.nx + j, d = T.D[id], x = T.x0 + j * T.gs + rn(), z = T.z0 + k * T.gs + rn(), y = rdTerrAt(x, z);
     if (d < E + 6 + rn() * 6 || y < RD.O.y - 1.1 || (RD.flushW != null && x < RD.flushW + 6) || rdRoadAt(x, z, 1e6)) continue; n++;
     const hgt = 3 + rn() * 3.5, c = PAL[Math.floor(rn() * PAL.length)], lean = (rn() - .5) * .3;
-    body.push(bkBox(.32, hgt, .32, x, y + hgt / 2 - .2, z, 0x3a2830, lean, rn() * 6, 0));
-    const nb = 4 + Math.floor(rn() * 3), cx = x + lean * hgt * .5, cy = y + hgt - .2, wide = 1.4 + rn() * .9; if (c !== 0x2fd8c8) RD.maples.push({ x: cx, y: cy, z, c, wide });   /* (the maples: the drifting leaves fall from these) */   /* a FLUFFY canopy: a cloud of small puffs, the lower ones drooping out (his weeping red trees) */
+    const yawT = rn() * 6; if (!NEWT) body.push(bkBox(.32, hgt, .32, x, y + hgt / 2 - .2, z, 0x3a2830, lean, yawT, 0));
+    const nb = 4 + Math.floor(rn() * 3), cx = x + lean * hgt * .5, cy = y + hgt - .2, wide = 1.4 + rn() * .9; if (NEWT || c !== 0x2fd8c8) RD.maples.push({ x: cx, y: cy, z, c, wide }); if (NEWT) RD.treeSpots.push({ x, y, z, hgt, yaw: yawT, m: RD.maples[RD.maples.length - 1] }); RD.aoP.push([x, z, (NEWT ? 2.6 : wide) + 1.2, .42]);   /* (the maples: the drifting leaves fall from these) */   /* a FLUFFY canopy: a cloud of small puffs, the lower ones drooping out (his weeping red trees) */
     for (let q = 0; q < nb; q++) { const a = rn() * 6.283, rad = wide * .62 * Math.sqrt(rn()), rr = .72 + rn() * .55, g = new THREE.IcosahedronGeometry(rr, 0), dy = (rn() - .35) * 1.6 - rad * .45;
-      g.rotateY(rn() * 6); g.translate(cx + Math.cos(a) * rad, cy + dy, z + Math.sin(a) * rad); body.push(bkCol(g.toNonIndexed(), c, .8 + rn() * .4)); g.dispose(); } }
+      g.rotateY(rn() * 6); g.translate(cx + Math.cos(a) * rad, cy + dy, z + Math.sin(a) * rad); const kc = .8 + rn() * .4; if (!NEWT) body.push(bkCol(g.toNonIndexed(), c, kc)); g.dispose(); } }
   /* ROCKS: grey faceted outcrops on the hills + the shore (his cliffs), and GRASS TUFTS (little green spikes) scattered near the road */
   let nr = 0; for (let t = 0; t < 1500 && nr < 46; t++) { const j = 2 + Math.floor(rn() * (T.nx - 4)), k = 2 + Math.floor(rn() * (T.nz - 4)), id = k * T.nx + j, x = T.x0 + j * T.gs, z = T.z0 + k * T.gs, y = rdTerrAt(x, z);
     if (T.D[id] < E + 4 || (RD.flushW != null && x < RD.flushW + 6) || y < RD.O.y - 3.5) continue; const shore = y < RD.O.y - .4; if (!shore && rn() > .35) continue; nr++;
@@ -396,7 +396,7 @@ function rdTrees(body) { const T = RD.terr; RD.maples = []; if (!T) return; let 
       if (!ok) { run = 0; continue; } if (run === 0) { sd = rdHash2(i * 1.7, r.n) < .5 ? -1 : 1; run = rdHash2(i * .37, 9.1) < .55 ? 1 : -1; } if (run < 0) continue;
       if (r.WL[i] & (sd < 0 ? 5 : 10)) continue; const u = r.W[i] + E2, nx = -r.TZ[i] * sd, nz = r.TX[i] * sd, x = r.X[i] + nx * u, z = r.Z[i] + nz * u, y = rdTerrAt(x, z);
       if (y < RD.O.y - 1 || rdLapWater(x, z) > 0 || rdRoadAt(x, z, 1e6) || RDS.lamps.some(L => Math.abs(L.px - x) + Math.abs(L.pz - z) < 2.5) || (RD.flushW != null && x < RD.flushW + 4)) continue;
-      RD.nHedge = (RD.nHedge || 0) + 1; const yaw = Math.atan2(r.TX[i], r.TZ[i]), hc = rdHash2(z, x) < .5 ? 0x2f6a2c : 0x3a7832;
+      RD.nHedge = (RD.nHedge || 0) + 1; RD.aoP.push([x, z, 1.6, .3]); const yaw = Math.atan2(r.TX[i], r.TZ[i]), hc = rdHash2(z, x) < .5 ? 0x2f6a2c : 0x3a7832;
       for (const o of [-.25, .25]) { const hh = 1.05 + rdHash2(x + o, z) * .2; body.push(rdHedgePuff(x + r.TX[i] * o * RDK.ds, y + hh * .5 - .12, z + r.TZ[i] * o * RDK.ds, yaw, .62, hh * .55, RDK.ds * .5, hc, x * 3.1 + o * 7 + z)); } } } }
   /* CLIFF WALLS: tall dark concrete slabs behind some of the walled bends (his big grey slabs; chalk scribbles on them: the paint) */
   RD.cliffs = []; for (const r of RD.roads) { if (r.name !== 'loop') continue; let last = -999; for (let i = 0; i < r.n; i += 3) { if (i - last < 40 || r.BR[i] || r.GP[i]) continue; for (const sd of [-1, 1]) { const bit = sd < 0 ? 1 : 2; if (!(r.WL[i] & bit)) continue;
@@ -441,8 +441,8 @@ function rdLeafTick(dt) { const m = RDLF.mesh; if (!RDLF.on || !RD.built || !RD.
    draws, it is the same pass) moved to a neutral palette (less saturation, the violet cast pulled out, a gentle S-curve, a soft vignette), the base warm /
    saturation grade neutral, the aerial fog toward a pale grey sky out to the lap's far side. MIX = halfway. Leaving the zone (or GAME) puts every value
    back exactly as it was. Perf VEHICLES/ROADS: LAP LOOK */
-const RDLK = { look: (() => { try { const v = localStorage.getItem('jax.rdlook'); return v === 'REAL' || v === 'MIX' ? v : 'GAME'; } catch (e) { return 'GAME'; } })(), inZone: false, saved: null,
-  REAL: { cg: { exp: .15, con: 1.12, sat: .62, temp: .55, tint: -1, lift: .03, gamma: 1.05, gain: .97, vig: .35 }, sat: 1, warm: [1, 1, 1], fog: [0xc9ccce, 60, 480] }, sky: null };
+const RDLK = { look: (() => { try { const v = localStorage.getItem('jax.rdlook'); return v === 'REAL' || v === 'MIX' ? v : 'GAME'; } catch (e) { return 'GAME'; } })(), inZone: false, saved: null, U: { uReal: { value: 0 } },
+  REAL: { cg: { exp: .15, con: 1.12, sat: .62, temp: .55, tint: -1, lift: .03, gamma: 1.05, gain: .97, vig: .35 }, sat: 1, warm: [1, 1, 1], fog: [0xc9ccce, 90, 700] }, sky: null };
 /* the OVERCAST DOME: a pale grey-white gradient inside the game's day sky (r 650 < its 690), on the camera, only while LAP LOOK is on over the lap; on the
    mirror's layer 9 too (the wet sheets reflect his grey sky, not our violet one). 1 draw, 384 tris; fog off, no tone map (it is display colour) */
 function rdSkyDome() { if (RDLK.sky) return RDLK.sky; const m = new THREE.Mesh(new THREE.SphereGeometry(650, 16, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, toneMapped: false,
@@ -451,21 +451,36 @@ function rdSkyDome() { if (RDLK.sky) return RDLK.sky; const m = new THREE.Mesh(n
   m.renderOrder = -9; m.frustumCulled = false; m.name = 'lap overcast sky'; m.userData.noLook = true; m.layers.enable(9); m.visible = false; m.onBeforeRender = function (r, sc, cam) { this.position.copy(cam.position); this.updateMatrixWorld(true); }; scene.add(m); return RDLK.sky = m; }
 function rdLookTick() { if (typeof KL === 'undefined' || !KL.cg) return; const T = RD.terr, cp = RDLF.cam || camera.position;
   const want = RDLK.look !== 'GAME' && RD.built && RD.on && !selecting && T && cp.x > T.x0 - 20 && cp.x < T.x0 + T.nx * T.gs + 20 && cp.z > T.z0 - 20 && cp.z < T.z0 + T.nz * T.gs + 20;
-  if (RDLK.sky) RDLK.sky.visible = want && !RD.night; if (!want) { if (RDLK.saved) { const S = RDLK.saved; Object.assign(KL.cg, S.cg); KL.sat = S.sat; KL.warm.copy(S.warm); if (scene.fog && S.fog) { scene.fog.color.copy(S.fog[0]); scene.fog.near = S.fog[1]; scene.fog.far = S.fog[2]; } RDLK.saved = null; } RDLK.inZone = false; return; }
+  if (RDLK.sky) RDLK.sky.visible = want && !RD.night; if (!want) { if (RDLK.saved) { const S = RDLK.saved; Object.assign(KL.cg, S.cg); KL.sat = S.sat; KL.warm.copy(S.warm); if (scene.fog && S.fog) { scene.fog.color.copy(S.fog[0]); scene.fog.near = S.fog[1]; scene.fog.far = S.fog[2]; } RDLK.saved = null; } RDLK.inZone = false; RDLK.U.uReal.value = 0; return; }
   if (!RDLK.saved) RDLK.saved = { cg: { ...KL.cg }, sat: KL.sat, warm: KL.warm.clone(), fog: scene.fog ? [scene.fog.color.clone(), scene.fog.near, scene.fog.far] : null };
-  const S = RDLK.saved, L = RDLK.REAL, k = RDLK.look === 'MIX' ? .5 : 1; RDLK.inZone = true; if (!RD.night) { const D = rdSkyDome(); D.visible = true; D.material.uniforms.uK.value = k; }
+  const S = RDLK.saved, L = RDLK.REAL, k = RDLK.look === 'MIX' ? .5 : 1; RDLK.inZone = true; RDLK.U.uReal.value = k; if (!RD.night) { const D = rdSkyDome(); D.visible = true; D.material.uniforms.uK.value = k; }
   for (const key in L.cg) KL.cg[key] = S.cg[key] + (L.cg[key] - S.cg[key]) * k; KL.sat = S.sat + (L.sat - S.sat) * k; KL.warm.set(S.warm.x + (L.warm[0] - S.warm.x) * k, S.warm.y + (L.warm[1] - S.warm.y) * k, S.warm.z + (L.warm[2] - S.warm.z) * k);
   if (scene.fog && S.fog) { scene.fog.color.copy(S.fog[0]).lerp(RDLF.C.setHex(L.fog[0]), k); scene.fog.near = S.fog[1] + (L.fog[1] - S.fog[1]) * k; scene.fog.far = S.fog[2] + (L.fog[2] - S.fog[2]) * k; } }
+/* LAP LOOK REAL, the LIGHT: BAKED AMBIENT OCCLUSION on the ground (aAO, used only while uReal > 0): a dark band at the slab / wall / tyre feet (the grass
+   tucked under the kerb's apron), soft shade under every maple, hedge + cliff; and his grass tone (a little less green, more straw) */
+function rdBakeAO(g) { const T = RD.terr; if (!T) return; const n = T.nx * T.nz, A = new Float32Array(n).fill(1);
+  for (let id = 0; id < n; id++) { const d = T.D[id], kE = T.kE[id]; if (d > 1e8) continue; const e = d - kE - RDK.apron; if (e > -.5 && e < 3) A[id] *= 1 - .5 * Math.pow(1 - Math.max(0, e) / 3, 2); }
+  const C = [...(RD.aoP || []), ...((RD.cliffs || []).filter((c, i) => i % 2 === 0).map(c => [c.x, c.z, 9, .45]))];
+  for (const [x, z, r, k] of C) { const j0 = Math.max(0, Math.floor((x - r - T.x0) / T.gs)), j1 = Math.min(T.nx - 1, Math.ceil((x + r - T.x0) / T.gs)), k0 = Math.max(0, Math.floor((z - r - T.z0) / T.gs)), k1 = Math.min(T.nz - 1, Math.ceil((z + r - T.z0) / T.gs));
+    for (let kk = k0; kk <= k1; kk++) for (let j = j0; j <= j1; j++) { const dd = Math.hypot(T.x0 + j * T.gs - x, T.z0 + kk * T.gs - z) / r; if (dd < 1) A[kk * T.nx + j] *= 1 - k * (1 - dd * dd); } }
+  g.setAttribute('aAO', new THREE.BufferAttribute(A, 1)); }
+function rdGroundReal(mat) { const ob = mat.onBeforeCompile; mat.onBeforeCompile = (sh, r) => { if (ob) ob(sh, r); Object.assign(sh.uniforms, RDLK.U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aAO; varying float vAO;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvAO = aAO;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uReal; varying float vAO;').replace('#include <color_fragment>', `#include <color_fragment>
+      if (uReal > 0.) { float gl = dot(diffuseColor.rgb, vec3(.299, .587, .114)); diffuseColor.rgb = mix(diffuseColor.rgb, gl * vec3(1.12, 1.04, .78), .38 * uReal) * mix(1., vAO, uReal); }   /* (12z LAP LOOK REAL) straw-toned grass + the baked AO */`); };
+  mat.customProgramCacheKey = (k => () => (k ? k() : '') + 'rdgr1')(mat.customProgramCacheKey); mat.needsUpdate = true; }
 function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1; RDM.U = { tMir: { value: null }, mirMat: { value: RDM.mat }, mirOn: { value: 0 }, mirLift: { value: .06 } };
-  mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, RDM.U);
+  mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, RDM.U, RDLK.U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aWet; varying float vWet; varying vec4 vMirUv; varying vec2 vWp; uniform mat4 mirMat;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\nvWet = aWet; vec4 wp4 = modelMatrix * vec4(transformed, 1.0); vWp = wp4.xz; vMirUv = mirMat * wp4;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tMir; uniform float mirOn; uniform float mirLift; varying float vWet; varying vec4 vMirUv; varying vec2 vWp;\nfloat rdH(vec2 p) { return fract(sin(p.x * 127.1 + p.y * 311.7) * 43758.5453); }\nfloat rdN(vec2 p) { vec2 i = floor(p), f = p - i, u = f * f * (3. - 2. * f); float a = rdH(i), b = rdH(i + vec2(1., 0.)), c = rdH(i + vec2(0., 1.)), d = rdH(i + 1.); return a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y; }')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tMir; uniform float mirOn; uniform float mirLift, uReal; varying float vWet; varying vec4 vMirUv; varying vec2 vWp;\nfloat rdH(vec2 p) { return fract(sin(p.x * 127.1 + p.y * 311.7) * 43758.5453); }\nfloat rdN(vec2 p) { vec2 i = floor(p), f = p - i, u = f * f * (3. - 2. * f); float a = rdH(i), b = rdH(i + vec2(1., 0.)), c = rdH(i + vec2(0., 1.)), d = rdH(i + 1.); return a + (b - a) * u.x + (c - a) * u.y + (a - b - c + d) * u.x * u.y; }')
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        if (uReal > 0. && vWet > .01) { float n0 = rdN(vWp * .05 + vec2(3.1, -1.7)) * .65 + rdN(vWp * .15) * .35, w0 = clamp((n0 - .46) / .025, 0., 1.) * vWet; roughnessFactor = mix(roughnessFactor, mix(.8, .06, w0), uReal); }   /* (LAP LOOK REAL) dry asphalt rough, the wet sheets glossy */`)
       .replace('#include <opaque_fragment>', `float wF = 0.; if (vWet > .01) { float n = rdN(vWp * .05 + vec2(3.1, -1.7)) * .65 + rdN(vWp * .15) * .35; wF = vWet * clamp((n - .46) / .025, 0., 1.); outgoingLight *= 1. - .3 * vWet * (1. - wF); }   /* dry asphalt a shade darker: the blotches read */
         if (mirOn > .5 && wF > .01) { vec2 mu = vMirUv.xy / vMirUv.w; vec3 m = texture2D(tMir, mu).rgb; float lm = dot(m, vec3(.299, .587, .114)); m = mix(vec3(lm), m, .22); m = m * (1.05 - mirLift * 4.) + mirLift;   /* silver: his overcast sky, not our violet one */
-          outgoingLight = mix(outgoingLight, m, wF * .92); }   /* (12z_roads) the wet mirror */
+          float fr = mix(1., .35 + .65 * pow(1. - clamp(dot(normalize(normal), normalize(vViewPosition)), 0., 1.), 2.), uReal); outgoingLight = mix(outgoingLight, m, wF * .92 * fr); }   /* (REAL) a fresnel: the mirror strongest at grazing angles */   /* (12z_roads) the wet mirror */
         #include <opaque_fragment>`); };
-  mat.customProgramCacheKey = () => 'rdmir2'; mat.needsUpdate = true; return mat; }
+  mat.customProgramCacheKey = () => 'rdmir3'; mat.needsUpdate = true; return mat; }
 function rdMirTick() { if (!RDM.U) return; const nf = typeof TIME !== 'undefined' ? TIME.f : 0, on = RDM.on && RD.on && RD.built && !selecting; RDM.U.mirOn.value = on ? 1 : 0; RDM.U.mirLift.value = .06 * (1 - nf);
   if (RDP.nightMat) { const k = Math.max(0, (nf - .25) / .75); RDP.nightMat.color.setScalar(k * 1.6); if (RD.nightMesh) RD.nightMesh.visible = k > .02; }   /* the NIGHT NEON fades in after dusk */ if (!on) return;
   const R = typeof renderer !== 'undefined' ? renderer : null; if (!R) return;
@@ -565,9 +580,9 @@ function rdBuild(mode = 'sb') { RD.built = true; RD.mode = mode; const t0 = perf
   RD.on = true; const tg = rdTerrain(); if (!RD.gMat) { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c2 = cv.getContext('2d'); c2.fillStyle = '#d8d8d0'; c2.fillRect(0, 0, 256, 256); let sd = 5; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
     for (let q = 0; q < 5200; q++) { const x = rn() * 256, y = rn() * 256, l = 3 + rn() * 7, v = 150 + rn() * 105 | 0, g2 = Math.min(255, v + 20 + rn() * 30 | 0); c2.strokeStyle = `rgb(${v},${g2},${v * .8 | 0})`; c2.lineWidth = 1 + rn(); c2.beginPath(); c2.moveTo(x, y); c2.lineTo(x + (rn() - .5) * 3, y - l); c2.stroke(); }   /* grass blades, light + neutral: the tint is the vertex colour */
     const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.anisotropy = 4;
-    RD.gMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tx, roughness: .95, metalness: 0 }); }   /* the GRASS: the game's turf texture under the grass tint */
+    RD.gMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tx, roughness: .95, metalness: 0 }); rdGroundReal(RD.gMat); }   /* the GRASS: the game's turf texture under the grass tint */
   const tm = new THREE.Mesh(tg, RD.gMat); tm.receiveShadow = true; tm.name = 'road ground';   /* the ground first: the pillars + trees stand on it */
-  const side = rdRoadside(), bodyL = [], glowL = side.glow.slice(); for (const r of RD.roads) { const [g, h] = rdRoadGeo(r); bodyL.push(g); h.dispose(); } rdTrees(side.body);
+  const side = rdRoadside(), bodyL = [], glowL = side.glow.slice(); for (const r of RD.roads) { const [g, h] = rdRoadGeo(r); bodyL.push(g); h.dispose(); } rdTrees(side.body); rdBakeAO(tg);
   RD.roadMat = RD.roadMat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .34, metalness: .06, envMapIntensity: .8 });   /* the wet-look asphalt (the same program as the ground's) */
   const rgeo = mergeGeometries(bodyL.map(g => g.index ? g.toNonIndexed() : g)); rdWarm(rgeo.attributes.color.array);   /* the road surface: wet where the field says (aWet) */
   rdMirMat(RD.roadMat); const road = new THREE.Mesh(rgeo, RD.roadMat); road.onBeforeRender = (rr, sc, cam) => { if (cam !== RDM.cam) (RDLF.cam || (RDLF.cam = new THREE.Vector3())).copy(cam.position); };   /* (the leaves follow the RENDER camera) */
@@ -581,6 +596,7 @@ function rdBuild(mode = 'sb') { RD.built = true; RD.mode = mode; const t0 = perf
   RDP.wet.length = 0;   /* (the white wet splats retired: the wet MIRROR sheets) */
   { const T = RD.terr, cx = T.x0 + T.nx * T.gs / 2, cz = T.z0 + T.nz * T.gs / 2, sz = Math.max(T.nx, T.nz) * T.gs + 900; RDP.seaMat = RDP.seaMat || new THREE.MeshStandardMaterial({ color: 0x2fb6b4, roughness: .12, metalness: .3, envMapIntensity: .9 });
     const sg = new THREE.PlaneGeometry(sz, sz); sg.rotateX(-Math.PI / 2); const sea = new THREE.Mesh(sg, RDP.seaMat); sea.position.set(cx, RD.O.y - 1.6, cz); sea.name = 'road sea'; sea.receiveShadow = true; G.add(sea); }
+  try { if (typeof taBuild === 'function') taBuild(G); } catch (e) { console.warn('track assets', e); }   /* (12zr) the track models */
   scene.add(G); RD.G = G; RD.draws = G.children.length; RD.tris = 0; RD.trisBy = {}; G.traverse(o => { if (o.geometry) { const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; RD.tris += n; RD.trisBy[o.name] = n; } });
   const r = RD.roads[0], s0 = 6; RD.home = new THREE.Vector3(r.X[s0], r.Y[s0] + .3, r.Z[s0]); RD.homeYaw = Math.atan2(r.TX[s0], r.TZ[s0]);
   RD.parked = mode !== 'drive';   /* (in the lot: the truck + the bike are parked on the track's grid once they exist -- the truck's first frame places it by her) */
