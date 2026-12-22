@@ -1,0 +1,18 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#9a9c98}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.min.js" } }</script>
+<script type="module">
+// THE ASSET TABLE: one track asset alone in the game's day light on turf (tools/taview.mjs drives it)
+const src = await (await fetch('../src/12zr_trackassets.js?x=' + Date.now())).text();
+const pre = `import * as THREE from '${new URL('../vendor/three.module.min.js', location)}'; import { mergeGeometries } from '${new URL('../vendor/BufferGeometryUtils.js', location)}';\n`;
+window.TV = await import(URL.createObjectURL(new Blob([pre + src + '\nexport { THREE, TA, taMats, taAtlasTex };'], { type: 'text/javascript' })));
+const { THREE, TA, taMats } = TV, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); document.body.append(r.domElement);
+r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; const sc = new THREE.Scene(); sc.background = new THREE.Color(0xb9bab4);
+sc.add(new THREE.HemisphereLight(0xb4cbff, 0x7d8aa0, .9)); const f = new THREE.DirectionalLight(0x9fc0ff, .55); f.position.set(-6, 5, -8); sc.add(f);
+const s = new THREE.DirectionalLight(0xffdcae, 2.3); s.position.set(9, 16, 8); s.castShadow = true; Object.assign(s.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14 }); s.shadow.mapSize.set(2048, 2048); s.shadow.bias = -.001; sc.add(s);
+const gr = new THREE.Mesh(new THREE.PlaneGeometry(300, 300).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x6f7a34 })); gr.receiveShadow = true; sc.add(gr);
+const cam = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, .1, 500), M = new THREE.Matrix4(), Q = new THREE.Quaternion(); let cur = [];
+window.show = (list, pos, look, fov = 35) => { for (const m of cur) sc.remove(m); cur = []; const T = [];   // list: [asset, far, x, z, yaw, scale, hex]
+  for (const [a, far, x, z, yaw = 0, k = 1, hex] of list) { const A = TA.ASSETS[a], g = A[far ? 1 : 0](), im = new THREE.InstancedMesh(g, A[3] ? A[3]() : taMats(), 1); im.setMatrixAt(0, M.compose(new THREE.Vector3(x, 0, z), Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(k, k, k))); im.setColorAt(0, new THREE.Color(hex || A[2] || 0xffffff)); if (!A[3]) im.customDepthMaterial = TA.dep; im.castShadow = im.receiveShadow = true; im.frustumCulled = false; sc.add(im); cur.push(im); T.push(a + (far ? ' far ' : ' ') + (g.index ? g.index.count : g.attributes.position.count) / 3); }
+  cam.position.set(...pos); cam.lookAt(...look); cam.fov = fov; cam.updateProjectionMatrix(); r.render(sc, cam); r.render(sc, cam); return T.join(' | '); };
+window.TVready = 1;
+</script>
