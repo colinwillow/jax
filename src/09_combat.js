@@ -2689,7 +2689,7 @@ function homingFire(P) { P.fireCd = HOMING.cd; P.recoil = 1; tpsSnap(P); lootSho
   const rel = !!HOMING.relNow; HOMING.relNow = false; for (let i = 0; i < HOMING.n; i++) HOMING.queue.push({ t: i * HOMING.gap, i, rel, tgt: T.length ? T[i % T.length] : null }); sfxLaunch(); }
 function homingTick(dt) { const P = player;
   for (let q = HOMING.queue.length - 1; q >= 0; q--) { const Q = HOMING.queue[q]; Q.t -= dt; if (Q.t > 0) continue; HOMING.queue.splice(q, 1); if (!launcher.visible) continue;
-    launcher.updateMatrixWorld(true); const from = safeMuzzle(new THREE.Vector3(0, .17, .45).applyMatrix4(launcher.matrixWorld), gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)))); /* the launcher hangs in the WORLD (under GFROOT's last view) */
+    launcher.updateMatrixWorld(true); const from = safeMuzzle(new THREE.Vector3(0, ARZ.on ? 0 : .17, .45).applyMatrix4(launcher.matrixWorld), gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)))); /* the launcher hangs in the WORLD (under GFROOT's last view) */
     const o = new THREE.Vector3(), fw = new THREE.Vector3(); homingAimLine(P, o, fw); const up = homingUp(from).clone();
     const side = new THREE.Vector3().crossVectors(fw, up); if (side.lengthSq() < 1e-6) side.set(1, 0, 0); side.normalize(); const a = (Q.i / HOMING.n) * Math.PI * 2 + .4;
     const dir = fw.clone().addScaledVector(side, Math.cos(a) * HOMING.spread).addScaledVector(up, .13 + Math.sin(a) * HOMING.spread * .6).normalize(); /* down the aim line, a small fan */
