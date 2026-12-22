@@ -484,7 +484,7 @@ function rdLeafTick(dt) { const m = RDLF.mesh; if (!RDLF.on || !RD.built || !RD.
    draws, it is the same pass) moved to a neutral palette (less saturation, the violet cast pulled out, a gentle S-curve, a soft vignette), the base warm /
    saturation grade neutral, the aerial fog toward a pale grey sky out to the lap's far side. MIX = halfway. Leaving the zone (or GAME) puts every value
    back exactly as it was. Perf VEHICLES/ROADS: LAP LOOK */
-const RDLK = { look: (() => { try { const v = localStorage.getItem('jax.rdlook'); return v === 'REAL' || v === 'MIX' ? v : 'GAME'; } catch (e) { return 'GAME'; } })(), inZone: false, saved: null, U: { uReal: { value: 0 } },
+const RDLK = { look: (() => { try { const v = localStorage.getItem('jax.rdlook'); return v === 'REAL' || v === 'MIX' ? v : 'GAME'; } catch (e) { return 'GAME'; } })(), inZone: false, saved: null, U: { uReal: { value: 0 }, uStraw: { value: .38 } },
   REAL: { cg: { exp: .05, con: 1.1, sat: .74, temp: .06, tint: -.3, lift: .015, gamma: 1.03, gain: .98, vig: .3 }, sat: 1, warm: [1, 1, 1], fog: [0xb9bfc6, 90, 800] }, sky: null };
 /* the OVERCAST DOME: a pale grey-white gradient inside the game's day sky (r 650 < its 690), on the camera, only while LAP LOOK is on over the lap; on the
    mirror's layer 9 too (the wet sheets reflect his grey sky, not our violet one). 1 draw, 384 tris; fog off, no tone map (it is display colour) */
@@ -516,10 +516,10 @@ function rdBakeAO(g) { const T = RD.terr; if (!T) return; const n = T.nx * T.nz,
   g.setAttribute('aAO', new THREE.BufferAttribute(A, 1)); }
 function rdGroundReal(mat) { const ob = mat.onBeforeCompile; mat.onBeforeCompile = (sh, r) => { if (ob) ob(sh, r); Object.assign(sh.uniforms, RDLK.U, RDT.U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aAO; varying float vAO, vGy;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvAO = aAO; vGy = (modelMatrix * vec4(transformed, 1.0)).y;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uReal, uSt, uSea; varying float vAO, vGy;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .3, wsd);').replace('#include <color_fragment>', `#include <color_fragment>
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uReal, uSt, uSea, uStraw; varying float vAO, vGy;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .3, wsd);').replace('#include <color_fragment>', `#include <color_fragment>
       float wsd = uSt * smoothstep(.42, .08, vGy - uSea); diffuseColor.rgb *= 1. - .5 * wsd;   /* WET SAND: the shore darkens + shines just above the water */
-      if (uReal > 0.) { float gl = dot(diffuseColor.rgb, vec3(.299, .587, .114)); diffuseColor.rgb = mix(diffuseColor.rgb, gl * vec3(1.12, 1.04, .78), .38 * uReal) * mix(1., vAO, uReal); }   /* (12z LAP LOOK REAL) straw-toned grass + the baked AO */`); };
-  mat.customProgramCacheKey = (k => () => (k ? k() : '') + 'rdgr2')(mat.customProgramCacheKey); mat.needsUpdate = true; }
+      if (uReal > 0.) { float gl = dot(diffuseColor.rgb, vec3(.299, .587, .114)); diffuseColor.rgb = mix(diffuseColor.rgb, gl * vec3(1.12, 1.04, .78), uStraw * uReal) * mix(1., vAO, uReal); }   /* (12z LAP LOOK REAL) straw-toned grass + the baked AO */`); };
+  mat.customProgramCacheKey = (k => () => (k ? k() : '') + 'rdgr3')(mat.customProgramCacheKey); mat.needsUpdate = true; }
 function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1; RDM.U = { tMir: { value: null }, mirMat: { value: RDM.mat }, mirOn: { value: 0 }, mirLift: { value: .06 } };
   rdTable(); mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, RDM.U, RDLK.U, RDT.U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aWet; attribute vec4 aRd; attribute vec2 aEx; varying vec2 vEx; varying float vWet; varying vec4 vMirUv, vRd; varying vec2 vWp; uniform mat4 mirMat;')
