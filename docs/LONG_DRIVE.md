@@ -1,4 +1,4 @@
-# The long drive: city to race track (PLAN, nothing built; waiting for Colin)
+# The long drive: city to race track (SHELVED, Dec 22: Colin wants more city first, see docs/CITY_GROWS.md; nothing was built)
 
 Sketch: `images/feedback/long_drive/plan.png` (to scale; both maps are the real roads).
 
