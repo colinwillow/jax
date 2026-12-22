@@ -200,6 +200,7 @@
 12zzf_carpaint
 12zzg_airjets
 12zzh_carclutter
+12zzi_boostgauge
 12zz_sbiso
 12z_alleypuzzle
 12z_gawkcarry
