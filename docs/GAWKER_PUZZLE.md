@@ -1,16 +1,16 @@
-# The gawker puzzle (night alley)
+# The slackjaw puzzle (night alley)
 
 Code: `src/12z_alleypuzzle.js` (rules, plate, door, camera), the crowd in `src/12z_gawkers.js`. `?sb=nightalley`. Perf DEBUG: ALLEY PUZZLE ON / OFF (reload), ALLEY PUZZLE: RESET. Debug: `JAX.alp`.
 
-Colin's idea: she is shut in the alley; the door beside the billboard opens only while the pressure plate by her start is held down. The gawkers are drawn to screens. Shoot their screen out and they shuffle to the next, until the whole crowd stands on the plate.
+Colin's idea: she is shut in the alley; the door beside the billboard opens only while the pressure plate by her start is held down. The slackjaws are drawn to screens. Shoot their screen out and they shuffle to the next, until the whole crowd stands on the plate.
 
 ## The rules
 
-- **Weight:** she counts 8 (a cyborg), a gawker 1, a loose prop .4. At 8 the plate is down and the door opens. The 8 side lights show the count, so 3 gawkers left on it after she steps off show 3 of 8.
-- **Lock:** 8 gawkers on it (standing or lying, so thrown ones count) for half a second: it locks, green, for good.
-- **What a gawker wants:** it stays with its screen until that goes dark. Then the nearest lit screen it can see from where it stands (in front of the glass, no wall between); if it sees none, the nearest lit one anyway. Lamps and neon signs do not count. Knocked down or thrown, it chooses again from where it gets up: thrown down the alley, it stays for the screen there.
+- **Weight:** she counts 8 (a cyborg), a slackjaw 1, a loose prop .4. At 8 the plate is down and the door opens. The 8 side lights show the count, so 3 slackjaws left on it after she steps off show 3 of 8.
+- **Lock:** 8 slackjaws on it (standing or lying, so thrown ones count) for half a second: it locks, green, for good.
+- **What a slackjaw wants:** it stays with its screen until that goes dark. Then the nearest lit screen it can see from where it stands (in front of the glass, no wall between); if it sees none, the nearest lit one anyway. Lamps and neon signs do not count. Knocked down or thrown, it chooses again from where it gets up: thrown down the alley, it stays for the screen there.
 - **Never stuck:** the last screen comes back by itself after 6 s; every other dark screen comes back 60 s after the last shot, until it is solved. So any order works: shoot whatever they are watching, and only the last one always comes back.
-- **The door:** two slabs, one sinks, one rises. It will not close on her or on a gawker, and it stays open while she is in the passage.
+- **The door:** two slabs, one sinks, one rises. It will not close on her or on a slackjaw, and it stays open while she is in the passage.
 - **Camera:** the first step flies to the door and back (3.4 s, a tap skips it). The solve shows the crowd, then the door (5 s, a tap skips it). Later steps: none.
 
 ## The screens
