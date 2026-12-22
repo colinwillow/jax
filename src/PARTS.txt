@@ -198,6 +198,7 @@
 12zc_market
 12zc_pitlook
 12zc_robocook
+12zc_pitprops
 12zd_boards
 12ze_parked
 12zg_plants
