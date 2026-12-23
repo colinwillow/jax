@@ -4,18 +4,23 @@ Colin, Dec 23, on the arcade: *"fantastic starts, but do you see the atlases tha
 
 ## THE DECAL KIT: one call for every picture on a wall, floor, pole or corner
 ```js
-DECAL.put('nope', [x, y, z], facing, size, turn, tint, { place: 'mart' })
-DECAL.cluster(['throwup', 'crown', 'splat', 'nope'], [x, y, z], facing, size, { place: 'mart' })   // one big, the others tucked round its feet, more worn
+DECAL.put('tooth', [x, y, z], facing, size, turn, tint, { place: 'mart' })
+DECAL.cluster(['hornskull', 'zee', 'bolt'], [x, y, z], facing, size, { place: 'mart' })   // one big, the others tucked round its feet, more worn
 DECAL.place('mart', { lights: [{ p: [x, y, z], c: [r, g, b], r: metres }] })                    // your lamps light them (the 8 nearest)
 DECAL.clear('mart')                                                                              // when the place goes
 ```
-- **id**: a picture, or a KIND: `'wall'`, `'floor'`, `'icon'`. **Use kinds or clusters of kinds wherever the exact picture does not matter**: today's pictures are placeholders, new ones about our own characters come into the same kit. A kind picks one that is not up nearby; a name that is gone falls back to its kind.
+- **id**: a picture, or a KIND: `'wall'`, `'floor'`, `'icon'`. **Use kinds or clusters of kinds wherever the exact picture does not matter**: a new sheet changes the pictures, not the kinds. A kind picks one that is not up nearby; a name that is gone falls back to its kind.
 - **position**: the middle, ON the surface (the kit lifts it 6 mm). **facing**: a turn round y (0 looks to +z), a normal `[x, y, z]`, or `'floor'` (its top then points to -z). **size**: metres, the longer side. **turn**: radians, anticlockwise. **tint**: `0xrrggbb` or null.
 - **options**: `wrap: r` bends it round an upright pole of radius r (position = on the pole's skin) | `edge: e` folds it over a corner, e metres right of its middle, minus = left | `torn: 0..1` (paint flakes, paper loses a corner) | `wet: 0..1` floors shine under your lamps | `long: 1.6..2.2` stretches it away from her, like real road paint | `glow: 0..1` | `flip` | `paper: true` it falls like a leaf, else it flakes | `on: thing` it comes off when that breaks (a `STREET.put` handle, anything with `.broken`, or `() => gone`) | `seed`.
 - **Cost**: one draw for a whole place, 16 triangles a decal, one program, one compressed sheet (2048 with mips, about 5.6 MB on a phone), nothing at boot. Call `DECAL.load()` under your loader so that nothing compiles in play. For something that moves: `DECAL.place('tram', { parent: itsGroup })`, positions in its own space.
 - **On floors go big**: behind her the camera is low, a 1.3 m picture lies there as a sliver. 2 m or more, with `long`, its top pointing where she walks (`turn`).
 - Later calls lie on top. `DECAL.D.twice` lists the pictures you put twice within 9 m: empty it.
-- The pictures: `wall` smiley crown heart star oops cyan nope mouth snake rat eyetv nobots ghost arrow throwup splat | `floor` go zombie nowalk hopscotch foot devilp nohotdog hand hole bike chalkbot chalkhearts coffee skid eye gum | `icon` noodles dentist laundry burger key barber tyres fishcafe pharmacy icecream games sleep donut battery fortune trophy.
+- The pictures (Colin's carved ones, 47; one can be of two kinds): `wall` skull bulb flowerskull hornskull eyewalk lasheye threeyes eyeplanet gloop grin block dizzy heartbomb bolt shroom wisp patchcat crow frog twosnake eyehand fishbone cactus spider zag zee shell point sun wave kite burst | `small` bulb eyewalk threeyes gloop block heartbomb bolt shroom patchcat frog burger noodles toaster can tooth shoe umbrella moon cactus spider bones | `floor` eyewalk fishbone shell chevrons arrow up uturn point sun kite feet bones burst target | `icon` burger noodles toaster can tooth eyehand shoe umbrella moon. Old names still work: they give the nearest new picture (`old` in `sheets.json`).
+- **Phone memory**: the sheet stays one 2048 compressed texture on LOW too (about 5.6 MB with mips: what a plain 1024 costs), so there is no second half-size file.
+- **Light**: the game's one self-light (`ESLU.uELum` + `SDLIFT`, the same formula as glowPatch), dark paint too. The street things use it as well.
+- **Boards drawn in code** (a canvas): `CARVED.ready(() => { CARVED.draw(q, 'tooth', x, y, w, h, turn); texture.needsUpdate = true; })`, `src/03e_carved.js`, 24 pictures of 128 px.
+- **The old art**: Perf CITY/LOOK > STREET ART: CARVED / OLD, after a reload. `tools/decals/replace.py` repaints single cells of finished sheets from their `*_old.webp`; run it again after `tools/martatlas.py`.
+- **What hangs where in the city + the alley**: `src/12zzz_walls.js`, `JAX.walls.redo()` puts it up again.
 - New sheet: `tools/decals/sheets.json`, then `cd tools && npm i`, `python3 tools/decals/pack.py` (cuts, spreads the edge colour so nothing gets a halo, packs, compresses). Look: `node tools/decals/shots.mjs <outdir>` (3 s), in the game: `node tools/decals/ingame.mjs <outdir>`. Switch: Perf CITY/LOOK: DECALS.
 
 **The style picture: `images/reference/style_guide/kuro_store_painted_style.webp`.** It is the illustration style he likes most and goes along with everything. What to take from it (not the girl, not the shop):

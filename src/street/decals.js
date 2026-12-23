@@ -6,7 +6,7 @@ export default (core, ctx) => { const { THREE } = ctx, U = core.U, H = core.H, N
   const g0 = new THREE.PlaneGeometry(1, 1, 8, 1), V = () => new THREE.Vector3(), A = V(), B = V(), N = V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), FR = new THREE.Frustum(), SP = new THREE.Sphere();
   /* what a decal is, 24 numbers: iP place xyz + lift | iQ its turn | iU the picture's box | iS width, height, pole radius, fold place | iC tint + own light | iF torn, wet, seed, flags (1 paper, 2 mirrored, 4 pole, 8 fold) | iG time it came off, how far it may fall */
   const AT = { iP: 4, iQ: 4, iU: 4, iS: 4, iC: 4, iF: 4, iG: 2 };
-  const mat = pl => new THREE.ShaderMaterial({ name: 'decals', transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, uniforms: { uSky: U.uSky, uGnd: U.uGnd, uSun: U.uSun, uSunC: U.uSunC, uFog: U.uFog, uNight: U.uNight, uSelf: U.uSelf, uWear: U.uWear, uT, uTex, uLp: { value: pl.lp }, uLc: { value: pl.lc } },
+  const mat = pl => new THREE.ShaderMaterial({ name: 'decals', transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, uniforms: { uSky: U.uSky, uGnd: U.uGnd, uSun: U.uSun, uSunC: U.uSunC, uFog: U.uFog, uNight: U.uNight, uSelf: U.uSelf, uLift: U.uLift, uWear: U.uWear, uT, uTex, uLp: { value: pl.lp }, uLc: { value: pl.lc } },
     vertexShader: `attribute vec4 iP, iQ, iU, iS, iC, iF; attribute vec2 iG; uniform float uT; varying vec3 vW, vN; varying vec2 vU, vQ; varying vec4 vC, vF; varying vec3 vG;
       vec3 rot(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
       void main() { vec2 p = position.xy * iS.xy; float fl = iF.w, l = iP.w, st = iS.x / 8.; vec3 n = vec3(0., 0., 1.), o = vec3(p, l); bool paper = mod(fl, 2.) > .5, pole = mod(floor(fl / 4.), 2.) > .5, fold = mod(floor(fl / 8.), 2.) > .5;
@@ -17,7 +17,7 @@ export default (core, ctx) => { const { THREE } = ctx, U = core.U, H = core.H, N
         else if (g > 0.) dn.y = -.35 * g * g;
         vec4 w = modelMatrix * vec4(iP.xyz + rot(iQ, o) + dn, 1.); vN = mat3(modelMatrix) * rot(iQ, n); vW = w.xyz; vQ = p; vec2 u = p / iS.xy + .5; if (mod(floor(fl / 2.), 2.) > .5) u.x = 1. - u.x; vU = vec2(mix(iU.x, iU.z, u.x), mix(iU.w, iU.y, u.y)); vC = iC; vF = vec4(iF.xyz, paper ? 1. : 0.); vG = vec3(g, u);
         gl_Position = projectionMatrix * viewMatrix * w; gl_Position.z -= .0005 * gl_Position.w / (1. + gl_Position.w * .06); }`,
-    fragmentShader: `uniform sampler2D uTex, uWear; uniform vec3 uSky, uGnd, uSun, uSunC, uLc[${NL}]; uniform vec4 uFog, uLp[${NL}]; uniform float uT, uNight, uSelf; varying vec3 vW, vN, vG; varying vec2 vU, vQ; varying vec4 vC, vF;
+    fragmentShader: `uniform sampler2D uTex, uWear; uniform vec3 uSky, uGnd, uSun, uSunC, uLc[${NL}]; uniform vec4 uFog, uLp[${NL}]; uniform float uT, uNight, uSelf, uLift; varying vec3 vW, vN, vG; varying vec2 vU, vQ; varying vec4 vC, vF;
       void main() { vec4 t = texture2D(uTex, vU, -.7); float fd = length(cameraPosition - vW), sd = vF.z, torn = vF.x, wet = vF.y; vec2 wu = vQ * .55 + vec2(sd * .173, sd * .311); vec4 wr = texture2D(uWear, wu), wf = texture2D(uWear, wu * 3.7 + .37);
         /* a crisp painted edge at any distance; a small one is held a little fatter so that it still reads */ float aw = max(fwidth(t.a), .001), a = clamp((t.a - .42) / max(aw * 1.1, .10) + .5, 0., 1.); a = mix(a, smoothstep(.05, .5, t.a), clamp(aw * 2.5 - .3, 0., 1.));
         vec3 base = t.rgb * vC.rgb; float n = wr.g * .62 + wf.g * .38;
@@ -27,7 +27,7 @@ export default (core, ctx) => { const { THREE } = ctx, U = core.U, H = core.H, N
         vec3 V = (cameraPosition - vW) / fd, N = normalize(vN); if (dot(N, V) < 0.) N = -N; float fw = wet * smoothstep(.30, .42, wr.r * .5 + wf.b * .5 + wet * .30);
         vec3 L = mix(uGnd, uSky, N.y * .5 + .5) + uSunC * (.25 + .75 * smoothstep(-.02, .05, dot(N, uSun))), S = vec3(0.); float sh = mix(10., 46., fw);
         for (int i = 0; i < ${NL}; i++) { vec3 d = uLp[i].xyz - vW; float l = length(d), k = max(0., 1. - l / max(uLp[i].w, .01)); if (k <= 0.) continue; d /= max(l, .001); float q = dot(N, d); L += uLc[i] * k * k * (.16 + .45 * smoothstep(-.02, .08, q) + .39 * smoothstep(.42, .52, q)); S += uLc[i] * k * pow(max(dot(N, normalize(d + V)), 0.), sh); }
-        base *= 1. - .38 * fw; vec3 c = base * (L * 1.55 + .08 + uSelf + vC.w) + (vec3(.030, .024, .046) + base * .5) * uSelf * .5;   /* its own light: dark paint too */ c += S * fw * 2.2 * (.35 + .65 * step(.12, dot(S, vec3(.33)))) + uSky * fw * .45 * pow(1. - max(dot(N, V), 0.), 3.);
+        base *= 1. - .38 * fw; vec3 c = base * (L * 1.55 + .08 + vC.w + uSelf * pow(dot(base, vec3(.3, .59, .11)) + .03, -uLift));   /* the game's one self-light, dark paint lifted (01 SDLGLSL) */ c += S * fw * 2.2 * (.35 + .65 * step(.12, dot(S, vec3(.33)))) + uSky * fw * .45 * pow(1. - max(dot(N, V), 0.), 3.);
         c = mix(c, uFog.rgb, 1. - exp(-fd * uFog.w)); gl_FragColor = vec4(c, a);
         #include <colorspace_fragment>
       }` });

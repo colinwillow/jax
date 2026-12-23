@@ -38,3 +38,13 @@ Picture: `images/reference/bigpush/inside/laundry.webp`; painted sheets: `laundr
 - Ways out: the front door, the back door behind the mountain (4.4, 20), the roof hole over the mountain (x -1.6..1.6, z 16.2..19.2).
 - Camera: the giant's open door has a solid box a bit larger than itself, or the camera ends up behind it.
 - 45-57 draws, 125k-157k triangles, one 2048 x 1024 sheet + the shared surfaces.
+
+### HOTEL OF TUBES (`?sb=tubes`)
+A shaft of 9.6 x 13 x 19.4 m, its walls a honeycomb of round sleeping tubes. Outside 12.7 m wide, 21 m high: the front is the same honeycomb, a pink tube to walk in through.
+- **RING** the bell on the desk (tap, or hold the key): the clerk lifts its head, 15 windows sink into the wall one after another and 15 beds slide out, each 1.2 m above the last: a staircase from the left wall (x -4.8, z 8.9) across the back wall, round the shaft, out through the skylight. A shot looks up the shaft after them for 5.9 s; a stick, a jump or a shot ends it. RING again: they go back in, top first. Volts on the last bed.
+- On the roof somebody sits in the bath. Ways out: front, the linen door (-1.2, 15.5), the skylight.
+- Breaks: the windows below 5 m (pillows fall out), bags, the towel cart.
+- `R.dir` 1 out / -1 in, `R.rg` seconds since the bell, `R.st[k]` the steps, `show(R, S, s)` one bed's state 0 .. 1. `COL` the sixteen columns, `who()` who sleeps where (-1 = a shut steel hatch: about half of them, or the wall turns into wallpaper).
+- Checked headless: tap on RING; the whole climb by key presses, bed after bed to the roof (one fall, the test ran off a bed's end); front and back door; 40 camera spots on the floor clean, 8 on the beds looked at; day + night. Not checked: a real iPhone, gamepad, dream, the jetpack in the shaft.
+- Cost: 44 to 76 draws, 91k to 168k triangles.
+- `K.disc` caps are 'Y' (front) and 'y' (back), whatever way it looks; `K.ringPlate` with dir -1 faces backwards: turn it with `B.at(.., PI, ..)` instead.
