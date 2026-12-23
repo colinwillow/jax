@@ -3,12 +3,13 @@
 import sys, os, numpy as np
 from PIL import Image, ImageFilter
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); M = R + '/images/reference/style_guide/sheets/'; B = R + '/images/reference/bigpush/inside/'
-A2, AP, MU, ST = B + 'arcade_sheet.webp', M + 'arcade_painted.webp', M + 'murals_our_world.webp', M + 'street_our_world.webp'
+A2, LA, AP, MU, ST = B + 'arcade_sheet.webp', B + 'laundry_sheet.webp', M + 'arcade_painted.webp', M + 'murals_our_world.webp', M + 'street_our_world.webp'
 SHEETS = { 'arcade': [
   *[(A2, 4, i) for i in range(4)], (AP, 4, 4, .12, .12, .88, .84), (AP, 4, 5, .12, .12, .88, .84), 'sprites', (AP, 4, 7, .12, .12, .88, .84),
   *[(A2, 4, i) for i in range(4, 8)], (AP, 4, 8), (AP, 4, 9), (ST, 4, 11), (AP, 4, 12, .02, .14, .98, .74),
   *[(A2, 4, i) for i in range(8, 12)], (AP, 4, 13, .10, .05, .90, .97), (MU, 3, 4), (MU, 3, 8), (MU, 3, 7),
-  *[(A2, 4, i) for i in range(12, 16)], (ST, 4, 9), (ST, 4, 10), (ST, 4, 14), (ST, 4, 7)] }
+  *[(A2, 4, i) for i in range(12, 16)], (ST, 4, 9), (ST, 4, 10), (ST, 4, 14), (ST, 4, 7)],
+ 'laundry': [*[(LA, 4, i) for i in range(16)], (ST, 4, 8), (ST, 4, 14), (ST, 4, 13), (ST, 4, 0), (MU, 3, 6), (ST, 4, 12), (LA, 4, 1, 'big'), None, (ST, 4, 9), (MU, 3, 8), (MU, 3, 7), None, (B + 'laundry_pile.webp', 0, 0, 'wide')] }
 def cut(f, n, i, x0=0, y0=0, x1=1, y1=1):
     im = Image.open(f); im = im.convert('RGBA'); c = im.width / n; x, y = i % n * c, i // n * c; t = .018
     if (x0, y0, x1, y1) == (0, 0, 1, 1): x0 = y0 = t; x1 = y1 = 1 - t
@@ -23,6 +24,8 @@ for n in sys.argv[1:] or SHEETS:
     out = Image.new('RGBA', (2048, 1024))
     for i, s in enumerate(SHEETS[n]):
         if s is None: continue
+        if s[-1] == 'wide': im = Image.open(s[0]).convert('RGBA'); h = im.width // 2; t = (im.height - h) // 2; out.paste(im.crop((0, t, im.width, t + h)).resize((512, 256), Image.LANCZOS), (i % 8 * 256, i // 8 * 256)); continue   # two cells side by side
+        if s[-1] == 'big': out.paste(cut(*s[:3]).resize((512, 512), Image.LANCZOS), (i % 8 * 256, i // 8 * 256)); continue   # two cells wide and high: what stands large
         if s == 'sprites':   # the working machine's own pictures, cut from the painted screen: a heart, a bomb, a ship, its glass
             im = Image.open(AP).convert('RGBA'); q = Image.new('RGBA', (256, 256))
             for k, b in enumerate([(912, 452, 1008, 548), (822, 490, 888, 590), (916, 626, 1002, 704), (800, 604, 900, 680)]): q.paste(im.crop(b).resize((128, 128), Image.LANCZOS), (k % 2 * 128, k // 2 * 128))

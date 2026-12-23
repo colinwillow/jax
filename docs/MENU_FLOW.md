@@ -170,6 +170,7 @@ Needs something else:
 Next worker: a new box of buttons = one `NBSKIN` row (the look) + one `MNSCR` row (the pad), nothing else. B on a card with no way back opens the pause menu, which hides the card (`body.paused`).
 
 ## CUSTOMIZE (Dec 23; `src/12zzzc_customize.js`)
+**Now it opens the garage** (`?sb=garage&kind=…`): one room, five stations, `docs/GARAGE_ROOM.md`.
 
 - The button is a panel right above PLAY, on the screen AFTER the character is picked (Colin, Dec 23: beside SELECT it pushed SELECT off centre and didn't match). Y on a gamepad, or up then A. SELECT stands alone in the centre. The OUTFITS tile is gone (the same room). It opens the dressing room for the hero on show. A hero without clothes shows it grey, SOON. A hero gets it by having a body in `OF.heroes`.
 - The foot of the wardrobe and of the paint shop is the same row: CLOTHES, PAINT ARMOUR, PAINT CAR, PAINT GUNS, DONE. DONE comes back to the character select with that hero picked, wearing it.
