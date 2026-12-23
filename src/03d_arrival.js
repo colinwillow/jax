@@ -123,10 +123,15 @@ function arrKick(p, power, R, ring = true) { const A = ARR.cur; power *= ARR.wk;
   const W = A.W, vk = power * .12, R2 = R * R; let hit = false;
   for (let i = 0; i < A.n; i++) { const dx = W[i * 3] - p.x, dy = W[i * 3 + 1] - p.y, dz = W[i * 3 + 2] - p.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 >= R2) continue; A.vd[i] -= vk * (1 - Math.sqrt(d2) / R); hit = true; }
   if (hit && ring) { A.shocks.push({ p: p.clone(), r: 0, str: power * .06, life: 1 }); if (A.shocks.length > 8) A.shocks.shift(); } }
+/* (Dec 23) IT RESTS when nobody can see or touch it: over ARR.restD m from her, its shocks run out, its bounds (+ 8 m) outside the picture. The clip's clock keeps running, so it is in the right pose the moment it is looked at. Perf PERFORMANCE: ARRIVAL RESTS (jax.arrrest) */
+const _arF = new THREE.Frustum(), _arPV = new THREE.Matrix4(), _arS = new THREE.Sphere();
+function arrRest() { const H = ARR.hf, A = ARR.cur; ARR.resting = false; if (ARR.rest === false || !H || !A || A.shocks.length || GF.local) return false; const w = H.nx * ARR.cell / 2, h = H.nz * ARR.cell / 2, x = H.x0 + w, z = H.z0 + h, r = Math.hypot(w, h) + 8, y = A.W[1];
+  if (Math.hypot(player.pos.x - x, player.pos.z - z) < ARR.restD + r) return false; _arS.center.set(x, y, z); _arS.radius = r + 6; _arPV.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); return (ARR.resting = !_arF.setFromProjectionMatrix(_arPV).intersectsSphere(_arS)); }
+ARR.restD = 40; try { ARR.rest = localStorage.getItem('jax.arrrest') !== '0'; } catch (e) {}
 function arrTick(dt) { const t0 = performance.now();
   if (ARR.mode === 'OFF' || selecting || SBISO.on /* (Dec 23) no hub, no arrival platform: it was still loaded + skinned every frame */ || (typeof CZ !== 'undefined' && CZ.on)) { if (ARR.cur) arrDrop(); return; }
   if (!ARR.cur || ARR.cur.mode !== ARR.mode) { if (ARR.cur) arrDrop(); arrLoad(ARR.mode); return; }
-  const A = ARR.cur; A.t += dt; A.mixer.update(dt); A.sm.parent && A.holder.updateMatrixWorld(true);
+  const A = ARR.cur; A.t += dt; A.mixer.update(dt); if (arrRest()) { A.wasOn = A.ride = false; ARR.lastY = player.pos.y; return; } A.sm.parent && A.holder.updateMatrixWorld(true);
   A.Wp.set(A.W); arrSkin(A);
   arrHF(A); if ((A.hfT -= dt) <= 0) { A.hfT = 1 / ARR.hz; arrNormals(A); }   /* (build 567) the collider every frame: it matches the pose she stands on exactly */
   // the springs along the normals + the rings

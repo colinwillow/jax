@@ -58,7 +58,7 @@ function spawnOcto(x, z) { if (OCTO.safeOff) return spawnKasa(x, z); /* SAFE: th
   const body = new THREE.Bone(); body.position.copy(_ocB); const bones = [body], ch = [];
   for (const C of T.chains) { let prev = body, pp = _ocB; const js = []; for (let k = 0; k < N; k++) { const b = new THREE.Bone(); b.position.copy(C.jp[k]).sub(pp); prev.add(b); bones.push(b); js.push({ b, ax: 0, az: 0, vx: 0, vz: 0 }); prev = b; pp = C.jp[k]; }
     ch.push({ js, sx: C.sx, sz: C.sz, ph: rand(0, 6.28), pi: C.pi, hp: OCTO.tentHp, off: false, hold: 0 }); }
-  OCTO.builtAt = performance.now(); const sm = new THREE.SkinnedMesh(T.geo, mat); sm.add(body); sm.updateMatrixWorld(true); sm.bind(new THREE.Skeleton(bones)); sm.castShadow = true; sm.frustumCulled = false; inner.add(sm);
+  OCTO.builtAt = performance.now(); const sm = new THREE.SkinnedMesh(T.geo, mat); sm.add(body); sm.updateMatrixWorld(true); sm.bind(new THREE.Skeleton(bones)); sm.castShadow = true; /* (Dec 23) out of the picture it is not drawn (4,310 triangles each, always sent before): a ball round the body, twice as wide as the model at rest, so a stretched tentacle is inside it */ { const g = T.geo; if (!g.boundingSphere) g.computeBoundingSphere(); sm.boundingSphere = new THREE.Sphere(g.boundingSphere.center.clone(), g.boundingSphere.radius * 2); } inner.add(sm);
   const K = { root, U: { t: { value: 0 }, lag: { value: new THREE.Vector3() } }, hp: KASA.hp, alive: true, home: [x, z], vel: new THREE.Vector3(), t: rand(0, 9), cd: rand(1.5, 3), flareT: 0,
     rocks: [], cloth: [], flames: [], body: null, yaw: 0, orb: 0, dead: null, flash: 0, mats: [mat],
     octo: { sm, inner, ch, hist: [], fl: 0, lash: 0, hitF: 0, lastY: 0, wasFlare: false, uHold, grab: null, nextTry: clock + rand(2, 4), falling: null } };
