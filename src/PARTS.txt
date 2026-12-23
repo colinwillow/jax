@@ -230,6 +230,7 @@
 12zzp_getinout
 12zzq_racebanner
 12zzr_minigunarm
+12zzs_sidein
 12zz_sbiso
 12z_alleypuzzle
 12xh_smash
@@ -250,9 +251,17 @@
 12xj_shootout
 12z_pitjaws
 12z_tramjaws
+12zq_napyard
+12zq_napplay
 12xk_daywarm
 12zk_water
 12zzl_quickbar
 12z_jawcars
 12zk_watersnd
+<<<<<<< HEAD
 12zzs_ultrasuit
+=======
+12zzt_cubetrack
+12zzz_modes
+12zzs_powerups
+>>>>>>> 75bb5810debdf28d2b26160d47dd59ed7c8d8e72

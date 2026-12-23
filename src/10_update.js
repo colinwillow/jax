@@ -1631,6 +1631,7 @@ const SANDBOXES = [
   { q: 'sb=drive', name: 'DRIVE LOT', d: 'FUN DRIVING step 1: a walled lot over the city -- the truck + the bike, a cone slalom, a hairpin post, kerbed islands, a dirt patch with mud puddles, tarmac puddles, a cone drift circle; SHIFT / pad LB / the DRIFT hex = handbrake; perf VEHICLES: DRIVE' },
   { q: 'sb=drive&car=hero', name: 'TRANSFORMING CAR', d: 'the bare chassis right in front of her in the drive lot: get in and it unfolds into that hero\'s own car (MAMMOTH has his; the others a plain body for now); get out and it folds back; perf VEHICLES: HERO CAR' },
   { q: 'sb=street', name: 'CITY STREETS', d: 'Colin\'s OVERDRIVE layout as the city: two-lane streets, the elevated freeway, six ramps + bends, blocks, the tower; every car at the start line' },
+  { q: 'sb=cubetrack', name: 'CUBE TRACK', d: 'a driving test: one road right round a see-through cube, over its big round edges; off the road = into the black hole in the middle, then back at the last checkpoint; perf VEHICLES/ROADS: CUBE TRACK' },
   { q: 'sb=roads', name: 'ROAD KIT', d: 'THE ROAD KIT piece 1: a spline road high over the city at night -- lanes, painted lines, pink / white kerbs, banking (camber) + elevation, its edges blended into rolling ground; the truck + the bike at the start; perf VEHICLES/ROADS' },
   { q: 'sb=bike', name: 'MOTORCYCLE', d: 'the bike track: an oval with banked turns, quarter-pipes, a loop, crates to smash, golems' },
   { q: 'sb=hive', name: 'HIVE BASE', d: 'a wasp base: generators, the core, the lid' },
@@ -1730,6 +1731,7 @@ const SBF = {
   'sb=drive&car=hero': ['VEHICLES', 'get in: a bare chassis unfolds into that hero\'s own car'],
   'sb=drive': ['VEHICLES', 'the drive lot: drift feel, puddles, dirt, cones'],
   'sb=street': ['VEHICLES', 'the city streets: his OVERDRIVE layout, a lit freeway over them, the tower'],
+  'sb=cubetrack': ['VEHICLES', 'a road right round a see-through cube, over its edges; a black hole in the middle'],
   'sb=roads': ['VEHICLES', 'the road kit: a banked spline loop to drive + skate'],
   'sb=bike': ['VEHICLES', 'the bike track: banked turns, pipes, a loop'],
   'sb=nature': ['NATURE & LOOK', 'BACK TO NATURE: plant seeds, green the storm city'],
@@ -1756,7 +1758,7 @@ const SBF = {
 // (874) the sandbox this page is (by its query), and a small label at the top in play -- "SANDBOX · NAME" (he forgets he's in one). Hidden on the title and in
 // FILM MODE (body.film). QUIT TO TITLE from a sandbox: sbTitleUrl() -- the page without the sandbox query (a sandbox's world is built at boot)
 const SBNOW = SANDBOXES.find(S => new RegExp('[?&]' + S.q.replace('=', '\\=') + '(&|$)').test(location.search)) || null;
-function sbTitleUrl() { return SBNOW ? './index.html' : null; }
+function sbTitleUrl() { return SBNOW || (typeof FIGHT !== 'undefined' && FIGHT.on) ? './index.html' : null; } /* (mode menu) a SHOOTOUT page (no robots) quits to a clean title too */
 if (SBNOW) { const el = document.createElement('div'); el.id = 'sblabel'; el.innerHTML = '<i>SANDBOX</i>' + SBNOW.name; /* two short lines: it fits the top gap between the health frame and the minimap (~78 px on a phone), above the combo */ document.body.appendChild(el);
   const st = document.createElement('style'); st.textContent = '#sblabel { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 3px); transform: translateX(-50%); z-index: 6; pointer-events: none; font: 800 8px/1.15 system-ui, sans-serif; letter-spacing: .12em; color: #bff8ff; opacity: .5; padding: 2px 7px 3px; text-align: center; max-width: 30vw; border-radius: 8px; background: rgba(20,24,40,.28); border: 1px solid rgba(160,240,255,.18); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #sblabel i { display: block; font-style: normal; font-size: 6.5px; letter-spacing: .3em; opacity: .75; } body.selecting #sblabel, body.film #sblabel { display: none; }'; document.head.appendChild(st);
   setInterval(() => { if (selecting) return; const vis = id => { const e = document.getElementById(id); if (!e || e.offsetParent === null && getComputedStyle(e).position !== 'fixed') return null; const r = e.getBoundingClientRect(); return r.width > 0 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' ? r : null; };
