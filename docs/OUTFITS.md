@@ -78,6 +78,8 @@ A look (its fields: PAINT JOBS + PRINTS above) is saved in `jax.outfit.<hero>`, 
 - Her clothes are put on inside her load, so nobody sees her before them. The download is tried 4 times; if it fails for good, she is replaced by the hero in `OFALT` (`OF.fell` says so). Only a player who saved an EMPTY look has just her base covers.
 - Tests: `BLOCK='models/outfits' node tools/outfits/game.mjs ...` makes those downloads fail; `JAXDIR=/other/checkout/` serves another tree.
 
+**Taken out:** `OFGONE` (12zzs_outfit) = pieces that are in the files but nowhere in the game: wardrobe, looks, RANDOM, prizes, and a saved look drops them. Today the snapback (Colin: "looks stupid"). The head slot stays for hats and helmets to come; nobody wears anything on the head unless the player picks it.
+
 ## Cost
 The 24 ready-made looks: 3,200 to 8,000 triangles, 1,000 to 2,800 of her skin hidden, so **+2,100 to 5,250** (budget 6,000; the most is LONG COAT + cargos + gloves). One draw + her x-ray twin + a shadow. Dressing takes 65-200 ms on a desk computer.
 
