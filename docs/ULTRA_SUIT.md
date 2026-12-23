@@ -15,7 +15,8 @@ Colin, Dec 23: "We need to be building it from extracted body mesh parts instead
 | `tools/armour/design.mjs` | THE TABLE: `LEG`, `ARM`, `BODY`, `BOOT`, `SOLES`, `TUBES`, `DISCS`, `RODS`, `GONE` |
 | `tools/armour/field.mjs` | her body mesh as surfaces to draw on: one per limb (deg, t); `form` / `seatform` = chest and hips smoothed to the overall form, no detail of the body |
 | `tools/armour/plate.mjs` | outline on that surface -> solid: grid, thickness, dome, ridges, rolled rim, facets joined into bigger flat planes (`tol`, cm) |
-| `tools/armour/parts.mjs`, `paint.mjs` | gloves, soles, toe cap; the painted sheet (panel lines, bolts, lights, zones) |
+| `tools/armour/parts.mjs`, `paint.mjs` | gloves, soles, toe cap + heel cup (`art` = their drawing in (u, v)); the painted sheet, the ink alone, the zones' outlines |
+| `tools/armour/overlay.py` | our outline on the sheet's, front + side, same height, and the widths of the leg. Give it views from far off (`"d": 52, "fov": 2.02`): from 5 m the feet look 5 % bigger than they are |
 | `tools/armour/make.mjs` | writes `models/outfits/armour_cyanbase.json` + `.bin`, `textures/characters/armour_cyanbase.webp` (2048) + `_lo.webp` (1024). `tools/texfit.json` keeps the 2048 |
 | `src/12zzs_ultrafit.js` | loads them in the background and swaps them into the suit's own list by name; round shading for the unit and tubes |
 
@@ -23,12 +24,24 @@ Colin, Dec 23: "We need to be building it from extracted body mesh parts instead
 **Chest and hips** lie on `form` / `seatform` and stay plain, solid and fully covering.
 **LOW** is its own coarser mesh of the same rows, never a cut-down of the big one.
 **Switch:** perf panel HERO: SUIT (FITTED / HALF = limbs only / OLD), `jax.usfit`. Default FITTED. Take HALF and OLD out once Colin has judged it. While the file loads (`ufWait()`) the suit is not built.
-**Ids:** new `knee joint`, `gem`, `sternum gem`, `buckle`, `knee link`; gone in FITTED: the names in `GONE`.
+**Close to her (Dec 23, second pass):** a plate that stands off makes her look wide. Shells .45 to .95 cm off the skin, plates .5 to 1.2, th .35 to .5. Big pink faces are broken by a dark panel let in (`zones: [{ p, col: 'dark', step: 1 }]`), a seam and cut corners. **The boot is a first fit:** her body gets flat feet (clothes worker, Dec 23); when that is on main, run `field.mjs`/`make.mjs` again and fit the boot + ankle cuff to the flat foot. Today it is built round her foot (24 cm), 33 cm long, stacked: cuff, two bands, low toe cap with a flat top, tread. Whatever has no row in the table stays the OLD plate: the bell on her calf was one (`calf guard front`).
+**Ids:** new `knee joint`, `gem`, `sternum gem`, `buckle`, `knee link`, `boot band`; gone in FITTED: the names in `GONE`.
 **A rod between two parts** (`usRod`) grows when it is pulled further than it reaches, so its halves never part. `RODS` moves its ends onto the slimmer leg.
 **Her soles** are measured on her own body (`D.sole`). It used to be the lowest point of anything on her skeleton: with clothes and gear on, the boots' old parts were built 28 cm down and the heel light hung out under the boot like a spike.
 **Shoes** draw in to the middle of her foot while the boots shut (`ofMerge`, slot `feet`), or their soles look out at the arch.
 
-Checks (Dec 23), 60 clips x 6 moments, OLD -> FITTED: upper arm in breast 27 clips, worst -8.8 -> 16, worst -5.4; forearm in breast 7 -> 3 (-1.8); forearm in hip skirt 2 (-1.3) -> 2 (-1.3); arm in gorget -5.3 -> -1.5. Skin outside a plate is a little more than before, all in big kicks and slashes: tail cover 8 clips, 4.1 cm -> 10, 5.0; hip cover 2, 4.7 -> 14, 5.3 (melee_05; the rest about 1); breast 0 -> 8, 1.0. Her own covers are under it.
+Checks (Dec 23, second pass), 60 clips x 6 moments, OLD -> FITTED: upper arm in breast 27 clips, worst -8.8 -> 16, -5.4; forearm in breast 7 -> 2 (-1.8); forearm in hip skirt 2 -> 2 (-1.3), in its plate 1 (-.7); arm in gorget -5.3 -> -1.5. Skin outside a plate in big kicks and slashes: tail cover 8 clips, 4.1 cm -> 13, 5.3; hip cover 2, 4.7 -> 18, 5.5 (melee_05; the rest under 1.6); side shield 3, .9; breast 0 -> 8, 1.0. Her own covers are under it.
+
+## Paint jobs
+Colin, Dec 23: "One spot colour or two; like a jumpsuit that's pink underneath and lime green armour on top... and having plates or places for decals."
+**A look** (the paint shop's format, `src/12zzr_paints.js`, cleaned by `pntClean`): `{ zones: { main, second, dark, metal, line: { c: '#rrggbb', p: print, s: size, t: 1, c2 } }, st: [{ id: 'skulls.3', at: 'shoulder L', k: size, r: quarter turns }] }`. Only ids, colours and places. `null` = as made. Kept in `jax.armour.<hero>`.
+- **`usSkin(look, keep = true)`** (`JAX.usSkin`) puts it on. Three to try: `UFLOOKS`, perf panel HERO: ARMOUR PAINT.
+- **Zones:** `main` = big plates, tubes; `second` = second layer (`pinkD`); `dark` = shells, straps, gloves, soles; `metal` = tints the steel and bone; `line` = lights, they glow in their colour. A zone that is left out keeps today's colour. `'main R'` = her right side only.
+- **Places** (`PLACES` in `design.mjs`): shoulder, chest, forearm, hip, thigh, shin, knee, seat, toe (each with ` L`, ` R` or neither = both) and back. A sticker is cut at its plate's edge and reads the right way on both sides. Tubes, gloves and rims take a zone's plain colour or print, no stickers.
+- **How:** `make.mjs` writes `models/outfits/armour_<hero>_paint.json` (each zone's outline, the old atlas' cells, the places) and `textures/characters/armour_<hero>_ink.webp` (+ `_lo`): lines, wear, shade and bolts, clear where paint shows. `usSkin` draws outlines, zones, stickers, ink, lights on ONE canvas. Same mesh, same material, same draw. These files are only fetched for a look of your own.
+- **Left and right** share one sheet (LOW 1024). A sticker or an ` R` zone gives her right side its own half (LOW 2048 x 1024) by moving the uvs (`ufSplit`).
+- **Glow:** as made, bright cyan glows (`glowPatch`). Under a paint job only alpha 1 glows (= the lights), or a cyan print would light up.
+- The breakaway target always wears the plain colours (`ufPlain`).
 
 ## Colin's rules
 - The body is his model exactly as uploaded. No clothing is ever added to her; her own chest and hip covers always stay on. Chest and hip plates are plain solid armour.
@@ -83,7 +96,7 @@ Everything else is her body or her clothes. Clothes lie between the skin and the
 | thigh | hip shield, thigh base (dark shell), thigh shield, thigh strap | shell .8 to 1; shield 1.7 to 2.4; strap .5 |
 | knee, shin, calf | knee, calf shell (dark), calf guard, calf vent, greave top, greave | knee .9 to 3.5; shell .5; guard .6 to 2.2; 1 to 1.9 |
 | ankle, foot | boot shaft, ankle spike, ankle cuff, boot, soles, toe | 1; .9; 1.9 to 3 |
-| head | nothing (Colin, Dec 23: she wears her own headphones; hats stay on). The tubes end in a `plug` on each cup (`usPlug`, always worn) | |
+| head | **nothing, ever** (Colin, Dec 23: the head stays free, players dress it themselves later). The suit adds nothing and never puts a hat on; bare head + her own headphones, the tubes end in a `plug` on each cup (`usPlug`, always worn). A hat the player chose may stay on. Pictures and tests: no hat | |
 **Always worn** (`S.P[0 .. S.nUnit)`, drawn with the suit off too): the back unit, its vertebrae, core and claws, the tubes and their two plugs. Her ankles have no always-worn piece of ours.
 Gone since build 2805: yoke, bib, neck, flank, belly, waist, back rib, loin, hip sleeve, seat sleeve, sleeve, fore sleeve, thigh sleeve, knee pit, shin sleeve, garter, waist plate, thigh hose. New: chest strap, rib strap, shoulder strap, thigh strap, boot shaft.
 `belt`, `belt back`, `tail cover`, the rear plates and the side shield follow the pelvis alone, or their halves part in a run.
@@ -127,8 +140,8 @@ Always on her: the unit (housing, turning core, 6 vertebrae, 4 claws) and the tu
 | folded (unit + tubes) | 2,192 (LOW 1,749) | 1, +1 shadow |
 | armour on (204 parts + the unit) | 13,399 (was 16,904) | 1, +1 shadow |
 | armour on, LOW | 11,064 | 1, +1 shadow |
-| **FITTED**, armour on (210 parts) | 28,984 | 1, +1 shadow |
-| **FITTED**, armour on, LOW | 12,468 | 1, +1 shadow |
+| **FITTED**, armour on (210 parts) | 27,756 | 1, +1 shadow |
+| **FITTED**, armour on, LOW | 12,575 | 1, +1 shadow |
 
 ## Tools (`docs/ultra_suit_tools/`)
 Pictures go to `SUIT_OUT` (default `/tmp/suit`). One browser at a time.
