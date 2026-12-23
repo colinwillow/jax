@@ -7,7 +7,10 @@
 const SUP = { sb: /[?&]sb=supers\b/.test(location.search), kits: {}, cur: null, held: false, endless: false, m: 0, need: 900, fly: null, hip: null, B: [], camK: 0, cam0: null, camW: null, padD: 0, hol0: null, err: 0, btn: null, n: { got: 0, fired: 0, broke: 0, done: 0 },
   city: (() => { try { return localStorage.getItem('jax.supers') === '1'; } catch (e) { return false; } })() };
 const _suA = new THREE.Vector3(), _suB = new THREE.Vector3(), _suC = new THREE.Vector3(), _suD = new THREE.Vector3(), _suQ = new THREE.Quaternion(), _suM = new THREE.Matrix4(), _suUp = new THREE.Vector3(0, 1, 0);
-const supFail = e => { if (SUP.err++ < 3) console.warn('supers', e); }, supKit = (id, K) => { SUP.kits[id] = Object.assign({ id, open: 1.1, close: .5, T: 12, hp: 40, cam: [8, 3.2, .8] }, K); }, supMine = () => SUP.kits[hvarLeadOf(charId)] || null, supLive = () => SUP.cur && SUP.cur.st === 'live' ? SUP.cur : null;
+const supFail = e => { SUP.errL = e && e.stack; if (SUP.err++ < 3) console.warn('supers', e); }, supKit = (id, K) => { SUP.kits[id] = Object.assign({ id, open: 1.1, close: .5, T: 12, hp: 40, cam: [8, 3.2, .8] }, K); }, supMine = () => SUP.kits[hvarLeadOf(charId)] || null, supLive = () => SUP.cur && SUP.cur.st === 'live' ? SUP.cur : null;
+/* who rides, and what is theirs: the kits ask here, never `player` (a bot rides them too: 12zzz_supbots) */
+let SUY = player; const supYaw = () => SUY.sup ? SUY.sup.cy : camYaw, supAim = out => SUY.sup ? out.copy(SUY.sup.aim) : mcAimPt(out), supCands = () => SUY.sup ? sbrCands(SUY.sup) : aimCands(true), supBones = () => SUY.sup ? sbrBones(SUY.sup.B) : wrBones(), supRec = () => SUY.sup ? SUY.sup.rec : RECS[charId], supHitC = (C, q, d, dmg) => SUY.sup ? sbrHit(C, q, d, dmg) : bulletHit(q, d, dmg);
+const supMG = (w, o) => { if (SUY.sup) { if (w === 'loop' && (SUY.sup.mgT = (SUY.sup.mgT || 0) + 1) % 5 === 0) sfxSet(GUNS.mg.snd || 'pistol', .3, 1, 1.1); return; } sfxMG(undefined, w, o); };
 const supSm = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, supWrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 // ---- GET ONE, FIRE IT, END IT
@@ -58,9 +61,9 @@ function supTick(dt) { SUP.t = (SUP.t || 0) + dt; const P = player, S = SUP.cur;
 update = (f => function (dt) { const r = f.apply(this, arguments); if (!selecting && model) try { if (SUP.held && !supMine()) { SUP.held = false; } supTick(dt); if (SUP.world) SUP.world(dt); } catch (e) { supFail(e); } return r; })(update);
 
 // ---- WHAT THE MACHINES SHARE: a blow on everything in reach (through the game's own bullet path, so every enemy, block and bot knows it)
-function supBlow(p, r, dmg, dir, seen) { let n = 0; for (const C of aimCands(true)) { if (aimGone(C)) continue; if (seen && C.ref && seen.has(C.ref)) continue; const q = C.pt(); if (!q || q.distanceTo(p) > r + (C.r || .5)) continue; const d = dir ? _suC.copy(dir) : _suC.copy(q).sub(p).setY(0).normalize(); if (seen && C.ref) seen.set(C.ref, 1); try { bulletHit(q.clone(), d.clone(), dmg); n++; } catch (e) { supFail(e); } } return n; }
+function supBlow(p, r, dmg, dir, seen) { let n = 0; for (const C of supCands()) { if (aimGone(C)) continue; if (seen && C.ref && seen.has(C.ref)) continue; const q = C.pt(); if (!q || q.distanceTo(p) > r + (C.r || .5)) continue; const d = dir ? _suC.copy(dir) : _suC.copy(q).sub(p).setY(0).normalize(); if (seen && C.ref) seen.set(C.ref, 1); try { supHitC(C, q.clone(), d.clone(), dmg); n++; } catch (e) { supFail(e); } } return n; }
 /* the way her stick points, in the world */
-function supWish(S, out) { const fx = Math.sin(camYaw), fz = Math.cos(camYaw), { x, y } = S.in; out.set(-fz * x + fx * y, 0, fx * x + fz * y); const l = out.length(); if (l > 1) out.multiplyScalar(1 / l); return out; }
+function supWish(S, out) { const w = supYaw(), fx = Math.sin(w), fz = Math.cos(w), { x, y } = S.in; out.set(-fz * x + fx * y, 0, fx * x + fz * y); const l = out.length(); if (l > 1) out.multiplyScalar(1 / l); return out; }
 function supTurn(P, yaw, rate, dt) { const d = supWrap(yaw - P.yaw), s = clamp(d, -rate * dt, rate * dt); P.yaw += s; return s / Math.max(dt, 1e-4); }
 
 // ---- THE BUTTON: there only while a super is held or running. A canister whose pump works; running, the seconds left
@@ -83,4 +86,4 @@ setTimeout(() => { if (window.JAX) window.JAX.supers = { SUP, give: supGive, on:
 function supMat(E) { if (E.smat) return E.smat; const m = new THREE.MeshStandardMaterial({ map: E.T, roughness: .55, metalness: .1 }); m.name = 'supers'; if (typeof glowPatch === 'function') glowPatch(m, { self: 'veh' }); m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; return E.smat = m; }
 /* on a phone she is drawn in her own sharp layer (10_update hiresTick): what she wears joins it (its mesh needs a true boundingBox). A machine too big for that (K.big) stays in the world, and her outline is switched off meanwhile */
 hiRoots = (f => function () { const L = f.apply(this, arguments), S = SUP.cur; if (S && !S.broke && S.R && !S.K.big) L.push(S.R.root); if (SUP.hip && SUP.hip.R.root.visible) L.push(SUP.hip.R.root); return L; })(hiRoots);
-function supXray() { const S = SUP.cur, R = (S && S.K.big) || SUP.B.some(b => b.S && b.S.K.big && b.t < 3) ? RECS[charId] : null; if (R && R.scene && SUP.xr !== R) { SUP.xr = R; R.scene.traverse(o => { if (o.userData.xray) o.visible = false; }); R.xrayOn = true; } else if (!R && SUP.xr) { SUP.xr.xrayOn = false; SUP.xr = null; } }
+function supXray() { const S = SUP.cur, R = (S && S.K.big) || SUP.B.some(b => b.S && b.S.K && b.S.K.big && b.t < 3) ? RECS[charId] : null; if (R && R.scene && SUP.xr !== R) { SUP.xr = R; R.scene.traverse(o => { if (o.userData.xray) o.visible = false; }); R.xrayOn = true; } else if (!R && SUP.xr) { SUP.xr.xrayOn = false; SUP.xr = null; } }
