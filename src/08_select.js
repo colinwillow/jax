@@ -488,7 +488,41 @@ setTimeout(() => { if (window.JAX) { window.JAX.heroStage = () => heroStageState
 setTimeout(() => { const m = document.getElementById('menu'); if (m) m.addEventListener('pointerdown', e => { if (selecting) return; e.stopImmediatePropagation(); e.preventDefault(); try { audio(); sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} pmOpen(); }, true);
   document.getElementById('setclose').addEventListener('pointerdown', () => { if (PMENU.el.classList.contains('on') && document.body.classList.contains('gpnav')) setTimeout(mnavCardOpen, 0); });
   if (window.JAX) Object.assign(window.JAX, { pmOpen, pmClose, pmQuit, pmRestart, PAUSE }); }, 0);
-function menuOpen() { return MNAV.card.classList.contains('on') || PMENU.el.classList.contains('on'); }
+/* (Dec 23, Colin: "when I click on the dev menu I can't actually do anything with the gamepad") THE OTHER SCREENS: the navigator only knew the title, the PLAY pages and the two cards, so with the
+   DEV list open it walked the page BEHIND it. A screen that is a box of buttons gives one row here and gets the highlight, A / B, the arrows, the scroll and the right stick:
+   { on(), el(), first(L), back(), start(), lb(d), sc() = what scrolls, stick(x, y, dt), act(a) = true when it did it itself, own: 1 = it reads the pad itself, only START / keys come here }.
+   First row that is on wins (the one on top). */
+const MNSCR = [];
+function mnScr() { for (const S of MNSCR) try { if (S.on()) return S; } catch (e) {} return null; }
+const mnShown = e => e.isConnected && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !e.disabled;
+function mnScrList(S) { const E = S.el(); return E ? [...E.querySelectorAll(S.q || 'button, input, select')].filter(mnShown) : []; }
+function mnScrFirst(S, L) { return (S.first && S.first(L)) || L[0] || null; }
+/* the highlight is always on the open screen, also after it redrew itself */
+function mnScrSync() { const S = mnScr(); if (!S || S.own || !document.body.classList.contains('gpnav')) return; const E = S.el(); if (!E || (MNAV.focus && E.contains(MNAV.focus) && mnShown(MNAV.focus))) return; mnavSet(mnScrFirst(S, mnScrList(S))); }
+/* a whole press, as a finger gives it (some rows act on the way down, some on the way up, some on the click) */
+function mnavTap(el) { if (!el) return; if (el.tagName === 'INPUT' && el.type !== 'range' && el.type !== 'checkbox') { el.focus(); return; } const r = el.getBoundingClientRect(), o = { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+  for (const t of ['pointerdown', 'pointerup', 'click']) if (el.isConnected) { const e = t === 'click' ? new MouseEvent(t, o) : new PointerEvent(t, o); e.psTap = true; el.dispatchEvent(e); } }
+/* the nearest one in the pushed direction */
+function mnavNear(L, f, a) { const r0 = f.getBoundingClientRect(), x0 = r0.left + r0.width / 2, y0 = r0.top + r0.height / 2, v = a === 'up' || a === 'down'; let best = null, bs = 1e9;
+  const SB = '.ctx, .lkgrid, .lktabs, .lkfin', box = f.closest(SB); for (const e of L) { if (e === f) continue; const r = e.getBoundingClientRect(), B = e.closest(SB), b = B && B !== box && B.getBoundingClientRect(); if (b && (r.top + r.height / 2 > b.bottom || r.top + r.height / 2 < b.top || r.left + r.width / 2 > b.right || r.left + r.width / 2 < b.left)) continue; /* scrolled out of its strip: not there */ const dx = r.left + r.width / 2 - x0, dy = r.top + r.height / 2 - y0, p = a === 'up' ? -dy : a === 'down' ? dy : a === 'left' ? -dx : dx, q = v ? Math.max(0, r.left - r0.right, r0.left - r.right) : Math.max(0, r.top - r0.bottom, r0.top - r.bottom);
+    if (p < 6 || (!v && q > 8)) continue; const sc = p + q * 2.2 + (v ? Math.abs(dx) * .02 : 0); if (sc < bs) { bs = sc; best = e; } } return best; }
+function mnScrAct(S, a) { if (S.act && S.act(a)) return; if (S.own) { if (a === 'start' && S.start) S.start(); return; } const L = mnScrList(S); let f = MNAV.focus; if (!L.includes(f)) f = null;
+  if (a === 'back') { S.back(); mnScrSync(); return; } if (a === 'start') { if (S.start) S.start(); else S.back(); mnScrSync(); return; } if (a === 'lb' || a === 'rb') { if (S.lb) { S.lb(a === 'rb' ? 1 : -1); mnScrSync(); } return; }
+  if (!f) { mnavSet(mnScrFirst(S, L)); return; } if (a === 'ok') { mnavTap(f); mnScrSync(); return; }
+  if (f.type === 'range' && (a === 'left' || a === 'right')) { f.value = clamp(+f.value + (a === 'right' ? 1 : -1) * (+f.step || 1), +f.min, +f.max); f.dispatchEvent(new Event('input', { bubbles: true })); return; }
+  const n = mnavNear(L, f, a); if (n) { mnavSet(n); try { sfxSet('ui', .25, 1.3, 1.4); } catch (e) {} } }
+/* the right stick: scrolls; the highlight comes along when its row leaves the picture */
+function mnScrStick(S, x, y, dt) { if (S.stick) { S.stick(x, y, dt); return; } const c = S.sc && S.sc(); if (!c || Math.abs(y) < .2) return; c.scrollTop += y * Math.abs(y) * 1500 * dt; const f = MNAV.focus, R = c.getBoundingClientRect(), top = R.top + (S.top || 60); if (!f || !c.contains(f)) return; const r = f.getBoundingClientRect(); if (r.top >= top - 4 && r.bottom <= R.bottom + 4) return;
+  const L = mnScrList(S).filter(e => { const q = e.getBoundingClientRect(); return q.top >= top && q.bottom <= R.bottom && Math.abs(q.left - r.left) < 60; }); if (L.length) mnavSet(r.top < top ? L[0] : L[L.length - 1], true); }
+/* THE DEV LIST: B goes up one level (to the folder it came out of), then shuts it. THE DEBUG PANEL: the same; in the game it takes the pad only while paused (it may stay open while he plays) */
+const mnPauseBack = () => { if (menuOpen()) mnavCardOpen(); };
+MNSCR.push({ on: () => { const b = document.getElementById('sandboxes'); return b && b.classList.contains('on'); }, el: () => document.querySelector('#sandboxes .card'), sc: () => document.querySelector('#sandboxes .card'),
+  first: L => L.find(b => b.classList.contains('sbrc') || b.classList.contains('sbx')),
+  back: () => { if (SBV.q) { SBV.q = ''; const i = document.getElementById('sbsrch'); if (i) i.value = ''; sbDraw(); return; } if (SBV.at) { const w = SBV.at; SBV.at = null; sbDraw(); try { sfxSet('ui', .4, .9, 1); } catch (e) {} mnavSet([...document.querySelectorAll('#sandboxes .sbf')].find(b => b.dataset.f === w) || null); return; } mnavTap(document.getElementById('sbclose')); mnavSet(null); mnPauseBack(); } });
+MNSCR.unshift({ q: 'button, input, select, .psh, [data-p]', top: 170, on: () => { const b = document.getElementById('perf'); return b && b.classList.contains('on') && (selecting || document.body.classList.contains('paused')); }, el: () => document.getElementById('perf'), sc: () => document.getElementById('perf'),
+  first: L => L.find(b => b.closest('#dnav') && !b.closest('.dnhd')) || L.find(b => b.id !== 'perfclose' && b.tagName !== 'INPUT'),
+  back: () => { if (DNAV.path.length && !PSEC.box.classList.contains('pss')) { const w = String(DNAV.path[DNAV.path.length - 1]); dnavGo(DNAV.path.slice(0, -1)); mnavSet([...document.querySelectorAll('#dnav button')].find(b => mnShown(b) && b.textContent.startsWith(w)) || null); return; } mnavTap(document.getElementById('perfclose')); mnavSet(null); mnPauseBack(); } });
+function menuOpen() { const S = mnScr(); return !!(S && !S.own) || MNAV.card.classList.contains('on') || PMENU.el.classList.contains('on'); }
 function mnavCardEl() { return MNAV.card.classList.contains('on') ? MNAV.card : PMENU.el; } /* (872) the SETTINGS card over the PAUSE card when both are up */
 /* (1594, desktop pass 2: the title) with a GAMEPAD connected the START screen says how: the caption under the emblem reads "Ⓐ START" (the pad's A / START / B already
    fire it, 862) -- the one control on this screen, so the hint is its focus. Gone the moment START is pressed */
@@ -496,7 +530,7 @@ function startPadHint(L, done) { const msg = L.querySelector('#lmsg'); if (!msg)
   let pad = false; try { pad = [...(navigator.getGamepads ? navigator.getGamepads() : [])].some(p => p && p.connected); } catch (er) {} const t = pad ? '\u24B6  START' : ''; if (msg.textContent !== t) msg.textContent = t; msg.classList.toggle('padhint', pad); }, 300); }
 function loadUp() { const L = document.getElementById('load'); return !!L && !L.classList.contains('out'); } // (862) the load / TAP TO START screen is still over the title
 function mnavPress(el) { if (el) el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); }
-function mnavSet(el) { if (MNAV.focus === el) return; if (MNAV.focus) MNAV.focus.classList.remove('gpf'); MNAV.focus = el; if (el) { el.classList.add('gpf'); try { const sc = el.closest('#mm .mmbody'); if (sc) { const r = el.getBoundingClientRect(), R = sc.getBoundingClientRect(); if (r.top < R.top) sc.scrollTop -= R.top - r.top + 6; else if (r.bottom > R.bottom) sc.scrollTop += r.bottom - R.bottom + 6; } } catch (e) {} } } /* (mode menu) the pad's pick on a long card page stays in view */
+function mnavSet(el, still) { if (MNAV.focus === el) return; if (MNAV.focus) MNAV.focus.classList.remove('gpf'); MNAV.focus = el; if (el) { el.classList.add('gpf'); try { const sc = el.closest('#mm .mmbody'); if (sc) { const r = el.getBoundingClientRect(), R = sc.getBoundingClientRect(); if (r.top < R.top) sc.scrollTop -= R.top - r.top + 6; else if (r.bottom > R.bottom) sc.scrollTop += r.bottom - R.bottom + 6; } else if (!still && el.scrollIntoView && MNSCR.length && mnScr()) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} } } /* (mode menu) the pad's pick on a long card page stays in view */
 function mnavTitle() { return [[document.querySelector('#select .row')], [document.getElementById('selplay')], [...document.querySelectorAll('#selmenu button')]]; }
 function mnavCard() { const c = mnavCardEl(); return [[c.querySelector('.hd button')], ...[...c.querySelectorAll('.r')].filter(r => r.offsetParent !== null).map(r => [...r.querySelectorAll('button, input')]).filter(r => r.length)]; }
 function mnavFind(rows, el) { for (let r = 0; r < rows.length; r++) { const c = rows[r].indexOf(el); if (c >= 0) return [r, c]; } return null; }
@@ -505,13 +539,14 @@ function mnavStart() { if (!selecting) return; mmOpen('main'); } // (build 364) 
 /* (1595, desktop pass 3) the HERO CHOICE by pad: three stops -- HERO (left / right = the next hero), SKIN (left / right = the skin arrows; only when she has
    more than one), SELECT (default) -- up / down between them, each with its focus ring (index: body[data-fpad]); A / START = SELECT from any stop */
 const FPAD = { row: 'go' };
-function fpadAct(a) { const L = CHARS[selIdx] ? hvarList(CHARS[selIdx].id) : [], rows = ['hero'].concat(L.length > 1 ? ['skin'] : []).concat(['go']); if (!rows.includes(FPAD.row)) FPAD.row = 'go';
+function fpadAct(a) { const L = CHARS[selIdx] ? hvarList(CHARS[selIdx].id) : [], rows = ['hero'].concat(L.length > 1 ? ['skin'] : []).concat(['go']).concat(custOn() ? ['cust'] : []); if (!rows.includes(FPAD.row)) FPAD.row = 'go';
   const set = r => { FPAD.row = r; document.body.dataset.fpad = r; }; set(FPAD.row);
   if (a === 'up' || a === 'down') { const i = rows.indexOf(FPAD.row), j = Math.max(0, Math.min(rows.length - 1, i + (a === 'down' ? 1 : -1))); if (j !== i) { set(rows[j]); try { sfxSet('ui', .25, 1.3, 1.4); } catch (e) {} } return true; }
+  if ((a === 'ok') && FPAD.row === 'cust') { custGo(); return true; } if (a === 'left' && FPAD.row === 'cust') { set('go'); return true; }
   if ((a === 'left' || a === 'right') && FPAD.row === 'skin') { const b = document.querySelector('#selskin button[data-d="' + (a === 'right' ? 1 : -1) + '"]'); if (b) b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); return true; }
   return false; }
 function mnavAct(a) { // a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'start' | 'lb' | 'rb'
-  document.body.classList.add('gpnav');
+  document.body.classList.add('gpnav'); { const S = mnScr(); if (S) { mnScrAct(S, a); return; } }
   if (menuOpen()) {
     const rows = mnavCard(); let at = mnavFind(rows, MNAV.focus); if (!at) { mnavCardOpen(); at = mnavFind(rows, MNAV.focus); if (a !== 'ok') return; }
     const [r, c] = at, el = rows[r][c];
@@ -527,7 +562,7 @@ function mnavAct(a) { // a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | '
   if (FLOW.steps && FLOW.step === 'fighter') { if (fpadAct(a)) return; if (a === 'ok' || a === 'start') { flowSelect(); return; } if (a === 'left' || a === 'right') { audio(); selStep(a === 'right' ? 1 : -1); return; } }
   if (RING.on && a !== 'lb' && a !== 'rb' && rmenuAct(a)) return; /* (989) the RING menu takes the pad / keys on the title */
   if (a === 'start') { menuShot(document.getElementById('selplay'), () => mnavStart()); return; }
-  if (a === 'lb' || a === 'rb') { audio(); selStep(a === 'rb' ? 1 : -1); return; }
+  if (a === 'cust') { custGo(); return; } if (a === 'lb' || a === 'rb') { audio(); selStep(a === 'rb' ? 1 : -1); return; }
   const rows = mnavTitle(); let at = mnavFind(rows, MNAV.focus);
   if (!at) { mnavSet(rows[1][0]); return; } // the first touch only shows the highlight, on START
   const [r, c] = at;
@@ -539,7 +574,7 @@ function mnavAct(a) { // a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | '
 (function mnavPoll() {
   requestAnimationFrame(mnavPoll);
   const pads0 = navigator.getGamepads ? navigator.getGamepads() : []; let g = null; for (const p of pads0) if (p && p.connected) { g = p; break; }
-  if (!g) return;
+  if (!g !== !MNAV.pad) { MNAV.pad = !!g; document.body.classList.toggle('padon', !!g); } if (!g) return;
   const was = MNAV.prev, now = []; for (let i = 0; i < g.buttons.length; i++) now[i] = !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)); MNAV.prev = now;
   // (862, his: "with the gamepad, START or A doesn't advance ... you can hear her jumping around ... the game had already started, even though it was showing the
   // title screen"): the LOAD screen's TAP TO START (754) took only a tap, so his presses went to the title's menus UNDER it -- START -> the PLAY menu -> A = PLAY
@@ -547,6 +582,7 @@ function mnavAct(a) { // a: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | '
   if (loadUp()) { if ((now[0] && !was[0]) || (now[9] && !was[9]) || (now[1] && !was[1])) { if (window.__lstartFire) window.__lstartFire(); } return; }
   if (!selecting && !menuOpen()) { if (now[9] && !was[9]) mnavAct('start'); return; } // playing: only START is ours
   const hit = i => now[i] && !was[i];
+  { const S = mnScr(), n = performance.now(), dt = Math.min(.1, (n - (MNAV.st || n)) / 1000); MNAV.st = n; if (S && !S.own) { mnScrSync(); if (S.btn) for (const i of [2, 3, 6, 7]) if (hit(i)) S.btn(i); const x = g.axes[2] || 0, y = g.axes[3] || 0; if (Math.hypot(x, y) > .15) mnScrStick(S, x, y, dt); } else if (!S && hit(3) && selecting && !menuOpen() && !MM.at && FLOW.steps && FLOW.step === 'fighter') mnavAct('cust'); }
   if (hit(0)) mnavAct('ok'); if (hit(1)) mnavAct('back'); if (hit(9)) mnavAct('start'); if (hit(4)) mnavAct('lb'); if (hit(5)) mnavAct('rb');
   // direction: the d-pad (12-15) or the left stick, with a held-key repeat
   const ax = g.axes[0] || 0, ay = g.axes[1] || 0;
@@ -648,7 +684,7 @@ function mfUnfold(el) { if (!MFOLD.on || !el || !el.isConnected) return; const r
 function mmToast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(MM.toastT); MM.toastT = setTimeout(() => el.classList.remove('on'), 1500); }
 function mmSvg(k) { return k ? '<svg viewBox="0 0 24 24"><path d="' + MMIC[k] + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''; }
 function mmBtn(cls, html, f) { const b = document.createElement('button'); b.className = cls; b.innerHTML = html; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); f(); }); return b; }
-function mmOpen(at, back) { if (!selecting) return; const pane = document.getElementById('mm'); if (!MM.at) { MM.hist = []; document.body.classList.add('mm'); sfxSet('ui', .5, 1.1, 1.2); } else { if (!back && at !== MM.at) MM.hist.push(MM.at); if (at !== MM.at) mfFoldOut(pane); } /* (1723) the old screen folds away */
+function mmOpen(at, back) { if (!selecting) return; if (at === 'main' && RING.on && FLOW.steps) { mmClose(true); FLOW.step = 'mode'; flowUi(); return; } /* (Dec 23) the ring IS the main menu: closing the LOCKER used to land on the old plain list */ const pane = document.getElementById('mm'); if (!MM.at) { MM.hist = []; document.body.classList.add('mm'); sfxSet('ui', .5, 1.1, 1.2); } else { if (!back && at !== MM.at) MM.hist.push(MM.at); if (at !== MM.at) mfFoldOut(pane); } /* (1723) the old screen folds away */
   MM.at = at; mmDraw(); mfUnfold(pane); } /* the new one unfolds out of its seam */
 function mmClose(silent) { if (!MM.at) return; mfFoldOut(document.getElementById('mm')); /* (1723) */ MM.at = null; MM.hist = []; document.body.classList.remove('mm'); if (!silent) sfxSet('ui', .5, .9, 1); if (selecting) mnavSet(document.getElementById('selplay')); }
 function mmBack() { if (MM.at === 'finding') { if (NETQ.find) netQmCancel(); netLeave(); } if (MM.at === 'room' || (MM.at === 'finding' && MM.mo === 'join')) netLeave(); // leaving a search / a room ends it
@@ -676,7 +712,7 @@ function mmDraw() { const S = MMS[MM.at], B = MM.body; B.innerHTML = ''; B.class
     if (!document.body.classList.contains('gpnav')) try { inp.focus({ preventScroll: true }); } catch (e) {} } // a touch / click: the keyboard comes straight up
   if (MM.at === 'finding') { B.innerHTML = '<div class="mmfind"><div class="spin"></div><b id="mmfst">' + (MM.mo === 'join' ? 'JOINING ' + MM.code : 'FINDING A MATCH') + '</b><i id="mmfsub"></i></div>';
     B.appendChild(mmBtn('tile wide', '<b>CANCEL</b>', () => mmBack())); }
-  if (document.body.classList.contains('gpnav') || MNAV.focus) { const f = MM.el.querySelector('.tile.hot:not(.soon)') || MM.el.querySelector('.tile:not(.soon)') || MM.el.querySelector('.mmback'); mnavSet(f); } }
+  if (document.body.classList.contains('gpnav') || MNAV.focus) { const f = MM.el.querySelector('.tile.hot:not(.soon)') || MM.el.querySelector('.tile:not(.soon)') || MM.el.querySelector('.mcard:not(.soon)') || MM.el.querySelector('.mmback'); mnavSet(f); } }
 function mmSlots() { const sp = MM.el.querySelectorAll('.mmslots span'); sp.forEach((el, i) => { el.textContent = MM.code[i] || ''; el.classList.toggle('cur', i === MM.ci && MNAV.focus && MNAV.focus.classList.contains('mmslots')); }); }
 function mmLink(c, mo) { return location.origin + location.pathname + '?match=' + c + '&mode=' + (mo === 'robugs' ? 'coop' : mo); }
 function mmShare(c, link) { const t = 'Play CYANIDE with me -- room ' + c; if (navigator.share) navigator.share({ title: 'CYANIDE', text: t, url: link }).catch(() => {});
@@ -1888,7 +1924,7 @@ function rmenuBrand(m) { m.onBeforeCompile = sh => { sh.uniforms.uBrand = RING.b
 function rmenuId(T) { return String(T.l || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
 /* (1730, orchestrator) MENU LABELS: PLATES (images/ui/menu/plates/<id>) / PANEL (images/ui/menu/panel/<id>, the BACK-button style; any id missing there falls back to its plate);
    MENU LABEL STYLE TEST: OFF / FUI / MECH / HOLO swaps only the STORY label for images/ui/menu/styles/story_<x>. Perf LOOK switches (jax.mlabels / jax.mlstyle); a flip reloads the title. */
-const MLAB = (() => { const g = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }; return { mode: g('jax.mlabels', 'PLATES'), style: g('jax.mlstyle', 'OFF') }; })();
+const MLAB = (() => { const g = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }; return { mode: g('jax.mlabels', 'PANEL') /* (Dec 23) one set: the PANEL art on every block (half the ring wore the older graffiti plates) */, style: g('jax.mlstyle', 'OFF') }; })();
 function mlabUrls(id) { const B = './images/ui/menu/', v = '.webp?v=' + BUILD, pid = id === 'play_story' ? 'story' : id, L = [];
   if (pid === 'story' && MLAB.style !== 'OFF') L.push(B + 'styles/story_' + MLAB.style.toLowerCase() + v);
   if (MLAB.mode === 'PANEL') L.push(B + 'panel/' + pid + v); L.push(B + 'plates/' + id + v); if (MLAB.mode !== 'PANEL') L.push(B + 'panel/' + pid + v); /* (1844) a label with no plate (QUICK PLAY) uses its panel art, not text */ return L; }
@@ -2002,7 +2038,7 @@ function selWideApply() { const m = selWideOn(), W = innerWidth, H = innerHeight
   try { if (typeof CHB !== 'undefined' && CHB.layers && CHB.layers.card && CHB.layers.card.g) CHB.layers.card.g.visible = m !== 'SPLIT'; } catch (e) {} /* SPLIT: no empty holder in front of her */
   if (k === SELWIDE.key) return; SELWIDE.key = k;
   const put = (el, P) => { if (!el) return; for (const p in P) el.style.setProperty(p, P[p], 'important'); if (!SELWIDE.set.includes(el)) SELWIDE.set.push(el); };
-  for (const el of SELWIDE.set.splice(0)) for (const p of ['left', 'top', 'right', 'bottom', 'width', 'height', 'transform', 'translate', 'margin', 'visibility']) el.style.removeProperty(p); /* back to the stylesheet first */
+  for (const el of SELWIDE.set.splice(0)) for (const p of ['left', 'top', 'right', 'bottom', 'width', 'height', 'transform', 'translate', 'margin', 'visibility', '--nk']) el.style.removeProperty(p); /* back to the stylesheet first */
   if (!m || m === 'OLD') return;
   const logo = document.querySelector('#select .title'), ttl = FLOW.el, tImg = ttl && ttl.querySelector('img.stl'), card = document.getElementById('selcard'), nm = document.getElementById('selname'), pv = document.getElementById('selprev'), nx = document.getElementById('selnext'), go = FLOW.btn;
   if (m === 'CENTRED') { const lw = Math.min(W * .3, H * .36), my = H * .04; put(logo, { left: (W / 2 - lw / 2) + 'px', top: my + 'px', width: lw + 'px', right: 'auto', transform: 'none' });
@@ -2011,7 +2047,7 @@ function selWideApply() { const m = selWideOn(), W = innerWidth, H = innerHeight
   /* SPLIT: the left column */
   const cx = W * .25, cw = W * .5, my = H * .045, dk = window.DKS || 1;
   const lw = Math.min(cw * .6, H * .4), lh = lw * .394, tw = Math.min(cw * .56, H * .4), th = tw * .15, cdw = Math.min(cw * .74, H * .6), cdh = cdw / 3,
-    ah = (pv && pv.offsetHeight) || 46 * dk, aw = (pv && pv.offsetWidth) || 58 * dk, gw = Math.min(cw * .56, H * .5), gh = gw * (go && go.offsetWidth ? go.offsetHeight / go.offsetWidth : .27);
+    ah = (pv && pv.offsetHeight) || 46 * dk, aw = (pv && pv.offsetWidth) || 58 * dk, gw = Math.min(cw * .49, H * .5), gh = gw * (go && go.offsetWidth ? go.offsetHeight / go.offsetWidth : .27);
   const items = [lh, th, cdh, ah, gh], sum = items.reduce((a, b) => a + b, 0), gap = Math.max(H * .02, Math.min(H * .07, (H - 2 * my - sum) / (items.length - 1))), y0 = Math.max(my, (H - sum - gap * (items.length - 1)) / 2);
   let y = y0; const at = [];
   for (const h of items) { at.push(y); y += h + gap; }
@@ -2020,7 +2056,9 @@ function selWideApply() { const m = selWideOn(), W = innerWidth, H = innerHeight
   if (card) put(card, { left: (cx - cdw / 2) + 'px', top: at[2] + 'px', width: cdw + 'px', right: 'auto' });
   if (nm && !nc) put(nm, { left: (cx - cdw / 2) + 'px', top: (at[2] + cdh / 2 - 16) + 'px', width: cdw + 'px', right: 'auto' });
   const ag = Math.max(24, cw * .08); if (pv) put(pv, { left: (cx - ag / 2 - aw) + 'px', top: at[3] + 'px', translate: 'none', transform: 'none', margin: '0' }); if (nx) put(nx, { left: (cx + ag / 2) + 'px', top: at[3] + 'px', translate: 'none', transform: 'none', margin: '0' });
-  if (go) put(go, { left: (cx - gw / 2) + 'px', top: at[4] + 'px', bottom: 'auto', width: gw + 'px', transform: 'none' });
+  const cu = document.getElementById('custbtn'), uw = cu ? gw * .84 : 0, uh = uw * .331, ug = cu ? gw * .03 : 0, x0 = cx - (gw + ug + uw) / 2; /* (Dec 23) SELECT + CUSTOMIZE are one pair */
+  if (go) put(go, { left: x0 + 'px', top: at[4] + 'px', bottom: 'auto', width: gw + 'px', transform: 'none' });
+  if (cu) put(cu, { left: (x0 + gw + ug) + 'px', top: (at[4] + (gh - uh) / 2) + 'px', bottom: 'auto', width: uw + 'px', height: uh + 'px', transform: 'none', '--nk': (uh / 212).toFixed(4) });
   const ph = document.getElementById('padhint'); if (ph) ph.style.setProperty('--cx', cx + 'px'); }
 function rmenuTick(dt) { try { backfTick(); } catch (e) {} try { selWideApply(); } catch (e) { if (!SELWIDE.err) { SELWIDE.err = 1; console.warn('select wide', e); } } if (FLOW.el && document.body.classList.contains('flowfighter')) { const row = document.querySelector('#select .row'), r = row && row.getBoundingClientRect(); if (r && r.height) { if (innerWidth > innerHeight) { if (!(typeof selWideOn === 'function' && selWideOn() && selWideOn() !== 'OLD')) FLOW.el.style.top = FLOW.el.style.left = ''; } /* (1611) SELECT WIDE places it itself */ /* (1321) landscape: the CSS left panel places it, under the logo */ else { const g = SELLOGO.low && FLOW.btn && FLOW.btn.offsetParent !== null ? FLOW.btn.getBoundingClientRect() : null; FLOW.el.style.top = Math.round(g && g.height ? g.top - FLOW.el.offsetHeight - 6 * innerHeight / 852 : r.top - FLOW.el.offsetHeight - 6) + 'px'; FLOW.el.style.left = Math.round(r.left + r.width / 2) + 'px'; } } } /* (1540, his: 'the logo should move LOWER') portrait: just above SELECT, under the name card (08e fits the card above it), never over the hero. SELECT LOGO: LOW / OLD */ /* (1120) the title sits right ABOVE the hero's name row: never over the logo or her */
   if (selecting !== FLOW.was) { FLOW.was = selecting; if (selecting && FLOW.steps) flowStart(); else flowUi(); } const R = RING, want = R.on && selecting && !(typeof MM !== 'undefined' && MM.at) && !(typeof LOCK !== 'undefined' && LOCK.open) && !(FLOW.steps && FLOW.step !== 'mode');
@@ -2779,7 +2817,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
     if (W <= H) { /* portrait: centred between the big arrows' inner edges, its bottom a little into the arrows' row (= just over the name card's holder) */
       const l = P ? P.right : 0, r = N ? N.left : W; x = (l + r) / 2 - bw / 2; y = (P ? P.top : (G ? G.top - 150 : H * .72)) + 16 * (window.DKS || 1) - bh; }
     else { /* landscape: the footer row, right of SELECT, its middle on SELECT's middle */
-      const sx = G ? G.right : W * .38; x = sx + 18 * (window.DKS || 1); y = G ? G.top + G.height / 2 - bh / 2 : H - bh - 12; }
+      const cu = R('custbtn'), sx = cu && cu.right ? cu.right : G ? G.right : W * .38; x = sx + 18 * (window.DKS || 1); y = G ? G.top + G.height / 2 - bh / 2 : H - bh - 12; }
     /* only a real layout change (resize / rotate, or > 6 px) moves it -- never the arrows' own little animation */ const sz = W + 'x' + H; if (!pos || pos.sz !== sz || Math.abs(pos.x - x) > 6 || Math.abs(pos.y - y) > 6) { pos = { sz, x, y }; el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px'; } };
   const draw = () => { const lead = CHARS[selIdx] && CHARS[selIdx].id, L = lead ? hvarList(lead) : [], on = !!(SKP.mode === 'FIXED' && (typeof SKUI === 'undefined' || SKUI.mode === 'BAR') && selecting && L.length > 1 && document.body.classList.contains('flowfighter') && (!FLOW.steps || FLOW.step === 'fighter' || !FLOW.step));   /* (2042) only with SKIN UI: BAR */
     el.classList.toggle('on', on); if (!on) { shown = ''; return; } const ci = hvarIdx(L), lk = L.filter(e => !skinOwned(e.e)).length, k = lead + ':' + ci + ':' + L.length + ':' + lk + ':' + (HVSW.busy ? 1 : 0);

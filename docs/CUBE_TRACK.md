@@ -39,3 +39,6 @@ Page: `?sb=cubetrack` (dev menu, VEHICLES). Code: `src/12zzt_cubetrack.js` only.
 - Never tried on a phone: feel, frame rate, nausea.
 - A beam or shot aimed at the sky past an edge arcs over with the road (Colin's call if that is wanted); the beam's perf step 0 does not switch it off.
 - Not measured: the bend's cost on a phone (a few more lines in every vertex shader, this page only). Not tested: mines (BURRS) here (power-ups do not run on this page), where debris comes to rest.
+
+## Cars to fry
+She starts with the SUPER CANNON. Parked by the start: KURO's car (CYAN's when she drives KURO's), MAMMOTH, the truck, the motorcycle, the buggy; the plain car and a second buggy drive the lap at 12 and 14 m/s. All of them, and her own, break, blow up and come back: `docs/BREAKAWAY.md`, CARS BREAK HERE. The call with this road's options is at the end of `src/12zzv_carbreak.js`; `12zzt_cubetrack.js` is not changed.

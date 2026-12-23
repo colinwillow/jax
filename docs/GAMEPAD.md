@@ -17,6 +17,7 @@ One table for every button. The same list is in the game: pause menu > CONTROLS,
 | **L3** | tap = dodge, held = sprint |
 | **R3** | tap = slide, held = the rocket jump's charge; in the air = aim forward / down / up; down the scope = zoom |
 | **D-pad** | the quick bar (below) |
+| **D-pad DOWN, held** (LEFT with the bar at the left edge) | on foot beside a hero car, with the bar tucked: put the car away in its crate (`12zzs_carcrate`) |
 | **SELECT** / **START** | big map / pause |
 
 ## On the blades
@@ -62,3 +63,14 @@ RB shoot, LB grenade, Y in / out, R3 boost. In the mech, a Y tap gets out.
   **A new thing to interact with needs a row in `gpIxFind`**, or a Y tap will not see it.
 - Prompts show the key with `gpIxKey()` / `gpIxHint()`. Never write a letter into a prompt.
 - Test: `node tools/padfoot.mjs`.
+
+## In the menus, the wardrobe and the paint shop (Dec 23)
+- Everywhere: D-pad / left stick moves the acid-green highlight, A = press, B = back one level, right stick scrolls.
+- Character select: Y = CUSTOMIZE.
+- Wardrobe: up / down = the slot, left / right = the piece, A = into its colours, LB / RB = the tabs, LT / RT = ready-made looks, X = armour, Y = random, right stick = turn her, START = DONE.
+- Paint shop: the same, but X = undo and LT / RT = the next car or gun.
+
+### More screens (Dec 23)
+- **LOCKER:** LB / RB = the page, A on an item = try it on, A again or X = equip, right stick = turn the hero, B = back.
+- **TUNES:** LB / RB = the track before / after, A = press, left / right on VOL = louder / quieter, B = back.
+- **Score card:** A while it counts = skip. **TERRITORY, CHIP FIGHT:** A = press, B or START = the pause menu.
