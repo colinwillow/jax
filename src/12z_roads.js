@@ -127,7 +127,7 @@ function rdMeet(H, T) { const P = [], O = RD.O; const tri = (x, z) => { const fx
   const n = P.length / 9; for (let it = 0; it < 60; it++) { const last = it >= 42; for (let q = 0; q < n; q++) { const o = q * 9, up = P[o + 7]; if (last && up) continue; const h = H[P[o]] * P[o + 3] + H[P[o + 1]] * P[o + 4] + H[P[o + 2]] * P[o + 5], e = P[o + 6] - h; if (up ? e <= 0 : e >= 0) continue; const k = e * P[o + 8]; H[P[o]] += k * P[o + 3]; H[P[o + 1]] += k * P[o + 4]; H[P[o + 2]] += k * P[o + 5]; } } void O; }
 const _rdMt = { h: 0, u: 0, w: 0, ri: 0, i: 0, t: 0 };
 // ---- THE GROUND: a heightfield over the roads' box + a margin; every node takes the nearest road's pull (rasterised per segment)
-function rdTerrain() { const M = 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+function rdTerrain() { const M = RD.margin || 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const r of RD.roads) for (let i = 0; i < r.n; i++) { x0 = Math.min(x0, r.X[i]); x1 = Math.max(x1, r.X[i]); z0 = Math.min(z0, r.Z[i]); z1 = Math.max(z1, r.Z[i]); }
   x0 -= M; x1 += M; z0 -= M; z1 += M; if (RD.flushW != null) x0 = RD.flushW - 4;   /* at the drive lot: the ground starts 4 m under the lot's floor */
   const nx = Math.ceil((x1 - x0) / gs) + 1, nz = Math.ceil((z1 - z0) / gs) + 1, N = nx * nz;
@@ -145,7 +145,7 @@ function rdTerrain() { const M = 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -
   /* the height: under the road = 50 cm below its camber plane; the runoff band = 15 cm below the plane carried out; then a smooth embankment / cutting to the hills */
   const C = RDK.C, col = new Float32Array(N * 3), cc = new THREE.Color(), cg = new THREE.Color(), cv = new THREE.Color(), FX = new Uint8Array(N);
   for (let k = 0; k < nz; k++) for (let j = 0; j < nx; j++) { const id = k * nx + j, x = x0 + j * gs, z = z0 + k * gs, kE = US[id], d = D[id];
-    const de = Math.min(RD.flushW != null ? 1e9 : j, k, nx - 1 - j, nz - 1 - k) * gs, sh = Math.max(0, Math.min(1, 1 - (de - 4) / 34)), n0 = nat(x, z) + (O.y - 4.5 - nat(x, z)) * sh * sh * (3 - 2 * sh);   /* the SHORE: the hills sink into the water round the island */
+    const de = Math.min(RD.flushW != null ? 1e9 : j, k, nx - 1 - j, nz - 1 - k) * gs, sh = Math.max(0, Math.min(1, 1 - (de - 4) / 34)), n0 = RD.nat ? RD.nat(x, z) : nat(x, z) + (O.y - 4.5 - nat(x, z)) * sh * sh * (3 - 2 * sh);   /* the SHORE: the hills sink into the water round the island */
     const wet = rdLapWater(x, z); let h = wet ? Math.min(n0, O.y - 3.6 + (1 - wet) * 2.4) : n0, gr = 0;
     if (d < 1e8 && !(wet > .9 && d > kE + RDK.apron + .6)) { const plane = Hh[id], eh = EH[id] - RDK.drop;   /* the grass meets the slab's foot */
       if (d <= kE + RDK.apron + .3) h = plane - RDK.drop - .07;
