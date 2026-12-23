@@ -1154,7 +1154,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
     el.classList.add('out'); try { ldlog('PLAY LOADER #' + PLOAD.n + ' out ' + Math.round(performance.now() - t0) + ' ms'); } catch (e) {} setTimeout(() => { el.remove(); PLOAD.on = false; }, SKY ? 1500 : 500);
     WARMUP.hold = false; if (LDSTG.last) WARMUP.noDraw = false; clearInterval(wuIv); wuWatch(); bbStep(''); if (LOWWARM.act()) try { rstbStart(); } catch (e) { console.warn('[lowwarm]', e); } /* (1609) the black box's step: the loader is over (the chip said '[room heroes]' in play) */
     /* READY... GO! as the cover lifts (her sticks held until GO, 12b), the music back */
-    if (WU && !selecting) { try { if (typeof pfbRespawn === 'function') pfbRespawn(player); else { player.readyT = HURTSND.goAt; sfxReadyGo(); } } catch (e) {} /* 12b: the sting, READY... -> GO! on its hit, the sticks held till then */
+    if (WU && !selecting && !/[?&]sb=(dressup|paintshop|sounds)(&|$)/.test(location.search) /* a menu room, not a fight (Colin: "it said ready, fight, which was hilarious") */) { try { if (typeof pfbRespawn === 'function') pfbRespawn(player); else { player.readyT = HURTSND.goAt; sfxReadyGo(); } } catch (e) {} /* 12b: the sting, READY... -> GO! on its hit, the sticks held till then */
       setTimeout(() => wuMusic(true), HURTSND.goAt * 1000 + 250); } /* (1060: her catchphrase is said at the hero pick, not here) */
     else wuMusic(true);
   })(); }
@@ -2363,6 +2363,10 @@ setTimeout(() => { if (window.JAX) window.JAX.rec = { REC, set: v => REC.set(v),
   if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'RECORD MODE: ' + (REC.on ? 'ON (music off, SFX on, debug hidden)' : 'OFF'); l(); setInterval(l, 1500);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); REC.set(!REC.on); l(); }); perfRow('AUDIO', b); }, 0);
 addEventListener('pointerdown', () => { if (MUSIC.on && !MUSIC.started) musicStart(); }, true);
+/* (Colin, desktop + gamepad: "the music on the select after the start menu is not playing") START used to be the only try unless the MOUSE was clicked again; a try the browser
+   refused (a gamepad press is no "user gesture") was never repeated. Now: keys try too, and until it has really started it is tried again every .7 s (quiet when refused) */
+addEventListener('keydown', () => { if (MUSIC.on && !MUSIC.started) musicStart(); }, true);
+{ const iv = setInterval(() => { if (MUSIC.started) { clearInterval(iv); return; } if (!MUSIC.on || document.hidden || BOOTQ.on || !BOOTQ.t || WARMUP.musicHeld || !AC || AC.state !== 'running') return; MUSIC.tries = (MUSIC.tries || 0) + 1; musicStart(); }, 700); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) musicStop(); else if (MUSIC.on && MUSIC.started && !WARMUP.musicHeld) musicStart(); }); /* (1059) not while the warm-up holds it */
 { const b = document.createElement('button'); const lbl = () => b.textContent = 'MUSIC: ' + (MUSIC.on ? 'ON' : 'OFF'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); MUSIC.on = !MUSIC.on; try { localStorage.setItem('jax.music', MUSIC.on ? '1' : '0'); } catch (er) {} lbl(); if (MUSIC.on) musicStart(); else musicStop(); });

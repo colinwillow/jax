@@ -1102,7 +1102,7 @@ window.loadArt = function (L) { var on = true; try { on = localStorage.getItem('
   if (CARDS.indexOf(lead) < 0) { L.style.background = '#07050d'; try { ldlog('BOOT LOADER direct to play, no card for ' + id + ' (dark)'); } catch (e) {} L.__noPalm = 1; return; }
   const V = 'v=2852';
   var b = './images/ui/hero_load/' + lead; /* V: tools/bump.sh keeps it = the build (the same ?v= the play loader's card uses: one cached copy) */
-  L.__card = { id: lead, art: b + '.webp?' + V, blur: b + '_blur.webp?' + V, anchor: null, wide: null };
+  L.__card = { id: lead, art: b + '.webp?' + V, blur: b + '_blur.webp?' + V, anchor: null, wide: lead === 'cyanb' ? { art: b + '_wide.webp?' + V, blur: b + '_wide_blur.webp?' + V, anchor: { sx: .5031, sy: .6407 } } : null }; /* the wide card on a wide screen, as 10 PLOAD.cardsWide */
   L.style.background = 'url(' + L.__card.blur + ') center / cover no-repeat, #07050d'; try { ldlog('BOOT LOADER direct to play: card ' + lead + ' (saved ' + id + ')'); } catch (e) {} })();
 window.loadArt(document.getElementById('load'));
 
