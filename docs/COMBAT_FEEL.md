@@ -33,6 +33,7 @@
 |---|---|---|
 | pistol 4 m | 2nd hit | jolt, a step back; a knee or stagger as it adds up |
 | rifle 5 m | 3rd hit, .3 s | a leg gives way; 28 of 51 plates after 30 rounds |
+| sniper 6 m | at once (5 pieces) | thrown back .9 m, down on a knee |
 | MG 5 m | 4th hit | pushed back 1 m in 1.5 s |
 | shotgun 3 m | at once | half a metre back, down on a knee |
 | chain 1.4 m | 6 pieces a link | stays in reach for two links, the third throws her |
