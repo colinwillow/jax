@@ -6,3 +6,4 @@ tools/stress_last.json
 tools/cityperf_*.json
 tools/sysbudget_*.json
 !tools/sysbudget.json
+__pycache__/
