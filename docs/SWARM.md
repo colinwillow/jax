@@ -14,7 +14,10 @@ A flyer rebuilt in a place keeps that place's order. DEBUG > DEPLOY > SWARM ORDE
 - FOLLOW: with her, shoots what comes within 13 m, never farther than 7 m from her.
 - In all three, under 36 % = RETREAT: faster, smoke behind it, flyers low and weaving; to the nearest hive or base, 3.3 s of repair with sparks, then back to its order.
 - `at` = a place to hold, `tg` = one enemy first (an aim candidate).
-Finding the way: feelers to each side (`swmSteer`), no route planning; stuck, or its goal is up on something = a hop on its jet. `SWMK` has every number.
+Finding the way (12zzx_swarmnav, `JAX.swarmnav`): one walking grid per arena, both sides, robots and dummies alike. Cells of .5 m, two floors each, read once from the solids (`navArena(min, max, seeds)`: about .3 s on the test
+computer); only ground that can be reached on foot from the seeds (the two bases) counts, so kerbs, wall tops and roofs do not. Each walker asks `navWay` about six times a second: a straight line when it is clear, else a path (A*, at most
+two a frame), and one going the same way shares it. A step is .3 m; a path may jump DOWN up to 2.6 m, never up. Something solid that comes or goes calls `navPatch` (hives do by themselves). No arena = the old feelers (`swmSteer`).
+A hop on the jet is now only the way out when there is no path at all, or it has been stuck for four looks. `SWMK` has every number.
 
 ## Giving orders (`JAX.swarmcmd`)
 - THE BUTTON shows only while she owns thrown robots (its number = how many are out). Tap = ATTACK / DEFEND / FOLLOW for all. Hold it, or tap it again = THE COMMAND VIEW. The HUD solver places it.
@@ -39,12 +42,12 @@ Every order goes through `swmOrder`: send that call (unit ids, order, place) to 
 (docs/HIVE_BALL.md), but not flyers' fights or bolts: those need one more message.
 
 ## Tools
-`node tools/swarm.mjs <out> sim,fightback,defend,follow,cycle,dummy,base,wide,look,cost,orders,marks,pad` (one boot, about 70 s, then 5-70 s each).
+`node tools/swarm.mjs <out> sim,fightback,defend,follow,cycle,dummy,base,wide,look,cost,orders,marks,pad,nav` (one boot, about 70 s, then 5-70 s each).
 
 ## Weak / open
 - The builder robot (12zzx_hivebuilder) takes no orders: it has its own work.
 - The marks are fixed to the robot, so from its side they are thin.
 - The pad was tested with a faked pad only; the view's slow motion touches the whole world, her too.
-- No route planning: a deep pocket can hold a walker until it hops. Getting up the ledge can take a few hops.
+- A goal that lies inside a wall's shadow (a ring place behind cover) leaves one walker standing beside it: it waits, it does not hop.
 - The big two-legged walker (05zn) and the drone (05zm) have no brain here: only the hive family does.
 - Outside the sandbox there is no base to guard: DEFEND without a place means its own hive, or where she stood.
