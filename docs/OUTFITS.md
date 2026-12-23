@@ -1,0 +1,57 @@
+# OUTFITS: real clothes on a hero's base body
+Colin, Dec 23: every character is a BASE MESH you dress; clothes are swapped piece by piece; the ARMOUR closes over them. Try it: **`?sb=dressup`** (dev list, folder CHARACTERS). First hero: CYAN / BASE (`cyanbase`).
+Pictures: `images/feedback/dressup/`.
+
+**HARD RULE: her own chest and hip covers stay on her always, in every combination and state, also with nothing chosen.** `cover` in the pack marks those triangles; `ofHide` never leaves them out; `tools/outfits/body.mjs` finds them (every triangle there that is not skin colour). Nothing chosen = her body exactly as uploaded. Clothes are ordinary streetwear and sportswear.
+
+## The files
+| | |
+|---|---|
+| `tools/outfits/make.mjs` | the tool: `node tools/outfits/make.mjs cyanbase` (15-25 s). Writes `models/outfits/<hero>.json` + `.bin` (470 KB, all pieces) and `textures/outfits/<hero>_<piece>.webp` (60 KB each) |
+| `tools/outfits/garments.mjs` | **THE TABLE: one row a piece** + the colours |
+| `tools/outfits/cloth.mjs`, `body.mjs`, `mesh.mjs` | how a piece is made (below) |
+| `tools/outfits/paint.mjs` | the pattern of each piece: seams, stitches, pockets, laces, in ink lines |
+| `tools/outfits/decals.mjs` | the 16 stickers (our own drawings, no real brand): `textures/outfits/decals.webp`, 4 x 4 |
+| `tools/outfits/view.mjs` | a picture in 10 s without the game: `node tools/outfits/view.mjs shots.json out.png [columns]` (a shot = `{look, yaw, pose, vel, sec, suit}`; `sec` = seconds into the armour) |
+| `src/12zzs_outfit.js` | wearing it: one mesh, one picture, the skin under it hidden, the armour, the skirt |
+| `src/12zzs_dressup.js` | the room |
+
+The tools need `cd tools && npm i` (gltf-transform, draco, sharp).
+
+## How a piece is made
+1. **Cut** out of her welded body along lines (heights, planes, a slanted neck), so a hem is a clean edge.
+2. **Remeshed** evenly, pushed out along smoothed normals. `ease` = how far it stands off.
+3. **Draped:** cloth hangs straight down from the widest place above it (`drape`), so a tee falls from the chest and jeans from the hip, instead of sticking to her.
+4. **Folds** are real shape + painted ink, placed where cloth pulls: armpit, chest, knee, ankle.
+5. Hems get a **lip** (thickness). Weights are copied from the skin under it.
+6. Laid **flat like a sewing pattern** and painted: one grey picture a piece. R = light, G = trim, B = thread. Colours come at run time.
+7. It writes which skin it covers (`cov`), which pieces under it it covers (`cov2`), and for every point a second place just off her skin (`tight`), for the armour.
+
+Skirts, soles, sneaker uppers, pockets and the cap are grids of our own (`grids`).
+
+## A new piece = one row in `garments.mjs`
+`slot` (top, bottom, one, head, feet), `layer` (what goes over what: leotard 1, tank 2, trousers 3, tee 4, cap 9), `cuts`, `ease`, `drape`, `folds`, `trims`, `decals` (places), `colours` (`[name, cloth, trim, thread]`). Then a painter with the same name in `paint.mjs`, and run the tool. A leotard goes under any trousers; a dress takes the bottom's place (`OFFULL`).
+
+## A new hero
+Her base body on the Mixamo bones with her own covers in the texture, then `make.mjs <hero>` and a row in `OF.heroes`. The cuts are given in her own joints and centimetres, not in numbers of this body. Not tried on a second body yet.
+
+## Wearing it (`ofPut(rec, look)`)
+A look = `{ top, bottom, one, head, feet: { id, c: colour, d: sticker or -1 } }`, saved in `jax.outfit.<hero>`, worn in the game when that hero is played. Perf panel, HERO: OUTFITS on / off.
+- All pieces become **one skinned mesh + one picture** (2048 px; 1024 on LOW). Built first, then swapped in one go.
+- Her skin under it is left out by a new index on a geometry of her own. The KTX2 copy of her model has its triangles in another order, so they are matched by their middles.
+- **Shoes** lift her by their soles (`ofLift`), and hand over to the suit's boots.
+- **The skirt** (`ofSway`): every point hangs on a line from the waist. A thigh under it lifts the line until the cloth lies on the leg. Speed, a fall and a turn push it on a spring. Shorts are built in under it.
+- **Armour:** as a plate lands (`OFZ`, the suit's own lock times by bone), the cloth under it is pulled to its `tight` place, so nothing loose sticks out. The cap goes as the helmet closes.
+- Another player's puppet is cloned from her plain body, not in my clothes.
+
+## Cost
+A full outfit: 3,100 to 4,200 triangles, 1,000 to 2,000 of her skin hidden, so **+1,600 to 2,200** (budget 6,000). One draw + her x-ray twin + a shadow. Dressing takes 65-200 ms on a desk computer.
+
+## The room
+Arrows beside her at the height of each piece; the panel colours and stickers the piece last touched (tap the sticker = on / off); RANDOM; ARMOUR; IDLE / RUN / MELEE / SLIDE are the real moves held on the spot. Dragging turns the camera and the set together, so she never has to turn. No guns in the room. Opening it picks CYAN / BASE as the hero.
+
+## What failed
+- Picking triangles by their middles for a hem: zigzag edges. Hence real cuts.
+- Shoes out of her foot skin: lumpy toes. Uppers are swept rings now.
+- Image generation for the stickers: no credits on the account, so they are drawn by hand (SVG).
+- `glowPatch` on the clothes: hot pink glowed. Left out on purpose.
