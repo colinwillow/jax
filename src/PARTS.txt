@@ -262,3 +262,4 @@
 12zzz_modes
 12zzs_powerups
 12zzs_ultrasuit
+12zzu_breakaway
