@@ -4,10 +4,10 @@
 // A plate that is off is drawn by the SAME mesh (its bone gets the flying piece's matrix): a broken suit costs what a whole one costs.
 const BSU = { T: null, step: 0, at: [4.5, 4], yaw: Math.PI, err: 0, n: { hits: 0, off: 0, resets: 0, downs: 0 }, tough: 1, on: true };
 /* LAYERS: 1 = the plates; a plate row with `tier: 2` (3, ...) lies on top and goes first: nothing here has to change for it. Under the plates is her body with its own covers (Colin: no undersuit). 0 = the dark shells under them (BSUUNDER: spared until the plate on top is gone) and the parts that never move (BSUDARK: her spine). The gloves come off after the hand's plate (Colin) */
-const BSUUNDER = /^(hip cover|hip skirt|tail cover|thigh base|calf shell|glove)$/;
-const BSUDARK = /^spine( \d)?$/, BSUJOIN = [[/^finger/, 'hand'], [/^(boot |toe|heel |buckle )/, 'boot'], [/^knee (piston|link)/, 'knee'], [/^chest strap/, 'breast'], [/^rib strap/, 'rib plate'], [/^shoulder strap/, 'shoulder'], [/^thigh strap/, 'thigh shield']];   /* a strap leaves with the plate it holds */
+const BSUUNDER = /^(hip cover|hip skirt|tail cover|thigh base|calf shell|glove)$/ /* (hip + tail cover: only the OLD shapes have them; the fitted suit has her clothes there) */;
+const BSUDARK = /^spine( \d)?$/, BSUJOIN = [[/^clasp/, 'belt'], [/^finger/, 'hand'], [/^(boot |toe|heel |buckle )/, 'boot'], [/^knee (piston|link)/, 'knee'], [/^chest strap/, 'breast'], [/^rib strap/, 'rib plate'], [/^shoulder strap/, 'shoulder'], [/^thigh strap/, 'thigh shield']];   /* a strap leaves with the plate it holds */
 const BSUHP = [[.8, 1.7, 2.8], [2, 4, 6]];   /* a plate, a thicker tier: crooked, hanging, off (a pistol shot = 1) */
-const BSUKEEP = /^(breast|belt|hip cover|tail cover)/, bsuHp = g => BSUHP[g.layer > 1 ? 1 : 0];
+const BSUKEEP = /^(breast|belt|clasp|side shield|hip skirt|hip cover|tail cover)/, bsuHp = g => BSUHP[g.layer > 1 ? 1 : 0];
 /* what covers her chest + hips, by PLACE, so a renamed or reshaped plate is still kept (names above only add to it) */ const bsuCover = p => BSUKEEP.test(p.name) || /^(seat|hip)$/.test(p.limb) || (p.limb === 'torso' && p.seat && p.seat[0] > .18 && p.seat[0] < .5 && Math.abs(p.seat[1]) < 75);
 const _bsA = new THREE.Vector3(), _bsB = new THREE.Vector3(), _bsC = new THREE.Vector3(), _bsD = new THREE.Vector3(), _bsQ = new THREE.Quaternion(), _bsW = new THREE.Matrix4(), _bsM = new THREE.Matrix4(), _bsN = new THREE.Matrix4(), _bsO = new THREE.Matrix4(), _bs1 = new THREE.Vector3(1, 1, 1);
 

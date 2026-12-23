@@ -2,7 +2,7 @@
 
 Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in.
 **Since Dec 23 the plates are FITTED: cut from her own body's surface by a tool, see "The fitted plates" just below.** What the sections after that say about how a plate is modelled (`pan`, `loop`, `slab`, the atlas) is the OLD suit; the timeline, the posing, the unit, the tubes, the pose and the tools serve both.
-Pictures: `images/feedback/ultra_suit_8_beside_sheet.jpg` (sheet B, now), `ultra_suit_8_shorts_low.jpg` (LOW), `ultra_suit_8_strip.jpg` (transform), `ultra_suit_8_light.jpg` (four hours, aim, run); older: `ultra_suit_4_strip.jpg` (the transform), `ultra_suit_5_clothes.jpg` (over tee + jeans, tee + shorts). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
+Pictures: `images/feedback/ultra_suit_10_beside_sheet.jpg` (sheet B, now), `ultra_suit_10_five.jpg` (both looks all round), `ultra_suit_10_move.jpg` (run, slide, kicks, LOW); older: `ultra_suit_8_shorts_low.jpg` (LOW), `ultra_suit_8_strip.jpg` (transform), `ultra_suit_8_light.jpg` (four hours, aim, run); older: `ultra_suit_4_strip.jpg` (the transform), `ultra_suit_5_clothes.jpg` (over tee + jeans, tee + shorts). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
 
 **Find it:** hero CYAN, skin BASE. The shield button in the bottom row (gamepad: quick bar, ARMOUR), or debug menu HERO: ULTRA SUIT / ULTRA SUIT LAMPS (sheet A's round pink lamps) / ULTRA SUIT TUBES 1 or 2 PER SIDE. The last two rebuild the suit and are kept (`jax.usextras`, `jax.ustubes`).
 
@@ -17,11 +17,14 @@ Colin, Dec 23: "We need to be building it from extracted body mesh parts instead
 | `tools/armour/plate.mjs` | outline on that surface -> solid: grid, thickness, dome, ridges, rolled rim, facets joined into bigger flat planes (`tol`, cm) |
 | `tools/armour/parts.mjs`, `paint.mjs` | gloves, soles, toe cap + heel cup (`art` = their drawing in (u, v)); the painted sheet, the ink alone, the zones' outlines |
 | `tools/armour/overlay.py` | our outline on the sheet's, front + side, same height, and the widths of the leg. Give it views from far off (`"d": 52, "fov": 2.02`): from 5 m the feet look 5 % bigger than they are |
+| `tools/armour/gap.mjs` | how far each plate's top stands off her skin: even / most / least, cm, and where |
+| `src/12zzs_ultraunder.js` | the leggings under the suit, see "Nothing on her seat" |
 | `tools/armour/make.mjs` | writes `models/outfits/armour_cyanbase.json` + `.bin`, `textures/characters/armour_cyanbase.webp` (2048) + `_lo.webp` (1024). `tools/texfit.json` keeps the 2048 |
 | `src/12zzs_ultrafit.js` | loads them in the background and swaps them into the suit's own list by name; round shading for the unit and tubes |
 
 **A row:** `name` = the plate's id (its flight, times and seam group stay those of the old plate), `on` = the surface, `pts` = the outline `[deg, t, corner radius cm or S for a smooth point]`, `pad` = room under it, `th` / `rise` / `dome` / `bev` = its thickness, `ridges` = crisp lines, `add` = a raised panel cut from the same surface, `col` / `zones` / `seams` / `lights` / `bolts` = paint, `hinge` = where a wing turns, `like` + `at` = a new plate that flies like another one.
 **Chest and hips** lie on `form` / `seatform` and stay plain, solid and fully covering.
+**`chest`** (field.mjs, hull 2) is the breastplate's surface: her own chest and ribs, smoothed (blur 1.9), pulled round slice by slice from side to side, but following her down the front. `torso` follows her closely (belt, spine, sternum, ribs), `form` is hulled every way.
 **LOW** is its own coarser mesh of the same rows, never a cut-down of the big one.
 **Switch:** perf panel HERO: SUIT (FITTED / HALF = limbs only / OLD), `jax.usfit`. Default FITTED. Take HALF and OLD out once Colin has judged it. While the file loads (`ufWait()`) the suit is not built.
 **Close to her (Dec 23, second pass):** a plate that stands off makes her look wide. Shells .45 to .95 cm off the skin, plates .5 to 1.2, th .35 to .5. Big pink faces are broken by a dark panel let in (`zones: [{ p, col: 'dark', step: 1 }]`), a seam and cut corners. **The boot is a first fit:** her body gets flat feet (clothes worker, Dec 23); when that is on main, run `field.mjs`/`make.mjs` again and fit the boot + ankle cuff to the flat foot. Today it is built round her foot (24 cm), 33 cm long, stacked: cuff, two bands, low toe cap with a flat top, tread. Whatever has no row in the table stays the OLD plate: the bell on her calf was one (`calf guard front`).
@@ -31,13 +34,27 @@ Colin, Dec 23: "We need to be building it from extracted body mesh parts instead
 **Shoes** draw in to the middle of her foot while the boots shut (`ofMerge`, slot `feet`), or their soles look out at the arch.
 
 Checks (Dec 23, second pass), 60 clips x 6 moments, OLD -> FITTED: upper arm in breast 27 clips, worst -8.8 -> 16, -5.4; forearm in breast 7 -> 2 (-1.8); forearm in hip skirt 2 -> 2 (-1.3), in its plate 1 (-.7); arm in gorget -5.3 -> -1.5. Skin outside a plate in big kicks and slashes: tail cover 8 clips, 4.1 cm -> 13, 5.3; hip cover 2, 4.7 -> 18, 5.5 (melee_05; the rest under 1.6); side shield 3, .9; breast 0 -> 8, 1.0. Her own covers are under it.
+Third pass (LOW): upper arm in breast 13 clips, worst -4.8; forearm in breast 2, -.9; forearm in the hip plates 0; skin outside a plate: breast 14 clips, all under 1.0, chest strap 16, all under 1.0. Hip and tail covers no longer exist.
+
+## Nothing on her seat (third pass, Dec 23)
+Colin on 2846: the rear plate + front flap "looks like a DIAPER ... there's no butt plate. Whatever outfit she has under it should just exist there"; the chest "almost like a chest diaper instead of actually being extracted from her chest geometry"; the groin piece a "weird LEAF-looking thing".
+- **Gone** (in `GONE`): `hip cover`, `hip plate`, `hip skirt plate`, `tail cover`, `rear plate`, `rear plate low`, `buckle`. The sticker place `seat` is gone too. **New:** `clasp`, a small dark plate with a light on the belt's front. Never put a plate on her seat or a tip hanging from the belt.
+- **Hips:** a slim belt (`belt`, `belt back`, lower in front) and one plate on each SIDE only: `hip skirt` (dark, 66 to 119 deg) under `side shield` (pink). The place `hip` sits on the side shield.
+- **Chest:** `breast` = one thin shell on `chest`, room .85 cm (more over the centre line, or a tee shows through), .3 thick, one seam between the upper and lower panel.
+- **How close:** `gap.mjs`: breast 1.4 cm even, 2.7 most (the bridge over her centre line); everything else at most 2.6; only the ankle cuffs stand off (2.9 / 3.4), they wait for the boots.
+- **Her clothes show there, so she always wears some** (`12zzs_ultraunder.js`). Her default outfit (its shorts) and a look with nothing below get plain dark LEGGINGS (`leggings` in `tools/outfits/garments.mjs`, also in the wardrobe) with the suit; the player's own trousers, skirt or jumpsuit stay. They lie ready in the outfit's one mesh and one picture (item `leg_suit`, its own quarter of the sheet; with a hat on, the empty trousers' quarter: `leg_suitb`). While `US.sec` runs .2 to 1.05 a line runs down her legs: leggings above it, shorts below it (`uuAt` rewrites one index). A top is tucked in. Nothing is rebuilt or freed.
+- **Under the squeeze** (`ofMerge`): skin-tight one-pieces lie 3 mm out, a tee's hem 4.5 mm over trousers. The hip plates used to hide both.
+- **The breakaway target** wears the default outfit with the leggings, pulled in tight.
+
+## Boots: what the next worker needs
+Not done. The clothes worker is giving `cyan_base_game.glb` FLAT feet: bone names, rest turns and all above the ankle stay; the body sits about 9 cm lower; heel on the ground, ankle joint 8.5 to 9 cm up, toe joint 2 cm up and 10 to 11 cm in front of it, sole 24 to 25 cm. They run `node tools/armour/make.mjs` in their push and leave `SOLES`, the `BOOT` rows and the boot table in `field.mjs` to us. When it is on main: refit compact stacked boots as on sheet B, the ankle cuffs (now 3 cm off), the `heel` number in `USFIT`, and the shoe rule in `ofMerge` (slot `feet`). Tie the calf's lower edge to the bones, not to fixed numbers. Then the 60-clip test, the breakaway, the skates' seat and `usLift`.
 
 ## Paint jobs
 Colin, Dec 23: "One spot colour or two; like a jumpsuit that's pink underneath and lime green armour on top... and having plates or places for decals."
 **A look** (the paint shop's format, `src/12zzr_paints.js`, cleaned by `pntClean`): `{ zones: { main, second, dark, metal, line: { c: '#rrggbb', p: print, s: size, t: 1, c2 } }, st: [{ id: 'skulls.3', at: 'shoulder L', k: size, r: quarter turns }] }`. Only ids, colours and places. `null` = as made. Kept in `jax.armour.<hero>`.
 - **`usSkin(look, keep = true)`** (`JAX.usSkin`) puts it on. Three to try: `UFLOOKS`, perf panel HERO: ARMOUR PAINT.
 - **Zones:** `main` = big plates, tubes; `second` = second layer (`pinkD`); `dark` = shells, straps, gloves, soles; `metal` = tints the steel and bone; `line` = lights, they glow in their colour. A zone that is left out keeps today's colour. `'main R'` = her right side only.
-- **Places** (`PLACES` in `design.mjs`): shoulder, chest, forearm, hip, thigh, shin, knee, seat, toe (each with ` L`, ` R` or neither = both) and back. A sticker is cut at its plate's edge and reads the right way on both sides. Tubes, gloves and rims take a zone's plain colour or print, no stickers.
+- **Places** (`PLACES` in `design.mjs`): shoulder, chest, forearm, hip, thigh, shin, knee, toe (each with ` L`, ` R` or neither = both) and back. A sticker is cut at its plate's edge and reads the right way on both sides. Tubes, gloves and rims take a zone's plain colour or print, no stickers.
 - **How:** `make.mjs` writes `models/outfits/armour_<hero>_paint.json` (each zone's outline, the old atlas' cells, the places) and `textures/characters/armour_<hero>_ink.webp` (+ `_lo`): lines, wear, shade and bolts, clear where paint shows. `usSkin` draws outlines, zones, stickers, ink, lights on ONE canvas. Same mesh, same material, same draw. These files are only fetched for a look of your own.
 - **Left and right** share one sheet (LOW 1024). A sticker or an ` R` zone gives her right side its own half (LOW 2048 x 1024) by moving the uvs (`ufSplit`).
 - **Glow:** as made, bright cyan glows (`glowPatch`). Under a paint job only alpha 1 glows (= the lights), or a cyan print would light up.
@@ -89,7 +106,7 @@ Everything else is her body or her clothes. Clothes lie between the skin and the
 | chest, front | breast, strap (over the shoulder), sternum, rib plate | .5 to 1.2; 1.5; 1.4 to 2.6; 1.4 |
 | chest, side + back | chest strap, rib strap, back strap, back pad | .4 to .8; .7; 2; 2 |
 | belly, small of the back | nothing | |
-| hips | belt, belt back; dark shells: hip cover, hip skirt, tail cover; on them: hip plate, hip skirt plate, rear plate, rear plate low, side shield | belt 1.2; shells .5 to 1.1; plates 1.4 to 2.2 |
+| hips | belt, belt back, clasp; on the sides only: hip skirt (dark) under side shield. Seat and front: nothing, her clothes | belt 1; side .5 to 1.4 |
 | upper arm | shoulder, shoulder tier, shoulder strap, arm band | 1 to 4; 1.2; .5; .5 to 1.3 |
 | forearm | gauntlet (its wings are the dark shell), fore light, cuff | .5 to 3.4; 1; 1.1 to 2.9 |
 | hand | glove, hand, fingers | .2 to .6 |
@@ -141,7 +158,7 @@ Always on her: the unit (housing, turning core, 6 vertebrae, 4 claws) and the tu
 | armour on (204 parts + the unit) | 13,399 (was 16,904) | 1, +1 shadow |
 | armour on, LOW | 11,064 | 1, +1 shadow |
 | **FITTED**, armour on (210 parts) | 27,756 | 1, +1 shadow |
-| **FITTED**, armour on, LOW | 12,575 | 1, +1 shadow |
+| **FITTED**, armour on, LOW (162 plates) | 11,631 | 1, +1 shadow |
 
 ## Tools (`docs/ultra_suit_tools/`)
 Pictures go to `SUIT_OUT` (default `/tmp/suit`). One browser at a time.
@@ -156,6 +173,9 @@ Pictures go to `SUIT_OUT` (default `/tmp/suit`). One browser at a time.
 `overlap.js` plays all 60 clips, 6 moments each, and calls `usPoke`. `belt: 4 clips; x 2.1` = her skin is 2.1 cm outside that plate. `arm in breast ... -13.7` = a point of an arm plate is 13.7 cm inside the breast plate.
 - Skin through a plate is reliable: worst 4 cm (hip cover, melee_05), the rest under 1.
 - Arm in body counts the thick arm plates only (gauntlet, cuff, band), and still treats a body plate as solid to the spine. Now: forearm in waist 0 clips (was 7, to -11.9), in the hip skirt 3 (was 10, to -13.4), worst left -4.3 (flip). Upper arm in breast 27 clips, mostly 3 to 6 cm (katana_spin 11): in the pictures that is the band tucked in at the armpit.
+
+## Her feet are flat now (Dec 23, docs/OUTFITS.md HER FEET)
+The body changed under the suit: 9.7 cm lower (`headY` 1.42), ankle joint 8.3 cm and toe joint 1.2 cm over the ground, foot 27 cm long and flat. `FOOT.tilt` 18 -> 0, `USFIT` heel 18 -> 0 and lift .035 -> .045 (the whole sole counts now), the toe box in `boot()` lower and shorter. FEET: OLD in the perf panel keeps the old numbers and files (`armour_cyanbase_old*`).
 
 ## What failed
 - A painted bodysuit and clothes on her: Colin threw them out.
