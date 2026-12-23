@@ -183,6 +183,8 @@ One line places one: `STREET.put('sludge', x, y, z, turn, { s: size, seed })`. O
 - **Seeds:** another seed = other splashes, other timing.
 - **Cost:** one draw per KIND in view (near and far apart), however many stand there, plus one draw for all the shade under them. One shader program for all families. Near under about 9.5 m.
 
+- **What is left (Dec 23):** not tried on a real phone, sound never heard by me. The asset kit's own atlas (`13a_assetkit.js`, cells `crown` + `stick`) still has the old crown and sticker. The far city blocks (`12z_street.js`) have no street art yet. The tram and the shop signs keep their joke lettering. A picture on a street thing is the same on every copy of it.
+
 ### Family 1: vending + food carts (`food`; picture `images/reference/bigpush/street/01_vending_carts.webp`)
 | id | what | size w x h x d (m) | what it does | hit | tris near / far |
 |---|---|---|---|---|---|

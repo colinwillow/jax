@@ -7,6 +7,7 @@ See one: play that hero in `?sb=drive&car=hero`, or `?sb=showroom&piece=<hero>-c
 | hero | vehicle | what only it does | code | size |
 |---|---|---|---|---|
 | STRETCH | THE LONG ONE, a 9 m limousine on 8 wheels, hot tub with no water | the back half hangs on a joint: straight like a train, in a bend it swings out and sweeps who stands there | `12zzm_hs_stretch.js` | 20.3k triangles near, 11.7k far |
+| FUSE (id `robot`) | THE VAN, tall and tired, one round orange eye like his own | the handbrake drops its back wall: a ramp that drags over the road in sparks, and his junk (tyre, crate, chair) tumbles out and hits who follows | `12zzm_hs_van.js` | 20.2k near, 9.6k far |
 
 ## How one is made
 - `src/12zzm_hs.js` = the kit: hulls, bolts, rams, hoses, coils, turned shapes, wheels (`hsSide`, `hsLoft`, `hsBlock`, `hsLathe`, `hsWheelKit` ..), poses (`hsP`, `hsShow`), limbs, the showroom row (`hsShowRow`).
@@ -19,6 +20,12 @@ See one: play that hero in `?sb=drive&car=hero`, or `?sb=showroom&piece=<hero>-c
 ## STRETCH: the tail
 The tail is a weight on wheels with its own heading in the world (`HSLM` in `12zzm_hs_stretch.js`): `grip` + `mu` = how the road holds it (`muB` on boost or handbrake), `k` + `c` = how the joint pulls it straight, `max` = where the bellows stop it. It feels walls and finds the road under its own axles. The road feels his front wheels wider apart than they are drawn (`geo.track`), or he would roll over.
 
+## FUSE: the ramp and the junk
+- `HSVN` in `12zzm_hs_van.js`: `hold` = how long the ramp stays down after the handbrake, `again` = seconds between two loads, `dmg`, `life`. The ramp is the limb `ramp`; it stops where the road is, so it lies right on a slope. Six loose meshes for the junk, hidden when unused.
+- What the road feels is wider than what is drawn (`geo.track` 1.14, drawn `HSVN.tr` .93), and `drive.rollTurn` .034: at .05 it fell on its side in every full bend.
+- Paint: `python3 tools/vehicles/paint_van.py`, then `tools/herocar_crate.py van`, then `tools/paintshop/make.py car:van`. Drawing: `images/reference/bigpush/vehicles/needle_van_flat.webp`.
+- Open: another car can NOT drive up the ramp or jump off it yet (it is only drawn); nobody can ride in the back; not checked on a real phone, in the paint shop, online or in the city.
+
 ## Open on STRETCH
 - 9 m long: it meets kerbs and walls easily, and at full lock a fast bend can lift its wheels for a moment.
 - The tail lamps are small at phone size.
@@ -28,7 +35,7 @@ The tail is a weight on wheels with its own heading in the world (`HSLM` in `12z
 ## Handover (Dec 23): paused after STRETCH, nothing half-built
 - **Next: KILO, THE ROLLER** (6.4 x 2.8 x 3.4 m, a steel drum in front, two tyres behind; flattens robots, wrecks and block walls, flat robots stay on the drum for a turn or two). Not started. Its drawing is in `lineup2.webp`.
 - **Not ours:** BUG, THE EGG is made by the vehicles worker as its flyer. GRIM, THE CHOPPER waits for Colin's own motorcycle pictures.
-- **After that**, by the size table: BUNNY, HONEY, FUSE, HAVOC, SEVEN, then PEACHES, R0-H4, MOUSSA, RELIC, ROACH.
+- **After that**, by the size table: BUNNY, HONEY, HAVOC, then PEACHES, R0-H4, MOUSSA, RELIC. FUSE is done; ROACH and SEVEN are with the vehicles worker (one sheet: `images/reference/bigpush/vehicles/needle_van_flat.webp`).
 - Pictures: 2 of the 4 allowed are used.
 - Testing: `tools/hs_shots.mjs` hides the page's panels; start it with `UI=1` for the paint shop, whose camera is aimed by them. `JAX.hs.mob(x, z)` puts an enemy at a place in the car's own frame. In the showroom, step a piece with `JAX.show.S.P.tick(.05)`: the software renderer is too slow to wait for a move.
 - `python3 tools/herocar_crate.py` always with a car's name: without one it writes everybody's textures again.

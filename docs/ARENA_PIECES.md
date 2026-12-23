@@ -1,0 +1,42 @@
+# THE TWO-SIDED ARENA, in pieces
+
+Colin, Dec 23: "a two-sided level... you start on your side and there's a river in the middle, maybe a few different jumps or ways across, a central bridge, maybe a central court; then there's the roads, but some of it is just terrain, some of it more wood, maybe there's a building."
+
+See it: `?sb=twoside` (DEV PLACES > VEHICLES > TWO SIDES). Only some pieces: `?sb=twoside&piece=river,bridge`. One piece alone on the lift: `?sb=showroom&piece=arena-river` (`arena-bridge`, `arena-jump`, `arena-pipe`, `arena-court`, `arena-woods`, `arena-house`, `arena-base`), kind LEVEL PIECES.
+Design sheets: `images/reference/bigpush/arena/`. Contact sheets: `images/feedback/bigpush/arena/`.
+
+## How it is built
+It stands on the ROAD KIT (12z_roads): its ground, lake water, trees, grass, cars, road lights. `sb=twoside` is `sb=roads&two=1`. Files: `12zzzzz_twoside` (land, paint, colliders, showroom rows), `_tsriver`, `_tsbridge`, `_tsways`, `_tscourt`, `_tsland` (woods, house, base).
+- Metres, y 0 = the ground, the river runs along x at z 0, the two sides are +z and -z and are mirrors of each other. Water top y -1.6. `TSL` holds the places: court x -15, bridge x 14, ford x 41, broken road x -44, ring straights z +-44.
+- A PIECE = `TS.P.<id> = { name, at, win, moves, build(C), tick, blast, stage }`. `C.k` a kit in the arena's paint, `C.g` its lights, `C.node(name, pos, parent)` a moving part, `C.solid(x0,x1,y0,y1,z0,z1)` a wall, `C.floor({...})` a deck or ramp you can also go UNDER.
+- ONE material (`textures/arena/kit.webp`, 1024 x 1280: 4 x 5 painted tiles + 8 swatches). A piece = 1 draw + 1 for its lights + 1 for ALL its moving parts (`tsRig`: each part is rigid on one bone).
+- `at: [x, z, turn]`: turn 0 to 3 = quarter turns, 4 = MIRRORED over the river (the other side's copy). `C.breaks(node, wall, hp, 'glass' | 'pump' | 'plate' | 'tank')` = a part that can be shot or blown off. `TS.flat` keeps the ground level under a piece, `dry: true` keeps it out of the river's mirror.
+- Lean: from 30 m off a piece draws only its big faces, past 14 m it casts no shadow, from the bases there is no mirror pass.
+- Keep 16 textures a shader: the paint uses 7 at most.
+
+## The pieces
+| piece | size | what it does | draws / tris |
+|---|---|---|---|
+| THE RIVER | 18 to 47 m wide, 2 depths | runs; wakes round everything in it; you wade the ford (x 41) + the court's two arms (~.5 m deep), float in the drop (3.4 m), cars go to hover. Drifting junk, reeds, two boat ramps, a robot fishing (it looks at her, now and then hooks a tyre) | 4 / 9k + reeds |
+| THE DEAD FREIGHTER BRIDGE | 45 x 8.4 m, deck y 2.4 | carries cars + robots; cover on deck; its middle span takes 90 damage (three blasts), cracks, falls on its hinge, hangs 16 s, its rams haul it up again; the head's eye wakes and looks at who is near | 5 / 15k |
+| THE BROKEN ROAD | gap 18.4 m, lips +2.5 | the car jump: 25 m/s clears it, less lands in the water and hovers out; on foot by the pier in the middle | 2 / 4k |
+| THE PIPE + THE STEPS | 31 m | through it (burst open in the middle), over it (crates as stairs), or beside it over slabs + a drowned car | 4 / 5k |
+| THE COURT + THE HAND | 24 m | cover at .6 / 1.25 / 2.6 m, a hiding place under each platform; a 12.5 m hand holding a vending machine, lit both ways; a blast makes it clench + spit a can | 4 / 17k |
+| THE WOODS | 46 x 17 m, each side | 11 trees, 38 ferns taller than she is (they bend away from her + cars, rustle; `TS.hide(x, z)` says 0..1 how hidden a spot is), a hollow trunk to run through or on top of, a dead tree whose eyes follow her and shut when she comes close | 2 + the track's trees / 2k |
+| THE PUMP HOUSE | 12 x 9 m, 2 floors + roof, each side | drive straight through; stairs inside and outside, up to the roof; 9 windows, the shutter, 2 pumps (they explode) and the roof tank (rolls off the back) break | 4 / 8k |
+| THE BASE PLOT | 30 x 24 m, each side | walls 2.7 m, a firing step, a gate that slides open for her, cars and walkers (`C.S.lock = true` keeps it shut), a pad for a Mother, 3 for pods, a car crate, one drain as the back way in; a blast near it sets its lamps flashing | 4 / 8k |
+
+Whole arena, LOW upright, all pieces, nine eye-height spots: 64 to 135 draws, 147k to 220k triangles (the most: 219,767, on the pump house roof looking over everything). There is no room left: whatever the rules add (Mothers, pods, robots) needs its own saving.
+
+## For the rules (the MOTHER mode)
+`TS.bases()` gives both sides in world metres: `{ side, C, mother, pods[3], crate, gate, back, spawn[4], yaw, out[3] }`. Side 0 = +z. `out` = goals in steps from the gate to the bridge. The crate is only a model: opening it is for the rules. Nothing repairs what is broken in the house yet.
+
+## Checked (headless, the game's own update stepped by hand)
+- On foot: over the bridge, through + over the pipe, over the court + up its ramps + under its platforms, both wades, the drop. By car: bridge at 20 m/s, jump at 28 and 31 m/s, ford, across the drop.
+- Pieces 5 to 7, both sides: through the trunk, through the house, up both stairs to the roof, gate, firing step, pads, drain both ways. By car: through the house and in at the gate without stopping. Walkers: woods, house, gate, drain. A window by a bullet, a pump by a blast, the tank by bullets.
+- Small walkers (`SWM` order DEFEND on the far side): over the bridge and through the court. They have no route finder: they go straight, so give them goals in steps.
+- Grenades rest on every deck. The span: break, hang, haul, walk again. Pieces read at day, evening, night, dream.
+- NOT checked: a real phone; two players; stepping stones by thumb; blasts from every weapon.
+
+## Test it
+`node tools/twoside.mjs <dir>` keeps one browser open; drop `<dir>/x.js` bodies in, answers land in `x.txt` (`WIDE=1` landscape, `SB=sb=showroom` the lift). Only one at a time on a folder.
