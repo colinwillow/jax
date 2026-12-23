@@ -1,7 +1,7 @@
 # CYAN'S ULTRA SUIT
 
-Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in. State: build 2805 (no undersuit).
-Pictures: `images/feedback/ultra_suit_4_beside_sheet.jpg` (sheet B, now), `ultra_suit_4_strip.jpg` (the transform), `ultra_suit_4_worn.jpg` (in the game). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
+Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in. State: build 2813 (fourth pass: dark shells inside the pieces, two pinks, slim legs).
+Pictures: `images/feedback/ultra_suit_5_beside_sheet.jpg` (sheet B, now), `ultra_suit_4_strip.jpg` (the transform), `ultra_suit_5_worn.jpg` (in the game), `ultra_suit_5_clothes.jpg` (over tee + jeans, tee + shorts). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
 
 **Find it:** hero CYAN, skin BASE. The shield button in the bottom row (gamepad: quick bar, ARMOUR), or debug menu HERO: ULTRA SUIT / ULTRA SUIT LAMPS (sheet A's round pink lamps) / ULTRA SUIT TUBES 1 or 2 PER SIDE. The last two rebuild the suit and are kept (`jax.usextras`, `jax.ustubes`).
 
@@ -18,6 +18,7 @@ Pictures: `images/feedback/ultra_suit_4_beside_sheet.jpg` (sheet B, now), `ultra
 |---|---|
 | `src/12zzs_ultrasuit.js` | all of it (last entry in PARTS) |
 | `tools/ultrasuit_atlas.py` | draws `textures/characters/ultrasuit_cyan.webp` |
+| `src/12zzt_suitup.js` | the suit-up pose |
 | `src/10_update.js` | calls `usTick(dt)` before the hand IK; `usLift()` raises her by the boots' soles |
 | `src/12zzl_quickbar.js`, `src/05z_blades.js` | the ARMOUR entry; the skates' seat under the soles |
 | `tools/cyanbase/rig.mjs` | makes `models/characters/cyan_base_game.glb` from Colin's `models/cyan_bare.glb` (row `cyanbase` in `src/07_player.js`) |
@@ -50,23 +51,36 @@ Everything else is her body or her clothes. Clothes lie between the skin and the
 | chest, front | breast, strap (over the shoulder), sternum, rib plate | .5 to 1.2; 1.5; 1.4 to 2.6; 1.4 |
 | chest, side + back | chest strap, rib strap, back strap, back pad | .4 to .8; .7; 2; 2 |
 | belly, small of the back | nothing | |
-| hips | belt, belt back, hip cover, hip skirt, tail cover | 1.7 to 2 (hip cover 1.2 to 1.6, tail cover 1 to 2.4) |
+| hips | belt, belt back; dark shells: hip cover, hip skirt, tail cover; on them: hip plate, hip skirt plate, rear plate, rear plate low, side shield | belt 1.2; shells .5 to 1.1; plates 1.4 to 2.2 |
 | upper arm | shoulder, shoulder tier, shoulder strap, arm band | 1 to 4; 1.2; .5; .5 to 1.3 |
-| forearm | gauntlet, fore light, cuff | .6 to 4; 1; 1.1 to 2.9 |
+| forearm | gauntlet (its wings are the dark shell), fore light, cuff | .5 to 3.4; 1; 1.1 to 2.9 |
 | hand | glove, hand, fingers | .2 to .6 |
-| thigh | hip shield, thigh shield, thigh strap | 1 to 2.8; strap .5 |
-| knee, shin, calf | knee, calf guard, calf vent, greave top, greave | 1.2 to 5.6; .6 to 3 |
-| ankle, foot | boot shaft, ankle spike, ankle cuff, boot, soles, toe | 1.6; 3 |
+| thigh | hip shield, thigh base (dark shell), thigh shield, thigh strap | shell .8 to 1; shield 1.7 to 2.4; strap .5 |
+| knee, shin, calf | knee, calf shell (dark), calf guard, calf vent, greave top, greave | knee .9 to 3.5; shell .5; guard .6 to 2.2; 1 to 1.9 |
+| ankle, foot | boot shaft, ankle spike, ankle cuff, boot, soles, toe | 1; .9; 1.9 to 3 |
 | head | ear, band, crown, nape, crest | |
 **Always worn** (`S.P[0 .. S.nUnit)`, drawn with the suit off too): the back unit, its vertebrae, core and claws, the tubes. Her ankles have no always-worn piece of ours.
 Gone since build 2805: yoke, bib, neck, flank, belly, waist, back rib, loin, hip sleeve, seat sleeve, sleeve, fore sleeve, thigh sleeve, knee pit, shin sleeve, garter, waist plate, thigh hose. New: chest strap, rib strap, shoulder strap, thigh strap, boot shaft.
-`belt`, `belt back` and `tail cover` follow the pelvis alone, or their halves part in a run.
+`belt`, `belt back`, `tail cover`, the rear plates and the side shield follow the pelvis alone, or their halves part in a run.
+
+**Dark inside the pieces, about a third:** a big pink plate lies on a dark shell of its own that covers the same place, closer to her and larger all round (cell `shell`, `dark` or `lip`). The shell does the covering, the pink on it can be small and pointed.
+**Two pinks:** `pink` on top, `pinkD` for second-layer plates; and the material makes every plane that looks down (standing pose) deeper, `vUSN` in `usMat`.
+**While she swings** `usClear` also keeps her elbows and forearms out of her chest; not at other times, or her hands would leave the gun.
 
 ## How it is posed
 Every part is one bone of a small skeleton of its own. The renderer asks that skeleton to update after all her pose layers, and `usPose` then reads her final bones and writes the parts, so a plate never lags. The mesh sits on the scene root, not under her model.
 A limb plate follows one bone. A body plate follows the mean of the bones that move the skin under it (`S.mix`), still as one stiff piece. `usArms` holds her hanging arms out 11 degrees, then `usClear` turns an arm out when its forearm goes into her waist (sword swings), by how deep it is. Both are off for two-handed guns and vehicles.
 The boots are built level, for her standing foot, then turned back into the bind pose by `heel`. `usLift()` is added to her root AND to the floor the idle foot plant uses (07b `plantTick`), or the plant puts her bare skin on the floor and the soles under it.
 The mesh is on her sharp layer (`hiRoots`, 10) and writes her x-ray stencil. Without that it draws at the world's lower resolution, and the x-ray ghost of her far leg flashes over it for one frame every half second.
+
+## The suit-up pose (`src/12zzt_suitup.js`, build 2810)
+Colin: like Wolverine shooting out his claws. Both fists rise (.5 s), a beat, then both arms snap down and out at .74 s; blended out by 1.25 s. Off = a shrug that throws the plates open, .95 s. Switch: perf HERO: SUIT-UP POSE (`jax.suitpose`); off = the suit's own 2.6 s / 1.6 s.
+- **The suit follows the arms.** `uspSec` is the suit's clock while the pose runs: a table in `USP.put` / `USP.off` from seconds to `US.sec`. Chest, shoulders and forearms (`US.sec` .85 to 1.68) all shut in the .14 s of the snap; the legs and helmet run on after it. No plate row changed.
+- **The clip** is one name, `USP.key` (file `models/characters/dance_suitup.json`, Mixamo Mutant Flexing Muscles). For another take, change the key and the moments in `clip`.
+- **`uspFix`** makes the mutant hers, once at load: straighter back, arms aimed at `USPF.top` and `USPF.low`, fists wound from her own finger bones, feet flat. His timing, hips and legs stay. Untouched he is hunched, his fists reach only his shoulders and her toes point up.
+- **The layer:** `uspPose` runs after the aim layers and before the guns are placed. Arms, chest and head always; hips and legs only while she stands still, then the foot plant once more.
+- **The gun** goes to the hip mount (or away, a long gun) as for a grenade throw, and comes back with the usual draw. Shooting, melee, throwing, slide, roll, flip, wall, knockdown or a vehicle cuts the pose; the suit still finishes, at double speed.
+- Pictures: `images/feedback/suitup_pose_standing.jpg`, `_running.jpg`, `_off.jpg`. For a new one: `JAX.suitPose.hold = .74`, then `JAX.usSet(true)`; `null` lets go.
 
 ## The timeline (2.6 s out, 1.6 s back)
 `US.sec` runs 0..2.6, faster on the way back; everything is a function of it. A plate flies from `leaves` to `locks`: out of the unit, along its `way` (stops on live bones), the last 18 % drops hard onto its seat. When it locks, its group's seams flash (`US.flash[g]`).
