@@ -34,7 +34,7 @@ console.log("sandbox folders ok (" + qs.length + " in " + folders.length + " fol
 # (Dec 23) every sandbox decides: it floats alone (SBISO.list: no city is built under it) or it stands in the city (SBISO.city), src/00_core.js. In doubt: node tools/hidden.mjs <name>
 node -e '
 const fs = require("fs"), s = fs.readFileSync("src/10_update.js", "utf8"), c = fs.readFileSync("src/00_core.js", "utf8"), i = s.indexOf("const SANDBOXES = ["), j = c.indexOf("const SBISO = {");
-const qs = [...new Set([...s.slice(i, s.indexOf("\n];", i)).matchAll(/\{ q: \x27([^\x27]+)\x27/g)].map(m => (/^sb=([\w-]+)/.exec(m[1]) || [0, m[1]])[1]))];
+const qs = [...new Set([...s.slice(i, s.indexOf("\n];", i)).matchAll(/\{ q: \x27([^\x27]+)\x27/g)].map(m => (/^(?:sb|zone)=([\w-]+)/.exec(m[1]) || [0, m[1]])[1]))];
 const L = k => { const b = c.slice(j), a = b.search(new RegExp("\\b" + k + ": \\[")); return a < 0 ? [] : [...b.slice(a, b.indexOf("]", a)).matchAll(/\x27([^\x27]+)\x27/g)].map(m => m[1]); }, al = L("list"), ci = L("city");
 if (!qs.length || !al.length || !ci.length) { console.error("check FAIL: could not read SANDBOXES / SBISO.list / SBISO.city"); process.exit(1); }
 const none = qs.filter(q => !al.includes(q) && !ci.includes(q)), both = al.filter(q => ci.includes(q));
