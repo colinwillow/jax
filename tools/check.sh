@@ -31,6 +31,15 @@ const miss = qs.filter(q => !rows[q]), bad = Object.entries(rows).filter(([, f])
 if (!qs.length || !folders.length) { console.error("check FAIL: could not read SANDBOXES / SBFOLDERS in src/10_update.js"); process.exit(1); }
 if (miss.length || bad.length) { console.error("check FAIL: sandbox folders (SBF in src/10_update.js)" + (miss.length ? " | no folder: " + miss.join(", ") : "") + (bad.length ? " | unknown folder: " + bad.join(", ") : "")); process.exit(1); }
 console.log("sandbox folders ok (" + qs.length + " in " + folders.length + " folders)");'
+# (Dec 23) every sandbox decides: it floats alone (SBISO.list: no city is built under it) or it stands in the city (SBISO.city), src/00_core.js. In doubt: node tools/hidden.mjs <name>
+node -e '
+const fs = require("fs"), s = fs.readFileSync("src/10_update.js", "utf8"), c = fs.readFileSync("src/00_core.js", "utf8"), i = s.indexOf("const SANDBOXES = ["), j = c.indexOf("const SBISO = {");
+const qs = [...new Set([...s.slice(i, s.indexOf("\n];", i)).matchAll(/\{ q: \x27([^\x27]+)\x27/g)].map(m => (/^sb=([\w-]+)/.exec(m[1]) || [0, m[1]])[1]))];
+const L = k => { const b = c.slice(j), a = b.search(new RegExp("\\b" + k + ": \\[")); return a < 0 ? [] : [...b.slice(a, b.indexOf("]", a)).matchAll(/\x27([^\x27]+)\x27/g)].map(m => m[1]); }, al = L("list"), ci = L("city");
+if (!qs.length || !al.length || !ci.length) { console.error("check FAIL: could not read SANDBOXES / SBISO.list / SBISO.city"); process.exit(1); }
+const none = qs.filter(q => !al.includes(q) && !ci.includes(q)), both = al.filter(q => ci.includes(q));
+if (none.length || both.length) { console.error("check FAIL: SBISO in src/00_core.js" + (none.length ? " | floats (list) or stands in the city (city)? " + none.join(", ") : "") + (both.length ? " | in both: " + both.join(", ") : "")); process.exit(1); }
+console.log("sandboxes decided (" + al.length + " alone, " + ci.length + " in the city)");'
 # (2441) `bash tools/check.sh --progs`: the PROGRAM GATE -- the story city booted as his phone does (iPhone 13, LOW by phone default), FAILS when the shader
 # programs at jack-in (the peak, before the 8 s stale drop, and 15 s after) exceed the LOW loader budget (10_update LDB.progs, 250). His 2440 died at 366.
 # tools/progfeat_gate.json names every program's feature (who created it, who still uses it). ~3 min. Also in --full.
