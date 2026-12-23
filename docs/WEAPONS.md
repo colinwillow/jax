@@ -186,3 +186,32 @@ Colin on the super cannon: "design ALL the weapons". Every gun is built in the p
   hold (`ONEHAND`). The flamethrower's tanks sit outboard of her neck (`arzGeo`). A reload cut short by a swap no longer leaves a magazine hanging in the air (`rlaMagOff`, 09h: an old bug).
   Long guns are not carried on her back in this game: put away, only the thigh pistol shows.
 - **Pistol back** (Colin: "I don't like this fat thing on the back"): the vented block and its pale panel are gone. The slide ends just behind the grip on a slant (raked grooves that still heat up, a small hammer). 2,449 tris (was 2,649); muzzle and grip unchanged; HUD outline retraced.
+
+## 3h. EVERY WEAPON UNFOLDS (src/12qc_unfold.js)
+
+Drawing a weapon folds it open out of a block, putting it away folds it shut. No delay is added: a swap already kept the trigger shut for .62 s (`P.swapT`); the old gun folds in the first half (`SWAP.half` .31 s), the new one opens in `UNC.t` .3 s of the second. Measured: at .6 s the pistol is .83 open, at .85 s it is whole; a shot snaps it open.
+
+- **How**: when a gun's geometry is made, `UNF(g, name)` cuts it at planes, caps the cuts, and gives every part one slide and one hinge (slide first, then hinge) in three vertex attributes (`aF1` pivot + angle, `aF2` axis + window, `aF3` slide + window). One uniform `uFd` (0 = block, 1 = gun) moves all of it. Still one mesh and one draw.
+- **A gun's spec**: `UNS[name] = { f: front hinge, t: telescope, b: back hinge, x: [[test(part box), op or fn], ...] }`; the first `x` row that fits a part wins.
+- **Only materials with `U.uFd`** fold (program key `scGun3`). Copies drawn as instances (flight kit, hives, pads, powerups) keep `scGun2`: instancing + the three attributes would pass the phone's 16 attributes.
+- **Switch**: perf PLAYER & MOVES, GUNS UNFOLD (`jax.unfold`, default ON). Debug `JAX.unfold = { UNC, UNS }`; `UNC.force = 0..1` holds a pose.
+- **Rebuilt first** (the three weakest beside the super cannon; same numbers, new art; src/12qd_newguns.js): THE HORNET (uzi), THE MANTIS (auto rifle; the brass rounds march in the opening), THE KETTLE (flamethrower; pressure kettle, toothed jaws).
+- **Showroom**: `?sb=showroom`, WEAPONS: 14 rows `gun-<name>`, UNFOLD / FOLD / FIRE (src/12qe_gunshow.js). `?sb=showroom&piece=gun-hammer` opens one.
+- **Tools**: `node tools/guns/view.mjs shots.json out.jpg cols W H` = the models alone in ~2 s (shot: gun, label, yaw, pitch, span, u, mv, gl). `DAEMON=9699 SB=holster CHAR=cyanbase node tools/guns/play.mjs - outdir &` = the game kept open, steps posted as JSON (`curl --data-binary @steps.json localhost:9699`, `/reload`, `/quit`). Headless runs at ~4 frames a second: read results on the game's clock, not after a fixed wait.
+
+## 3i. THE BRICK, a rocket hammer (src/12qf_hammer.js)
+
+A brick in her fist that opens into a hammer with each swing (right stick swipe) and shuts after it. Off by default: perf PLAYER & MOVES, MELEE WEAPON (`jax.mwpcur`), or `?melee=hammer`.
+
+| | Saber | THE BRICK |
+|---|---|---|
+| Damage (robot golem = 2 HP) | 2.2 | 3: one swing |
+| Reach | the blade's | 2.7 m |
+| Push | 1 | x 2.4, and up: robots are BATTED |
+| JUMP during the swing | a jump | the head hits the floor and throws her up: 6.3 m measured (`HMR.up` 19.5, forward 7), second jump kept; robots within 3.2 m pop up for 1.5 |
+
+- The swing uses the saber's full-body clips (09g `P.mel.kat`), so the aim magnet and every hit path are the same. `m.hj` marks a hammer jump: 10_update's strike hang leaves her rise alone.
+- Paint + stickers: slot `hammer` in GUN SKINS (12zzr). Debug: `JAX.hammer = { HMR, MWPN, pick }`, `HMR.force` holds a fold.
+- **Tried and dropped**: folding the pistol and uzi upward (the front floated off its hinge; they fold sideways).
+- **Open**: rocket launcher and heat-seekers still fold into big blocks; the hammer borrows the saber's timing, so its weight comes from sound, push and lighting, not a slower clip; bots and other players do not show it; the hammer in versus was not tried; no real phone yet.
+- **Next, one at a time**: a slow slug gun that kicks her backwards (hook `lootShot`, 05g), saw disc, glue gun, grapple claw, net launcher, then the three trick grenades.
