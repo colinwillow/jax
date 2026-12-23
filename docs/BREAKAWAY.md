@@ -33,12 +33,12 @@ An armoured CYAN (skin BASE) stands on the lot as a target. The plate that is hi
 
 - **What covers her stays on, always**: the dark undersuit never breaks; breast, belt, hip cover and tail cover only shift (`BSUKEEP`, `g.cap` = the worst state a piece can reach).
 - **Table** `BSU.T.st` = `{ v, id, body, p: { piece: [state, damage] } }`, same states as the car. `body` counts hits on her where no plate is left; 14 puts her down.
-- **A piece** = a plate + its wings + its lamps; a hand + its fingers; a whole boot. Built from the suit's own list by name and place (`bsuPieces`), so reshaped or new plates work without a change here. Renaming `hand`, `boot`, or a dark sleeve needs a look at `BSUDARK`, `BSUJOIN`, `BSUKEEP`.
+- **A piece** = a plate + its wings + its lamps; a hand + its fingers; a whole boot. Built from the suit's own list by name and place (`bsuPieces`), so reshaped or new plates work without a change here. What lies over her chest and hips is kept by its place (`bsuCover`), whatever it is called; dark parts by name (`BSUDARK`: anything ending in `sleeve`, ...). Pistons (`rod`) leave with the knee or the boot (`BSUJOIN`).
 - **A thicker tier**: give the plate row `tier: 2`. It becomes a layer of its own, tougher (`BSUHP`), and what lies under it takes 12 % until it is gone. Nothing uses it yet.
 - **Drawing**: the target has a suit of its own (`usBuild` on a copy of her). After `usPose` has seated the plates, `bsuPose` moves the broken ones; a plate that is off is still drawn by the same mesh, its bone follows the flying piece. So a broken suit costs exactly what a whole one costs: 1 draw + shadow, nothing made or freed.
 - Hits are tested against each plate's own box where it is drawn; shots pass through the gaps and past her.
 
-Balance now: 16 minigun rounds on her chest = 1 plate off, 2 hanging; a rocket = 9 off, 22 hanging; a buggy sent at 14 m/s = 5 to 26 off (two runs, slow test machine). All 45 pieces that can fall lie still after 2.6 s.
+Balance now: 16 minigun rounds on her chest = 1 plate off, 2 hanging; a rocket = 9 off, 22 hanging; a buggy sent at 14 m/s = 5 to 26 off (two runs, slow test machine). With the third-pass suit 63 pieces can fall; all lie still after 2.7 s. (The hit numbers are from the suit before it.)
 
 ## Perf panel, VEHICLES
 DAMAGE STEP + / -, RESET, BLOW IT UP, BREAKAWAY DAMAGE on/off, LOOSE PANELS PULL THE STEERING on/off, BREAKAWAY CAR (CYAN / KURO), TOUGHNESS, PIECES STAY. The armour: SUIT DAMAGE STEP + / - (0-4), SUIT: ALL OFF AT ONCE, SUIT DAMAGE on/off, SUIT TOUGHNESS. RESET puts both back.
