@@ -34,9 +34,17 @@ function hsCoil(k, a, b, r = .07, t = .017, n = 6, cell = 'pink') { const A = ne
 /* a hose that hangs in a bow between two places */
 const hsHose = (k, a, b, sag, r = .03, cell = 'dark') => k.tube([a, a.map((x, i) => x + (b[i] - x) * .3 + (sag[i] || 0) * .8), a.map((x, i) => x + (b[i] - x) * .7 + (sag[i] || 0) * .8), b], r, cell, 6, 4);
 
+/* a round thing turned on a lathe round the y axis. prof [[r, y]..] goes up the outside, over the rim, down the inside; cells = a name or (step) => name */
+function hsLathe(k, cells, prof, n, c = [0, 0, 0], o = {}) { const C = typeof cells === 'function' ? cells : () => cells, P = (r, y, i) => { const a = (i + .5) / n * HCPI * 2; return [c[0] + Math.cos(a) * r * (o.sx || 1), c[1] + y, c[2] + Math.sin(a) * r * (o.sz || 1)]; }; for (let j = 0; j + 1 < prof.length; j++) { const [r0, y0] = prof[j], [r1, y1] = prof[j + 1]; for (let i = 0; i < n; i++) { const m = o.rep || 1, u0 = (i % (n / m)) / (n / m), u1 = u0 + m / n, a = P(r0, y0, i), b = P(r0, y0, i + 1), d = P(r1, y1, i + 1), e = P(r1, y1, i); if (r1 < 1e-4) k.quad(b, a, e, e.map((x, q) => x + 1e-6 * (q === 0)), C(j), [u0, 0, u1, 1]); else k.quad(b, a, e, d, C(j), [u0, 0, u1, 1]); } } return k; }
+/* a wheel as a part of the car itself (more wheels than the four the road feels): the packed wheel laid open again, its own ink line in it */
+function hsWheelKit(R, W, road, x, y, z, kit) { const g = hcWheelGeo(R, W, road), P = g.attributes.position.array, N = g.attributes.normal.array, T = g.attributes.uv.array, k = kit || new HCKit(); for (const i of g.index.array) { k.p.push(P[i * 3] + x, P[i * 3 + 1] + y, P[i * 3 + 2] + z); k.n.push(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]); k.t.push(T[i * 2], T[i * 2 + 1]); } k.inkTo = 9; return k; }
+/* a loose mesh for the BKM materials: one flat colour */
+function hsCol(tris, hex) { const g = new THREE.BufferGeometry(), n = tris.length, c = new THREE.Color(hex), C = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(C, i * 3); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(tris.flat()), 3)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.computeVertexNormals(); return g; }
+function hsJoin(L) { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color', 'uv']) { const s = k === 'uv' ? 2 : 3, a = L.map(x => x.attributes[k].array), o = new Float32Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } g.setAttribute(k, new THREE.BufferAttribute(o, s)); } return g; }
+
 // ---- THE FOLD
 /* a part: name, kit, steps [[t0, t1]..] in show seconds (they are used as they stand), pose(q), o = { par, limb, thud, glow, seam, slam, base, tmp } */
-function hsP(name, kit, at, pose, o = {}) { const p = hcP(name, kit, at, pose || (() => new THREE.Matrix4()), { par: o.par, thud: o.thud, glow: o.glow, hov: o.hov, soft: o.soft }); p.hard = !o.soft; p.limb = o.limb || null; p.seam = o.seam || null; p.base = !!o.base; p.small = !!o.small; if (o.slam) p.thud = 1.6; return p; }
+function hsP(name, kit, at, pose, o = {}) { const p = hcP(name, kit, at, pose || (() => new THREE.Matrix4()), { par: o.par, thud: o.thud, glow: o.glow, hov: o.hov, soft: o.soft }); p.hard = !o.soft; p.limb = o.limb || null; p.seam = o.seam || null; p.base = !!o.base; /* it is not there before its own first step: it comes out of what is already standing */ if (!p.base && at.length) p.from = Math.max(-.5, at[0][0] + .001); p.small = !!o.small; if (o.slam) p.thud = 1.6; return p; }
 const hsShow = L => L;
 const HSN = [0, 0, 0], hsMix = (a, b, u) => a + (b - a) * u, hsTiny = (q, k = 3) => Array(3).fill(Math.max(.002, Math.min(1, q * k)));
 /* HEIGHTS, the same for all of them: mount = R - .76, so folded the ground is at y -.85 (where the crate stands), open + settled at -1.035, the hubs at mount - .275. core = modelled with its bottom at -.85 - geo.drop.
@@ -46,13 +54,14 @@ function hsCore(K, t = [[-1.72, -1.2], [-.62, -.1]]) { return hsP('core', K, t, 
 function hsLimbs(S) { if (S.limbOf) return S.limbOf; const L = S.limbOf = {}; const of = p => { for (let q = p; q; q = q.up) if (q.limb) return q.limb; return ''; }; const nv = S.P0.length / 3, V = S.vLimb = new Uint8Array(nv); S.limbN = ['']; for (const p of S.parts) { const n = of(p); p.lb = n; let i = S.limbN.indexOf(n); if (i < 0) i = S.limbN.push(n) - 1; V.fill(i, S.R[p.i][0], S.R[p.i][1]); L[n] = i; } if (S.gl) { const W = S.gl.vLimb = new Uint8Array(S.gl.P0.length / 3); S.gc.forEach((g, i) => W.fill(L[g.p.lb], S.gl.R[i][0], S.gl.R[i][1])); } return L; }
 /* one list of triangles cut into one per limb (kept) */
 const hsCuts = new WeakMap(); function hsCut(att, V, n) { let C = hsCuts.get(att); if (C) return C; const A = att.array, O = Array.from({ length: n }, () => []); for (let i = 0; i < A.length; i += 3) O[V[A[i]]].push(A[i], A[i + 1], A[i + 2]); C = O.map(o => new THREE.BufferAttribute(new A.constructor(o), 1)); hsCuts.set(att, C); return C; }
+/* a second draw over the same points */
+function hsSub(src, m) { const g = new THREE.BufferGeometry(); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .3, 0), 6); return g; }
 //@GAME
 /* ---- IN THE GAME. HS.limb.<name> = { M: its matrix in the car, mesh, glow }. The limbs' meshes read the car mesh's own points: only a list of triangles each */
 const HS = { limb: {}, id: '', S: null, def: null, body: null, glow: null, k: 0, err: 0, d0: null, x: {} };
 const hsM = n => (HS.limb[n] || {}).M;
 /* a point of a limb -> the car */
 const hsAt = (n, v) => { const M = hsM(n); return M ? v.applyMatrix4(M) : v; };
-function hsSub(src, m) { const g = new THREE.BufferGeometry(); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .3, 0), 6); return g; }
 /* another car is out: its limbs, its own driving numbers */
 function hsUse() { const D = HCSETS[HC.id], S = HC.S, V = HC.V; if (HS.S === S && HS.V === V) return; HS.S = S; HS.V = V; HS.def = D; for (const n in HS.limb) { const l = HS.limb[n]; for (const m of [l.mesh, l.glow]) if (m) { m.removeFromParent(); m.geometry.dispose(); } } HS.limb = {}; HS.body = HS.glow = null; for (const o of HS.own || []) { o.removeFromParent(); } HS.own = []; HS.x = {};
   const H = VEHD.hero; if (!HS.d0) { HS.d0 = {}; for (const k in H) if (typeof H[k] === 'number' && !['base', 'track', 'wR', 'mountY', 'topY', 'midY'].includes(k)) HS.d0[k] = H[k]; } for (const k in HS.d0) { const v = D.drive && D.drive[k] !== undefined ? D.drive[k] : HS.d0[k]; H[k] = v; if (V) { if (!HS.v0) { HS.v0 = {}; for (const q in HS.d0) HS.v0[q] = V[q]; } V[k] = D.drive && D.drive[k] !== undefined ? v : HS.v0[k]; } }
@@ -67,6 +76,10 @@ hcTick = (f => function (dt) { const r = f.apply(this, arguments); const V = HC.
 /* a piece that comes off a limb starts where the limb is */
 setTimeout(() => { if (typeof brkOff === 'function') brkOff = (f => function (C, g) { const M = C.hero !== false && C.S === HS.S && g.parts && g.parts[0] && hsM(g.parts[0].lb); if (!M) return f.apply(this, arguments); const k = g.M.clone(); g.M.premultiply(M); try { return f.apply(this, arguments); } finally { g.M.copy(k); } })(brkOff); if (window.JAX) window.JAX.hs = HS; }, 0);
 /* the springs + arms of one corner, in the frame its wheel hangs in. n = its first tube; o = { in: inner end, x: hub, y, up } */
-const _hsA = new THREE.Vector3(), _hsB = new THREE.Vector3(), _hsQ = new THREE.Quaternion();
-function hsTube(n, a, b, r, L, coil, G) { _hsA.set(...a); _hsB.set(...b); if (L) { hsAt(L, _hsA); hsAt(L, _hsB); } rmbTube(G || (coil ? HC.rig.coils : HC.rig.tubes), n, _hsA.x, _hsA.y, _hsA.z, _hsB.x, _hsB.y, _hsB.z, r, coil); }
+const _hzzA = new THREE.Vector3(), _hzzB = new THREE.Vector3(), _hzzQ = new THREE.Quaternion();
+function hsTube(n, a, b, r, L, coil, G) { _hzzA.set(...a); _hzzB.set(...b); if (L) { hsAt(L, _hzzA); hsAt(L, _hzzB); } rmbTube(G || (coil ? HC.rig.coils : HC.rig.tubes), n, _hzzA.x, _hzzA.y, _hzzA.z, _hzzB.x, _hzzB.y, _hzzB.z, r, coil); }
 const hsNoTube = (n, m = n + 1, G) => { for (; n < m; n++) (G || HC.rig.tubes).setMatrixAt(n, _hcarM.makeScale(0, 0, 0)); };
+/* the paint shop + the stickers learn a strange car: its row's shop = { name, size, uni: cell -> piece, st: where the stickers sit } */
+setTimeout(() => { if (typeof HCPU !== 'undefined') for (const id in HCSETS) { const D = HCSETS[id]; if (!D.shop) continue; HCPU[D.tex] = { crate: 'crate', shield: 'crate', wheel: 'wheel', tube: 'cage', seat: 'seat', belt: 'seat', ...(D.shop.uni || {}) }; HCPS[D.tex] = D.shop.st || {}; } }, 0);
+/* tests: an enemy at a place in the car's own frame */
+HS.mob = (x, z) => { const V = HC.V, s = Math.sin(V.yaw), c = Math.cos(V.yaw), px = V.pos.x + c * x + s * z, pz = V.pos.z - s * x + c * z, G = addGolem(px, pz, 0); if (G) { G.pos.set(px, V.pos.y - .9, pz); G.eng = false; } return !!G; };
