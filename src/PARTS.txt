@@ -60,6 +60,8 @@
 05zs_skstreak
 05zt_skxform
 05zu_airstand
+05zv_boardkit
+05zw_boards
 05za_construct
 05zc_clam
 05zk_deploy
@@ -364,6 +366,7 @@
 12zzz_peelout
 12zzz_teleport
 12zzz_funrace
+12zzz_fxstyle
 12zzz_selfdestruct
 12zzz_maproads
 12zzzd_menus
