@@ -37,20 +37,20 @@ function mcnBuild() { if (MGC.held) return; const g = new THREE.Group(); g.name 
   g.position.set(0, .06, -.05); launcher.add(g); MGC.held = g; MGC.coils = coils; MGC.coilM = [cyan, pink]; MGC.muzL = new THREE.Vector3(0, .06, 1.5);
   if (!MGC.meshes.length) mcnBeamBuild(); }
 // ---- THE BEAM: one shader, 3 tubes (0 sheath, 1 core, 3 haze); geometry = a unit open tube y 0..1, scaled (1, len, 1): the radius is a uniform
-function mcnBeamBuild() { const geo = new THREE.CylinderGeometry(1, 1, 1, 30, 56, true).translate(0, .5, 0), haze = geo; { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.pow(p.getY(i), 2.1)); }   /* the rows packed near the gun, where it swells */
+function mcnBeamBuild() { const geo = new THREE.CylinderGeometry(1, 1, 1, 30, 56, true).translate(0, .5, 0), haze = geo; { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.pow(p.getY(i), 2.1)); geo.setAttribute('aO', MGC.aO = new THREE.BufferAttribute(new Float32Array(p.count * 2), 2).setUsage(THREE.DynamicDrawUsage)); }   /* the rows packed near the gun, where it swells */
   const mk = (K, R, S, H = 0) => new THREE.ShaderMaterial({ uniforms: { uT: MGC.U.uT, uA: MGC.U.uA, uP: MGC.U.uP, uLen: MGC.U.uLen, uK: { value: K }, uR: { value: R }, uS: { value: S }, uH: { value: H } },
     transparent: true, depthWrite: false, blending: K === 1 ? THREE.NormalBlending : THREE.AdditiveBlending, side: K === 1 ? THREE.FrontSide : THREE.DoubleSide, /* the middle covers what is behind it: its streaks stay readable against a bright sky */ toneMapped: false, fog: false,
     /* (Colin, Dec 22: "the spiral ... looks horrible; the middle section is fine") NOTHING HERE TIES THE ANGLE TO THE LENGTH, so nothing can wind: the wisps are 3-D noise pulled long
        and dragged down the beam, warped by a slower noise and torn open where it runs low; the arcs are the thin ridges of the same noise. All pink / white = our side. */
-    vertexShader: `uniform float uT, uLen, uK, uR, uS; varying vec3 vP; varying float vF, vL, vD;
+    vertexShader: `attribute vec2 aO; uniform float uT, uLen, uK, uR, uS; varying vec3 vP; varying float vF, vL, vD;
       float h1(vec3 p) { p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float n3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(h1(i), h1(i + vec3(1,0,0)), f.x), mix(h1(i + vec3(0,1,0)), h1(i + vec3(1,1,0)), f.x), f.y), mix(mix(h1(i + vec3(0,0,1)), h1(i + vec3(1,0,1)), f.x), mix(h1(i + vec3(0,1,1)), h1(i + vec3(1,1,1)), f.x), f.y), f.z); }
       void main() { vec3 p = position; float y = p.y, L = y * uLen; vL = L; vP = p; float n = n3(vec3(p.x * 1.6 + uS * 7., L * .55 - uT * 15., p.z * 1.6)) * 2. - 1., n2 = n3(vec3(p.x * 3. + uS, L * 1.7 - uT * 31., p.z * 3.)) * 2. - 1.;
         float r = uR * mix(.09, 1., smoothstep(0., uK == 3. ? 2.4 : 1.7, L));   /* it leaves the gap between the rails thin and swells */
         r *= uK == 1. ? 1. + .2 * n + .1 * n2 : uK == 0. ? 1. + .42 * n + .2 * n2 : 1. + .5 * n;
         vec2 off = vec2(sin(L * .21 - uT * 3.1 + uS), sin(L * .27 - uT * 3.9 + uS * 1.3)) * .13 * smoothstep(1., 6., L);   /* the whole torrent sways (one plane at a time: no corkscrew) */
-        p.x = p.x * r + off.x; p.z = p.z * r + off.y * .5; vec4 w = modelMatrix * vec4(p, 1.); vec3 nn = normalize(mat3(modelMatrix) * vec3(normal.x, 0., normal.z));
-        vD = distance(cameraPosition, w.xyz); vec3 ax = normalize(mat3(modelMatrix) * vec3(0., 1., 0.)), vw = cameraPosition - w.xyz; vw -= ax * dot(ax, vw); vF = abs(dot(nn, normalize(vw + 1e-4)));   /* measured ACROSS the beam: looking down its length it stays solid */ gl_Position = projectionMatrix * viewMatrix * w; }`,
+        p.x = p.x * r + off.x; p.z = p.z * r + off.y * .5; vec4 w = modelMatrix * vec4(p, 1.); w.y += aO.x; /* the path's curve: height, slope (mcnAt) */ vec3 nn = normalize(mat3(modelMatrix) * vec3(normal.x, 0., normal.z));
+        vD = distance(cameraPosition, w.xyz); vec3 ax = normalize(normalize(mat3(modelMatrix) * vec3(0., 1., 0.)) + vec3(0., aO.y, 0.)), vw = cameraPosition - w.xyz; vw -= ax * dot(ax, vw); vF = abs(dot(nn, normalize(vw + 1e-4)));   /* measured ACROSS the beam: looking down its length it stays solid */ gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `uniform float uT, uLen, uK, uA, uS, uP; varying vec3 vP; varying float vF, vL, vD;
       float h1(vec3 p) { p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float n3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(mix(mix(h1(i), h1(i + vec3(1,0,0)), f.x), mix(h1(i + vec3(0,1,0)), h1(i + vec3(1,1,0)), f.x), f.y), mix(mix(h1(i + vec3(0,0,1)), h1(i + vec3(1,0,1)), f.x), mix(h1(i + vec3(0,1,1)), h1(i + vec3(1,1,1)), f.x), f.y), f.z); }
@@ -71,21 +71,35 @@ function mcnAim() { const P = player; if (MGC.aimFix) { MGC.dir.fromArray(MGC.ai
   const d = MGC.dir.set(Math.sin(P.yaw), 0, Math.cos(P.yaw)); if (TPS.on && TPS.tgt) d.subVectors(TPS.tgt, a); else { try { aimY(a, d); } catch (e) {} } d.normalize();
   let p = Math.asin(clamp(d.y, -1, 1)); p = clamp(p, -MGC.pitchDn * Math.PI / 180, MGC.pitchUp * Math.PI / 180); const h = Math.hypot(d.x, d.z) || 1; d.set(d.x / h * Math.cos(p), Math.sin(p), d.z / h * Math.cos(p));
   if (!TPS.on) { P.shotPitch = p; P.shotT = clock; } }
+// ---- THE PATH (Colin: "maybe should curve along the terrain a little bit instead of just going straight"): the aim's straight line + a soft height curve. EVERYTHING that asks where the beam is (its drawing, its length,
+// the carving, the hits, the blasts, the splash) asks mcnAt. The curve = how far the ground ahead rises / falls from the ground at her feet, less what her own pitch already follows: flat ground = no curve at all,
+// a wall, a ledge, a roof edge is not ground (straight on), aimed up at the sky it does not dip, aimed down it does not lift, and it runs straight as far as an enemy she points at. Capped slope, blurred, eased in time
+const MBN = { k: (() => { const v = parseFloat(localStorage.getItem('jax.mcnbend')); return v >= 0 && v <= 1.25 ? v : .75; })(), N: 24, st: 2, slope: .34, near: 4, off: new Float32Array(24), to: new Float32Array(24), tmp: new Float32Array(24), last: -1e9 };
+const mcnSm = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
+function mcnOff(t) { const O = MBN.off, f = clamp(t / MBN.st, 0, MBN.N - 1.001), i = f | 0, u = f - i, p1 = O[i], p2 = O[i + 1], p0 = O[Math.max(0, i - 1)], p3 = O[Math.min(MBN.N - 1, i + 2)]; return p1 + .5 * u * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0))); }
+const mcnAt = (a, d, t, out) => { out.copy(a).addScaledVector(d, t); out.y += mcnOff(t); return out; };
+const mcnDirAt = (d, t, out) => { out.copy(d); out.y += (mcnOff(t + .5) - mcnOff(t - .5)); return out.normalize(); };
+function mcnBend(a, d, dt) { const B = MBN, { N, st, to, tmp, off } = B, now = performance.now(), snap = now - B.last > 300; B.last = now; to.fill(0);
+  if (B.k > 0 && GF.kind === 'flat' && !GF.local) { const h = Math.hypot(d.x, d.z) || 1, tp = d.y / h, pd = Math.asin(clamp(d.y, -1, 1)) * 57.3, sky = 1 - mcnSm((pd - 5) / 10), dn = 1 - mcnSm((-pd - 4) / 9); let g0 = groundUnder(a.x, a.z, a.y + .3), near = B.near;
+    if (a.y - g0 < 6) { for (const G of golems) { if (!G.alive || G.drop > 0) continue; const x = G.pos.x - a.x, y = G.pos.y + (G.h || 1.4) * .55 - a.y, z = G.pos.z - a.z, t = x * d.x + y * d.y + z * d.z; if (t > 2 && t < MGC.range && Math.hypot(x - d.x * t, y - d.y * t, z - d.z * t) < (G.r || .6) + .8) near = Math.max(near, t + 1); }
+      let g = g0; for (let i = 1; i < N; i++) { const t = i * st, n = groundUnder(a.x + d.x * t, a.z + d.z * t, g + 2.5); if (Math.abs(n - g) < 1.5) g = n; const D = g - g0, run = h * t, e = D > 0 ? Math.max(0, D - Math.max(0, tp) * run) * dn : Math.min(0, D - Math.min(0, tp) * run) * sky; to[i] = e * B.k * mcnSm((t - near) / 9); }
+      for (let q = 0; q < 3; q++) { for (let i = 0; i < N; i++) tmp[i] = (to[Math.max(0, i - 1)] + 2 * to[i] + to[Math.min(N - 1, i + 1)]) / 4; to.set(tmp); } to[0] = 0; for (let i = 1; i < N; i++) to[i] = to[i - 1] + clamp(to[i] - to[i - 1], -B.slope * st, B.slope * st); } }
+  const e = snap ? 1 : 1 - Math.exp(-9 * dt); for (let i = 0; i < N; i++) off[i] += (to[i] - off[i]) * e; }
 // ---- the beam's work, every frame while it fires
 function mcnCarve(a, d, len, dt) { const R = MGC.R, R2 = R * R, gone = [], hit = new Set(); let n = 0, deb = 0;
   // a basis across the beam
   const ux = Math.abs(d.y) < .95 ? _mcnUp : _mcnW.set(1, 0, 0), s1 = _mcnS.crossVectors(d, ux).normalize(), s2 = new THREE.Vector3().crossVectors(d, s1);
-  outer: for (let t = .6; t <= len; t += CELL * .9) for (let u = -R; u <= R; u += CELL * .8) for (let v = -R; v <= R; v += CELL * .8) { if (u * u + v * v > R2) continue;
-    const x = a.x + d.x * t + s1.x * u + s2.x * v, y = a.y + d.y * t + s1.y * u + s2.y * v, z = a.z + d.z * t + s1.z * u + s2.z * v; const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL), ck = Math.floor(z / CELL); if (cj < 0) continue;
+  let oy = 0; outer: for (let t = .6; t <= len; t += CELL * .9) for (let u = (oy = mcnOff(t), -R); u <= R; u += CELL * .8) for (let v = -R; v <= R; v += CELL * .8) { if (u * u + v * v > R2) continue;
+    const x = a.x + d.x * t + s1.x * u + s2.x * v, y = a.y + d.y * t + s1.y * u + s2.y * v + oy, z = a.z + d.z * t + s1.z * u + s2.z * v; const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL), ck = Math.floor(z / CELL); if (cj < 0) continue;
     const cl = cells.get(key(ci, cj, ck)); if (!cl) continue; const cx = (ci + .5) * CELL, cy = (cj + .5) * CELL, cz = (ck + .5) * CELL;
     if (deb < 6 && Math.random() < .35) { spawnDebris(cx, cy, cz, d.x * rand(6, 12) + rand(-3, 3), rand(2, 7), d.z * rand(6, 12) + rand(-3, 3), cl.color, CELL * rand(.35, .6), rand(1.2, 2.4), 10, cl.fam); deb++; }
     if (MGC.edge.length < 6 && (u * u + v * v > R2 * .45 || Math.random() < .12)) MGC.edge.push(new THREE.Vector3(cx, cy, cz)); /* where it bites: 12q mcnMolten */ lootCell(cl, cx, cy, cz); hit.add(cl.sid); MGC.sids.add(cl.sid); gone.push(ci, cj, ck); removeCell(cl); n++; if (n >= MGC.capCells) break outer; }
   if (n) { markHit(hit); cellsDirty(); if (typeof netTunnel === 'function') netTunnel(gone); MGC.n.cells += n; MGC.n.deb += deb; } return n; }
 function mcnHurt(a, d, len) { const R = MGC.R; for (const G of golems.slice()) { if (!G.alive || G.drop > 0 || MGC.kill.has(G)) continue; const c = _mcnV.set(G.pos.x, G.pos.y + (G.cy || (G.h || 1.4) * .55), G.pos.z);
-    const t = clamp(c.clone().sub(a).dot(d), 0, len), q = _mcnW.copy(a).addScaledVector(d, t), dd = q.distanceTo(c); if (dd > R + (G.r || .6)) continue;
+    let t = 0; for (let i = 0; i < 3; i++) t = clamp((c.x - a.x) * d.x + (c.y - a.y - mcnOff(t)) * d.y + (c.z - a.z) * d.z, 0, len); const q = mcnAt(a, d, t, _mcnW), dd = q.distanceTo(c); if (dd > R + (G.r || .6)) continue;
     MGC.kill.add(G); const push = d.clone().multiplyScalar(6).add(new THREE.Vector3(0, 3, 0)); BLASTHIT.on = true; try { hurtGolem(G, 999, push, q.clone()); } finally { BLASTHIT.on = false; }
     try { enemyHitFx(G, 999, d.clone(), q.clone(), !G.alive, { blast: 1 }); } catch (e) {} MGC.n.kills++; } }
-function mcnReach(a, d, len) { const R = MGC.R; for (let t = 1.5; t <= len; t += 3) { const p = a.clone().addScaledVector(d, t);
+function mcnReach(a, d, len) { const R = MGC.R; for (let t = 1.5; t <= len; t += 3) { const p = mcnAt(a, d, t, new THREE.Vector3());
     try { if (typeof botBlast === 'function') botBlast(p, R + .4, 2); } catch (e) {} try { if (typeof drnBlast === 'function') drnBlast(p, R + .3); } catch (e) {} try { if (typeof hiveBlast === 'function') hiveBlast(p, R + .5); } catch (e) {}
     try { if (typeof cpBlast === 'function') cpBlast(p, R + .3); } catch (e) {} try { if (typeof hublBoom === 'function') hublBoom(p, R + .5, .6); } catch (e) {} try { if (typeof arnBlast === 'function') arnBlast(p, R + .4, 1.3, true); } catch (e) {}
     try { if (typeof towerBlast === 'function') towerBlast(p, R + .4); } catch (e) {} try { const P = propAt(p, R * .6); if (P && P.alive) smashProp(P, d.clone().multiplyScalar(4)); } catch (e) {}
@@ -93,7 +107,7 @@ function mcnReach(a, d, len) { const R = MGC.R; for (let t = 1.5; t <= len; t +=
 /* (Colin: no camera shake) the cannon's own blasts leave the camera still */
 function mcnBoom(...a) { const k = shk; shk = () => {}; try { explode(...a); } finally { shk = k; } }
 // how far the beam runs: the range, the ground, or a wide box (not blocks: those it carves)
-function mcnLen(a, d) { let len = MGC.range; for (let t = .5; t < len; t += .5) { const x = a.x + d.x * t, y = a.y + d.y * t, z = a.z + d.z * t; if (y < groundUnder(x, z, y + .05) - .05 || y < -.5) { len = t; break; }
+function mcnLen(a, d) { let len = MGC.range; for (let t = .5; t < len; t += .5) { const x = a.x + d.x * t, y = a.y + d.y * t + mcnOff(t), z = a.z + d.z * t; if (y < groundUnder(x, z, y + .05) - .05 || y < -.5) { len = t; break; }
     if ((t * 2 | 0) % 4 === 0) for (const b of STATIC) { const mn = b.min, mx = b.max; if (!mn || b.jk || (mx.x - mn.x < 1.2 && mx.z - mn.z < 1.2)) continue; if (x > mn.x && x < mx.x && y > mn.y && y < mx.y && z > mn.z && z < mx.z) { len = t; break; } } }
   return len; }
 function mcnTick(dt) { const t0 = performance.now(); try { mcnTick0(dt); } finally { if (MGC.st === 'fire') { const ms = performance.now() - t0; MGC.ms = (MGC.ms || ms) * .9 + ms * .1; MGC.msMax = Math.max(MGC.msMax || 0, ms); } } }   /* the measured cost while it fires */
@@ -114,24 +128,25 @@ function mcnTick0(dt) { const P = player; if (MGC.forceT > 0) MGC.forceT -= dt; 
     const sh = .004 + .018 * u * u; H.position.set((Math.random() - .5) * sh, .06 + (Math.random() - .5) * sh, -.05 + (Math.random() - .5) * sh);   /* the gun VIBRATES harder as it charges */
     if ((MGC.whineT -= dt) <= 0) { MGC.whineT = .15 - .1 * u; try { sfxSet('ui', .1 + .18 * u, .55 + 1.4 * u, .6 + 1.45 * u); } catch (e) {} }   /* the rising whine (over the rail charge) */
     if ((MGC.hapT -= dt) <= 0) { MGC.hapT = .2 - .14 * u; try { haptic(6 + 14 * u); } catch (e) {} }
-    if (u > .85) { const k = (u - .85) / .15; mcnBeamSet(MGC.mz, MGC.dir, .7 + 1.6 * k, .25 + .2 * Math.random(), .5); }   /* the sputter out of the muzzle */
+    if (u > .85) { const k = (u - .85) / .15; MBN.off.fill(0); mcnBeamSet(MGC.mz, MGC.dir, .7 + 1.6 * k, .25 + .2 * Math.random(), .5); }   /* the sputter out of the muzzle */
     if (!fire) { MGC.st = 'idle'; MGC.t = 0; mcnBeamOff(); try { sfxSet('imp_metal', .3, .8, .9); } catch (e) {} return; }   /* let go early: cancelled, nothing spent */
     if (u >= 1) { MGC.st = 'fire'; MGC.t = 0; MGC.colAt = MGC.tickAt = MGC.boomAt = 0; try { sfxSet('boom', 1, .4, .5); sfxSet('xboom', .7, .5, .6); haptic(70); } catch (e) {} HST.t = Math.max(HST.t, .06); P.recoil = 1; P.vel.x -= MGC.dir.x * 2.4; P.vel.z -= MGC.dir.z * 2.4; }   /* no camera shake: a short hold, then she takes the kick */
     return; }
   if (MGC.st === 'fire') { MGC.lastFireAt = performance.now(); mcnAim(); MGC.ammo = Math.max(0, MGC.ammo - dt);
-    const a = MGC.mz, d = MGC.dir, len = mcnLen(a, d); MGC.len = len; const rr = MGC.R * (.9 + .12 * Math.sin(MGC.t * 9) + .05 * Math.sin(MGC.t * 37)) * (.6 + .4 * Math.min(1, MGC.t / .2));
+    const a = MGC.mz, d = MGC.dir; mcnBend(a, d, dt); const len = mcnLen(a, d); MGC.len = len; const rr = MGC.R * (.9 + .12 * Math.sin(MGC.t * 9) + .05 * Math.sin(MGC.t * 37)) * (.6 + .4 * Math.min(1, MGC.t / .2));
     MGC.U.uP.value = .5 + .5 * Math.sin(MGC.t * 9); mcnBeamSet(a, d, len, Math.min(1, MGC.t / .12), rr);
     for (let i = 0; i < 3; i++) CO[i].rotation.z += dt * 44 * (i % 2 ? -1 : 1); H.position.set((Math.random() - .5) * .012, .06 + (Math.random() - .5) * .012, -.05 - .02 * Math.random());   /* it bucks while it pours */
     mcnCarve(a, d, len, dt); mcnMolten(d, dt); mcnHurt(a, d, len);
     if ((MGC.tickAt -= dt) <= 0) { MGC.tickAt = MGC.tick; mcnReach(a, d, len); mcnHouses(a, d, len); try { sfxSet('rumble', .45, .5, .6); } catch (e) {} }
-    if (len < MGC.range - .5) mcnSplash(a.clone().addScaledVector(d, len - .2), d, dt);
-    if ((MGC.boomAt -= dt) <= 0 && len < MGC.range - .5) { MGC.boomAt = MGC.boomT; const e = a.clone().addScaledVector(d, len - .3); try { mcnBoom(e, 2.6, 1.4, .8, false, MGC.n.booms % 2 ? 'boom' : 'xboom'); MGC.n.booms++; } catch (er) {} }
+    if (len < MGC.range - .5) mcnSplash(mcnAt(a, d, len - .2, new THREE.Vector3()), mcnDirAt(d, len, new THREE.Vector3()), dt);
+    if ((MGC.boomAt -= dt) <= 0 && len < MGC.range - .5) { MGC.boomAt = MGC.boomT; const e = mcnAt(a, d, len - .3, new THREE.Vector3()); try { mcnBoom(e, 2.6, 1.4, .8, false, MGC.n.booms % 2 ? 'boom' : 'xboom'); MGC.n.booms++; } catch (er) {} }
     if ((MGC.colAt -= dt) <= 0 && MGC.sids.size) { MGC.colAt = MGC.colT; const S = new Set(MGC.sids); MGC.sids.clear(); try { collapse(S); markHit(S); cellsDirty(); } catch (e) { console.warn('[mega] collapse', e); } }
     if (P.recoil < .3) P.recoil = .3 + .14 * Math.sin(MGC.t * 23) * Math.sin(MGC.t * 7.3); P.vel.x -= d.x * 2.2 * dt; P.vel.z -= d.z * 2.2 * dt;   /* a steady recoil push */
     if (!fire || MGC.ammo <= 0) { MGC.st = 'idle'; MGC.t = 0; mcnBeamOff(); if (MGC.sids.size) { const S = new Set(MGC.sids); MGC.sids.clear(); try { collapse(S); markHit(S); cellsDirty(); } catch (e) {} } try { sfxSet('imp_metal', .4, .7, .8); } catch (e) {}
       if (MGC.ammo <= 0) mcnSpent(); } return; } }
 // the beam's meshes onto the muzzle -> end line; k = its opacity, r = the sheath's radius
 function mcnBeamSet(a, d, len, k, r) { MGC.U.uT.value += 1 / 60; MGC.U.uA.value = k; MGC.U.uLen.value = len; _mcnQ.setFromUnitVectors(_mcnUp, d);
+  { const A = MGC.aO, o = A.array, p = MGC.meshes[0].geometry.attributes.position, W = 31; for (let i = 0; i < p.count; i += W) { const t = p.getY(i) * len, y = mcnOff(t), s = mcnOff(t + .5) - mcnOff(t - .5); for (let q = 0; q < W; q++) { o[(i + q) * 2] = y; o[(i + q) * 2 + 1] = s; } } A.needsUpdate = true; }   /* a row of the tube at a time */
   for (const m of MGC.meshes) { m.visible = true; m.position.copy(a); m.quaternion.copy(_mcnQ); m.scale.set(1, len, 1); }
   MGC.sheath.material.uniforms.uR.value = r; MGC.core.material.uniforms.uR.value = r * .4; MGC.haze.material.uniforms.uR.value = r * 1.15; }
 // the impact: a churning splash -- hot additive puffs + smoke out of the hit, sparks, scorch (all pooled)
@@ -156,7 +171,7 @@ function mcnSpent() { if (mcnOwnOn()) { MGC.ammo = 0; MGC.low = true; MGC.st = '
   MGC.ammo = 0; MGC.st = 'idle'; mcnBeamOff(); try { lootToast('SUPER CANNON EMPTY', 0xff5fd2); } catch (e) {} try { if (typeof loadDry === 'function') loadDry('mega'); } catch (e) {}
   try { const S = (typeof LOAD !== 'undefined' && LOAD.slots) || []; const g = S.find(w => w && w !== 'mega') || 'pistol'; swapTo(WEAPONS.indexOf(g)); } catch (e) {} }
 // the fractured houses along the beam: their pieces break and fly with it
-function mcnHouses(a, d, len) { if (typeof frxImpact !== 'function') return; for (let t = 1.5; t <= len; t += 2.5) { try { MGC.n.frx += frxImpact(a.clone().addScaledVector(d, t), MGC.R + .6, 2.2, d) || 0; } catch (e) {} } }
+function mcnHouses(a, d, len) { if (typeof frxImpact !== 'function') return; for (let t = 1.5; t <= len; t += 2.5) { try { MGC.n.frx += frxImpact(mcnAt(a, d, t, new THREE.Vector3()), MGC.R + .6, 2.2, d) || 0; } catch (e) {} } }
 /* under the loading cover the beam is DRAWN at zero strength: its programs are ready before the first shot */
 const mcnCover = () => typeof PLOAD !== 'undefined' && !!PLOAD.on;
 function mcnBeamOff() { const v = mcnCover(); MGC.cov = v; for (const m of MGC.meshes) m.visible = v; MGC.U.uA.value = 0; }
@@ -210,12 +225,13 @@ function mtopCrash(T, i) { MTOP.list.splice(i, 1); MTOP.n.crash++; T.g.updateMat
   try { const at = T.piv.clone().addScaledVector(T.d, T.H * .6); at.y = T.ground + .3; mcnBoom(at, 3.2, 1.2, .6, false, 'xboom'); sfxSet('crash', 1, .45, .55); sfxSet('rumble', .7, .45, .5); haptic(60); } catch (e) {} }
 setTimeout(() => { try { COLL.topple = mcnTopple; } catch (e) {} }, 0);
 (function mcnLoop() { requestAnimationFrame(mcnLoop); const now = performance.now(), dt = DBG && DBG.dt ? DBG.dt : Math.min(.05, (now - (MGC.lt || now)) / 1000); MGC.lt = now; if (typeof PAUSE !== 'undefined' && PAUSE.on) return; try { mcnTick(dt); if (MGC.scOn) scTick(dt); } catch (e) { if (!MGC.err) { MGC.err = String(e && e.message); console.warn('[mega]', e); } } })();
-setTimeout(() => { if (window.JAX) window.JAX.mega = { M: MGC, MTOP, give: mcnGive, fire: (s = 6) => { if (MGC.ammo <= 0) mcnGive(); else if (weapon() !== 'mega') setWeapon(WEAPONS.indexOf('mega')); MGC.forceT = s; return true; }, stop: () => { MGC.forceT = 0; }, drop: (x, z) => mcnDrop(new THREE.Vector3(x != null ? x : player.pos.x + Math.sin(player.yaw) * 4, player.pos.y, z != null ? z : player.pos.z + Math.cos(player.yaw) * 4)),
+setTimeout(() => { if (window.JAX) window.JAX.mega = { M: MGC, MBN, golem: (x, y, z) => { addGolem(x, z); const G = golems[golems.length - 1]; G.pos.set(x, y, z); G.drop = 0; return G; }, bend: (a, d) => { MBN.last = -1e9; mcnBend(a, d, .02); }, hurt: (a, d, l) => { MGC.kill = new Set(); mcnHurt(a, d, l); }, at: (t, o) => mcnAt(MGC.mz, MGC.dir, t, o || new THREE.Vector3()), floor: (x, z, y) => groundUnder(x, z, y), MTOP, give: mcnGive, fire: (s = 6) => { if (MGC.ammo <= 0) mcnGive(); else if (weapon() !== 'mega') setWeapon(WEAPONS.indexOf('mega')); MGC.forceT = s; return true; }, stop: () => { MGC.forceT = 0; }, drop: (x, z) => mcnDrop(new THREE.Vector3(x != null ? x : player.pos.x + Math.sin(player.yaw) * 4, player.pos.y, z != null ? z : player.pos.z + Math.cos(player.yaw) * 4)),
   /* (debug) the nearest block building at least h m tall within R m of (x, z): its column + the block count of its structure */
   tall: (x, z, R = 30, h = 8) => { let best = null; for (const c of cells.values()) { const cx = (c.i + .5) * CELL, cz = (c.k + .5) * CELL, d = Math.hypot(cx - x, cz - z); if (d > R || d < 6) continue; const top = (c.j + 1) * CELL; if (top >= h && (!best || d < best.d)) best = { x: cx, z: cz, d, sid: c.sid, top }; }
     if (best) best.n = (structs.get(best.sid) || { size: 0 }).size; return best; } };
   if (typeof perfRow !== 'function') return; const row = (lbl, fn, tap) => { const b = document.createElement('button'), l = () => b.textContent = lbl + ': ' + fn(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tap(); l(); }); perfRow('PLAYER & MOVES', b); };
   row('SUPER CANNON', () => MGC.on ? 'ON (a normal gun: pick it up, hold fire to charge, then the beam)' : 'OFF', () => { MGC.on = !MGC.on; if (!MGC.on) { mcnStop(); mcnDropGone(); } try { localStorage.setItem('jax.mega', MGC.on ? 'ON' : 'OFF'); } catch (e) {} });
+  if (typeof perfStep === 'function') perfStep('SUPER CANNON: BEAM FOLLOWS THE GROUND (0 = straight)', () => MBN.k, v => { MBN.k = v; try { localStorage.setItem('jax.mcnbend', v); } catch (e) {} }, .25, 0, 1.25, v => (+v).toFixed(2), 'PLAYER & MOVES');
   row('SUPER CANNON: THE GUN', () => MGC.nw ? 'NEW (a two-rail heavy rifle, ~1.2 m)' : 'OLD (the big tube)', () => { mcnStop(); MGC.nw = !MGC.nw; if (MGC.nw && MGC.held) mcnShowHeld(false); try { localStorage.setItem('jax.mcnew', MGC.nw ? 'NEW' : 'OLD'); } catch (e) {} try { if (MGC.drop) { const D = MGC.drop, a = D.ammo; mcnDrop(D.m.position.clone(), a); } } catch (e) {} });
   row('SUPER CANNON: SHE STARTS WITH IT', () => MGC.own ? 'ON (in her second slot, recharges itself)' : 'OFF (found on the street)', () => { MGC.own = !MGC.own; MGC.gave = false; try { localStorage.setItem('jax.mcnown', MGC.own ? 'ON' : 'OFF'); } catch (e) {} });
   row('MEGA BEAM TIME', () => MGC.cap + ' s a pickup', () => { MGC.cap = MGC.cap >= 30 ? 6 : MGC.cap + 6; try { localStorage.setItem('jax.mcnCap', MGC.cap); } catch (e) {} });
