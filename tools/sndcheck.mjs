@@ -11,6 +11,7 @@ const ALLOW = {
   '05_props': ['nadeStep'],                         /* the plasma grenade */
   '06_audio_input': ['*'],                                /* the sets themselves + sfxGun (the energy guns, called by 05g / 09 / 11 / 12q) */
 };
+ALLOW['12zzw_wrecks'] = ['wkFire'];   /* a crippled walker's plasma arm going off anywhere */
 const SYNTH = { '09e_emp': ['empThoom'], '09_combat': ['sfxSaberHit'], '05v_jetsnd': ['*'] };   /* the EMP, the energy sword, the jet's own weapons */
 const S06 = readFileSync(path.join(root, 'src/06_audio_input.js'), 'utf8'), EN = new RegExp('[\'"`](' + [...new Set([...S06.matchAll(/\b(en_\w+): \[/g)].map(m => m[1]))].join('|') + '|gn_)', 'i');
 const bad = [], used = new Set(), at = (L, i) => { for (let k = i; k >= 0; k--) { const m = L[k].match(/^(?:async )?function\*? ?([\w$]+)|^(?:const|let) ([\w$]+) = (?:async )?(?:function|\([^)]*\) =>|[\w$]+ =>)/); if (m) return m[1] || m[2]; } return '(top)'; };

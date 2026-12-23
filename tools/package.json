@@ -1,1 +1,1 @@
-{"name":"cyanide-tools","private":true,"type":"module","dependencies":{"@gltf-transform/core":"^4","@gltf-transform/extensions":"^4","@gltf-transform/functions":"^4","draco3dgltf":"^1.5.7","ktx2-encoder":"^0.6.0","meshoptimizer":"^0.22.0","sharp":"^0.33"}}
+{"name":"cyanide-tools","private":true,"type":"module","dependencies":{"@gltf-transform/core":"^4","@gltf-transform/extensions":"^4","@gltf-transform/functions":"^4","cdt2d":"^1.0.0","clean-pslg":"^1.1.2","clipper-lib":"^6.4.2","draco3dgltf":"^1.5.7","ktx2-encoder":"^0.6.0","meshoptimizer":"^0.22.0","sharp":"^0.33"}}
