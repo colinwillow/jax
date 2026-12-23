@@ -383,6 +383,7 @@
 12zzzf_garagebots
 12zzzg_garageshow
 12zzzh_garageloads
+12zzzi_garagepieces
 12zzzz_opkit
 12zzzz_opshapes
 12zzzz_oppeople
@@ -391,6 +392,7 @@
 12zzzz_opwash
 12zzzz_opstair
 12zzzz_opcanal
+12zzzz_oplaundry
 12zzzzz_showpieces
 12zzzzz_showroom
 12zzzz_drop
