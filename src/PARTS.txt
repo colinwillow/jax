@@ -275,6 +275,7 @@
 12zzr_carpaint
 12zzr_gunpaint
 12zzs_ultrasuit
+12zzs_ultragrow
 12zzs_ultrafit
 12zzt_suitup
 12zzs_outfit
