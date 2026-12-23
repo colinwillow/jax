@@ -23,7 +23,7 @@ No scale, nothing appears: every part is inside the ball at its real size from t
 WASP TOWER in her throwables (`wasptower`); in the sandbox: KIND. Same throw, landing, damage, paint, online and break as the hive ball.
 - It keeps 4 wasps out (the roster number of docs/HIVES.md), shot out of the middle tubes; the battery kicks back. A lost one comes forward in its tube after 2 to 3.5 s. They fight like the hive's flyers (same bolts), they do not sting.
 - The ball is cut into three bands of plates, and those plates ARE the tower: .1 the low band flares into the skirt, plates in the second colour fan out behind it | .5 legs from under it | 1.06 it lifts, the legs telescope | 1.5 + 1.92 the two storeys rise | 1.94 + 2.4 the tube rows slide out | 2.62 blades | 3.05 it wakes.
-- Idle: the top storey turns slowly from side to side. Near ~12,700 triangles, far ~5,300.
+- Idle: the top storey turns slowly from side to side. Near ~12,800 triangles, far ~5,200.
 - The model of a new kind = one file like this + a row in `HBKIND` (12zzx_hiveball).
 
 ## Paint
