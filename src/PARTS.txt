@@ -340,6 +340,7 @@
 12zzz_inside
 12zzzzz_showpieces
 12zzzzz_showroom
+12zzzz_drop
 13a_assetkit
 13b_works
 13c_puzzle
