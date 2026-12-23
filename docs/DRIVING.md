@@ -24,6 +24,7 @@ Left stick: steer, gas, brake. Right stick (RIGHT STICK switch, default FLICK):
 
 - **Ground:** flick up = a .9 s boost, another flick keeps it going. Pull down and hold = e-brake drift. Push up and hold = shoot. Tap = jump. The middle does nothing.
 - **Air:** hold = jets up, pull down = forward.
+- **As a jet** (through a ring gate, `docs/FUN_TRACK.md`): left stick = turn + climb / dive (FLYING, STICK UP: DIVES turns it round), flick up = boost, flick sideways = barrel roll, shooting the same.
 
 EXIT and HOVER are buttons. To get in: the GET IN button, the right thumb held still for .35 s beside the ride, or a slide tackle into it. A tap on jump beside a car is only a jump.
 
