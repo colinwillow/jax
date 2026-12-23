@@ -39,3 +39,27 @@ On the back: up to 39 chips lying flat in one, two, then three columns.
 42 x 34 m. Metres from `CFA.O`, x east, z south. Plinth 2.2 m with the bank tower; west deck 3.2 m (stairs north + south, a way under it); east terraces 2.2 / 4.4 m; bridges between. Built with the food pit's helpers and shader (own sheet `CFS`), lamps `CFL` baked in. The glove on the tower points at the open bank and spins for the 5 s before.
 
 Banks: `CFA.banks` = north (ground), deck, top terrace.
+
+## THE SLOTS (build 2; `src/12zzw_chipslots.js`)
+Through the south gate, only between rounds: the start card and the end card have a button THE SLOTS; the bar in there has FIGHT to go back.
+One machine, **BIG MEH** (a face; its eyes wake up for a pull), and the bored robot behind his counter (`roboCook`, `roboHead`).
+
+**Hard limits (the brief).** Chips are only earned by playing. No real money, no buying, no cashing out, no store. The odds are on the screen while you stand at the machine, and on the wall: the same table the machine deals from (`CFSL.odds`). Every pull gives something back. A pull that wins nothing shows three DIFFERENT pictures, never two alike (no near misses). Nothing daily. Sandbox only until Colin decides.
+
+**The pull.** Drag the red knob down (or hold E, or X on a pad): the lever follows, clicks on its teeth, springs back if let go early. Past the end the pull is dealt, the reels stop one after another, and the winnings pour out of the tray as real chips to pick up.
+
+| | chance | pays |
+|---|---|---|
+| three 7s | 1 % | 100 |
+| three skulls | 5 % | 30 |
+| three splats | 12 % | 15 |
+| three crosses | 25 % | 8 |
+| three shirts | 12 % | a prize (a duplicate: 10 chips) |
+| no two alike | 45 % | 3 |
+
+A pull costs 10. On average 7.7 chips come back, plus the prize; with every prize owned, 8.85.
+
+**Wallet.** What you banked in a round is added to it, kept on the device: `jax.chipfight.wallet`. Won things: `jax.chipfight.prizes`.
+**Prizes.** The 16 stickers and every colour that is not a piece's first one, for CYAN / BASE. WEAR IT writes them into her saved look (`jax.outfit.cyanbase`), the one the dressing room uses. The dressing room itself is not locked: everything there is still free to try.
+Debug: `JAX.chipfight.slots` { open, give(n), force(row of the odds), deal(n) = simulate n pulls }. Perf panel, CHIP FIGHT: SLOTS: GO THERE, SLOTS: 100 TEST CHIPS.
+
