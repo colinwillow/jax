@@ -1639,6 +1639,7 @@ const SANDBOXES = [
   { q: 'sb=street', name: 'CITY STREETS', d: 'Colin\'s OVERDRIVE layout as the city: two-lane streets, the elevated freeway, six ramps + bends, blocks, the tower; every car at the start line' },
   { q: 'sb=chipfight', name: 'CHIP FIGHT', d: 'you and four bots in a yard of dead slot machines: blow somebody up and half their chips burst out, grab them, get to the bank while it is open; most banked in 3 minutes wins; perf CHIP FIGHT' },
   { q: 'sb=breakaway', name: 'BREAKAWAY', d: 'a hero car to shoot, bomb, hit and ram until it falls apart: shield plates off, panels crooked, then it blows up; step on RESET and it goes back together; perf VEHICLES: BREAKAWAY' },
+  { q: 'sb=dummy', name: 'ARMOUR DUMMY', d: 'three armoured fighters (one stands, one walks, one hits back): shoot the armour off piece by piece; buttons RESET, ARMOUR OFF, GORE (off by default: head, arms + lower legs come off, a rocket bursts her) and GOO: RED / HOT PINK' },
   { q: 'sb=wreck', name: 'WRECK YARD', d: 'a line of mechs + little walkers (the spiders): shoot off a leg, an arm or the head, it staggers on for a few seconds, then finish it (shot, kick, run it over); plates: NEW LINE, LET THEM LOOSE; perf ENEMIES: WRECKS' },
   { q: 'sb=cubetrack', name: 'CUBE TRACK', d: 'a driving test: one road right round a see-through cube, over its big round edges; off the road = into the black hole in the middle, then back at the last checkpoint; perf VEHICLES/ROADS: CUBE TRACK' },
   { q: 'sb=roads&fun=1', name: 'FUN TRACK', d: 'THE FUN TRACK: one long lap -- three big jumps, a real loop, stompers, a stretch over the lake, two risky shortcuts; a drone puts you back when you fall (also ?sb=funtrack)' },
@@ -1700,7 +1701,7 @@ const SANDBOXES = [
 // table. (2393) Every sandbox boots STRAIGHT IN from its bare URL / a reload (08 autoGo); a row opts out with direct: false (title: 1 rows stay on the title).
 // A new sandbox MUST get a row here: tools/check.sh fails when a SANDBOXES q has no SBF row (or SBF names a folder SBFOLDERS lacks).
 const SBFOLDERS = [['WORLD 1', 'the World 1 sector and its pieces + kits'], ['CITY', 'city builds, districts, underground'], ['MODES', 'game modes + the home hall'],
-  ['CHARACTERS', 'dress a hero, look at a hero'], ['ENEMIES', 'one enemy or base, alone'], ['VEHICLES', 'ride + fly'], ['NATURE & LOOK', 'nature, water, the start-screen set'], ['MECHANICS', 'one move or mechanic on a clean pad, tools'],
+  ['CHARACTERS', 'dress a hero, look at a hero, shoot the armour off one'], ['ENEMIES', 'one enemy or base, alone'], ['VEHICLES', 'ride + fly'], ['NATURE & LOOK', 'nature, water, the start-screen set'], ['MECHANICS', 'one move or mechanic on a clean pad, tools'],
   ['ARCHIVE', 'old prototypes and tests']];
 const SBF = {
   'sb=world1': ['WORLD 1', 'the whole Sector 01 blockout: drop in, first street, first spider fight'],
@@ -1731,6 +1732,7 @@ const SBF = {
   'sb=beacon': ['MODES', 'clear the bases, take the crystal, arm the beacon'],
   'sb=construct': ['MODES', 'the white home hall: hub tower, ring, portal arches'],
   'sb=paintshop': ['VEHICLES', 'the paint shop: colours, prints + stickers for the hero cars, piece by piece if you like'],
+  'sb=dummy': ['CHARACTERS', 'fighting test: shoot the armour off three fighters; comic gore is a switch, off by default'],
   'sb=dressup': ['CHARACTERS', 'the dressing room: try clothes on CYAN, her armour closes over them'],
   'sb=hive': ['ENEMIES', 'a wasp base: generators, core, lid'],
   'sb=cubehive': ['ENEMIES', 'the centipede\'s floating cube hive'],
