@@ -11,8 +11,10 @@
 //    (09 TRAIL) and the smash swipe / hit / ring sheets + the smear ribbon (09b); grind = a HOOK (07c sparks don't exist yet: they read cosC('grind', ...)).
 //  * The LOADOUT is one for every hero, saved in localStorage 'jax.cos' ({ slot: item id }). Perf panel > COSMETICS: one button per slot cycles its styles.
 //    Debug: window.JAX.cos (COS, equip(slot, id), styles(slot)).
-const COS_GLSL = `uniform vec3 uCosT; uniform float uCosK;
+const COS_GLSL = `uniform vec3 uCosT, uCosT2; uniform float uCosK;
 vec3 cosTint(vec3 c) { if (uCosK < .5) return c; float h = max(c.r, max(c.g, c.b)); if (h <= 0.) return c;
+  if (uCosK > 1.5) { float m = min(c.r, min(c.g, c.b)); vec3 q = c - m; float cy = min(q.g, q.b), mg = min(q.r, q.b), b = max(0., q.b - max(q.r, q.g)); /* HERO COLOURS: the sheet's cyan -> her first colour, its magenta / red -> her second, its blue -> the first, darker; white stays white */
+    return vec3(m) + uCosT * (cy + max(0., q.g - q.b) * .8 + b * .55) + uCosT2 * (mg + max(0., q.r - q.b) * .8); }
   float w = smoothstep(.72, .95, min(c.r, min(c.g, c.b)) / h); return mix(uCosT * h, vec3(h), w); }`;
 const COS = { key: 'jax.cos', slots: ['slide', 'melee', 'jetpack', 'jetfeet', 'grind'],
   accSlots: ['head', 'back', 'feet', 'weapon', 'hitstyle'], /* (963) accessory slots: no uniforms, drawn by 07d */
@@ -46,8 +48,19 @@ const COS = { key: 'jax.cos', slots: ['slide', 'melee', 'jetpack', 'jetfeet', 'g
     { id: 'weapon_sledge', name: 'SLEDGEHAMMER', slot: 'weapon', rarity: 'exotic', series: 'neon', acc: 'sledge' },
     { id: 'hitstyle_none', name: 'ARCADE', slot: 'hitstyle', rarity: 'stock', series: null },
     { id: 'hitstyle_brawler', name: 'BRAWLER', slot: 'hitstyle', rarity: 'rare', series: 'neon', smash: 'brawler' } ],
-  U: {}, eq: {}, hooks: [] };
-for (const s of COS.slots) { COS.U[s] = { uCosT: { value: new THREE.Color(1, 1, 1) }, uCosK: { value: 0 } }; COS.eq[s] = s + '_stock'; }
+  U: {}, eq: {}, hooks: [],
+  fxSlots: ['dash', 'blast', 'boost', 'drift', 'muzzle', 'land'], /* (docs/FX_STYLES.md) the slots with no items of their own yet: they always wear the hero's own set. Not in COS.slots: the shop, the finishes and the server don't know them */
+  names2: { dash: 'DASH + DODGE', blast: 'GRENADE', boost: 'CAR BOOST', drift: 'DRIFT SMOKE', muzzle: 'MUZZLE FLASH', land: 'LANDING' } };
+// HERO COLOURS (docs/FX_STYLES.md): a STOCK slot wears the hero's own two colours: [first, second, the drawn style (12zzz_fxstyle)]. No cyan as a first colour: cyan = the enemies.
+const HEROFX = { on: (() => { try { return localStorage.getItem('jax.herofx') !== '0'; } catch (e) { return true; } })(), id: null, was: '', c: null,
+  as: { cyanrobe: 'cyanb', cyberx: 'cyanb', cyanmin: 'cyanb', cyan3: 'cyanb', cyanbase: 'cyanb', cyan: 'cyanb', cyber: 'cyanb', cyber2: 'cyanb', cyber3: 'cyanb', pink2: 'pink', bunnybase: 'bunny', bunnymix: 'bunny' },
+  set: { cyanb: ['ff2aa8', 'b8ff20', 'spray'], roach: ['7dff2a', 'ff3ad0', 'spray'], kuro: ['ff2038', 'fff0f4', 'ink'], moussa: ['ffb62a', '2a5cff', 'ink'], robot: ['ff5a1a', 'ffd21e', 'paper'], relic: ['e8b04a', 'ff5a8a', 'paper'],
+    peaches: ['ff2a6a', '8a4bff', 'glitch'], bug: ['ffd23a', '9a5aff', 'glitch'], havoc: ['ff4a12', 'ffc21e', 'ember'], mammoth: ['ff8a2a', 'ffe08a', 'ember'], hero_new: ['a05aff', 'ff6a3a', 'ember'], stretch: ['c0903a', 'ff7ad0', 'chrome'], bunny: ['c8a8d8', 'ff5ac0', 'chrome'],
+    pink: ['ff6aa8', '8affb0', 'junk'], cyber4: ['ffb01e', 'ff6a5a', 'junk'], r0h4: ['ff7a1a', 'fff06a', 'saw'], kilo: ['ffb800', 'ff5a2a', 'saw'], rodeo: ['ff4a6a', 'ffd890', 'saw'] } };
+function heroFxSet(id) { return HEROFX.set[HEROFX.as[id] || id] || HEROFX.set.cyanb; }
+/* her two colours as light, the strongest channel at 1 (they multiply a sheet's own brightness) */
+function heroFxCol(id) { return heroFxSet(id).slice(0, 2).map(h => { const c = new THREE.Color('#' + h), m = Math.max(c.r, c.g, c.b); return [c.r / m, c.g / m, c.b / m]; }); }
+for (const s of [...COS.slots, ...COS.fxSlots]) { COS.U[s] = { uCosT: { value: new THREE.Color(1, 1, 1) }, uCosT2: { value: new THREE.Color(1, 1, 1) }, uCosK: { value: 0 } }; if (!COS.slots.includes(s)) continue; COS.eq[s] = s + '_stock'; }
 for (const s of COS.accSlots) COS.eq[s] = s + '_none';
 // ---------------------------------------------------------------- (1003) VARIANTS (docs/COSMETICS.md 3.7, step 1 of the new plan): every eligible BASE item comes
 // in 9 FINISHES, each its own collectible item (id 'base:finish', e.g. 'hat_top:chrome', name 'TOP HAT · CHROME'). Accessories / the melee skin take a
@@ -96,19 +109,23 @@ function cosStyle(slot) { return cosItem(COS.eq[slot]) || cosItem(slot + '_stock
 // a material joins a slot: its uniforms take the slot's shared pair, its fragment shader gets cosTint() (call it yourself on the final colour)
 function cosUniforms(slot, uniforms = {}) { return Object.assign(uniforms, COS.U[slot]); }
 // a CPU colour through the slot's style: a hex number or an [r, g, b] (HDR fine), the same type back; STOCK = the same value, untouched
-function cosC(slot, x) { const S = cosStyle(slot); if (!S || !S.tint) return x; const T = S.tint;
-  const f = (r, g, b) => { const h = Math.max(r, g, b); if (h <= 0) return [r, g, b]; const w = clamp((Math.min(r, g, b) / h - .72) / .23, 0, 1), ws = w * w * (3 - 2 * w);
+function cosC(slot, x) { const S = COS.slots.includes(slot) ? cosStyle(slot) : null, H = HEROFX.on && HEROFX.c; if (!(S && S.tint) && !H) return x; const T = S && S.tint;
+  const f = (r, g, b) => { const h = Math.max(r, g, b); if (h <= 0) return [r, g, b];
+    if (!T) { const m = Math.min(r, g, b); r -= m; g -= m; b -= m; const p = Math.min(g, b) + Math.max(0, g - b) * .8 + Math.max(0, b - Math.max(r, g)) * .55, q = Math.min(r, b) + Math.max(0, r - b) * .8; return [0, 1, 2].map(i => m + H[0][i] * p + H[1][i] * q); } /* (cosTint's HERO COLOURS, on the CPU) */ const w = clamp((Math.min(r, g, b) / h - .72) / .23, 0, 1), ws = w * w * (3 - 2 * w);
     return [T[0] * h * (1 - ws) + h * ws, T[1] * h * (1 - ws) + h * ws, T[2] * h * (1 - ws) + h * ws]; };
   if (Array.isArray(x)) return f(x[0], x[1], x[2]);
   const c = f(((x >> 16) & 255) / 255, ((x >> 8) & 255) / 255, (x & 255) / 255);
   return (Math.round(clamp(c[0], 0, 1) * 255) << 16) | (Math.round(clamp(c[1], 0, 1) * 255) << 8) | Math.round(clamp(c[2], 0, 1) * 255); }
-function cosApply(slot) { const S = cosStyle(slot), U = COS.U[slot]; if (!U) return; U.uCosK.value = S && S.tint ? 1 : 0; if (S && S.tint) U.uCosT.value.setRGB(S.tint[0], S.tint[1], S.tint[2]);
+function cosApply(slot) { const S = COS.slots.includes(slot) ? cosStyle(slot) : null, U = COS.U[slot], H = HEROFX.on && HEROFX.c; if (!U) return; U.uCosK.value = S && S.tint ? 1 : H ? 2 : 0; if (S && S.tint) U.uCosT.value.setRGB(S.tint[0], S.tint[1], S.tint[2]);
+  else if (H) { U.uCosT.value.setRGB(...H[0]); U.uCosT2.value.setRGB(...H[1]); }
   for (const h of COS.hooks) if (h.slot === slot) { try { h.fn(S); } catch (e) { console.warn('[cos]', e); } } }
 // a system that bakes colours at load (vertex colours, uniform copies) re-bakes on a swap: cosHook(slot, fn(style)) -- fn runs now and on every equip
 function cosHook(slot, fn) { COS.hooks.push({ slot, fn }); try { fn(cosStyle(slot)); } catch (e) { console.warn('[cos]', e); } }
 function cosEquip(slot, id) { const it = cosItem(id); if (!it || it.slot !== slot) return false; COS.eq[slot] = id; cosApply(slot);
   try { localStorage.setItem(COS.key, JSON.stringify(COS.eq)); } catch (e) {} return true; }
 try { const s = JSON.parse(localStorage.getItem(COS.key) || '{}'); for (const k in s) { const it = cosItem(s[k]); if (it && it.slot === k) COS.eq[k] = s[k]; } } catch (e) {}
+/* another hero, or the switch: every slot again (12zzz_fxstyle calls it each frame; it only works when something changed) */
+function heroFxTick(id) { const w = id + HEROFX.on; if (w === HEROFX.was) return; HEROFX.was = w; HEROFX.id = id; HEROFX.c = heroFxCol(id); for (const s of [...COS.slots, ...COS.fxSlots]) cosApply(s); }
 for (const s of COS.slots) cosApply(s);
 setTimeout(() => { if (typeof perfRow !== 'function') return;
   for (const s of [...COS.slots, ...COS.accSlots]) { const b = document.createElement('button'), lbl = () => { const S = cosStyle(s); b.textContent = COS.names[s] + ': ' + (S ? S.name : '?') + (s === 'grind' ? ' (hook: no sparks yet)' : ''); }; lbl();
