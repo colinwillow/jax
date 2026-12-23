@@ -92,6 +92,7 @@
 08h_wake
 08i_splash3
 08k_dnav
+08l_neonbtn
 08c_cine
 08d_score
 09_combat
@@ -263,6 +264,7 @@
 12zk_watersnd
 12zzt_cubetrack
 12zzz_modes
+12zzzc_customize
 12zzs_powerups
 12zzs_trackhives
 12zzs_chips
@@ -296,3 +298,6 @@
 12zzw_wreckspider
 12zzw_wreckyard
 12zzw_paintshop
+12zzy_cbrpath
+12zzy_cuberace
+12zzz_cbrlook
