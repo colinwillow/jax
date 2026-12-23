@@ -58,8 +58,8 @@ Everything else is her body or her clothes. Clothes lie between the skin and the
 | thigh | hip shield, thigh base (dark shell), thigh shield, thigh strap | shell .8 to 1; shield 1.7 to 2.4; strap .5 |
 | knee, shin, calf | knee, calf shell (dark), calf guard, calf vent, greave top, greave | knee .9 to 3.5; shell .5; guard .6 to 2.2; 1 to 1.9 |
 | ankle, foot | boot shaft, ankle spike, ankle cuff, boot, soles, toe | 1; .9; 1.9 to 3 |
-| head | ear, band, crown, nape, crest | |
-**Always worn** (`S.P[0 .. S.nUnit)`, drawn with the suit off too): the back unit, its vertebrae, core and claws, the tubes. Her ankles have no always-worn piece of ours.
+| head | nothing (Colin, Dec 23: she wears her own headphones; hats stay on). The tubes end in a `plug` on each cup (`usPlug`, always worn) | |
+**Always worn** (`S.P[0 .. S.nUnit)`, drawn with the suit off too): the back unit, its vertebrae, core and claws, the tubes and their two plugs. Her ankles have no always-worn piece of ours.
 Gone since build 2805: yoke, bib, neck, flank, belly, waist, back rib, loin, hip sleeve, seat sleeve, sleeve, fore sleeve, thigh sleeve, knee pit, shin sleeve, garter, waist plate, thigh hose. New: chest strap, rib strap, shoulder strap, thigh strap, boot shaft.
 `belt`, `belt back`, `tail cover`, the rear plates and the side shield follow the pelvis alone, or their halves part in a run.
 
@@ -75,7 +75,7 @@ The mesh is on her sharp layer (`hiRoots`, 10) and writes her x-ray stencil. Wit
 
 ## The suit-up pose (`src/12zzt_suitup.js`, build 2810)
 Colin: like Wolverine shooting out his claws. Both fists rise (.5 s), a beat, then both arms snap down and out at .74 s; held low to 1.07 s, blended out by 1.42 s. Off = a shrug that throws the plates open, .95 s. Switch: perf HERO: SUIT-UP POSE (`jax.suitpose`); off = the suit's own 2.6 s / 1.6 s.
-- **The suit follows the arms.** `uspSec` is the suit's clock while the pose runs: a table in `USP.put` / `USP.off` from seconds to `US.sec`. Chest, shoulders and forearms (`US.sec` .85 to 1.68) all shut in the .14 s of the snap; the legs and helmet run on after it. No plate row changed.
+- **The suit follows the arms.** `uspSec` is the suit's clock while the pose runs: a table in `USP.put` / `USP.off` from seconds to `US.sec`. Chest, shoulders and forearms (`US.sec` .85 to 1.68) all shut in the .14 s of the snap; the legs run on after it. No plate row changed.
 - **The clip** is one name, `USP.key` (file `models/characters/dance_suitup.json`, Mixamo Mutant Flexing Muscles). For another take, change the key and the moments in `clip`.
 - **`uspFix`** makes the mutant hers, once at load: straighter back, arms aimed at `USPF.top` and `USPF.low`, fists wound from her own finger bones, feet flat. His timing, hips and legs stay. Untouched he is hunched, his fists reach only his shoulders and her toes point up.
 - **The camera** (`uspCam`, called at the end of the camera's work in 10): standing still only, it eases to half the distance and a third of the height (`near`, `low`) and back. Off while running, over the shoulder, on the cube. Switch: perf HERO: SUIT-UP CAMERA (`jax.suitcam`).
@@ -86,7 +86,7 @@ Colin: like Wolverine shooting out his claws. Both fists rise (.5 s), a beat, th
 
 ## The timeline (2.6 s out, 1.6 s back)
 `US.sec` runs 0..2.6, faster on the way back; everything is a function of it. A plate flies from `leaves` to `locks`: out of the unit, along its `way` (stops on live bones), the last 18 % drops hard onto its seat. When it locks, its group's seams flash (`US.flash[g]`).
-Order: spine and yoke .4-.6 s, chest .9, belly and belt 1.1, arms 1.0-1.6, hands 1.6-2.0, hips and thighs 1.2-1.6, knees 1.75, shins 1.95, boots 2.2-2.45, helmet 1.4-1.95, lamps and aerials after their plate, end 2.6.
+Order: spine and yoke .4-.6 s, chest .9, belly and belt 1.1, arms 1.0-1.6, hands 1.6-2.0, hips and thighs 1.2-1.6, knees 1.75, shins 1.95, boots 2.2-2.45, lamps after their plate, end 2.6.
 `US.hot` (0..1: transform, dash, boost, fast skating, riding) drives the core's turn and light.
 
 ## The plates
@@ -123,7 +123,7 @@ Pictures go to `SUIT_OUT` (default `/tmp/suit`). One browser at a time.
 - One wide front hip cover: the thighs came through. Now a centre plate + one skirt on each thigh. Seat skin is moved by the thigh bones, hence the `seat` limb.
 - Closed arm bands: thick metal between arm and chest. Sleeve and band are open on the inside now.
 - A bright flash at the end hid the boots; only the seams light now (`.35`, teal, on the rim).
-- A helmet that follows her hair's outline looks lumpy: it keeps a round line (`hair`), and loose ends come out under it.
+- The tubes keep 15 cm off the line of her neck (`usTubes`), or a head thrown far round drags them over her hair. Measured over 60 clips: never nearer than 2.4 cm to hair or neck (a tube is 1.95 cm thick from its middle).
 - Camouflage blotches on the pink (second pass): it read as dirt. Clean plates, dark only in the gaps.
 
 ## Open

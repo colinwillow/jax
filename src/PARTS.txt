@@ -266,7 +266,9 @@
 12zzs_trackhives
 12zzs_chips
 12zzs_balloons
+12zzr_paints
 12zzs_ultrasuit
+12zzs_ultrafit
 12zzt_suitup
 12zzs_outfit
 12zzs_dressup
@@ -275,12 +277,14 @@
 12zzv_flightkit
 12zzv_flightsea
 12zzx_launch
+12zzx_laptimer
 12zzu_breakaway
 12zzv_breaksuit
 12zzu_cubeworld
 12zzv_cubelife
 12zzw_chiparena
 12zzw_chipfight
+12zzw_chipslots
 12zzw_wrecks
 12zzw_wreckspider
 12zzw_wreckyard
