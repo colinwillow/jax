@@ -423,3 +423,5 @@
 13h_hazards
 13i_platforms
 13j_markers
+14a_goalkit
+14b_goalshow
