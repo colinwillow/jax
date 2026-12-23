@@ -303,6 +303,9 @@
 12zzw_wreckyard
 12zzx_dummy
 12zzx_dumgore
+12zzx_hitfeel
+12zzx_hitfeel2
+12zzx_hitfeel3
 12zzw_paintshop
 12zzx_hivekit
 12zzx_hivetower
