@@ -1,0 +1,18 @@
+<!doctype html><html><head><script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script></head><body style="margin:0;background:#8b7fb0"><script type="module">
+import * as THREE from 'three'; import {GLTFLoader} from '/vendor/GLTFLoader.js'; import {DRACOLoader} from '/vendor/DRACOLoader.js';
+const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});document.body.appendChild(R.domElement);R.setClearColor(0x9a90bd);
+const scene=new THREE.Scene();scene.add(new THREE.HemisphereLight(0xffffff,0x9988bb,2.2));const dl=new THREE.DirectionalLight(0xffffff,2.2);dl.position.set(2,4,3);scene.add(dl);const d2=dl.clone();d2.position.set(-3,3,-4);d2.intensity=1.4;scene.add(d2);
+const g=new THREE.GridHelper(6,24,0x554477,0x7766aa);scene.add(g);
+const L=new GLTFLoader();const dr=new DRACOLoader();dr.setDecoderPath('/vendor/draco/');L.setDRACOLoader(dr);
+const gl=await L.loadAsync('/models/characters/cyan_base_game.glb');const model=new THREE.Group();model.add(gl.scene);scene.add(model);gl.scene.updateMatrixWorld(true);
+{let h;gl.scene.traverse(o=>{if(o.isBone&&/Head$/.test(o.name))h=o});const y=h.getWorldPosition(new THREE.Vector3()).y;gl.scene.scale.multiplyScalar(1.517/y);gl.scene.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(gl.scene);window.minY=b.min.y;}
+gl.scene.traverse(o=>{if(o.isMesh)o.frustumCulled=false});
+let src=await(await fetch('/src/12zzs_ultrasuit.js')).text();src=src.slice(0,src.indexOf("if (typeof HUDL"));
+const rec={scene:gl.scene,def:{id:'cyanbase'}};
+const US=new Function('THREE','BUILD','charId','RECS','model','selecting','SFX','sfxSet','glowPatch','hitPatch','const player={vel:{x:0,z:0}},damp=(a,b,l,d)=>a+(b-a)*(1-Math.exp(-l*d)),isLong=()=>true,isTube=()=>false;'+src+';return Object.assign(US,{usTick,usSet,usBuild,usR,usAt,usPoke});')(THREE,1,'cyanbase',{cyanbase:rec},gl.scene,false,{mech:{servo(){},lever(){}}},()=>{},()=>{},()=>{});
+window.US=US;window.rec=rec;window.THREE=THREE;const B={};gl.scene.traverse(o=>{if(o.isBone)B[o.name.replace('mixamorig_','')]=o});window.B=B;
+window.pose=q=>{for(const k in q){const b=B[k];b.userData.q=b.userData.q||b.quaternion.clone();b.quaternion.copy(b.userData.q);if(q[k])b.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...q[k])))}gl.scene.updateMatrixWorld(true)};
+const cam=new THREE.PerspectiveCamera(28,1,.05,50);
+window.draw=(sec,yaw,o={})=>{const w=o.w||400,h=o.h||800;R.setSize(w,h);cam.aspect=w/h;const d=o.d||4.6,y=o.y||.9;cam.position.set(Math.sin(yaw)*d,y+(o.up||.25),Math.cos(yaw)*d);cam.lookAt(o.x||0,y,0);cam.updateProjectionMatrix();US.on=sec>US.sec;US.usTick(0);US.sec=sec;US.flash.value.fill(0);US.flash.value[0]=sec>0&&sec<US.T?.5:0;US.S.mesh.geometry.setDrawRange(0,sec>0?Infinity:US.S.iUnit);if(o.fl)for(const p of US.S.P)if(p.g){const e=sec-p.at[1];if(e>=0)US.flash.value[p.g]=Math.max(US.flash.value[p.g],Math.exp(-e*5.5))}for(let i=0;i<8;i++){US.S.tt=performance.now()-50;R.render(scene,cam)}};
+window.ready=1;
+</script></body></html>

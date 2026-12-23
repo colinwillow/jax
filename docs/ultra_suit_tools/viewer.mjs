@@ -1,0 +1,7 @@
+import { createRequire } from 'module'; const { chromium } = createRequire(import.meta.url)('playwright'); import { spawn } from 'child_process'; import fs from 'fs';
+const HERE=new URL('.',import.meta.url).pathname,JAX_DIR=new URL('../../',import.meta.url).pathname,OUT=(process.env.SUIT_OUT||'/tmp/suit')+'/';fs.mkdirSync(OUT+'us',{recursive:true});fs.mkdirSync(OUT+'su',{recursive:true});const S=OUT;fs.copyFileSync(HERE+'viewer.html',JAX_DIR+'_us.html');const sv=spawn('python3',['-m','http.server','8123'],{cwd:JAX_DIR,stdio:'ignore'});await new Promise(r=>setTimeout(r,600));
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage({viewport:{width:1600,height:1200}});p.on('pageerror',e=>console.log('PE',e.message));p.on('console',m=>{if(/error|warn/.test(m.type())&&!/404|GPU stall/.test(m.text()))console.log(m.text().slice(0,900))});
+await p.goto('http://localhost:8123/_us.html');try{await p.waitForFunction('window.ready',null,{timeout:40000});
+const code=fs.readFileSync(process.argv[2],'utf8');const shot=async(n,sec,yaw,o)=>{await p.evaluate(([a,b,c])=>draw(a,b,c),[sec,yaw,o||{}]);const u=await p.evaluate(()=>document.querySelector('canvas').toDataURL('image/png'));fs.writeFileSync(S+'us/'+n+'.png',Buffer.from(u.split(',')[1],'base64'))};
+await new (Object.getPrototypeOf(async function(){}).constructor)('p','shot','console',code)(p,shot,console);}catch(e){console.log('ERR',e.message.slice(0,900))}
+await b.close();sv.kill();fs.unlinkSync(JAX_DIR+'_us.html');
