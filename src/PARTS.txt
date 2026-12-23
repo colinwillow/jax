@@ -16,6 +16,7 @@
 03d_graffiti
 03d_faction
 03d_arrival
+03e_carved
 03e_cosmetic
 03f_account
 03g_styfx
@@ -293,6 +294,7 @@
 12zzs_ultragrow
 12zzs_ultrafit
 12zzs_ultrasets
+12zzs_ultraward
 12zzt_suitup
 12zzs_outfit
 12zzs_ofpaint
@@ -355,6 +357,8 @@
 12zzx_rb1_gunner
 12zzx_rb2_scout
 12zzx_rb3_shielder
+12zzx_rb4_manylegs
+12zzx_rb5_minedog
 12zzy_cbrpath
 12zzy_cuberace
 12zzz_cbrlook

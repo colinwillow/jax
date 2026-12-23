@@ -204,6 +204,8 @@ A suit is put together by SLOT: `torso`, `arms`, `legs`, `feet`. Each slot takes
 - `armourNow()` -> `{ torso, arms, legs, feet }`
 - `await armourPut('runner')` or `await armourPut({ arms: 'bruiser' })` (what is left out stays). She takes the old suit off and the new one on; `{ quick: true }` = at once, `{ keep: false }` = not saved. Saved in `jax.armourset`. Address: `?armour=runner`. Perf panel, HERO: ARMOUR SET.
 
+**In the wardrobe and the paint shop** (`src/12zzs_ultraward.js`): the wardrobe's tab ARMOUR has FOR: ALL / CHEST / ARMS / LEGS / BOOTS and then the sets; a tap takes the old suit away and the new one grows over her. Hooks in others' files, one line each: `uwTab` in `12zzs_dressup.js`, `uwOf` + `uwPlaces` in `12zzw_paintshop.js` (on a mix, each set answers for its own plates: what a tap picks, which sticker places there are).
+
 **A set is one table**, `tools/armour/sets/<set>.mjs` (rows as in `design.mjs`; extras are explained at the top of `runner.mjs`: `slot`, `grp` = leaves together with, `sides: [1]` = her left only, `mix` = shared between two bones, `mid`, `tint` = its own colour until she is painted, zones with `ink` = print that stays on a paint job, `ink` + `w` = a printed line w cm wide). Surfaces for things that do not hug her (`tools/armour/surf.mjs`): `shell` (a tube round a limb), `card` (a flat thing: a sign), `onLimb` (a card on a limb), `blade`.
 1. `node tools/armour/make.mjs cyanbase <set>`: the plates, the picture, and what lies under them slot by slot (`cloth.mjs cyanbase <set>` alone after clothes changed; `cloth.mjs cyanbase slots` = the same for set one).
 2. One word in `UFS.sets` (`src/12zzs_ultrasets.js`). The transform, the breaking, paint, stickers, the steps and the showroom row need nothing.
