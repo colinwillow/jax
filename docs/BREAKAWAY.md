@@ -31,7 +31,7 @@ A piece that is off still counts in the car's triangles (it is folded to nothing
 ## The armour
 An armoured CYAN (skin BASE) stands on the lot as a target. The plate that is hit cracks loose (crooked, the wings of a band spring open), hangs from one corner, flies off; its neighbours feel a third of it. She flinches, a blast, a smash or a car throws her on her back and she gets up. RESET sends every plate home, each locks with a click.
 
-- **What covers her stays on, always**: her model has its own chest and hip covers, and the breast, belt, hip cover and tail cover over them only shift (`bsuCover`; `g.cap` = the worst state a piece can reach). No undersuit (Colin): under every other plate is her body.
+- **What covers her stays on, always**: her model has its own chest and hip covers, and the breast, belt and hip plates over them only shift (`bsuCover`; `g.cap` = the worst state a piece can reach). No undersuit (Colin): under every other plate is her body.
 - **Table** `BSU.T.st` = `{ v, id, body, p: { piece: [state, damage] } }`, same states as the car. `body` counts hits on her where no plate is left; 14 puts her down.
 - **A piece** = a plate + its wings + its lamps; a hand + its fingers; a whole boot. Built from the suit's own list by name and place (`bsuPieces`), so reshaped or new plates work without a change here. What lies over her chest and hips is kept by its place (`bsuCover`), whatever it is called; parts that never move by name (`BSUDARK`: spine, glove); dark shells under a pink plate by name (`BSUUNDER`: they take 12 % until that plate is gone). Straps, pistons and boot parts leave with the plate they hold (`BSUJOIN`).
 - **A thicker tier**: give the plate row `tier: 2`. It becomes a layer of its own, tougher (`BSUHP`), and what lies under it takes 12 % until it is gone. Nothing uses it yet.
@@ -39,6 +39,33 @@ An armoured CYAN (skin BASE) stands on the lot as a target. The plate that is hi
 - Hits are tested against each plate's own box where it is drawn; shots pass through the gaps and past her.
 
 Balance (suit of build 2813): 16 minigun rounds on her chest = 5-6 loose, none off (the breast plates only shift); a grenade at her feet = 0-1 off, 26 loose; a rocket = 5 off, 26 hanging; a buggy sent at 14 m/s = 3 to 26 off (it varies on a slow test machine). 63 pieces can fall, 16 only shift, 5 never move.
+
+## Refitting the armour when the suit changes
+All of it is in the first 40 lines of `src/12zzv_breaksuit.js`. Usually only the five name lists need a change.
+
+**What it reads from the suit** (`usBuild` -> `S`): `S.P[i]` with `name`, `side` (1 left or middle, -1 right), `limb`, `seat` [t, degrees], `c`, `kit.p` (its points in the bind pose), `g` (seam group), `pin` / `pop` + `par` (index of the plate it sits on), `rod`; `S.nUnit` (parts before it are the back unit: never touched); `S.M[i]` = one matrix per part, written by `usPose` when `US.sec = US.T`; `S.D` (`L` limbs with `A`, `y`; `B` bones; `unit`); `S.k`, `S.skel`, `S.mesh`, `S.fit.sole`. Also `usArms`, `usBM`, `US.mat`, `US.flash`. If one of these goes, the target breaks. A part must stay one stiff piece on one matrix: plates skinned over several bones cannot be thrown.
+
+**How parts become pieces** (`bsuPieces`):
+1. A wing (`pin`) or a lamp, tab, flap (`pop`) goes with the plate in `par`.
+2. `BSUJOIN` [name, joins]: fingers > `hand`; boot parts, toe, heel, buckle > `boot`; `knee piston` > `knee`; `chest strap` > `breast`; `rib strap` > `rib plate`; `shoulder strap` > `shoulder`; `thigh strap` > `thigh shield`. Same side; if the target name does not exist, the part is a piece of its own.
+3. Everything else is its own piece, called `name L` / `name R`, or `name` if there is one.
+
+**What a piece may do** (`g.cap` = its worst state):
+| cap | which | why |
+|---|---|---|
+| 0 never moves | `BSUDARK`: spine, glove | spine is part of the unit's line. Colin: the GLOVES MAY COME OFF; not done yet: take `glove` out of `BSUDARK` (or put it in `BSUUNDER`, it lies under `hand` and `cuff`) |
+| 1 only shifts | `bsuCover`: names in `BSUKEEP` (breast, belt, hip cover, tail cover), every part on limb `seat` or `hip`, and torso parts at t .18-.5 within 75 degrees of the front | Colin: chest and hip plates never fall. By PLACE, so a new name is still kept. If limbs or `seat` are renamed or left out, this rule goes blind: check it first |
+| 3 falls off | all the rest | |
+
+**Layers**: `BSUUNDER` (hip cover, hip skirt, tail cover, thigh base, calf shell) = dark shells, layer 0; plates 1; `tier: 2` and up. A piece is covered by falling pieces of a higher layer whose middle is inside its box + 2 cm, and takes 12 % until they are gone. New dark shells: add the name here, else shell and plate break together.
+
+**Do it in this order**
+1. `node tools/breakaway.mjs /tmp/x suit`: prints `stay on`, `fall off` (x parts) and `lies under`, then takes pictures of every step, front and back. Read the lists before the pictures.
+2. Look for: a chest or hip plate under `fall off`; straps or small parts that are pieces of their own; shells missing from `lies under`.
+3. Change the lists, run it again, then `suithits`, `suitreset` (must say furthest plate 0.00000 and `flying` 0 after ten).
+4. Look at her with all off (`_uw.png`) and from behind (`_u3b.png`): chest and hips covered.
+
+**Not checked with Colin's clothes under the suit.** The target is a copy of the `cyanbase` model made by `netPuppet`. If the clothes are separate meshes that are put on her elsewhere, look whether the copy has them.
 
 ## Perf panel, VEHICLES
 DAMAGE STEP + / -, RESET, BLOW IT UP, BREAKAWAY DAMAGE on/off, LOOSE PANELS PULL THE STEERING on/off, BREAKAWAY CAR (CYAN / KURO), TOUGHNESS, PIECES STAY. The armour: SUIT DAMAGE STEP + / - (0-4), SUIT: ALL OFF AT ONCE, SUIT DAMAGE on/off, SUIT TOUGHNESS. RESET puts both back.
