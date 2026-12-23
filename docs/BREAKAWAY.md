@@ -1,5 +1,7 @@
 # BREAKAWAY DAMAGE: the cars and the armour come apart
 
+**Hit reactions + plate by plate damage since then: [COMBAT_FEEL.md](COMBAT_FEEL.md).** The player's own suit breaks on a switch in `?sb=dummy`.
+
 Colin, Dec 23 2026: the hero cars have real separate parts, so the same parts can break off. Shield plates first, then panels crooked, then it blows up and the driver is thrown out.
 
 **Only in the sandbox `?sb=breakaway`** (menu: VEHICLES, BREAKAWAY). Races, the city and every other sandbox do not run any of it. Code: `src/12zzu_breakaway.js` (the car, the lot, the flying pieces) and `src/12zzv_breaksuit.js` (the armour). They wrap the hero car (`12zzm`), the suit (`12zzs_ultrasuit`) and the guns, and edit none of them.

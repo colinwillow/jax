@@ -60,6 +60,8 @@
 05zs_skstreak
 05zt_skxform
 05zu_airstand
+05zv_boardkit
+05zw_boards
 05za_construct
 05zc_clam
 05zk_deploy
@@ -317,6 +319,9 @@
 12zzw_wreckyard
 12zzx_dummy
 12zzx_dumgore
+12zzx_hitfeel
+12zzx_hitfeel2
+12zzx_hitfeel3
 12zzw_paintshop
 12zzx_hivekit
 12zzx_hivetower
@@ -324,6 +329,9 @@
 12zzx_hivebuilder
 12zzx_mother
 12zzx_hiveball
+12zzx_lugkit
+12zzx_lugwalk
+12zzx_lug
 12zzx_podlife
 12zzx_hivegarage
 12zzx_hiveeggs
@@ -358,6 +366,8 @@
 12zzz_peelout
 12zzz_teleport
 12zzz_funrace
+12zzz_fxstyle
+12zzz_selfdestruct
 12zzz_maproads
 12zzzd_menus
 12zzze_room
@@ -378,6 +388,7 @@
 12zzz_inside
 12zzzz_opwash
 12zzzz_opstair
+12zzzz_opcanal
 12zzzzz_showpieces
 12zzzzz_showroom
 12zzzz_drop
@@ -394,3 +405,4 @@
 12zzx_pieces
 13h_hazards
 13i_platforms
+13j_markers
