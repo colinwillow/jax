@@ -29,7 +29,26 @@ The tools need `cd tools && npm i` (gltf-transform, draco, sharp).
 6. Laid **flat like a sewing pattern** and painted: one grey picture a piece. R = light, G = trim, B = thread. Colours come at run time. An armhole's trim is measured on the flat pattern from its real edge (`rimD`).
 7. It writes which skin it covers (`cov`), which pieces under it it covers (`cov2`), and for every point a second place just off her skin (`tight`), for the armour.
 
-**Shoes:** her bare foot always stands on its toes, heel 11 cm up, in the model and in every clip looked at. So the shoe does not follow her foot: a flat stiff sole on the ground from heel to toe, a high top that hides the raised heel, and only the front bends with her toes (`footW`).
+**Shoes** (`rings`, `upper`, `sole` in garments.mjs): rings swept round her flat foot and a flat stiff sole from heel to toe, 4 cm thick; the shoe goes with the Foot bone, its front bends with the toes. The toe of the upper keeps inside the sole's outline (`kS`), both share one middle line (`CX`).
+
+## HER FEET (Dec 23)
+Colin: she was rigged "like the position they would be in high heels", so shoes and rollerblades looked wrong. `node tools/cyanbase/feet.mjs cyan_base_old.glb cyan_base_game.glb` makes the body with flat feet out of the old one: the foot unrolled at ankle, middle and toes, the heel's back and the front of the ankle put right, the sole level; no point, weight, bone name or picture changes, only places. Then `ktx2conv.mjs`, `outfits/make.mjs`, `armour/make.mjs`.
+| measured (cm at her size) | old | flat | cyanb |
+|---|---|---|---|
+| heel over ball, rest pose | 8.4 | 0 | -0.2 |
+| heel over ball, idle | 5.7 | -0.2 | -0.4 |
+| heel over ball, planted foot, walk / run | 7.3 / 7.6 | 3.7 / 2.7 | -0.8 / 0.5 |
+| ankle joint / toe joint over the ground | 18.0 / 1.9 | 8.3 / 1.2 | 18.3 / 5.2 (boots) |
+| foot length | 20 | 27 | 33 (boots) |
+| hips over the ground, rest | 101.5 | 91.8 | 104.9 |
+| knee bend, idle | 43 deg | 43 deg | 43 deg |
+
+- She is 9.7 cm lower at the same size: `headY` 1.517 -> 1.42.
+- **The ankle -> toe line decides how a borrowed clip lays the foot** (`retargetClips` turns it onto the clips' own 32.3 deg). It has cyanb's 41.7 deg now; with 32.3 the ball stood 2.5 cm lower than the heel.
+- Skates, for her only: `skSole` .012 and `skMid` .078 (the skate's middle in front of the ankle) in her CHARS row.
+- **HERO: FEET (BASE): FLAT / OLD** in the perf panel loads the page again. OLD = `cyan_base_old.glb` with its own clothes and armour (`cyanbase_old*`, `armour_cyanbase_old*`). When Colin has seen it, the old set can go, but keep `cyan_base_old.glb`: the tool reads it.
+- The idle foot plant (07b `hlfData`) counted her shoes as part of her foot, so she stood 2.3 cm over the floor in shoes. It reads her skin only now.
+- `node tools/feet/measure.mjs x.glb` (from tools/) prints any hero's foot numbers.
 
 Skirts, soles, sneaker uppers, pockets and the cap are grids of our own (`grids`).
 
@@ -74,6 +93,7 @@ A look (its fields: PAINT JOBS + PRINTS above) is saved in `jax.outfit.<hero>`, 
 - **A jacket over a tee:** the jacket tells by body triangle how far it stands off her (`clr`, half millimetres); what is under it is kept inside that, and left out where it is well covered (`cov2`). What hangs is only left out above the hem of the piece over it (`ofHem`): a hoodie can never swallow a skirt.
 - **What cannot be worn together** (`ofRule`): any jacket over the fighter wrap (its shoulder guard) or over the skater dress (its wide skirt); a jacket, the long tee or the fighter wrap with the half-worn hazard suit. The newest choice stays, the other makes way for something plain.
 - **Armour:** as a plate lands (`OFZ`, the suit's own lock times by bone), the cloth under it is pulled to its `tight` place, so nothing loose sticks out. The suit has no undersuit (since 2805): the clothes are what shows between the plates. A hat stays on: the suit has nothing on her head.
+- **LEGGINGS** (`leggings`, layer 1.5): in the wardrobe, and what the ultra suit puts under itself when the look is the default one or has nothing below: `src/12zzs_ultraunder.js`, docs/ULTRA_SUIT.md "Nothing on her seat".
 - **Never undressed in play.** Bots, other players and the breakaway target get the DEFAULT outfit: it is baked once per hero when she loads (`ofDefBake`: one geometry, one half-size picture, one material) and every copy shares it, on the copy's own skeleton (`ofCopy`, through `netPuppet` and `botClone`). The target wears the `tight` version, because its armour is on.
 - Her clothes are put on inside her load, so nobody sees her before them. The download is tried 4 times; if it fails for good, she is replaced by the hero in `OFALT` (`OF.fell` says so). Only a player who saved an EMPTY look has just her base covers.
 - Tests: `BLOCK='models/outfits' node tools/outfits/game.mjs ...` makes those downloads fail; `JAXDIR=/other/checkout/` serves another tree.
@@ -86,7 +106,7 @@ The 26 ready-made looks: **+2,100 to 5,350** triangles net (budget 6,000; the mo
 ## Checked (build 2)
 Four outfits in the kick, hurricane kick, slam, slide, roll and run (`2_moves.jpg`); in the normal city, her car, on skates (standing, rolling, in the air) and in the SMASHBALL arena (`2_everywhere_city_car_skates_ball.jpg`); the city by day, evening and night (`2_in_game_day_evening_night.jpg`, taken with the first trousers and shoes); the armour over jeans and cargos (`2_armour_over_loose_legs.jpg`) and over the dress (`2_armour_over_dress.jpg`); the LOW picture size.
 Not checked: a real phone, frame rate, the room at night, the bike and the jet, the dress in the car.
-Known: legs and arms can still cross the skirt for a moment in a roll; laces are soft up close; the high top is tall, because it hides a heel that stands 11 cm up.
+Known: legs and arms can still cross the skirt for a moment in a roll; laces are soft up close; walking and running she lands a little more on the ball than cyanb.
 
 ## The room
 Arrows beside her at the height of each piece; the panel changes the piece last touched: COLOUR, PAINT (BODY / its second material; ITS COLOURS / MY COLOURS for a shared print), PRINTS (tap a place, tap a print; SIZE, TURN; the crossed one = none), LOOKS (the ready-made ones). The rows scroll sideways. RANDOM; ARMOUR; IDLE / RUN / MELEE / SLIDE are the real moves held on the spot. Dragging turns the camera and the set together, so she never has to turn. No guns in the room. Opening it picks CYAN / BASE as the hero.
@@ -106,19 +126,21 @@ Arrows beside her at the height of each piece; the panel changes the piece last 
 
 **Open**
 - Not checked: a real phone, frame rate, bike + jet, the room at night.
-- Weak: laces soft; the shoes are platforms (her heel stands 12 cm up in the model and in every clip); the jumpsuit's zip and waist seam waver a little up close; a fleck of glove at the thumb under the armour; a limb can cross hanging cloth for a moment in a roll; the short denim can show at the front of the long tee in a deep stride; the coat's skirt stands a little off the open front.
+- Weak: laces soft; the jumpsuit's zip and waist seam waver a little up close; a fleck of glove at the thumb under the armour; a limb can cross hanging cloth for a moment in a roll; the short denim can show at the front of the long tee in a deep stride; the coat's skirt stands a little off the open front.
 - Pictures in the repo: always clothed, no low angles under the skirt.
 
 ## What failed
 - A high-top as one flat-sided block round her raised heel: a boot without an ankle. Now the upper hugs the heel, the collar is low, and a midsole in the third colour climbs under it (`sole(k, side, rise)`, `rings(low)` in `garments.mjs`).
 - Radii in the tools: `X.DT.torso.D` is in cm, `tor.R` in world units. Mixing them put a coat 19 units away.
 - The same leg thickness for every skirt: it blew up everything narrower than the dress. Hence each point's own distance.
-- Two layers pulled to the same `tight` place under the armour: flecks. A jacket rests 4 mm further out, a glove 8 mm further in, anything that hangs 4.5 cm further in (else its fold draws a line over the hip plates).
+- Two layers pulled to the same `tight` place under the armour: flecks. Skin-tight one-pieces lie 3 mm out, a top's hem 4.5 mm over trousers (`ofMerge`). A jacket rests 4 mm further out, a glove 8 mm further in, anything that hangs 4.5 cm further in (else its fold draws a line over the hip plates).
 - Picking triangles by their middles for a hem: zigzag edges. Hence real cuts.
 - Shoes out of her foot skin: lumpy toes. Uppers are swept rings now.
 - Image generation for the stickers: no credits on the account, so they are drawn by hand (SVG).
 - Trousers draped down from the thigh round the leg bone: they followed the calf and pinched at the ankle.
 - Shoe soles along her raised foot: a wedge, read as a high heel.
+- Hiding a high heel inside every shoe (platforms, tall collars): always a moon boot. The body had to change, not the shoes.
+- Feet: bending the toes back fully curls them down like claws once the move is evened out; they stay 7 deg up. Pulling only the skin at the front of the ankle in leaves a notch; it has to come in over 18 cm.
 - Trims by the distance to the cut's plane: they jumped at the armpit.
 - The skirt lifted by the thighs only: in a slide the seat came through it.
 - `glowPatch` on the clothes: hot pink glowed. Left out on purpose.

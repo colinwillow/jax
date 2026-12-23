@@ -40,9 +40,20 @@ The atlas still gives wear, scratches and joints: its light and dark goes over t
 - Skins are kept for 3 guns on LOW (1024 x 512), 5 otherwise (1024 x 1024); the one used longest ago is painted over. What she carries is painted ahead.
 - The patch only goes on once something is painted: nobody who paints nothing pays for it. Perf PLAYER & MOVES: GUN SKINS.
 
+## Her armour (`psSuit` in `src/12zzw_paintshop.js`)
+
+The drawing is the armour's own (`usSkin`, docs/ULTRA_SUIT.md "Paint jobs"); the shop only adds the menu. She stands on the table in the clothes she has on, the suit shut over them; the room and the camera go round her, so her own moves and the light stay right.
+
+- Pieces: PLATES (`main`), LAYER 2 (`second`), SHELLS + STRAPS (`dark`), METAL, LIGHTS (`line`). METAL and LIGHTS take a colour only. MIRROR OFF = her right side apart.
+- The sticker places are read from `places` in `models/outfits/armour_cyanbase_paint.json`: one that goes there goes from the menu (`PSAH` only holds the order and where the camera stands); with STICKERS open the camera comes closer to the place. Tap a plate: its zone, or its place when STICKERS is open.
+- Left / right are `.L` / `.R` in the shop, ` L` / ` R` in the armour's data: `psArmOut` / `psArmIn` turn one into the other. Saved in `jax.armour.cyanbase`, read by the game at the start.
+- Her head is bare (the game has no hats now). No pickup messages, and no car shadow under a gun or her.
+- Ready-made: `PSALOOK` (8). The shop opens with CYAN's BASE body, the only one that has the suit; `jax.char` is not touched.
+
 ## The menu (`src/12zzw_paintshop.js`)
 
 `PS.S` = the SUBJECT: `{ id, name, size, pieces, places, shapes, looks, get, put, show, tick, meshes, of, view, sideNow }`. The menu, undo, RANDOM, picking and the pulse know only that, so a gun or a suit brings its own subject.
+CARS / GUNS / ARMOUR switch the kind.
 Tabs: LOOKS, COLOUR 1, COLOUR 2, STICKERS, PIECES. Tap a piece on the car = it opens in PIECES and pulses in its own shape (its own triangles, drawn once more in white). MIRROR OFF = left and right apart. A colour tapped on a print redraws that print in the colour.
 Gamepad: D-pad / left stick = move, A = press, LB / RB = tabs, LT / RT = car before / next, right stick = turn, Y = random, X = undo.
 The CRT half of the picture filter is off in here so colours are true; the saved setting is not touched.
@@ -56,3 +67,4 @@ Breakaway on LOW: whole, hanging, mostly off and swapped to KURO's car, all pain
 Not checked: a real phone, frame rate, the shop by evening / night / dream (it has its own light).
 The Rambler is not in: its GLB has one picture shared by all its panels and its own graffiti, so it needs its own layout first.
 Guns on LOW, sniper in hand: 80 draws and 97,050 triangles with skins on and off. The bake took 11 to 60 ms. Up to 3 more pictures of about 2.7 MB each on LOW (worked out from their size, not weighed).
+Armour in the shop on LOW: one more texture painted than as made (the factory sheet stays loaded beside it); the armour is still one mesh, one material.
