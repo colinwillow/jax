@@ -401,6 +401,7 @@
 12zzzz_opstair
 12zzzz_opcanal
 12zzzz_oplaundry
+12zzzz_opnoodle
 12zzzzz_showpieces
 12zzzzz_showroom
 12zzzz_drop
