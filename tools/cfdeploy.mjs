@@ -24,9 +24,9 @@ const MIME = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=u
   mp4: 'video/mp4', webm: 'video/webm', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', otf: 'font/otf', exr: 'application/octet-stream' };
 const GZ = /\.(html|js|mjs|css|json|webmanifest|txt|svg|gltf|glb|bin|wasm|hdr)$/i;
 const FRESH = /\.(html|js|mjs|css|json|webmanifest)$/i;     // the page + code revalidate every load; assets are cache-busted by ?v= in their URLs
-// NOT shipped: docs, tools, screenshots, reference art, the iOS app shell (ios-app/, see docs/IOS_APP.md), dot / underscore paths
+// NOT shipped: docs, tools, screenshots, reference art, exports for other programs (exports/), the iOS app shell (ios-app/, see docs/IOS_APP.md), dot / underscore paths
 // (tools/app_stage.mjs mirrors this SKIP for the app's bundled copy: keep the two in step)
-const SKIP = p => /\.md$/i.test(p) || /^(tools|server|shots|images\/reference|ios-app)\//.test(p) || p.split('/').some(s => s.startsWith('.') || s.startsWith('_'));
+const SKIP = p => /\.md$/i.test(p) || /^(tools|server|shots|images\/reference|ios-app|exports)\//.test(p) || p.split('/').some(s => s.startsWith('.') || s.startsWith('_'));
 // Auth: in Claude cloud sessions the network proxy adds the Cloudflare credential itself, so nothing is set here.
 // Anywhere else (your own computer, Codex, CI): set CF_API_TOKEN (or CLOUDFLARE_API_TOKEN) to an R2 Edit token for this account.
 // It goes to curl through a private header file, never on the command line or in the repo.

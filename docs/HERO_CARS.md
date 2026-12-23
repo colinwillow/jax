@@ -12,17 +12,31 @@ His pictures: `images/reference/vehicles/hero_cars/`. Code: `src/12zzm_herocar.j
 - Parked and more than 29 m away it draws without ink shells, tyre lugs and small bits (16.8k to 8.4k triangles, perf VEHICLES: HERO CAR FAR AWAY).
 - The seat rises for small heroes, so every head is at the same height above the bonnet and the rear plate.
 
-## The starts (perf VEHICLES: HERO CAR START; one clock, `HC.sec`)
+## WHOLE or a CRATE (Colin, Dec 23)
+His words: "The car should either be sitting there AS A CAR, or unfold out of a CRATE, not like a seat sitting there." So a hero car rests in two ways only. `HC.rest` says which: `'car'` or `'crate'` (`''` = the old SEAT switch). The seat and the bare chassis are only passed through.
+
+One clock, `HC.sec`:
+
 | clock | what stands there |
 |---|---|
-| -2.2 | CRATE: a closed crate, 46 cm. -2.2 to -1: lid flips back, walls drop open, the base grows out, the seat's back swings up, the walls fold up as the base's skirts |
-| -1 | SEAT: the seat on its small folded base, on the ground. -1 to 0: floor + sills slide out, nose + tail come out like drawers and spread, the wheels swing out flat, stand up, swell, and lift it |
-| 0 | CHASSIS: the bare chassis |
-| 0 to `S.end` (2.7) | the show below |
+| -2.2 | the closed CRATE, 46 cm. -2.2 to -1: lid flips back, walls drop open, the base grows out, the seat's back swings up, the walls fold up as the base's skirts |
+| -1 to 0 | floor + sills slide out, nose + tail come out like drawers and spread, the wheels swing out flat, stand up, swell, and lift it |
+| 0 to `S.end` (2.6) | the show below |
+| `S.end` | the WHOLE CAR. `hcSpawn` puts it down like this; getting out leaves it like this |
 
-**The throw (CRATE).** The vehicle button (hold it: BIKE / JET / CAR), key Y, or CAR on the pad's quick bar (D-pad up) throws it: palm-size in her hand, 46 cm when it lands, half a second as a crate, then it opens into the chassis and waits (`HC.open`). A new throw takes the old car away. Free in the drive lot and in god mode, else it costs the vehicle cube's charge. It looks for level ground up to 7 m round the landing point, clear of her and other cars. Cars that stand there at the start of a level are already open.
+**Perf VEHICLES: HERO CAR START** (cars that are PLACED): WHOLE CAR / CRATE (opens when she walks up to 7.5 m) / SEAT (old). Saved as `jax.herocarstart2`.
 
-Getting out folds it back to its start form. With SEAT or CRATE the gas works once it stands on its wheels. The hero's folded parts are only drawn once the nose + tail are out (-.5).
+**The throw** (`hcThrow`, `hcFlyTick`, 12zzm). The vehicle button (hold it: BIKE / JET / CAR), key Y, or CAR on the pad's quick bar. It goes where the camera looks, `HCTH.off` to the side so she does not stand in front of it; lands with weight; `HCTH.beat` s as a crate with its lamp blinking (`hcBlink`); then all of it in one go, `HCTH.show` s (2.3). `hcRoom` finds the place: level, free, its side to her if it fits; nothing within 7 m = "NO ROOM FOR A CAR" and she keeps it. She can get in from the seat on; it finishes round her. One hero car: a new throw takes the old one away.
+
+**The crate's look.** That car's own paint, a car sticker on lid + sides, hazard corners: cells `crateL` / `crateS`, painted into the free corner of every atlas and its ink layer by `python3 tools/herocar_crate.py`. Run it again after rebuilding an atlas.
+
+**Put away** (`src/12zzs_carcrate.js`). On foot beside a car: the square button over it, key P, or D-pad DOWN, held `HCK.hold` s. It folds back to -2.2, the crate hops into her pack (`HC.away`). Not while someone is in it, it moves or it burns. Dents are gone when it comes out again. Off on the cube track, the breakaway lot and in the paint shop.
+
+**How she gets one.** One charge, the vehicle button's (`VCB.charge`, 05s). Volts fill it; the `carcrate` pickup fills it at once: a rare drop from crates (2 of ~105) and tanks (4 of ~123), one for every `HCK.streak` (12) kills in one combo, one on a stand in the drive lot. None drop while she has one ready. In the drive lot + god mode the button is always ready.
+
+**Other cars** (`src/12zzs_cratecars.js`): buggy, RAMBLER, 4x4. They have no folding parts, so their mesh is cut into panels of about .7 m (`crfCut`; the wheels stay whole). From the ends and the roof to the middle, each turns inward and goes in at the top of an open crate under the car; a panel closes up on itself at the mouth. Thrown, it runs backwards. The panels exist only while it runs. Her pack holds ONE crate: `CRF.held` = which car is in it. Perf VEHICLES: OTHER CARS FOLD AWAY.
+
+Debug: `JAX.carCrate`, `JAX.crateCars`, `JAX.heroCar.HC.dbgDt` (a fixed step for the car's clock, 0 = frozen).
 
 ## Hover
 The float, buttons and water trigger are 12zzb / 12zzn (`HVHC`, `HVFOLD.hero`). While `V.hv.live` the wheels belong to 12zzb and `hcTick` keeps its hands off them. The mudguards (`hov: true` parts, `HCSH.hv` = how far it is folded) swing down over the empty wheel arches. It folds into hover only once a good half of the car is built; got out of while afloat, first the wheels come down, then the car folds.

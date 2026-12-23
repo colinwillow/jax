@@ -47,6 +47,7 @@ The drawing is the armour's own (`usSkin`, docs/ULTRA_SUIT.md "Paint jobs"); the
 - Pieces: PLATES (`main`), LAYER 2 (`second`), SHELLS + STRAPS (`dark`), METAL, LIGHTS (`line`). METAL and LIGHTS take a colour only. MIRROR OFF = her right side apart.
 - The sticker places are read from `places` in `models/outfits/armour_cyanbase_paint.json`: one that goes there goes from the menu (`PSAH` only holds the order and where the camera stands); with STICKERS open the camera comes closer to the place. Tap a plate: its zone, or its place when STICKERS is open.
 - Left / right are `.L` / `.R` in the shop, ` L` / ` R` in the armour's data: `psArmOut` / `psArmIn` turn one into the other. Saved in `jax.armour.cyanbase`, read by the game at the start.
+- SHOULDER now lies on the front of the arm band, clear of its clip. BACK lies on the two back straps beside her neck (a left and a right one); it was hidden behind the back unit. Seen with a sticker on every place in the viewer, not in the shop.
 - Her head is bare (the game has no hats now). No pickup messages, and no car shadow under a gun or her.
 - Ready-made: `PSALOOK` (8). The shop opens with CYAN's BASE body, the only one that has the suit; `jax.char` is not touched.
 
