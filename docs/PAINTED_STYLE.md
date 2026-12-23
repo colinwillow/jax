@@ -12,7 +12,9 @@ What he means by generic: `images/reference/style_guide/generic_arcade_*_colin_n
 ## FIRST: THE PICTURES ON THINGS (this is what Colin means)
 His words when he saw plain surfaces painted first: *"the smiley face or the star or the heart, that's more what I was referring to. Think of those as stickers or graffiti or paint, surface details, surface scatter: graffiti on the sides of buildings, sidewalk marks, stickers stuck to railings, interior shop icons. Things like those need to have more of an illustrated, graffiti, painterly style."*
 
-Four painted sheets, 4 x 4 each, real transparency, in `images/reference/style_guide/sheets/` (masters, never loaded by the game):
+**HIS VERDICT on the first four sheets: no white sticker borders ("I like the ones that just look like they're painted"), "the style is decent, it seems kind of generic though".** So: paint sits straight on the wall with dry, fading, dripping edges, and the subject comes from OUR world: Cyan, Kuro and the other heroes, slackjaws, the gunner and the scout, drool, screens, plugs, our own slogans. A skull or a crown that could be in any game is out. The new direction (waiting for his pick, use as the bar): `murals_our_world.webp` (3 x 3, big walls) and `street_our_world.webp` (4 x 4, small tags and lettering in the title's style). Give the painter our characters' pictures as references.
+
+The first four sheets, placeholders now, 4 x 4 each, real transparency, in `images/reference/style_guide/sheets/` (masters, never loaded by the game):
 - `stickers.webp`: melting smiley, heart with teeth, tired star, skull with gum / eyeball with wings, hot dog, cat with patch, crowned rat / bomb, brain jar, pizza, robot peace hand / frog, drooling TV, bolt, mushroom
 - `graffiti.webp`: smiley, crown, heart, star / OOPS, CYAN, NOPE, mouth / snake, rat with can, eye TV, crossed-out robot / ghost, arrow, throw-up, splat
 - `shopicons.webp`: noodles, dentist, laundry, burger / key, barber, tyres, fish cafe / pharmacy, ice cream, games, sleep / donut, battery, fortune hand, trophy
