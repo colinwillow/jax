@@ -1,6 +1,6 @@
 # CYAN'S ULTRA SUIT
 
-Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in. State: build 2797 (third pass, the look).
+Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in. State: build 2800 (third pass, the look).
 Pictures: `images/feedback/ultra_suit_3_beside_sheet.jpg` (before, sheet B, now), `ultra_suit_3_strip.jpg` (the transform), `ultra_suit_3_worn.jpg`, `ultra_suit_3_night.jpg` (in the game). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
 
 **Find it:** hero CYAN, skin BASE. The shield button in the bottom row (gamepad: quick bar, ARMOUR), or debug menu HERO: ULTRA SUIT / ULTRA SUIT LAMPS (sheet A's round pink lamps) / ULTRA SUIT TUBES 1 or 2 PER SIDE. The last two rebuild the suit and are kept (`jax.usextras`, `jax.ustubes`).
@@ -37,7 +37,7 @@ Pictures: `images/feedback/ultra_suit_3_beside_sheet.jpg` (before, sheet B, now)
 **Kit:** a new solid that looks hollow is wound the wrong way.
 **Another body:** same bone names + one row in `USFIT`, id = the hero's (`pad` m more room everywhere, `arm` = degrees each hanging arm is held out, `sole` = the soles' thickness when built, `lift` = how far they raise her, `heel` = how much flatter her foot stands in play than in the bind pose, deg).
 
-## The look (build 2797, from sheet B)
+## The look (build 2800, from sheet B)
 Big: hip shield, calf guard, gauntlet, toe cap. Medium: knee, thigh shield, cuffs, shoulder cap. Small: lamps, clips, pistons, flaps. Pink stays clean (light rim, deep underside, one cut line); dark is the undersuit and the gaps; bone-white only on the claws, the calf flaps and the piston rods. The game's grade pushes pink to red, so the atlas pink is painted more magenta than it should look.
 Idle life: the core breathes, the calf vents open every 5 s (and stay open while she is quick), the tubes swing.
 

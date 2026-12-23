@@ -327,3 +327,7 @@ Every `audio/**/*.mp3` except `audio/music/` has a `.jxa` twin made by `python3 
 A .jxa is the sound already decoded: mono, 22.05 kHz (weapons 32 kHz), silence trimmed, 4-bit IMA ADPCM (SFX) or 8-bit mu-law (voice, tonal UI).
 The game (06 `jxaBuf`) builds an AudioBuffer at that rate on the sound's first play and keeps it (no decodeAudioData: Safari decodes every mp3 to 48 kHz float32).
 AUDIO MODE CLASSIC fetches .jxa (falls back to the .mp3 when one is missing); LEAN keeps the mp3 path.
+
+## Track chips: `chip_hit_1..3`, `chip_note_1`, `chip_jack_1`, `chip_super_1`, `chip_spill_1`
+Built by `tools/sfx_chips.py`: metal from ElevenLabs sound effects (not CC0: made on Colin's account) mixed with a synth bell, thumps and a slot bell.
+Prompts: hit2 "Single thick metal coin landing hard on a wooden and steel counter, chunky low thunk with crisp clink"; hit3 "Single chunky poker chip and metal washer snap together, heavy click clack"; jack "Slot machine jackpot hit, big mechanical bell strike and a heavy burst of metal coins pouring into a steel tray"; coins "A handful of heavy metal tokens spilling and bouncing on asphalt"; super "Massive drag car nitrous ignition, deep explosive punch then a roaring afterburner jet blast"; super2 "Huge rocket booster ignites with a heavy bass thump and a thick fiery roar".
