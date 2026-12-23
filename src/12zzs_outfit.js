@@ -8,7 +8,7 @@ const OF = { heroes: { cyanbase: 1 }, packs: {}, defs: {}, slots: ['top', 'outer
 try { OF.on = localStorage.getItem('jax.outfits') !== 'OFF'; } catch (e) {}
 /* HER DEFAULT OUTFIT: worn wherever she is seen, until the player saves a look of their own (a saved look may leave any place empty). The base covers alone are never what a new player meets */
 const OFDEF = { cyanbase: { top: { id: 'crop', c: 1, d: 0 }, bottom: { id: 'shorts', c: 1, d: -1 }, feet: { id: 'kicks', c: 0, d: -1 } } };
-const OFFULL = { dress: 1 };   /* a one-piece that takes the bottom's place too */
+const OFFULL = { dress: 1, jump: 1 };   /* a one-piece that takes the bottom's place too */
 const OFGONE = ['cap']; /* taken out of the game (Colin on the snapback: "looks stupid"): not in the wardrobe, the looks, RANDOM or the prizes; a saved look drops it. The head place itself stays, for hats and helmets to come */
 function ofLook(hero) { try { const v = JSON.parse(localStorage.getItem('jax.outfit.' + hero) || 'null'); if (v && typeof v === 'object') { for (const k in v) if (v[k] && OFGONE.includes(v[k].id)) v[k] = null; return v; } } catch (e) {} return OFDEF[hero] ? JSON.parse(JSON.stringify(OFDEF[hero])) : null; }
 function ofSave(hero, look) { try { localStorage.setItem('jax.outfit.' + hero, JSON.stringify(look)); } catch (e) {} }
