@@ -1,0 +1,54 @@
+# SPEED AND MEMORY: the loop
+
+Measure a fixed route > pick the ONE biggest waste > fix it > prove it with the same route > write it here > next.
+Rules: a cut you can see is reverted; nothing changes how it plays; anything risky has a switch (perf panel, PERFORMANCE).
+Budgets are in `docs/BUDGET.md`. This page is the log.
+
+## The route: `tools/route.mjs`
+
+    node tools/route.mjs <label> [title city street alley mart track fun fight swarm] [--cmp=<label>] [--root=<checkout>] [--who]
+                         [--why=fn,fn] [--eval=<js>] [--shots=<dir>] [--live] [--rapier=<dir>] [--out=<dir>]
+
+An upright phone page on LOW with a seeded random and a virtual clock (33 ms a frame), so two runs see the same things. It stands at fixed
+stations, then moves, and writes one JSON per label; `--cmp` prints now <- before. `--who` names what costs script time, garbage and draws.
+`--root` measures another checkout: keep one of the old build beside this one (`git worktree add ../base2898 d9a2fa87`).
+`--live` serves the game the way the deploy ships it (code without comments, assets asked for by content).
+
+What it can NOT show: graphics card time (GL is stubbed or drawn in software), Safari's own memory, heat. Its ms compare two runs on the SAME
+quiet machine, nothing else; its counts, MB, garbage and download are real.
+
+## Build 2898, the line we compare with (before the big push)
+
+| place | draws still / moving (max) | k tris still / moving | script ms | p95 | garbage KB a frame | textures MB | JS heap + arrays MB | programs | download MB |
+|---|---|---|---|---|---|---|---|---|---|
+| title | 161 / 130 (168) | 124 / 117 | 29.2 | 46.7 | 2209 | 44 | 90 + 116 | 205 | 35.1 |
+| city | 160 / 178 (255) | 293 / 180 | 39.8 | 100.9 | 3109 | 131 | 128 + 160 | 308 | 37.6 |
+| street | 98 / 89 (137) | 192 / 136 | 18.4 | 26.8 | 1085 | 144 | 144 + 182 | 295 | 39.8 |
+| alley | 88 / 82 (98) | 108 / 97 | 14.2 | 21.8 | 513 | 141 | 98 + 181 | 286 | 38.7 |
+| mart | 67 / 64 (84) | 65 / 66 | 10.8 | 17.4 | 395 | 127 | 81 + 134 | 250 | 38.0 |
+| race track | 67 / 49 (79) | 186 / 152 | 15.3 | 25.2 | 906 | 126 | 92 + 162 | 247 | 39.4 |
+| fun track | 100 / 121 (141) | 172 / 164 | 21.7 | 33.9 | 1586 | 128 | 100 + 172 | 270 | 38.1 |
+| hive fight | 162 / **353 (387)** | 310 / 276 | 30.0 | 48.5 | 1331 | 131 | 121 + 151 | 304 | 37.6 |
+| battleground | 76 / 74 (90) | 154 / 123 | 14.4 | 24.7 | 722 | 118 | 82 + 127 | 242 | 36.2 |
+
+## Done
+
+1. **A new build no longer downloads the whole game again.** Every asset was asked for as `?v=<build>`, so each deploy made the phone fetch
+   all of it. The deploy now writes `assets.json` (file > stamp of its content) and `index.html` asks for each file by that stamp: a file that did
+   not change keeps its address, and stays in the phone's cache. Off: localStorage `jax.stamps` = 0; on the deploy side `CF_STAMPS=0`.
+   In the repo `STAMPS` is empty, so a local server behaves as before.
+2. **The shipped code has no comments.** `tools/leancode.mjs`, run by the deploy: 14.2 > 11.2 MB of text, 5.05 > 3.69 MB zipped, same line numbers.
+   It re-reads what it wrote and compares every token with the original; a part that differs in any way ships as it was. It also writes letters
+   past Latin-1 as escapes: one such letter makes a browser hold the whole string at two bytes a letter. Off: `CF_LEAN=0`.
+3. **Building the city writes less.** A block's faces go straight into the arrays (no identity first), the pose matrices are pooled, and only the
+   filled part is sent to the card. `JAX.shardCheck()` compares every face with the plain formula.
+4. **The title's floor test looks at the floor near her.** It cast a ray through 604 stage pieces for her shadow and boots; it now keeps the
+   triangles within 2 m of her. `JAX.selFloor` has both ways (`down`, `ray`).
+
+## Open, biggest first
+
+- 116 to 180 MB of arrays held by JS (`tools/heapwho.mjs` names the holders).
+- The hive fight while moving: 353 draws.
+- Title: a canvas or video sent to the card every frame. About 1200 files are asked for on the title.
+- `03b_warp` `_col` / `_rebuild`, `10b_weather` `wxTop`, `solidAt`, `updateGolems`, `clothTick`, `getParameters`: garbage every frame.
+- `hlaySolve` solves the HUD places again every time, `groundUnder` for far cars, `streetGrid` about 28 draws.
