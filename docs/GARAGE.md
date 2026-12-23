@@ -1,4 +1,6 @@
-# The garage (design note, nothing built)
+# The garage (design note)
+
+**Built since:** the room (`docs/GARAGE_ROOM.md`) and the first five slots (antenna, front, rear, wheels, roof) for Cyan's and Kuro's car, `src/12zzzd_carparts.js`. Not built: parts as loot, rarity, guns on cars, the other cars.
 
 How the cars drive today, and what is untested: `docs/DRIVING.md`.
 
