@@ -1,6 +1,6 @@
 # Story lab
 
-A brainstorm, written to be read aloud. Nothing here is decided and nothing gets built from it until Colin says so. Names of places are working names.
+A brainstorm, written to be read aloud. This is the third version. The second fixed what bored me in the first, and this one gives every ruler the vehicle, weapon and super from docs/HERO_KITS.md. Nothing here is decided and nothing gets built from it until Colin says so. Names of places are working names.
 
 ## Part one: three spines
 
@@ -8,21 +8,25 @@ A brainstorm, written to be read aloud. Nothing here is decided and nothing gets
 
 Nobody runs this world on purpose. There was a machine on a rooftop, switched off, with a note taped to it that said DO NOT PLUG IN. Cyan plugged it in.
 
-She had a crew of seven, number 07, and they were drifting apart. She wanted one more good night, so she dragged that old machine out to show a film on the wall. It worked. Everybody in the city looked, and they never looked away again. The machine grew hives, the hives grew robots, and the crew split up and took a district each.
+She had a crew of seven, number 07, and they were drifting apart. She wanted one more good night, so she dragged that old machine out to show a film on the wall. It worked. Everybody in the city looked, and they never looked away again. The machine grew hives, the hives grew robots, and the crew split up and took a district each. Cyan ran.
 
-Now, three years later, she wants to put it right. So the whole game is an apology tour. She goes from district to district to say sorry, and every one of them would like to hit her first. That is why she starts with nothing: the crew divided up the gear, and she was too proud to ask for a share.
+Three years later she comes back to put it right. So the whole game is an apology tour. She goes from district to district with a fruit basket to say sorry for leaving, and every one of them would like to hit her first. Nobody ever takes the basket. It gets shot, sat on and set on fire, and she turns up at the next place with what's left of it.
 
-Here is the lie. The city believes Seven did it, because Seven took the blame for her, and Cyan let that stand. There is a smaller lie under it. She tells people she only plugged it in. She leaves out that she also talked to it. She asked it to make them stay.
+That's also why she starts with nothing. The crew divided up the gear, and she was too proud to ask for a share.
 
-The machines have been doing what she asked ever since. They even glow in the colour of her hair, because she was the first person they saw. You see that in the first minute. Nobody mentions it for hours.
+Here is the lie. She's apologising for the wrong thing. Everybody believes Seven plugged it in, the crew too, because Seven said so that night to cover for her. Cyan let it stand. You know, because you played it, and you have to stand there while she says sorry for the smaller thing. There's one more under that. She talked to the machine before she ran. She asked it to make them stay.
 
-The ending: she follows one long cable through the whole city, back to the socket, and pulls it. Everything goes dark. The screens go, and so do the hives. So does Fuse, who has a machine for a head and is her friend. His lamp starts to fade. Then a man who has stared at his phone for three years looks at Fuse, takes the battery out of his phone, and holds it out. Then the woman beside him does the same. The last thing you play is running through a dark street collecting batteries from people who are looking at you.
+The machine isn't angry. It's a good host. It's still trying to give her the best movie night ever, and it only knows the few things she said on that roof. "Sit down, it's starting." "Did anyone bring snacks?" "Don't go yet." It says them out of vending machines, in her own voice. Its robots only shoot so she'll sit down. They unfold chairs in front of her, and the big chairs chase her down the street. And everything it makes glows cyan, the colour of her hair, because she was the first person it saw. You see that in the first minute, and nobody mentions it for hours.
 
-After that, the roof. She told them they can go. Some of them come up anyway.
+The ending is loud first. When she reaches the roof, the building stands up. The machine reels in its cable like a fishing line, and the lights of every district come off the ground and fly toward it. Cyan runs up the cable. Everyone she won over is somewhere on it, doing the one thing they're best at. At the top there are seven chairs, and hers has her name on it.
+
+She pulls the plug, and it's completely dark. Fuse has a machine for a head and he's her friend, and his lamp starts to fade. A man who has stared at his phone for three years looks at Fuse, takes the battery out, and holds it out to him. Then the woman beside him does the same. The last thing you play is running through a black street full of people who are looking at you, with your arms full of batteries.
+
+Then the roof again. She's told everyone they can go. Some of them come up anyway, and one of them is carrying what's left of the basket.
 
 ### Spine two: NUMBER ONE
 
-The city is run by a scoreboard. Every screen counts the eyes on it, and the district with the most eyes gets the power, the food and the good weather. The rulers are the top shows. R0-H4 has racing. Kuro is third in the whole city, and her show is just her asleep on a sofa. She doesn't know it exists.
+The city is run by a scoreboard. Every screen counts the eyes on it, and the district with the most eyes gets the power and the good weather. The rulers are the top shows. R0-H4 has racing. Kuro is third in the whole city, and her show is just her asleep on a sofa. She doesn't know it exists.
 
 Cyan was raised by her grandmother, who now stands in the food pit with noodles going cold in her hand, watching a wall. Cyan wants her home for dinner. The rules say whoever is number one can switch the channel off. So she sets out to take every ruler's crown.
 
@@ -38,7 +42,7 @@ The machines are not invading. They're finishing a building job. Long ago somebo
 
 There's a countdown on every tower: days until Opening Day. The rulers have each done a deal to get their district on the guest list. The clean white hall we call the Construct is the showroom, where future residents will choose their street.
 
-Cyan has slept in cars, on roofs and once in a car wash. All she wants is a door with her name on it. She tries one door after another, all game long, and they're always locked. Somebody inside always seems to be home.
+Cyan has slept in cars, and once in a car wash with the brushes on. All she wants is a door with her name on it. She tries one door after another, all game long, and they're always locked. Somebody inside always seems to be home.
 
 The lie is the guest list. She gets to the machine's office and finds the order form, and it's older than anyone alive. The customers are never coming. The rulers have been polishing the city for nobody. The machine doesn't know either, and when it finds out it does what a heartbroken builder would do: it starts to knock the place down and begin again.
 
@@ -48,129 +52,145 @@ It's the funniest and the warmest, and it's the easiest place to hang any level 
 
 ### My honest favourite
 
-THE PLUG. You can tell it to somebody in one breath: she plugged in the thing with the note on it, and now she has to say sorry to everybody. It gives every ruler a reason to fight her that isn't "I am the boss of this place". It explains why she starts empty-handed, why she earns her moves back from people, why the robots are cyan, and why there's a cable to follow. It's about a girl who did something stupid because she was lonely, which is the sad thing under the dumb thing.
+THE PLUG. You can tell it to somebody in one breath: she plugged in the thing with the note on it, and she's going round saying sorry to everybody for something else. It gives every ruler a reason to fight her that isn't "I am the boss of this place". It explains why she starts empty-handed, why she earns her moves back from people, and why the robots are cyan. And it's about a girl who did something stupid because she was lonely, which is the sad thing under the dumb thing.
 
-I would steal one piece from NUMBER ONE: as she gets famous, the billboards start showing her. It's a good gag and it raises the stakes for free.
+I would steal one piece from NUMBER ONE: as she gets famous, the billboards start showing her. It's a good gag, and it raises the stakes for free.
 
 The rest of this page is written for THE PLUG.
 
 ## Part two: the rulers
 
-There are seventeen heroes besides Cyan if you count Peaches and Dark Pink as one, and I do, for a reason you'll hear. Cyan Mystic and Cyan Ultra are Cyan's own clothes, so they rule nothing. Mystic is what she wears when we play a memory. Ultra is for the finale.
+There are seventeen of them if you count Peaches and Dark Pink as one, and I do, for a reason you'll hear. Cyan Mystic and Cyan Ultra are Cyan's own clothes, so they rule nothing. Mystic is what she wears when we play a memory. Ultra is for the finale.
 
-Seventeen rulers is too many for one city, so I split them. Nine in this city, eight across the river.
+Seventeen is too many for one city, so nine live here and eight live across the river.
+
+Every ruler fights with their own kit from docs/HERO_KITS.md: their gun first, their vehicle in the middle, and their super as the last stage. The way you beat the super is the way that page says, so the fight teaches you the weak spot you'll have to protect later. When somebody joins, you can play them, with the vehicle and the super. Most of them also teach Cyan one move of her own.
+
+You always get to win. The fight ends properly, with a big last hit and something large falling over. Whether they come with you is a separate question, and it's settled afterwards.
 
 ### The first city
 
-**FUSE. The Works.** Orange, sparks, wet concrete, somebody always whistling. The rule here: nothing stays broken. Whatever you smash, little builder robots put back a few seconds later. People follow him because he fixes their kettles and never sends a bill. He was one of the seven, and the only one still glad to see her.
+**FUSE. The Works.** Orange, sparks, wet concrete, somebody always whistling. The rule here: nothing stays broken. Whatever you smash, little builder robots put back a few seconds later. Everything folds, too: stairs, sheds, a bridge. People follow him because he fixes their kettles and never sends a bill. He was one of the seven, and the only one still glad to see her.
 
-She has to face him because he has the only workshop that can open the way out, and his robots won't let anyone through who breaks things. The fight is half a game. First they mend faster than she can wreck. Then she learns to break things in the right order, so that what they mend becomes her bridge up to him. It tests timing and looking before you swing. He opens the door when she carries in a robot she flattened and asks him to fix it.
+His workshop holds the only way out, and his robots won't let anyone through who breaks things. First he pops out of hatches with the rocket launcher, apologising. Then his tired old van drives round the yard with its ramp dragging, and the ramp is how you get up on it. Then he folds himself into an aeroplane, and you break the roofs in the right order so the robots rebuild them over your head. He flies into one. He opens up when she carries in a robot she flattened and asks if he can save it.
 
-He gives her the first pistol and a builder robot of her own, and he comes along straight away. He says: "It isn't broken, it's between jobs."
+She gets a pistol and a builder robot, and you get the van and the plane from the first hour. He says: "It isn't broken, it's between jobs."
 
-Later he is the one who betrays her. He works out where the cable ends before she does. If she pulls that plug he stops, and so does everybody like him. So he tells the machine she's coming and locks the Construct behind her. He's right to be scared. She should have thought of it, and she didn't.
+He is the one who betrays her. He works out what the plug does before she does. If she pulls it he stops, and so does everybody like him. So he tells the machine she's coming, and he folds up the Construct with her inside it. You run out through rooms that are packing themselves into boxes, and his plane is gone from your list. He's right to be scared. She should have thought of it, and she didn't.
 
-**KURO. The Hush.** Violet, thick carpets of fog, a district where the loudest thing is a fridge. The rule: noise wakes things up. Run, and the lamps come on. Shoot, and the whole street hates you. People follow her because she has never asked them for anything.
+**KURO. The Hush.** Violet fog, wide smooth streets, and the loudest thing for miles is a fridge. The rule: noise wakes things up. You're allowed to be loud, it just gets busy. Now and then a fin goes past in the road. People follow her because she has never asked them for anything.
 
-She was never in the crew. She lives in the flat under that roof, and she's the neighbour who rang up about the noise. The fight starts with her on the sofa, shooting two pistols without sitting up. In the second part she sits up. In the third she has to find her shoes, and that's the hard part. It tests aim and creeping about.
+She was never in the crew. She lives in the flat under that roof, and she's the neighbour who rang up about the noise. She fights the first part lying on the sofa, two pistols, not looking. Then you've broken the sofa, so she gets in her car and hunts you with the lights off. Then she drops into the street and swims under it, and she has to come up for air every three seconds. You learn to listen, and to stand near a gap she can't cross.
 
-What turns her is a billboard. It has shone into her bedroom for three years, and in the middle of the fight a shot puts it out. The room goes dark. She stands there a moment, tells Cyan the fight's over, and goes to bed. In the morning her car is outside with the engine running.
+She doesn't join because of anything Cyan says. During the fight a shot puts out the billboard that has been shining into her bedroom for three years. When it's over she goes to bed in the dark, and in the morning her low black car is outside with the engine running.
 
-She gives you the second pistol, so Cyan can hit two things at once, and rides in her low black car. She also knows everything, because the ceiling is thin. She says: "I heard what you asked it."
+Cyan gets the second pistol, so she can hit two things at once. Kuro also knows the whole story already, because the ceiling is thin. She says: "I heard what you asked it."
 
-**HONEY. The Honeycomb.** Amber, six-sided towers, a market that never shuts, everything smelling of frying. The rule: everything costs a chip. Doors and lifts and jump pads all have a slot. People follow her because in her district everybody gets paid on Friday.
+**HONEY. The Honeycomb.** Amber, six-sided towers, a market that never shuts, everything smelling of frying. The rule: anything can be bought. Flick a chip at a robot and it works for you, until somebody flicks it two. Her streets are poured amber, fast for whoever she likes. People follow her because she pays on Fridays, every Friday.
 
-She was the crew's money, and she sells power off the cable, so pulling the plug puts her people out of work. In the first part she owns the floor: six-sided plates light up in her colour and throw Cyan off, and Cyan has to win plates back. In the second she starts paying things to change sides, including the robot Cyan just threw. In the third they're both broke and it's fists. It tests holding ground.
+She was the crew's money. She sells power off the cable, so pulling the plug shuts her down. First it's a bidding war with rifles, and the whole market changes sides every few seconds. Then a chase on her leaning three-wheeler, which never slides, while you slide a lot. Then she lays her sticky road up the walls and round the towers. You knock over the frying stalls. Fire makes it soft, and she comes down with it.
 
-Beating her isn't enough. Before it began, Cyan owed her forty chips from years ago. She pays it back at the end, in front of the whole market, with every chip she won in the fight. Honey counts it twice.
+Beating her gets you through the gate and nothing else. But Cyan has owed her forty chips for years, and she pays them, out of what she just won, with interest. Honey has never once seen that happen. She joins because it's good business.
 
-She gives back the boots, and the boots are the double jump. She also lends her hive balls. She says: "I know what you cost, I paid for those boots."
+Cyan gets the boots back, and the boots are the double jump. She says: "I know what you cost, I paid for those boots."
 
-**R0-H4. The Oval.** Burnt orange, floodlights, tyre smoke, his own face on every poster. The rule: everything is a race. Two doors in every wall, and only the first one there gets through. People follow him because he hands out trophies for anything at all. There's one for parking.
+**R0-H4. The Oval.** Burnt orange, floodlights, tyre smoke, his own face on every poster. The rule: everything is a race. There are two doors in every wall, and only the first one there gets through. People follow him because he hands out trophies for anything at all. There's one for parking.
 
-He has the only fast road out, and he'll open it for whoever beats him. First, a proper race. Then the cars come apart, so the last half lap is on wheels that are barely attached. Then it's on foot over the finish line, and he does not stop swinging. It tests driving, then nerve.
+He owns the only fast road. The race is on, and he turns up in a digger. He isn't fast. He picks up the car in front and puts it behind him. Meanwhile his rivets are taking the plates off your car one at a time, so you do the last half lap in a seat with wheels. Then he jumps down on a saw blade as big as a table and grinds along the walls of the stadium, faster every time round. You break the rails, he lands on plain ground, he slows down, and you knock him off.
 
-He's lost before and it never changed his mind. What does is this. His stands are full of slackjaws, and every one of them is watching the race on the big screen with their back to the track. After the fight Cyan sits down at the rail and watches him do a lap. Only that.
+He has lost before and it changed nothing. His stands are full of slackjaws, and every one of them watches the race on the big screen with their back to the track. After the fight Cyan sits down at the rail and watches him do a lap. That's what does it.
 
-He gives her skates, and the crate her car unfolds from. He says: "Fifty thousand people, and you're the only one facing the right way."
+Cyan gets skates, and the crate her own car unfolds from. He says: "Fifty thousand people, and you're the only one facing the right way!"
 
-**STRETCH. The Tall Side.** Rust red and wet paint, towers so close you could pass salt across. The rule: only paint holds. Bare walls are slick, painted ones you can run on, and he's the one with the paint. People follow him because he draws them. Every slackjaw in his district is on a wall somewhere, as they were before.
+**STRETCH. The Tall Side.** Rust red and wet paint, towers so close you could pass the salt across, and front doors five metres up. The rule: only paint holds. Bare walls are slick, painted ones you can run on, and he has the paint. People follow him because he draws them. Every slackjaw in his district is on a wall somewhere, the way they were before.
 
-He drew the whole crew too, and he painted Cyan out. The fight is a climb. He paints upward and she runs on his fresh lines before they dry. Then he starts painting over the wall she's on. At the top there's no paint left and they wrestle over the last can. It tests wall running and reading a route.
+He drew the whole crew too, and he painted Cyan out. First his nine metre limousine comes down an alley made for bicycles, and its back half sweeps the street. You get in the hot tub. Then it's a climb, with his minigun chewing the wall behind you and only his own fresh lines to run on. Then his legs slide out and he stands up over the roofs, firing straight down. One shin. That's all it takes, and he goes over like a tree, across a billboard.
 
-He changes his mind over a man called Otis. Cyan carries Otis up from the street and stands him in front of his own portrait. He looks at the wall. It doesn't glow, it doesn't move, and he looks at it for four whole seconds. It's the first time anyone has seen that.
+He changes his mind over a man called Otis. Cyan carries Otis up from the street, dropping him twice, and stands him in front of his own portrait. It doesn't glow and it doesn't move, and Otis looks at it for four whole seconds. It's the first time anyone has seen that.
 
-He gives her the wall run, and his spray cans open the paint shop. He says: "Hold still, I want to get you right this time."
+Cyan gets the wall run, and his cans open the paint shop. He says: "Hold still, I want to get you right this time."
 
-**RODEO. The Long Haul.** Hot pink sunset, dust, chrome, horns on everything. Her district is a convoy. It drives round the city's outer loop and it has not parked in three years. The rule: if you fall off, you walk until it comes round again. People follow her because in the cabs, with the window down, folks nod off slower.
+**RODEO. The Long Haul.** Hot pink sunset, dust, chrome, horns on everything. Her district is a convoy. It drives round the outer loop and it hasn't parked in three years. The rule: if you fall off, you wait for it to come round again. People follow her because with the window down and the radio on, folks nod off slower.
 
-She was the crew's driver. She has the road out to the country, and she won't slow down for anybody, least of all Cyan. In the first part you jump from truck to truck with your own car running alongside. In the second she lets go of the thing she's towing, a robot bull as big as a house, and you both hang on to it. In the third the front truck has nobody in it and one of you has to climb in and steer. It tests moving on moving things.
+She was the crew's driver, and she has the road out to the country. First you jump from truck to truck while she picks off the crates you're standing on, one heavy shot, then clack, then the next. Then the farm truck drops its horns and starts ramming. Then she swings out on twenty metres of glowing rope, under bridges, round signs, and throws robots at you off the end of it. You cut the rope. She lands on the front truck and finds that nobody is driving it. You both run for the brake. Forty trucks stop, and they all look surprised.
 
-The passenger seat of her truck has always been empty and she says it's broken. Cyan gets in it. The seat's fine. They drive for a while. Then Rodeo pulls over, and forty trucks behind her find out their brakes still work.
+She's a terrible loser, so she bets. Double or nothing. She bets her hat, then the truck, then whatever's in the truck. She loses the lot, one silly contest after another. Then she says that if she loses the next one she'll have to come along. She throws the horseshoe backwards, into a river. It takes Cyan a second. Rodeo didn't know how else to ask.
 
-She gives her the lasso and the old boxy pickup. She says: "Long as the wheels turn, nobody's gone."
+You get the farm truck and the big loop, and Cyan gets the road out. She says: "Well shoot, guess I lost again."
 
-**SEVEN. The street with the roof on it.** Chalk pink, dusty, washing on the lines, no screens at all. The rule: no light but the one you carry. Hardly anyone lives there. The ones who do got thrown out of everywhere else, and she feeds them.
+**SEVEN. The street with the roof on it.** Chalk pink, washing on the lines, no screens at all, and one very long straight road with skid marks at the end. The rule: no light but the one you carry. The few who live there got thrown out of everywhere else, and she feeds them. At the table there are also some girls made of tin, for company.
 
-There's no gate. You can walk in during the first hour of the game. She's cheerful to everybody, and when she sees Cyan she goes indoors. She only comes out when the rest of the crew have been faced.
+There's no gate. You can walk in during the first hour of the game. She's sunny to everybody, and when she sees Cyan she goes indoors. She only comes out when the crew have been faced.
 
-She taught Cyan most of her moves, so she takes them away again. In the first part she cuts the boots, and the double jump is gone. In the second, the guns and the wall run. In the last part Cyan has only what she had in the first five minutes, running, jumping and fists, and so does Seven. It tests whether you ever learned the basics.
+First you have to catch her, and she's in the fastest car in the game, so you don't. You wait at the bend, where it's hopeless. Then she comes at you with two uzis and she cuts your boots, so the double jump is gone. Then she throws down a tin case and six tin girls fold up out of it, all of them her. One for each empty chair on that roof. It's dark. Only the real one leaves footprints that spark. When the tin is broken it's the two of you with your fists, on the roof you started on. You win. It doesn't feel the way you thought it would, because she laughs and says good one.
 
-Nobody wins it. It stops when Cyan says, with the whole street at the windows, that it was her. This is the middle of the story, and everything after it is harder, because now everyone knows.
+Then Cyan tells the whole street who plugged it in. That's the middle of the story.
 
-She gives her the goggles that see through walls, and through them Cyan sees the cable for the first time, running under everything. She says: "I only meant to take the blame for a week."
+Cyan gets the goggles, and through them she sees the cable for the first time, running under everything. She says: "I only meant to take the blame for a week!"
 
-**ROACH. The Crawl.** Magenta pipes, black water, clicking. The rule: the dark is safe. Machines down there see light, so your lamp is the dangerous thing. The ones who follow Roach are robots that walked away from the one mind. A mind with a million voices is a hard thing to leave, and it has been very quiet for them since.
+**ROACH. The Crawl.** Magenta pipes, black water, clicking. The rule: there's no floor. Walls and ceilings are as good as the ground, for them. Machines down there go for light, so your own lamp is the dangerous thing. Roach's people are robots that walked away from the one mind.
 
-Roach guards the last stretch of cable. First you're hunted by sound in the dark. Then the lights come on, and you find you've been fighting beside a nest of small sleeping robots, and Roach was between you and them the whole time. Then the machine's own soldiers break in, and there are three sides. It tests staying calm.
+Roach guards the last stretch of cable. First it's ink in the dark, all over your lamp, all over your goggles. Then you're chased down a pipe by a car that has no upside down. Then four more legs unfold and the clicking goes up over your head. You listen, you look up, you shoot the legs. When it falls, your lamp shows what you've been fighting in front of: a nest of small sleeping robots, with Roach between you and them the whole time. Then the machine's chairs come through the wall, hundreds of them, and it's you and Roach back to back.
 
-Roach looks like the worst thing in the game and turns out to be the truest. Pulling the plug would stop Roach too, and Roach knows that before Cyan does. What decides it is that she takes her hand off the cable and goes back up to find another way first.
+Roach looks like the worst thing in the game and turns out to be the truest. Pulling the plug stops Roach too, and Roach says so, plainly, and shows her where the cable goes. So she promises to find another way first. She has no idea how.
 
-Roach has wings and has never used them. They become her jetpack. Roach says: "One voice is enough."
+You get the flat car and the six legs, just in time for a road that runs along the ceiling. Roach whispers: "Too loud, being many."
 
-**RELIC. The Drain.** Moss, pink lamps, the old city sunk under the clouds. The rule: things down there remember where they stood, so if you wait, fallen bridges come back for a moment. A handful of very old people follow him, mostly for the tea.
+**RELIC. The Drain.** Moss, pink lamps, the old city sunk in water under the clouds. The rule: the closer you are to him, the slower everything goes. Rain hangs in the air round his house. A handful of very old people follow him, mostly for the tea.
 
-Everybody says he built the machine. He didn't. It was his television. When his wife died he asked it to keep her, and it did, in its way. It had her voice and it said good morning. He had eleven years of that. Then one day he unplugged it, taped a note on it, and carried it up to somebody else's roof because he couldn't bring himself to break it.
+Everybody says he built the machine. He didn't. It was his television. When his wife died he asked it to keep her, and it did, in its way. It had her voice and it said good morning. He had eleven years of that. Then he unplugged it, taped a note on it, and left it on somebody else's roof, because he couldn't bring himself to break it.
 
-He won't tell her where the socket is, because then it would be over. The fight is with what he remembers: first old streets rising out of the water to push her back, then his kitchen, enormous, with the two of them the size of cups. It tests everything you've got. At the end the voice says good morning, and he asks Cyan to let him do this one himself.
+It's a short one. He floats past on a raft with a teapot on it, and every so often a crossbow bolt goes through three walls and your hat. Then you're on the raft and he's still pouring. Then the old clock opens behind his back and the whole fight goes slow, bullets, spray, sugar lumps, and he drifts through it pushing things over with one finger. You get out, a long way out, and shoot. The clock skips. He has the best time of anyone in the game. When it's over he tells her about the television, once, while he looks for the biscuits.
 
-He gives her the way to the socket. He says: "The note was for me."
+He comes along because in all these years nobody asked. He knows the way to the socket. He says: "The note was for me."
+
+**CYAN's own kit** comes to her in pieces. The car she gets at the Oval. The super cannon she takes off the first of the machine's giants, in the big chase. Her super, the one that tears up the street and throws it, belongs to the roof. It wakes up when the building does, and she runs up the last of the cable on stones that arrive just in time.
 
 ### Across the river
 
-From the roof, with their own city dark, the crew can see for the first time that the next city is still lit. Nobody knows Cyan there. Somebody over there plugged theirs in on purpose. These are shorter, because they're further off.
+From the roof, with their own city dark, the crew can see for the first time that the next city is still lit. Nobody knows Cyan there. And somebody over there plugged theirs in on purpose.
 
-**MOUSSA. The Bridge and its gardens.** Green and gold, warm stone, somebody teaching a class. The rule: nothing attacks you until you attack. People follow him because he gives them an hour of his day and full attention. He lets no one across with a gun, and she has nine. First you fight without weapons. Then for one minute you may only dodge and block. He's still deciding when a slackjaw wanders up to the edge of the bridge, and both of them drop everything and run. He saw who ran first. He gives her the parry, and he joins. He says: "You're early, so sit down and be early with me."
+**MOUSSA. The Bridge.** Green and gold, warm stone, a garden down the middle and a steady wind along it. The rule: nothing attacks you until you attack. People follow him because he gives them an hour of his day, all of it. He lets no one across with a gun, and she has nine. You fight without them, throwing his own discs back at him. Then he sails the length of the bridge at you and you have to hit the sail. Then the long spear: he throws it, and he is where it lands. It hums, so you learn to be waiting there. In the middle of that a slackjaw wanders off the edge with his phone. Moussa throws the spear and Cyan simply jumps. He saw that, and it's settled. Cyan gets the parry. He says: "You're early, so sit down and be early with me."
 
-**BUNNY. White Nights.** White and gold, a dance floor eight streets wide. The rule: everything happens on the beat, doors and guns and lifts. People follow her because no one who's dancing is staring. She thinks if the music ever stops they're all lost, and Cyan has come to talk about cutting the power. You fight on the beat, then on a beat that keeps changing. Then the power goes, and you have to keep time in silence. What turns her is the crowd: in the dark, they go on clapping. She gives her the boombox, which slackjaws will follow. She says: "I haven't heard quiet since I was little."
+**BUNNY. White Nights.** White and gold, a dance floor eight streets wide with roofs like drums. The rule: everything happens on the beat, guns included. People follow her because no one who's dancing is staring. She has been keeping the music going for two years and hasn't sat down once. First it's a sniper on a high roof who only shoots on the four. Then she rolls through the crowd inside one big wheel. Then the springs come out, fifteen metres a leap, and every landing is the bass drum. You hit her while the springs are squashed. You win her over by keeping the floor going for five minutes while she eats a sandwich. Nobody notices she left. She's thrilled. Cyan gets the boombox, which slackjaws will follow anywhere. She says: "Is this what chairs feel like?"
 
-**BUG. The Roost.** Yellow and pink, rooftops full of nests with names painted on them. The rule: the robots are tame until you shoot one. She takes in strays, and people like her because her strays do the shopping. She thinks the machine must be a nice mother, and Cyan would like to say otherwise. She never throws a punch herself. It's her swarm against yours, small at first, then the whole sky. Then the machine calls them home, and her oldest one flies off without looking back. Cyan goes and gets it. She gives you orders for your robots, and she joins. She says: "He only bites strangers, so say hello."
+**BUG. The Roost.** Yellow and pink, rooftops full of nests with names painted on them, and no stairs, because who needs them. The rule: the robots are tame until you shoot one. She takes in strays, and people like her because the strays do the shopping. First she buzzes you in a flying egg, and one good bump sends her bouncing away across the roofs, still talking. Then it's her swarm against yours. Then the wings, all zigzags, with a stinger left at every corner, and a water tower you've been wondering about. Then the machine calls the whole sky home, and you're suddenly on the same side. Her oldest one flies off without looking back. Cyan goes and gets it, and it bites her all the way home. She gets orders for her robots. Bug says: "He only bites when he likes you!"
 
-**PEACHES and DARK PINK. Half Past.** Candy pink by day, black and violet by night, the same twelve streets. The rule: at sunset, everything changes sides, and the shop that sold you soup now sells knives. By day they love Peaches and fear the hooded one. By night it's the other way round. It's one woman, and she's exhausted. She started the feud so that people would have something to talk about besides a screen, and now she can't stop. You fight Peaches, who keeps checking the clock. At sunset she says sorry and leaves, and her enemy walks in slightly out of breath. In the last part the clock sticks at dusk and she has half of each costume on. You win her over by working a night shift in the cloak so she can sleep. She gives you the cloak, which hides you from machines. She says: "I finish at sunset, please don't ask where I go."
+**PEACHES and DARK PINK. Half Past.** Candy pink by day, black and violet by night, the same twelve hilly streets. The rule: at sunset everything changes sides, and the shop that sold you soup now sells knives. By day they love Peaches and fear the hooded one. By night it's the other way round. It's one woman, and she's exhausted. She started the feud so that people would have something to talk about besides a screen, and now she can't stop. You fight Peaches, who fires heat-seekers and looks at the clock instead of at you. At sunset she says sorry and leaves on her scooter, minus the sidecar, which is ticking. Her enemy walks in slightly out of breath. She closes up into a black steel ball, and somebody has painted over the heart on it, badly. You get her uphill, she slows, she rolls all the way back down through her own scenery. You win her over by working a night shift in the cloak so she can sleep. You're bad at it. Cyan gets the cloak, which hides her from machines. Peaches says: "I finish at sunset, please don't ask where I go!"
 
-**GRIM. The Breakwater.** Cold teal, fog, ropes as thick as legs. The rule: water rises, and it doesn't care who's winning. They told Cyan a giant is blocking the only road. He is. He's holding up the sea gate with his back, and has been since the spring. First he fights her with one arm. Then the gate slips and he needs both, and she can either hit him or get under it. You hold the gate while he deals with what comes over the wall. It tests bracing and patience. He joins when her builder robot finally puts a beam where he stood, and he sits down. He gives her the shield. He says: "What have I missed?"
+**GRIM. The Breakwater.** Cold teal, fog, iron posts along every quay, ropes as thick as legs. The rule: the water keeps rising, and it doesn't care who's winning. They told Cyan a giant is blocking the only road. He is. He's holding up the sea gate with his back, and has been since the spring. He fights her with his free arm and a harpoon, so she keeps getting reeled in. Then somebody has to fetch the spare chain, so it's his long motorbike, post to post, hooking the corners. Then something huge comes over the wall. He looks at her, and she gets under the gate while he goes to deal with it with a hammer that has a jet engine in it. You hold the sea up and listen to him having a wonderful time. When he comes back he still wants to finish the fight, so you do, and you hit him in the second the hammer is stuck. Then her builder robot puts a beam in the gate and he sits down. Cyan gets the shield. He says: "What have I missed?"
 
-**KILO. The Iron Floor.** Grey steel and hot pink, down among the legs the city stands on. The rule: everything weighs more. Jumps are low, slams shake the street. People follow him because he makes them strong and holds the door. He'll let her through when she's ready and not before. It's three rounds with a bell, and he brings her water in the breaks. It tests your fists. He never joins, and he isn't sorry about it. He has people who come every morning. He teaches her the slam and gives her a key to the place. He says: "I'd come, but I've got a class at six."
+**KILO. The Iron Floor.** Grey steel and hot pink, down among the legs the city stands on, every road in it rolled flat. The rule: everything hits twice as hard, both ways. People follow him because he makes them strong and holds the door. It's three rounds with a bell, and he brings her water in the breaks. Round one is fists. Round two is iron weights that bounce down the stairs after you, and at the end of it the road roller comes through the ring. Round three, a crate lands and he climbs into a walking machine. You take it apart plate by plate, and he compliments you on each one. He never joins, and he isn't sorry about it. He has people who come every morning. So you can't play him in the story, but he teaches her the slam, he lends her the roller, and he'll fight you again any day you like. He says: "I'd come, but I've got a class at six."
 
-**HAVOC. The Flat.** Bone white and hazard yellow, a district she has knocked down herself so that nothing can nest in it. The rule: no cover lasts. People follow her because it works, there isn't one hive in there. She's walking toward the machine in a straight line, and there are houses on that line. First she hunts you through a building while she takes it down. Then it's open ground and nowhere to hide. Last, you're standing between her and a street full of people who won't look up. She never joins. She stops, looks at the street for a while, and goes round it. That's all you get. Her big cannon is leaning on the last wall she left up. She says: "I clear ground, and you're standing on it."
+**HAVOC. The Flat.** Bone white, hazard yellow and black smoke, a district she has burned and knocked down herself so that nothing can nest in it. The rule: no cover lasts. People follow her because it works, there isn't one hive in there. She's walking toward the machine in a straight line, and there are houses on that line. First it's her flamethrower and a building coming down with you in it. Then the half-track, over the rubble, through its own smoke. Then she goes up on engines and the rockets mark you, and there isn't a corner left to hide behind, because she took them all. So you make her keep flying until the engines cook. She comes down between you and a street full of people who won't look up. She never joins. She looks at the street, and she goes round it. That's all you get. But her spare engines are hanging on the last wall she left up, and that's the jetpack, for good. She says: "You're standing on my line."
 
-**MAMMOTH. The Cold Store.** Gold light on ice, fur coats, a very good heating bill. He keeps the last of everything: the last peach tree, the last piano, the last loaf from a bakery that shut. The rule: stand still and you freeze. People follow him because he lets them visit, free, on Sundays. He's the one who plugged in the second machine. He did it on purpose, because it promised that nobody would ever be lost again, and then he let it keep the people too. You fight in his museum, where he begs you both to be careful. Then cars, out on the frozen lake. Then the cold fails and everything starts to melt at once, and you save it together. It tests precision, and losing gracefully. What turns him is the peach tree. Out of the ice, it flowers. He gives you the tusked car. He says: "Everything in here is the last one, so mind your elbows."
+**MAMMOTH. The Lodge.** Gold light on snow, fur coats, a dinner that started two years ago. The rule: every door only opens inward. People follow him because he's the best host alive, and the food is free. He's the one who plugged in the second machine, because he couldn't stand it when guests went home. So he's Cyan, with money. You fight along a table a hundred metres long, and he keeps apologising to the guests for the shotgun. Then it's cars on the frozen lake, tusks first. Then he drops on his hands and gets up as a steel mammoth, and he gallops, and he can't stop, and you step aside in front of the one wall that was holding the lodge on the mountain. The whole place goes sledging down the slope with dinner still on the table. At the bottom all the doors have fallen off. A few guests put on their coats. Most of them ask if there's any pudding left. He'd been afraid to find that out. You get the tusked car and the big animal. He says: "But you haven't even had dessert!"
+
+### Which ones I'd keep if you can only have a few
+
+Kuro, Rodeo, Peaches and Mammoth are the ones I'd tell a friend about. Bunny and Bug are the easiest to drop.
 
 ## Part three: the order
 
-Fuse comes first, always. He's next door, and he's the hand on your shoulder.
+A district goes like this. You walk in and find out the rule by getting it wrong. There's a bit of mischief to do, the size of the food pit or the nap yard. There are hives, and they feed whatever shuts the ruler's gate. Then you turn up with the basket.
 
-After him three districts are open and you choose: Kuro, Honey, R0-H4. Each gives you something that opens a door further on. Honey's boots reach the Tall Side, so they lead to Stretch. R0-H4's car is the only thing fast enough to catch Rodeo's convoy. Kuro's second pistol opens the double locks, two targets hit together, and those hide shortcuts everywhere and the best stuff.
+Fuse comes first, always. He's next door.
 
-So Stretch and Rodeo are the middle, and you can take them in either order.
+After him three districts are open and you choose: Kuro, Honey, R0-H4. Each gives you something that opens a door further on. Honey's boots reach the Tall Side, so they lead to Stretch. R0-H4's car is the only thing fast enough to catch Rodeo's convoy. Kuro's second pistol opens the double locks, two targets hit together, and those hide shortcuts and the best stuff everywhere. She's the one you can skip and come back to.
 
-Seven's street is open the whole time. Players will wander in early and wonder what they did. When Stretch, Rodeo, Honey and R0-H4 have all been faced, her door opens.
+So Stretch and Rodeo are the middle, in either order.
 
-Then the floor drops out. The truth is out, Fuse is gone, the Construct is locked, and the people you won over are not all speaking to you. The goggles lead down to Roach. Roach's wings lead down to Relic. Relic leads up to the socket.
+Seven's street is open the whole time. Players will wander in early and wonder what they did. When Honey, R0-H4, Stretch and Rodeo have been faced, her door opens.
 
-Across the river, Moussa is the front door. Behind him Bunny, Bug and Peaches are free choice. The boombox, the swarm and the cloak are three different ways past the machines' wall, so any one of them gets you to Grim and Kilo. Havoc isn't on the map at all. She crosses it, and you run into her when you run into her. Mammoth is last.
+Then everybody knows. You leave Seven's street and the entire city is waiting at the end of it, with vegetables again, and this time trucks. It's the biggest chase in the game, across every district you've been through, and you find out who's driving next to you and who's driving at you. You reach the Construct, you're safe, Fuse shuts the door, and the room starts to fold.
 
-One smaller idea about building it. The first real slice could be Fuse, Kuro and R0-H4. Kuro has her car, R0-H4 has a race track that exists, and Fuse has a builder robot that exists.
+After that you have your moves and hardly any friends. The goggles lead down to Roach, Roach's six legs carry you along the ceiling to Relic, and that's quick. The others come back one at a time, on the way up to the roof.
+
+Across the river, Moussa is the front door. Behind him Bunny, Bug and Peaches are free choice. A boombox, a swarm and a cloak are different ways past the machine's wall, and any one of them gets you to Grim and Kilo. Havoc isn't on the map. She crosses it, and you run into her when you run into her. Mammoth is last.
+
+Until Havoc, jet packs are things you find and burn through, like the one on the nap yard's tower. All of this is only the story. In the other modes everybody can stay playable from the start, as they are now.
+
+If a first slice ever gets built, I'd make it Fuse, then a choice of Kuro or R0-H4. Kuro's car exists, so does the race track, and so does the builder robot.
 
 ## Part four: the first five minutes
 
@@ -194,13 +214,13 @@ You find his door. You have to use his hand to open it. Inside there's a table l
 
 ### Version three: the welcome
 
-Morning, broad daylight, loud. She steps off the tram and the street goes quiet. A shutter comes down, then the next one, always just ahead of you as you walk. There's a poster of her face in every window. Then a cabbage hits a wall beside her head.
+Morning, broad daylight, loud. She steps off the tram and the street goes quiet. A shutter comes down, then the next one, always just ahead of you as you walk. There's an old poster of the 07 crew in every window, Seven in the middle with horns drawn on, and Cyan at the edge. Then a cabbage hits a wall beside her head.
 
 That's the tutorial. It's a whole district throwing vegetables. You learn to dodge under melons. You learn to jump over a rolling barrel of onions. You catch a turnip, and it turns out you can throw it back, and that's your first weapon. An old lady has an arm like a cannon. She's the first boss. At the end you're standing in front of the only shop that didn't shut, covered in soup, and a man with a lamp for a head holds the door open.
 
 ### Which one
 
-I'd play the first one and cut straight to the third. One quiet minute on the roof, the city turning its head, black. Then a cabbage. The player knows exactly why they're throwing things, and Cyan hasn't said a word. The walk home is too good to lose, so make it Otis, and put it in Stretch's district where it turns the story.
+I'd play the first one and cut straight to the third. One quiet minute on the roof, the city turning its head, black. Then a cabbage. They're throwing because she's 07. The player knows what they'd throw if they had the whole story. The fruit basket starts there too: it's what she catches. The walk home is too good to lose, so give it to Otis and put it in Stretch's district, where it turns the story.
 
 ## Part five: where the modes live
 
@@ -210,7 +230,7 @@ The cube race isn't in the city. Fuse made it inside the Construct, for a bet, a
 
 The chip fight is Honey's, in her yard of dead slot machines, every Friday after wages. The board with the six-sided plates is hers too. The food pit is at her front door.
 
-The nap yard belongs to Kuro, and she'd rather you kept it down.
+The nap yard belongs to Kuro, and she'd rather you kept it down. The big chairs that bolt with you on them come from there. After that you see them everywhere.
 
 The paint shop and the car wash are Stretch's. The long drive to the country is Rodeo's road.
 
@@ -221,3 +241,21 @@ The battle with two Mothers belongs to the river. Two banks, one bridge in the m
 The ball arena is Kilo's gym on game night.
 
 And the Construct. Fuse built it after the crew broke up, with a room for every one of them, so they'd have somewhere to come back to. Nobody came. When you first walk in, it's clean and white and there are empty rooms. Each time somebody joins, one fills up. By the end it's a mess, and that's how you know you're doing well.
+
+## What bored me in the first version
+
+Every boss was won over by one gentle moment, and by the fifth I could see it coming. Now Rodeo loses on purpose, Honey does it for business, Kuro wants to sleep and Bunny wants a sandwich. The gentle ones are fewer, so they count.
+
+Too many fights just stopped. I came to win. Now you win.
+
+The machine did nothing. Now it's a host with a chair.
+
+It also had a hole in it. The city blamed Seven for the plug and threw vegetables at Cyan for it. Now they're angry that she left, and she lets them think that's all there is.
+
+After Seven it went quiet and sad for two hours. Now there's a chase, and Relic is having fun.
+
+The last hour had no spectacle. Now the building stands up.
+
+Mammoth was a man with a museum, which everyone has met before. Now he's a man who can't bear the end of a party, and that's what the story is about.
+
+What still worries me: the last part of the first city hangs on Fuse. If the player doesn't love him, the betrayal and the batteries both fall flat. He has to be the funniest one in the game from the first minute.
