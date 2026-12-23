@@ -360,7 +360,7 @@ Dec 23, `now <- before` for the sandboxes that joined the list. iPhone 13 uprigh
 - **Off the picture, not drawn**: the octo (4.3k triangles), jet pickups (2.3k each), the robots' link rods (2 x 1.4k), the hero wheel's side holograms past the screen's side. Their balls were measured against the posed mesh: a reaching octo fills 70 % of its ball at most.
 - Left alone on purpose: the city built behind the title (PLAY needs it at once), textures waiting on the GPU (40 to 60 MB; freeing and loading again crashes iPhones), side holograms that LOOK hidden (four of the eight do show between the chamber's struts, and others come round when the wheel turns).
 
-`now <- before`, same machine and settings as above. The ms jump by a few either way from run to run (nothing here should be read into under about 5 ms); the triangles move with the enemies.
+`now <- before`, same machine and settings as above. The script ms did NOT change: switching it all on and off inside one run on the cube track gave 13.1 ms on, 13.0 ms off, so the differences in that column are noise. The triangles move with the enemies.
 
 | page | draws | k tris | draws without a pixel | texture MB | script ms |
 |---|---|---|---|---|---|
