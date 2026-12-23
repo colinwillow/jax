@@ -324,6 +324,7 @@
 12zzz_nightroad
 12zzz_peelout
 12zzz_funrace
+12zzz_maproads
 12zzzzz_showpieces
 12zzzzz_showroom
 13a_assetkit
