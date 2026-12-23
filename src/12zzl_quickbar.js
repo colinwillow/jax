@@ -21,7 +21,7 @@ function qbList() { const L = []; let e;
   if ((e = qbSeen('gog'))) L.push(['gog', 'GOGGLES', qbSvg(e), GOG.on ? 'ON' : 'OFF', GOG.on, GOG.on ? 'TURN OFF' : 'TURN ON']);
   if ((e = qbSeen('vcbbtn'))) L.push(['bike', 'BIKE', qbSvg(e), 'READY', false, '']);
   if ((e = qbSeen('thrpick'))) { const k = TPK_K[THR.cur] ? THR.cur : 'nade'; L.push(['thr', TPK_K[k].n, tpkSvg(k, 24), tpkFmt(tpkCount(k)), k !== 'nade', 'CHOOSE']); }
-  if ((e = qbSeen('skbtn'))) { const on = e.classList.contains('on'); L.push(['sk', 'BLADES', qbSvg(e), on ? 'ON' : 'OFF', on, on ? 'TAKE OFF' : 'PUT ON']); }
+  if ((e = qbSeen('skbtn'))) { const on = e.classList.contains('on'); L.push(['sk', rideName(), qbSvg(e), on ? 'ON' : 'OFF', on, on ? 'TAKE OFF' : 'PUT ON']); }
   if ((e = qbSeen('suitbtn'))) L.push(['suit', 'ARMOUR', qbSvg(e), US.on ? 'ON' : 'OFF', US.on, US.on ? 'FOLD AWAY' : 'PUT ON']);
   return L; }
 function qbMake() { const st = document.createElement('style'); st.textContent = HUDL.ids.map(id => 'body.qbon #' + id).join(', ') + ' { visibility: hidden !important; pointer-events: none !important; }'
@@ -44,10 +44,11 @@ function qbMake() { const st = document.createElement('style'); st.textContent =
 function qbFit() { if (QB.side !== 'LEFT') { QB.el.style.setProperty('--fit', 1); return; } const dk = +document.documentElement.style.getPropertyValue('--dk') || 1, r = id => { const e = qbSeen(id); return e ? e.getBoundingClientRect() : null; }, h = r('hudstack'), m = r('bbxbtn'), W = innerWidth, H = innerHeight;
   const top = h && h.left < W * .3 && h.top < H * .5 ? h.bottom + 8 : 60, bot = m && m.left < W * .3 && m.top > H * .5 ? m.top - 8 : H - 20, n = QB.L.length, need = (n * 52 + (n - 1) * 4) * dk, fit = Math.min(1, Math.max(.6, (bot - top) / need)); QB.lim = [top, bot];
   QB.el.style.setProperty('--fit', fit.toFixed(3)); QB.el.style.setProperty('--ly', Math.round(Math.max(top, Math.min((top + bot - need * fit) / 2, bot - need * fit))) + 'px'); }
-function qbDraw() { if (!QB.el) qbMake(); const L = QB.L, left = QB.side === 'LEFT', key = QB.st + QB.side + QB.cur + QB.k + (QB.st === 'sub' ? tpkKinds().map(tpkCount) : '') + L.map(q => q[0] + q[1] + q[3] + q[4]) + innerWidth + 'x' + innerHeight; if (key === QB.key) return; QB.key = key; QB.n++;
+function qbDraw() { if (!QB.el) qbMake(); const L = QB.L, left = QB.side === 'LEFT', key = QB.st + QB.side + QB.cur + QB.k + BOARD.kind + (QB.st === 'sub' ? tpkKinds().map(tpkCount) : '') + L.map(q => q[0] + q[1] + q[3] + q[4]) + innerWidth + 'x' + innerHeight; if (key === QB.key) return; QB.key = key; QB.n++;
   const go = left ? '▶' : '▲'; QB.el.className = (left ? 'L' : 'B') + (QB.st === 'tuck' ? ' tuck' : ' up');
   QB.el.innerHTML = L.map(([id, name, svg, word, on, act]) => { const hi = QB.st !== 'tuck' && id === QB.cur; let more = '';
     if (hi && id === 'thr' && QB.st === 'sub') more = '<div class="tray">' + tpkKinds().map(k => '<div class="c' + (k === QB.k ? ' hi' : '') + (tpkCount(k) > 0 ? '' : ' no') + '" data-k="' + k + '">' + tpkSvg(k, 22) + '<b>' + TPK_K[k].n.replace('PLANT POD', 'PLANT') + '</b><u>' + tpkFmt(tpkCount(k)) + '</u></div>').join('') + '</div>';
+    else if (hi && id === 'sk' && QB.st === 'sub') more = rideTray(); /* (05zw) BLADES / HOVER / SKATE */
     else if (hi) more = '<div class="cap">' + name + '<i>' + go + ' ' + act + '</i></div>';
     return '<div class="q' + (on ? ' on' : '') + (hi ? ' hi' : '') + (id === 'bike' ? ' dim' : '') + '">' + svg + '<b>' + word + '</b>' + more + '</div>'; }).join(''); qbFit();
   const T = QB.el.querySelector('.tray'); if (T) { const [a, b] = left ? QB.lim : [8, innerWidth - 8]; let r = T.getBoundingClientRect(); if (left && r.height > b - a) { const n = T.children.length; T.style.setProperty('--ch', Math.floor(T.firstChild.offsetHeight - (r.height - (b - a)) / n) + 'px'); r = T.getBoundingClientRect(); }
@@ -63,10 +64,11 @@ function qbPad(g, ride) { if (!QB.on) return; const now = performance.now(); QB.
   if (!QB.own) { if (QB.st !== 'tuck') QB.st = 'tuck'; qbShow(now); return; }
   const left = QB.side === 'LEFT', B = left ? [12, 13, 15, 14] : [14, 15, 12, 13];   /* back, on, open, close */ let hit = B.map(b => g.hit(b)), any = hit.some(Boolean);
   if (QB.st === 'bar') { const h = g.held(B[0]) ? 0 : g.held(B[1]) ? 1 : -1; if (h < 0) QB.rep = 0; else if (hit[h] || !QB.rep) QB.rep = now + 420; else if (now > QB.rep) { QB.rep = now + 150; hit[h] = any = true; } } else QB.rep = 0;   /* held = it keeps stepping (the bar only: in the menu every step loads something) */
+  { const h = QB.st === 'bar' && QB.cur === 'sk' && g.held(B[2]); if (!h) QB.up = 0; else if (!QB.up) QB.up = now; else if (now - QB.up > 420) { QB.st = 'sub'; QB.t = now; QB.lt = 0; QB.up = 0; } } /* (05zw) UP held on the skates = which ride */
   if (any) { QB.lt = 0; if (QB.st === 'tuck') { if (!hit[3]) { QB.L = qbList(); if (!QB.L.some(q => q[0] === QB.cur)) qbStep(1); QB.st = 'bar'; try { sfxSet('ui', .4, .95, 1); } catch (e) {} } }
-    else if (hit[3]) { QB.st = QB.st === 'sub' ? 'bar' : 'tuck'; try { sfxSet('ui', .35, .8, .85); } catch (e) {} } else if (QB.st === 'sub') { if (hit[0]) qbKind(-1); else if (hit[1]) qbKind(1); } else if (hit[2]) qbGo(); else qbStep(hit[0] ? -1 : 1); QB.t = now; }
+    else if (hit[3]) { QB.st = QB.st === 'sub' ? 'bar' : 'tuck'; try { sfxSet('ui', .35, .8, .85); } catch (e) {} } else if (QB.st === 'sub') { const d = hit[0] ? -1 : hit[1] ? 1 : 0; if (d) { if (QB.cur === 'sk') rideStep(d); else qbKind(d); } } else if (hit[2]) qbGo(); else qbStep(hit[0] ? -1 : 1); QB.t = now; }
   if (QB.st !== 'tuck' && now - QB.t > QB.close * 1000) QB.st = 'tuck'; qbShow(now); }
-function qbShow(now) { if (!QB.lt || now - QB.lt > (QB.st === 'tuck' ? 500 : 120)) { QB.lt = now; QB.L = qbList(); if (QB.st === 'sub' && !QB.L.some(q => q[0] === 'thr')) QB.st = 'bar'; if (QB.L.length) qbDraw(); }
+function qbShow(now) { if (!QB.lt || now - QB.lt > (QB.st === 'tuck' ? 500 : 120)) { QB.lt = now; QB.L = qbList(); if (QB.st === 'sub' && !QB.L.some(q => q[0] === QB.cur)) QB.st = 'bar'; if (QB.L.length) qbDraw(); }
   else if (QB.st !== QB.dst) qbDraw(); QB.dst = QB.st; const on = QB.L.length > 0; if (on !== QB.vis) { QB.vis = on; document.body.classList.toggle('qbon', on); } }
 /* no pad in use any more (a touch, the keyboard, unplugged): the row is back */
 function qbHide() { if (!QB.vis && QB.st === 'tuck') return; QB.vis = false; QB.st = 'tuck'; QB.lt = 0; document.body.classList.remove('qbon'); }
