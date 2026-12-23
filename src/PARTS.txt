@@ -282,4 +282,5 @@
 12zzw_chiparena
 12zzw_chipfight
 12zzw_wrecks
+12zzw_wreckspider
 12zzw_wreckyard

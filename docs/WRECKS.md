@@ -2,7 +2,7 @@
 
 Colin, Dec 23 2026: "instead of it just blowing up immediately, you could have a leg blow off and it falls onto the ground kind of defective ... then you just have to shoot it one more time. It's basically just a fancy way of killing it."
 
-Robots only. They leak cyan coolant, sparks and smoke. No blood. Code: `src/12zzw_wrecks.js` (the system) and `src/12zzw_wreckyard.js` (the sandbox lot, the switches, the test hooks). Sandbox: `?sb=wreck` (menu: ENEMIES, WRECK YARD).
+Robots only. They leak cyan coolant, sparks and smoke. No blood. Code: `src/12zzw_wrecks.js` (the system, the mech), `src/12zzw_wreckspider.js` (the spider, the horde's crawlers) and `src/12zzw_wreckyard.js` (the sandbox lot, the switches, the test hooks). Sandbox: `?sb=wreck` (menu: ENEMIES, WRECK YARD).
 
 ## What you see
 | Hit | What happens |
@@ -16,6 +16,14 @@ Robots only. They leak cyan coolant, sparks and smoke. No blood. Code: `src/12zz
 - For the first .4 s more hits only shake it, else a machine gun would never show it.
 - Explosions, the super cannon and cars still blow a live robot to bits at once.
 
+## The spider
+- **Alive, it loses the leg you hit** (three hits kill it, as before). It gets slower and sinks toward the gap each time the missing leg should be carrying it, so every combination limps its own way.
+- **The last hit**: half the time it blows up as always, else a cripple with two to four legs gone that scuttles in circles, hauls itself at you with one leg jammed, tries to stand and collapses, or lies on its back pedalling and nearly rolls over. Shot off a wall, it drops.
+- Lost legs lie in the same wreck mesh, so a living spider that sheds a leg costs a place there, not a draw.
+
+## The horde's crawlers
+They still die in one hit. About 40 % flip on their backs or spin in a tight circle, a leg short, for 1.7 s (12 at most); anything pops them. They are drawn as extra copies in the horde's own mesh: no extra draw. The flyers just burst.
+
 ## Rules it keeps
 - **The kill is the kill.** On the last hit everything the game does for a dead enemy runs as always (score, drops, doors, spawns, encounters) and it leaves `golems`. Only its body goes on. No other system knows wrecks exist, so they cannot hold a door shut or block a wave.
 - A limb hit earlier is remembered, so shots at one leg take that leg.
@@ -28,10 +36,15 @@ Robots only. They leak cyan coolant, sparks and smoke. No blood. Code: `src/12zz
 - **Where the shot landed** (`wkWhere`): the limb the shot passes most through the middle of; the body only when it meets no limb.
 
 ## Switches (debug perf panel, ENEMIES)
-WRECKS on / off, chance (.5), seconds (4), cap (6). Kept in `jax.wrecks`, `jax.wrk.chance`, `jax.wrk.sec`, `jax.wrk.cap`. By default on only in `?sb=wreck`.
+WRECKS on / off, chance (.5), seconds (4), cap (6). Kept in `jax.wrecks`, `jax.wrk.chance`, `jax.wrk.sec`, `jax.wrk.cap`. Default ON everywhere (build 2).
 
 ## Checking it
-`node tools/wreck.mjs <outprefix> <modes> [DAY|EVENING|NIGHT|DREAM]`, modes in one list: `strip:knL:crawl` (one robot from the shot to the finish), `kinds`, `hits` (real bullets at each part), `ends` (every way to finish one), `mix` (share of real kills that leave a cripple), `cap`, `cost`. In the console: `JAX.wreck`.
+`node tools/wreck.mjs <outprefix> <modes> [DAY|EVENING|NIGHT|DREAM]`, modes in one list: `strip:knL:crawl` (one robot from the shot to the finish), `kinds`, `hits` (real bullets at each part), `ends` (every way to finish one), `mix` (share of real kills that leave a cripple), `cap`, `cost`, `spider:h1:drag` (h = whole leg, k = from the knee; drag, circle, stilt, flip), `shoot` (real bullets at spiders), `horde`, `city` (the normal game). In the console: `JAX.wreck`.
+
+## Cost (headless, LOW, Dec 23)
+- Normal city, 6 cripples and 10 pieces: +4 draws, +33k triangles, .9 ms of game code per tick on the slow test machine.
+- Worst case, all 12 of a mob downed at once with 62 pieces: +2 draws, +65k triangles. The same mob alive: +227 draws, +81k. The same mob blown up the old way: about +148 draws, +18k.
+- 5.3k (mech) and 5.6k (spider) triangles per wreck; a living spider is 4.5k.
 
 ## Another enemy
 Cut its model into named parts, list its joints (`k`, parent, child, `piv`, `n` = the way out of the child), hand both to `wkBake`, and add its falls to `wkAct`.
