@@ -18,6 +18,7 @@ Pictures: `images/feedback/ultra_suit_4_beside_sheet.jpg` (sheet B, now), `ultra
 |---|---|
 | `src/12zzs_ultrasuit.js` | all of it (last entry in PARTS) |
 | `tools/ultrasuit_atlas.py` | draws `textures/characters/ultrasuit_cyan.webp` |
+| `src/12zzt_suitup.js` | the suit-up pose |
 | `src/10_update.js` | calls `usTick(dt)` before the hand IK; `usLift()` raises her by the boots' soles |
 | `src/12zzl_quickbar.js`, `src/05z_blades.js` | the ARMOUR entry; the skates' seat under the soles |
 | `tools/cyanbase/rig.mjs` | makes `models/characters/cyan_base_game.glb` from Colin's `models/cyan_bare.glb` (row `cyanbase` in `src/07_player.js`) |
@@ -67,6 +68,15 @@ Every part is one bone of a small skeleton of its own. The renderer asks that sk
 A limb plate follows one bone. A body plate follows the mean of the bones that move the skin under it (`S.mix`), still as one stiff piece. `usArms` holds her hanging arms out 11 degrees, then `usClear` turns an arm out when its forearm goes into her waist (sword swings), by how deep it is. Both are off for two-handed guns and vehicles.
 The boots are built level, for her standing foot, then turned back into the bind pose by `heel`. `usLift()` is added to her root AND to the floor the idle foot plant uses (07b `plantTick`), or the plant puts her bare skin on the floor and the soles under it.
 The mesh is on her sharp layer (`hiRoots`, 10) and writes her x-ray stencil. Without that it draws at the world's lower resolution, and the x-ray ghost of her far leg flashes over it for one frame every half second.
+
+## The suit-up pose (`src/12zzt_suitup.js`, build POSENO)
+Colin: like Wolverine shooting out his claws. Both fists rise (.5 s), a beat, then both arms snap down and out at .74 s; blended out by 1.25 s. Off = a shrug that throws the plates open, .95 s. Switch: perf HERO: SUIT-UP POSE (`jax.suitpose`); off = the suit's own 2.6 s / 1.6 s.
+- **The suit follows the arms.** `uspSec` is the suit's clock while the pose runs: a table in `USP.put` / `USP.off` from seconds to `US.sec`. Chest, shoulders and forearms (`US.sec` .85 to 1.68) all shut in the .14 s of the snap; the legs and helmet run on after it. No plate row changed.
+- **The clip** is one name, `USP.key` (file `models/characters/dance_suitup.json`, Mixamo Mutant Flexing Muscles). For another take, change the key and the moments in `clip`.
+- **`uspFix`** makes the mutant hers, once at load: straighter back, arms aimed at `USPF.top` and `USPF.low`, fists wound from her own finger bones, feet flat. His timing, hips and legs stay. Untouched he is hunched, his fists reach only his shoulders and her toes point up.
+- **The layer:** `uspPose` runs after the aim layers and before the guns are placed. Arms, chest and head always; hips and legs only while she stands still, then the foot plant once more.
+- **The gun** goes to the hip mount (or away, a long gun) as for a grenade throw, and comes back with the usual draw. Shooting, melee, throwing, slide, roll, flip, wall, knockdown or a vehicle cuts the pose; the suit still finishes, at double speed.
+- Pictures: `images/feedback/suitup_pose_standing.jpg`, `_running.jpg`, `_off.jpg`. For a new one: `JAX.suitPose.hold = .74`, then `JAX.usSet(true)`; `null` lets go.
 
 ## The timeline (2.6 s out, 1.6 s back)
 `US.sec` runs 0..2.6, faster on the way back; everything is a function of it. A plate flies from `leaves` to `locks`: out of the unit, along its `way` (stops on live bones), the last 18 % drops hard onto its seat. When it locks, its group's seams flash (`US.flash[g]`).
