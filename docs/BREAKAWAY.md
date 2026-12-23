@@ -38,7 +38,7 @@ An armoured CYAN (skin BASE) stands on the lot as a target. The plate that is hi
 - **Drawing**: the target has a suit of its own (`usBuild` on a copy of her). After `usPose` has seated the plates, `bsuPose` moves the broken ones; a plate that is off is still drawn by the same mesh, its bone follows the flying piece. So a broken suit costs exactly what a whole one costs: 1 draw + shadow, nothing made or freed.
 - Hits are tested against each plate's own box where it is drawn; shots pass through the gaps and past her.
 
-Balance now: 16 minigun rounds on her chest = 1 plate off, 2 hanging; a rocket = 9 off, 22 hanging; a buggy at 14 m/s = about 26 off. All 45 pieces that can fall lie still after 2.6 s.
+Balance now: 16 minigun rounds on her chest = 1 plate off, 2 hanging; a rocket = 9 off, 22 hanging; a buggy sent at 14 m/s = 5 to 26 off (two runs, slow test machine). All 45 pieces that can fall lie still after 2.6 s.
 
 ## Perf panel, VEHICLES
 DAMAGE STEP + / -, RESET, BLOW IT UP, BREAKAWAY DAMAGE on/off, LOOSE PANELS PULL THE STEERING on/off, BREAKAWAY CAR (CYAN / KURO), TOUGHNESS, PIECES STAY. The armour: SUIT DAMAGE STEP + / - (0-4), SUIT: ALL OFF AT ONCE, SUIT DAMAGE on/off, SUIT TOUGHNESS. RESET puts both back.
