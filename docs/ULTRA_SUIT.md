@@ -2,7 +2,7 @@
 
 Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in.
 **Since Dec 23 the plates are FITTED: cut from her own body's surface by a tool, see "The fitted plates" just below.** What the sections after that say about how a plate is modelled (`pan`, `loop`, `slab`, the atlas) is the OLD suit; the timeline, the posing, the unit, the tubes, the pose and the tools serve both.
-Pictures: `images/feedback/ultra_suit_10_beside_sheet.jpg` (sheet B, now), `ultra_suit_10_five.jpg` (both looks all round), `ultra_suit_10_move.jpg` (run, slide, kicks, LOW); older: `ultra_suit_8_shorts_low.jpg` (LOW), `ultra_suit_8_strip.jpg` (transform), `ultra_suit_8_light.jpg` (four hours, aim, run); older: `ultra_suit_4_strip.jpg` (the transform), `ultra_suit_5_clothes.jpg` (over tee + jeans, tee + shorts). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
+Pictures: `images/feedback/ultra_suit_11_beside_sheet.jpg` (sheet B, then ours in the default clothes, the jumpsuit, tee + jeans; front and back), `ultra_suit_11_move.jpg` (run, slide, kicks, LOW), `ultra_suit_11_game.jpg` (four hours, looks, run, aim); older: `ultra_suit_10_*.jpg`, `ultra_suit_8_shorts_low.jpg` (LOW), `ultra_suit_8_strip.jpg` (transform), `ultra_suit_8_light.jpg` (four hours, aim, run); older: `ultra_suit_4_strip.jpg` (the transform), `ultra_suit_5_clothes.jpg` (over tee + jeans, tee + shorts). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
 
 **Find it:** hero CYAN, skin BASE. The shield button in the bottom row (gamepad: quick bar, ARMOUR), or debug menu HERO: ULTRA SUIT / ULTRA SUIT LAMPS (sheet A's round pink lamps) / ULTRA SUIT TUBES 1 or 2 PER SIDE. The last two rebuild the suit and are kept (`jax.usextras`, `jax.ustubes`).
 
@@ -18,7 +18,9 @@ Colin, Dec 23: "We need to be building it from extracted body mesh parts instead
 | `tools/armour/parts.mjs`, `paint.mjs` | gloves, soles, toe cap + heel cup (`art` = their drawing in (u, v)); the painted sheet, the ink alone, the zones' outlines |
 | `tools/armour/overlay.py` | our outline on the sheet's, front + side, same height, and the widths of the leg. Give it views from far off (`"d": 52, "fov": 2.02`): from 5 m the feet look 5 % bigger than they are |
 | `tools/armour/gap.mjs` | how far each plate's top stands off her skin: even / most / least, cm, and where |
-| `src/12zzs_ultraunder.js` | the leggings under the suit, see "Nothing on her seat" |
+| `src/12zzs_ultraunder.js` | the corset, the clothes she gets under the suit, what is not drawn under the plates: "What shows, what is closed" |
+| `tools/armour/cloth.mjs` | measures what lies under the plates, for every garment and her skin -> `models/outfits/armour_cyanbase_cloth.json` + `.bin`. Runs at the end of `armour/make.mjs` and of `outfits/make.mjs` |
+| `tools/armour/pokes.mjs` | counts cloth / skin / corset looking through each other, every garment, every clip |
 | `tools/armour/make.mjs` | writes `models/outfits/armour_cyanbase.json` + `.bin`, `textures/characters/armour_cyanbase.webp` (2048) + `_lo.webp` (1024). `tools/texfit.json` keeps the 2048 |
 | `src/12zzs_ultrafit.js` | loads them in the background and swaps them into the suit's own list by name; round shading for the unit and tubes |
 
@@ -34,12 +36,27 @@ Colin, Dec 23: "We need to be building it from extracted body mesh parts instead
 **Shoes** draw in to the middle of her foot while the boots shut (`ofMerge`, slot `feet`), or their soles look out at the arch.
 
 Checks (Dec 23, second pass), 60 clips x 6 moments, OLD -> FITTED: upper arm in breast 27 clips, worst -8.8 -> 16, -5.4; forearm in breast 7 -> 2 (-1.8); forearm in hip skirt 2 -> 2 (-1.3), in its plate 1 (-.7); arm in gorget -5.3 -> -1.5. Skin outside a plate in big kicks and slashes: tail cover 8 clips, 4.1 cm -> 13, 5.3; hip cover 2, 4.7 -> 18, 5.5 (melee_05; the rest under 1.6); side shield 3, .9; breast 0 -> 8, 1.0. Her own covers are under it.
+Fourth pass (LOW): arm band in breast 14 clips, worst -4.8; forearm in breast 1, -.6; skin outside a plate: breast 34 clips, worst 2.0 (float_belly; third pass 14, under 1.0: the cloth is over it), chest strap 17, under 1.0. `pokes.mjs`, every garment x 60 clips x 2 sides, 1 moment (a full run with 2 moments before the last small fixes): a few pixels of a 500 x 700 picture look through on average; most of them are right (rips, cut hems, the open elbow). Real ones left: thin slits of her own hip cover at the seat in the deepest kicks, slivers at the belt, skin at the tank's edge with both arms over her head.
 Third pass (LOW): upper arm in breast 13 clips, worst -4.8; forearm in breast 2, -.9; forearm in the hip plates 0; skin outside a plate: breast 14 clips, all under 1.0, chest strap 16, all under 1.0. Hip and tail covers no longer exist.
 
+## What shows, what is closed (fourth pass, Dec 23)
+Colin on the third pass: "It is a big improvement as far as shape. But it filled in her shoulders, her arms and her thighs; all that is supposed to be exposed to show the clothing underneath, and the butt as well."
+**The chest in the saved sheets (`images/reference/characters/cyan_ultra_suit/*.webp`) is a PLACEHOLDER DRAWING, not Colin's design: do not copy its flat blocks.** His: a smooth, rounded, fitted breastplate in two halves, a narrow dark seam between them, a few thin panel lines and small rivets, a dark collar piece coming down between them, small teal bits on the upper edge, a teal diamond at the breastbone below. Always plain solid armour, no anatomical detail.
+- **OPEN, no plate and no dark layer:** shoulders, upper arms (only the one `arm band`), the inner arm, the front and inside of the upper thighs up to the hip, the whole seat. Whatever she wears shows, or her skin.
+- **CLOSED, solid, one clean outline:** the corset (breastplate to belt), one `thigh base` each (a closed sleeve, slanted top: high outside, low inside), a dark band round each knee, the shins.
+- **Gone** (`GONE`): `shoulder`, `shoulder tier`, `shoulder strap`, `hip skirt`, `side shield`, the disc `sternum gem`. **New:** `breast seam`, `spine front`, `rib plate low`. Places: `shoulder` now sits on the arm band, `hip` on the hip shield.
+- **The corset is CLOTH** (`T.corset` in `tools/outfits/garments.mjs`, with the knee bands), so it bends with her where a plate would not. It is not in the wardrobe, the prizes or RANDOM (`ofPack` in 12zzs_ultraunder takes it out of the list). Its colour is the look's DARK zone. Colin's earlier rule was "no undersuit, no belly plate"; the sheet has this corset and he asked for it, but it can be turned off: perf panel, HERO, SUIT CORSET (`jax.uscorset`).
+- **What she wears under it:** the default outfit's tee becomes the TANK TOP, her cut-off shorts stay. A look with nothing below (or the skater dress, whose skirt folds away) gets the shorts. Everything else is the player's choice and stays. No leggings any more; they are only a garment.
+- **How** (`UU`): the added pieces lie ready in the outfit's one mesh and one picture, on a free quarter of the sheet (`UUC`: `item@uA` ..). While `US.sec` runs .2 to 1.05 a line runs down her body: over it the new pieces, under it what she wore. From `UU.lock` (2.5) every triangle that lies well under a plate is left out, cloth and skin, and comes back when the suit opens. One index is rewritten; nothing is rebuilt or freed. Her own chest and hip covers are never left out.
+- **No bigger offsets, a measured limit:** `cloth.mjs` gives each point of a garment the room it has below the plate beside it (`uuRoom`). Trousers and hems lie 3.5 mm further out over her hip cover, the corset 4 mm (`UU.up`).
+- **RUN ORDER:** after `armour/make.mjs` or `outfits/make.mjs` the list is made again by itself. After changing only one plate row by hand: `node tools/armour/cloth.mjs`. If a garment's point count does not match the list (the OLD feet's shoes), it is drawn whole.
+- **The breakaway target** wears tank, shorts and corset, whole (no triangle left out: its plates fall off).
+
 ## Nothing on her seat (third pass, Dec 23)
+(What this section says about leggings, `hip skirt` and `side shield` is history: see the section above.)
 Colin on 2846: the rear plate + front flap "looks like a DIAPER ... there's no butt plate. Whatever outfit she has under it should just exist there"; the chest "almost like a chest diaper instead of actually being extracted from her chest geometry"; the groin piece a "weird LEAF-looking thing".
 - **Gone** (in `GONE`): `hip cover`, `hip plate`, `hip skirt plate`, `tail cover`, `rear plate`, `rear plate low`, `buckle`. The sticker place `seat` is gone too. **New:** `clasp`, a small dark plate with a light on the belt's front. Never put a plate on her seat or a tip hanging from the belt.
-- **Hips:** a slim belt (`belt`, `belt back`, lower in front) and one plate on each SIDE only: `hip skirt` (dark, 66 to 119 deg) under `side shield` (pink). The place `hip` sits on the side shield.
+- **Hips:** a slim belt (`belt`, `belt back`, lower in front) and one plate on each SIDE only: `hip skirt` (dark, 66 to 119 deg) under `side shield` (pink); both gone since the fourth pass.
 - **Chest:** `breast` = one thin shell on `chest`, room .85 cm (more over the centre line, or a tee shows through), .3 thick, one seam between the upper and lower panel.
 - **How close:** `gap.mjs`: breast 1.4 cm even, 2.7 most (the bridge over her centre line); everything else at most 2.6; only the ankle cuffs stand off (2.9 / 3.4), they wait for the boots.
 - **Her clothes show there, so she always wears some** (`12zzs_ultraunder.js`). Her default outfit (its shorts) and a look with nothing below get plain dark LEGGINGS (`leggings` in `tools/outfits/garments.mjs`, also in the wardrobe) with the suit; the player's own trousers, skirt or jumpsuit stay. They lie ready in the outfit's one mesh and one picture (item `leg_suit`, its own quarter of the sheet; with a hat on, the empty trousers' quarter: `leg_suitb`). While `US.sec` runs .2 to 1.05 a line runs down her legs: leggings above it, shorts below it (`uuAt` rewrites one index). A top is tucked in. Nothing is rebuilt or freed.
@@ -105,9 +122,9 @@ Everything else is her body or her clothes. Clothes lie between the skin and the
 | neck | collar, gorget | 1; 1.5 |
 | chest, front | breast, strap (over the shoulder), sternum, rib plate | .5 to 1.2; 1.5; 1.4 to 2.6; 1.4 |
 | chest, side + back | chest strap, rib strap, back strap, back pad | .4 to .8; .7; 2; 2 |
-| belly, small of the back | nothing | |
-| hips | belt, belt back, clasp; on the sides only: hip skirt (dark) under side shield. Seat and front: nothing, her clothes | belt 1; side .5 to 1.4 |
-| upper arm | shoulder, shoulder tier, shoulder strap, arm band | 1 to 4; 1.2; .5; .5 to 1.3 |
+| belly, small of the back | the corset (cloth), `spine front`, sternum | |
+| hips | belt, belt back, clasp; on the sides only the hip shield, on the thigh sleeve. Seat and front: nothing, her clothes | belt 1 |
+| shoulder, upper arm | nothing but the arm band | .5 to 1.3 |
 | forearm | gauntlet (its wings are the dark shell), fore light, cuff | .5 to 3.4; 1; 1.1 to 2.9 |
 | hand | glove, hand, fingers | .2 to .6 |
 | thigh | hip shield, thigh base (dark shell), thigh shield, thigh strap | shell .8 to 1; shield 1.7 to 2.4; strap .5 |
@@ -158,7 +175,8 @@ Always on her: the unit (housing, turning core, 6 vertebrae, 4 claws) and the tu
 | armour on (204 parts + the unit) | 13,399 (was 16,904) | 1, +1 shadow |
 | armour on, LOW | 11,064 | 1, +1 shadow |
 | **FITTED**, armour on (210 parts) | 27,756 | 1, +1 shadow |
-| **FITTED**, armour on, LOW (162 plates) | 11,631 | 1, +1 shadow |
+| **FITTED**, armour on, LOW (155 plates) | 11,366 | 1, +1 shadow |
+The default outfit's sheet has 3 rows instead of 2 now (tank and corset): about 2.7 MB more picture memory on LOW (worked out, not measured).
 
 ## Tools (`docs/ultra_suit_tools/`)
 Pictures go to `SUIT_OUT` (default `/tmp/suit`). One browser at a time.
