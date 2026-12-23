@@ -10,7 +10,7 @@ Links: `?sb=garage&kind=cloth|suit|gun|car|bot` opens at a station. DEV: CHARACT
 | ARMOUR | the same place, the suit on her (its frame is empty then) | paint shop, her suit |
 | GUNS | the peg wall with the real guns, the chosen one on a stand | paint shop, guns |
 | CAR | the car on its own lift | paint shop, cars, plus PARTS |
-| ROBOTS | charging pad and bench: hive, walkers, tower in her paint | paint shop, one player style for all four |
+| ROBOTS | charging pad and bench: every machine she has (each row of `HBKIND`, 17 now) in her paint, four at a time | paint shop, one player style for all |
 
 The camera glides (.72 s). It never cuts. On an upright phone she fills the space over the panel; sideways and on a desktop the panel is on the right.
 
@@ -49,13 +49,19 @@ One row in `CARPARTS`: `id: { slot, name, mk(mount) }`, or `wheel(kit, R, halfWi
 Budget: 160 draws, 220k triangles.
 | station | draws | triangles |
 |---|---|---|
-| OUTFIT | 91 to 110 | 119k to 130k |
-| ARMOUR | 77 | 80k |
-| GUNS | 65 to 91 | 97k to 100k |
+| OUTFIT | 91 to 110 | 119k to 149k |
+| ARMOUR | 77 to 80 | 80k to 95k |
+| GUNS | 62 to 91 | 88k to 100k |
 | CAR | 69 to 92 | 85k to 99k |
-| ROBOTS | 56 to 80 | 103k to 115k |
+| ROBOTS | 56 to 80 | 93k to 115k |
 
 ## Traps
 - Her suit's new colour asks for her clothes again with the look she had; in the garage `ofPut` always takes the newest look (`DRS.look`).
 - The paint shop's functions sit in a block: from other files use `JAX.paintShop.*`.
 - What the camera stands behind is hidden per station (`grgCam`): the left wall, the rail, the car from GUNS.
+- A new clothes slot needs no work here: it comes in a box (`GRSW`), and the three-column panel wraps long names.
+
+## Open
+- Never run on a real iPhone: the first visit to a station, the 1024 px paint pictures and the frame rate are unmeasured.
+- Not looked at: Kuro's car driving with parts, a car with parts breaking apart, parts online (other players see the car without them).
+- Parts are not loot yet. CONSTRUCT's GARAGE pad does not lead here yet.
