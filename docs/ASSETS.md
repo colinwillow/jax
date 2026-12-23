@@ -26,6 +26,28 @@ All: rock when hit, break into their own parts, which bounce, lie and sink away.
 
 Picture they are built from: `images/reference/bigpush/assets/machines.webp`. Contact sheet: `images/feedback/bigpush/assets/works.webp`.
 
+## 2. PUZZLE PARTS (`src/13c_puzzle.js`)
+**A wire is a name.** Whatever has `sig` says yes or no on it, whatever has `on` listens:
+```js
+asPlace('lever', x, y, z, turn, { sig: 'gate' });                    // gives 'gate'
+asPlace('plate', x, y, z, turn, { sig: 'weight', time: 3 });         // stays down 3 s after she steps off
+asPlace('bigdoor', x, y, z, turn, { on: ['gate', 'weight'] });       // needs both, one lamp each. any: true = one is enough, not: true = the other way round
+asWire('gate', on => { ... }); asSig('gate'); asSig('gate', true);   // your own code: told, asks, sets
+```
+| id | size | tris | what it does |
+|---|---|---|---|
+| `lever` | 1.5 x 2 | 1.8k / .4k | USE or a kick throws it over; lamps show the side. `start: true`, `time: s` |
+| `bigbutton` | 1.5 x 1.3 | 1.8k / .5k | USE, a shot on the cap, a kick, or jump on it; eight lamps go out one by one, then it pops up. `time` (4; 0 = stays) |
+| `valve` | 1.6 x 1.85 | 2.6k / .9k | leaks steam; three turns of USE shut it; the needle goes from red to green |
+| `fusebox` | 2 x 2.1 | 3.8k / .9k | the third fuse lies at its foot: USE fits it. `need: true`: she must find a `loosefuse` first |
+| `gearwall` | 3.3 x 3.1 | 6.1k / 2.4k | three gears tremble; the pink fourth leans beside it: USE fits it and all run. `need: true` with `loosegear` |
+| `turntable` | 4.3 across, .5 high | 2.8k / .7k | a quarter turn at its pedal, or each time its wire goes on; carries her |
+| `plate` | 1.9 x 1.75 x 2.3 | 1.7k / .4k | sinks under her or under a small asset; the dial swings. `w: 2` = needs two, `time` |
+| `bigdoor` | 4.7 x 3.8, opening 2.4 x 2.75 | 5.7k / .9k | slides into its posts, solid until it is open; shut, it answers TRY (docs/DOORS.md) |
+| `loosefuse`, `loosegear` | .4, 1.1 | .4k, 1k | hover and turn; USE takes one: `ASW.bag.fuse`, `.gear` |
+
+Lever, button, turntable, plate and door never break; the valve, fuse box and gear wall do (`tough: true` stops that). Contact sheet: `images/feedback/bigpush/assets/puzzle.webp`.
+
 ## Making a new one
 `asDef('id', {...})` with `build(M)`: `M.b(name, parent, [x, y, z])` = a moving part, `M.k(part, k => k.box(...))` = its shape in its own space. See the head of 13a. Then:
 - `node tools/assets/studio.mjs <outdir> <id,id|all> [t=1,2 yaw=.5 night=1 far=1 move=NAME parts=1]`: beside a 1.7 m figure, in seconds.
