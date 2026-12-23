@@ -341,6 +341,7 @@
 12zzz_maproads
 12zzzd_menus
 12zzze_room
+12zzzf_cardskin
 12zzz_street
 12zzzz_opkit
 12zzzz_opshapes
