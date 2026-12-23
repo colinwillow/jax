@@ -282,6 +282,7 @@
 12zzs_outfit
 12zzs_ofpaint
 12zzs_ultraunder
+12zzs_looks
 12zzs_dressup
 12zzs_carcrate
 12zzs_cratecars
