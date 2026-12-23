@@ -85,6 +85,7 @@
 07e_cover
 07f_stepglide
 08_select
+08a_faceshot
 08b_locker
 08e_chamber
 08f_places
@@ -307,9 +308,12 @@
 12zzx_hivewalker
 12zzx_hivebuilder
 12zzx_hiveball
+12zzx_swarm
+12zzx_swarmground
 12zzy_cbrpath
 12zzy_cuberace
 12zzz_cbrlook
 12zzzz_cbrrace
 12zzzz_unseen
 12zzzzz_carsall
+12zzz_nightroad

@@ -10,7 +10,7 @@ How the cars work, touch and the city: `docs/DRIVING.md`.
 | RT | gas, analogue | |
 | LT | brake, analogue; held once stopped = reverse. LT + RT = the brake wins | |
 | X (held) | e-brake drift | press X in the air + left stick = flip / roll that way, one per press |
-| A | one press = one hop, however long it is held | a new press, held = jets up |
+| A | one press = one hop, however long it is held. On its roof: one press = it rolls back onto its wheels | a new press, held = jets up |
 | B or R3 (held) | boost (both = one boost) | boost forward |
 | D-pad up / down | hover / back to wheels | the same |
 | D-pad left / right | previous / next grenade type, loaded at once (empty ones skipped) | the same |

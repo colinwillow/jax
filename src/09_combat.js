@@ -2504,7 +2504,7 @@ function tpsTarget() { camera.updateMatrixWorld(); _td.set(0, 0, .5).unproject(c
   return T.copy(_tr); }
 /* (build 515) the crosshair ray stops ON a barrel (it went through to the ground behind: from 20 m the shot passed beside / over it) */
 function barrelAt(p) { for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .5 && Math.abs(p.y - b.pos.y) < .62) return b; return null; }
-function tpsSnap(P) { if (!TPS.on) return; P.yaw = tpsYaw(P); P.combatYaw = P.yaw; P.combatT = Math.max(P.combatT || 0, .8); }
+function tpsSnap(P) { if (!TPS.on) return; P.combatYaw = tpsYaw(P); if (!SHOTF.on) P.yaw = P.combatYaw; /* (08a) the shot leaves along the aim at once (shotDir); her body turns onto it in ~.1 s, not in one frame */ P.combatT = Math.max(P.combatT || 0, SHOTF.on ? faceHold() : .8); }
 // AIMING UP (build 612, his: "when she's aiming UP (on mobile, auto-aiming at stuff in the sky), she never really tilts her body to aim up at what she's shooting. She
 // should: a tilt at the spine / torso, or from the shoulders"): on TOUCH the pitch is the assist's last shot (P.shotPitch, held AIMUP.hold s after it) -- the pad /
 // mouse keep the crosshair's point. Up, the spine leans back at most AIMUP.spine; the UPPER ARMS take the rest (gunArmAim) so the barrel meets the target.
