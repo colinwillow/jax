@@ -55,7 +55,7 @@ function drsMoves(dt) { const D = DRS, P = player, run = D.mode === 'RUN'; if (D
 
 // ---- THE UI
 const DRSCSS = `
-${'hud hudstack hudtop hudpill sblabel suitbtn build wswap cam inv pads fuel fltbtn fltfps fpschip thrpick thrring equipprompt bikeprompt hbsum bombbtn shotfx stackpill railpill gog mappill minimap mapframe mapexpand thudmap pfbcard bbxbtn vcbbtn vcbjet pwrail skbtn xh2 xhair treschip hubtalkprompt'.split(' ').map(i => 'body.dressup #' + i).join(', ')} { display: none !important; }
+${'spkc hud hudstack hudtop hudpill sblabel suitbtn build wswap cam inv pads fuel fltbtn fltfps fpschip thrpick thrring equipprompt bikeprompt hbsum bombbtn shotfx stackpill railpill gog mappill minimap mapframe mapexpand thudmap pfbcard bbxbtn vcbbtn vcbjet pwrail skbtn xh2 xhair treschip hubtalkprompt'.split(' ').map(i => 'body.dressup #' + i).join(', ')} { display: none !important; }
 #drs { position: fixed; inset: 0; z-index: 60; touch-action: none; user-select: none; -webkit-user-select: none; font: 800 12px/1 system-ui, sans-serif; color: #fff; --p: #ff4aa0; --c: #39e0ee; --k: #1d1230; }
 #drs button { all: unset; box-sizing: border-box; cursor: pointer; text-align: center; touch-action: none; -webkit-tap-highlight-color: transparent; }
 #drs button:active { transform: scale(.94); }
