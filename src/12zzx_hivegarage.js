@@ -21,7 +21,7 @@ function hvGarageGeo() { if (HVU.geo.garage) return HVU.geo.garage; const parts 
   K(id.crown, true, .024, k => k.turn(8, [[.36, .7, 'metal'], [.44, .76, 'edge'], [.44, .82, 'main'], [.34, .88, 'edge'], [.27, .885]], { rep: 2, bot: 'dark', top: 'panel' }));
   K(id.crown, false, .014, k => { k.box(.2, .07, .16, -.02, .9, .14, { t: 'vent', x: 'metal' }, 0, 0, 0, 0); k.drum(.2, .9, -.16, .1, .16, 'joint', 'metal', 8); });
   /* THE SLABS: one main colour; three in the second or marked, as on the sheet: the front one, the crown beside it, the X on the other side */
-  const C = { a: ['s0', 'm1', 'u3', 'u2', 'u3', 'g1', 'u2', 'm0'], b: ['metal', 'u3', 's1', 'u3', 'metal', 'u2', 's1', 'u3'], c: ['u2', 'u3', 'u3', 's0', 'u2', 'u3', 'u2', 'u3'] };
+  const C = { a: ['s0', 'k1', 'u3', 'u2', 'u3', 'g1', 'u2', 'k0'], b: ['metal', 'u3', 's1', 'u3', 'metal', 'u2', 's1', 'u3'], c: ['u2', 'u3', 'u3', 's0', 'u2', 'u3', 'u2', 'u3'] };
   for (let i = 0; i < 8; i++) { const n = i ? 'a' : 'a0', H = hvgH('a'), hb = hvgH('b'), hc = hvgH('c'), W = q => [q[0], q[1], q[2], q[3]];
     K(id['a' + i], true, .028, k => hvArmour(k, C.a[i], HVGA[n].map(W), hvgN(HVGA[n]), .13, { H, c: .045, g: .66, uv: hvgUV(HVGA[n]) })); K(id['b' + i], true, .024, k => hvArmour(k, C.b[i], HVGA.b.map(W), hvgN(HVGA.b), .1, { H: hb, c: .035, g: .66, uv: hvgUV(HVGA.b) })); K(id['c' + i], true, .026, k => hvArmour(k, C.c[i], HVGA.c.map(W), hvgN(HVGA.c), .11, { H: hc, c: .04, flat: 1 }));
     /* standing proud on them: the hatch over the door, hatches on the tucked slabs, a clasp over each roof seam */

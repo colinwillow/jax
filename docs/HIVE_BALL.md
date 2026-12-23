@@ -4,6 +4,8 @@ Reference: `images/reference/hives_robots/hive_unfold_steps.webp`. Code: `src/12
 `src/12zzx_hiveball.js` (throw, landing, flyers, damage, online, sandbox). Try it: DEV list > MECHANICS > HIVE BALL (`?sb=hiveball`), or pick HIVE in her throwables.
 
 **Orders and brains** (attack, defend, follow, retreat) are in docs/SWARM.md; without an order everything on this page holds.
+See also docs/ROBOTS.md (the gunner, the scout: robots made with this kit).
+
 ## What it does (nothing new: docs/HIVES.md)
 - The HIVE of her throwables picker (05zm). It bounces, rolls to a clear spot (off walls), rights itself, builds in 3.15 s.
 - It keeps 3 flyers out. A lost one is made again in 2 to 3.5 s behind its closed lid; endless while the hive stands, never again once it is broken.
