@@ -10,6 +10,7 @@ import { writeFileSync, mkdtempSync, unlinkSync } from 'fs';
 import { gzipSync } from 'zlib';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { leanJS, isCode as codeFile, stampList, stampPage } from './leancode.mjs';
 const ACCT = '4e7cb4e14c712eaf3083f8de4bb671cc', BUCKET = 'cyanide-site';
 const API = `https://api.cloudflare.com/client/v4/accounts/${ACCT}/r2/buckets/${BUCKET}/objects/`;
 // CF_PREFIX=old/ (+ CF_SHA=<commit>): publish that commit UNDER a sub-path (https://cyanide-game.pages.dev/old/) with its own manifest, never touching the live
@@ -57,19 +58,26 @@ for (let i = 0; i < 4 && old === null; i++) { const raw = (() => { try { return 
   if (code === '200') { try { old = JSON.parse(body); } catch (e) {} } else if (code === '404') old = { files: {}, build: 0 }; }
 if (old === null) { console.error('cfdeploy: could not read the live manifest -- aborting (nothing changed)'); process.exit(1); }
 if (!PREFIX && old.build > build) { console.log(`cfdeploy: live is build ${old.build}, this is ${build} -- older, skipping`); process.exit(0); }
-const want = Object.fromEntries(tree.map(f => [f.path, f.sha]));
-const changed = tree.filter(f => old.files[f.path] !== f.sha), gone = Object.keys(old.files).filter(p => !(p in want));
+/* LEAN CODE (tools/leancode.mjs, docs/SPEED.md): the game's code ships without its comments (same lines, same tokens, proven per file; a file that can't be proven ships as it is). CF_LEAN=0: ship the source.
+   The mark after the sha makes a change of this rule re-upload the code once. */
+const LEAN = process.env.CF_LEAN !== '0', isCode = p => LEAN && codeFile(p), sig = f => f.sha + (isCode(f.path) ? ':lean1' : '');
+/* ASSET STAMPS (index.html STAMP): assets.json = every picture / model / sound with a stamp of its content, so a new build downloads only what changed. CF_STAMPS=0: off (every asset again, each build) */
+const stamps = process.env.CF_STAMPS !== '0' ? stampList(tree) : {};
+const want = Object.fromEntries(tree.map(f => [f.path, sig(f)]));
+const changed = tree.filter(f => old.files[f.path] !== sig(f)), gone = Object.keys(old.files).filter(p => !(p in want));
 const tmp = mkdtempSync(join(tmpdir(), 'cfd-'));
-const send = async f => { const ext = (f.path.split('.').pop() || '').toLowerCase(), body = execSync(`git cat-file blob ${f.sha}`, { maxBuffer: 1 << 28 });
+const send = async f => { const ext = (f.path.split('.').pop() || '').toLowerCase(), raw = execSync(`git cat-file blob ${f.sha}`, { maxBuffer: 1 << 28 }), L = isCode(f.path) ? leanJS(raw.toString('utf8')) : null; if (L && L.why) console.log('  not leaned: ' + f.path + ' (' + L.why + ')');
+  let body = L ? Buffer.from(L.code) : raw; if (f.path === 'index.html' && Object.keys(stamps).length) { const t = body.toString('utf8'), u = stampPage(t, head.slice(0, 12)); if (u === t) console.log('  index.html: no STAMPS line, assets go by build number'); body = Buffer.from(u); }
   const hd = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': FRESH.test(f.path) ? 'no-cache' : 'public, max-age=31536000' };
   let data = body; if (GZ.test(f.path)) { data = gzipSync(body, { level: 9 }); hd['Content-Encoding'] = 'gzip'; }
   const file = join(tmp, f.sha); writeFileSync(file, data); await put(PREFIX + f.path, file, hd); };
-const rest = changed.filter(f => f.path !== 'index.html'), idx = changed.find(f => f.path === 'index.html');
+const rest = changed.filter(f => f.path !== 'index.html'), idx = changed.length || gone.length || old.head !== head ? tree.find(f => f.path === 'index.html') : null;   /* always with any change: it names this deploy's stamp list */
 console.log(`cfdeploy: build ${build} (${head.slice(0, 7)}) -- ${changed.length} changed, ${gone.length} removed, ${tree.length} shipped`);
 let done = 0; const N = 8, failed = [];
 await Promise.all(Array.from({ length: N }, async (_, w) => { for (let i = w; i < rest.length; i += N) { try { await send(rest[i]); } catch (e) { failed.push(rest[i]); } if (++done % 25 === 0) console.log(`  ${done}/${rest.length}`); } }));
 /* (1446) a file that failed its 5 tries goes again at the end, one at a time; still failing = abort before the page / manifest (nothing half-live) */
 for (const f of failed) { try { await send(f); } catch (e) { console.error('cfdeploy: upload failed twice:', f.path, '-- aborting (the page and manifest were NOT updated)'); process.exit(1); } }
+if (idx && Object.keys(stamps).length) { const sf = join(tmp, 'assets.json.gz'); writeFileSync(sf, gzipSync(JSON.stringify(stamps), { level: 9 })); await put(PREFIX + 'assets.json', sf, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache', 'Content-Encoding': 'gzip' }); }   /* before the page that names it */
 if (idx) await send(idx);     // the page LAST
 /* (1611) version.json: the build this deploy made live, written from the deployed commit itself (never a file a worker must remember to commit) -- the
    game's perf panel shows 'RELOAD: live N' when it is newer than the running page, and a home-screen app back on the title reloads itself */

@@ -1,0 +1,27 @@
+# CITY PIECES: the shared table
+
+Small places the size and quality of the night alley. Not in the live city yet: the city grid places them later. Rules: `docs/BIG_PUSH.md`, `docs/WORKERS.md`.
+Every place: floor y 0 at its mouths, mouths 6 or 12 m wide, own sandbox `?sb=<id>`, a small version in the showroom (kind CITY PIECES). "Heading" = the way the opening looks out, in the place's own metres (x right, z into the place, y up).
+
+## Open air (kit: `src/12zzzz_opkit.js`)
+
+| Place | Link | File | Footprint | Mouths (middle, width, heading) | Light | To find or do | Cost near the start (phone, upright; whole frame with her) | State |
+|---|---|---|---|---|---|---|---|---|
+| THE NAP YARD | `?sb=napyard` | `12zzzz_opnap` | x -9..9, z -12..11 | (0, -11.8) 6 m -z; (9.7, -5) 6 m +x | pink sign, amber pods, one acid lamp | shoot the king's clock crown: it rings, the pods stir, his chair walks off the hatch it sat on (loot) | ~65 draws, ~190k tris | look rounds done, headless only |
+
+The older blockout in the live city (`12zq_napyard`) is untouched; this is a new, smaller one.
+
+## How the open-air kit works
+
+- A place = one `opDef(id, { bounds, spawn, build(A), tick(A, dt), views, ... })`; the head of `12zzzz_opkit.js` lists what `A` can do. Shapes shared by places: `12zzzz_opshapes.js`. Slackjaws, sleepers: `12zzzz_oppeople.js`. Sandbox registration: `SANDBOXES` + `SBF` in `10_update.js`, `SBISO.list` in `00_core.js`.
+- `opBuild(id, [x, y, z], quarterTurns)` builds one anywhere, `opDrop(A)` takes it away. The still place is one draw, each moving part one, air one, rain one. 12 lights at most, 8 glare rectangles, one still shadow map (1024) of the key lamp by night, of the sun otherwise.
+- **Colours are linear.** A warm lamp is `[1, .30, .08]`, not `[1, .6, .4]`; pale numbers wash out.
+- Four times come from the street's clock (`TIME.mode`).
+- Tools: `tools/oplive.mjs` (boots once, then rebuilds a place and takes frames in seconds: use this for look rounds), `tools/opshot.mjs` (a clean boot, frames, cost).
+- `JAX.op`: `stand(x, y, z, yaw)`, `cam({cam, at, fov, her})`, `hit(x, y, z)`, `time('DAY')`, `stat()`.
+
+## Buildings you can go inside (kit: `src/inside/kit.js`, doc: `docs/INSIDE.md`)
+
+| Place | Link | File | Footprint | Mouths (middle, width, heading) | Light | To find or do | Cost near the start (phone, upright; whole frame with her) | State |
+|---|---|---|---|---|---|---|---|---|
+| LAST LIFE, THE ARCADE | `?sb=arcade` | `src/inside/arcade.js` | x -9..9, z -1..18.4, 14 m high | doors, not 6 m mouths: front (0, 0) 3.2 m -z; back (0, 18) 2.6 m +z; hole in the roof | green eyes, pink crown, amber kiosk, violet shaft through the roof | play the one machine that works; 15 hearts wake the giant, its mouth opens the way out the back | 45 to 57 draws, 104k to 133k tris | finished, headless only |
