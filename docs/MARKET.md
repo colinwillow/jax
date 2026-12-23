@@ -11,7 +11,7 @@ Ground: `MK.R` = the pit's rectangles + heights, asked by `rdTerrAt` / `rdGround
 | pipe | broken how | fix | grows |
 |---|---|---|---|
 | middle | runs already: the example | - | the south half is in leaf |
-| left | a joint of the overhead pipe is out of line | 3 hits (bullets, blasts), it locks | bough: terrace to the fork (8 m) |
+| left | a joint of the overhead pipe is out of line | 3 hits of any kind on its red valve at chest height, it locks | bough: terrace to the fork (8 m) |
 | right | the pump plate is up | park any car on it (on foot it only gives a little) | bough: the south wall to the fork |
 | both | | | the crown: fork to the freeway deck |
 Any order, never undone. On foot on the plate 2 s with every car over 60 m away: the wagon is brought to the ramp's foot.
@@ -29,6 +29,8 @@ Step 2 (done, src/12zc_robocook.js): fat trunk + `PITROOT` roots, the noodle bar
 Step 3 (done but for the crowd, src/12zc_pitprops.js): vending machine lifted by the roots, chairs, tables, cones, bags, tins, sprayed smiley, locked balcony door (12xi_doors). Boards: `pitBoard`. The noodle bar's tiny parts sit at the END of the mesh (`MK.tail`) and are drawn only when the camera is within 17 m of the bar.
 Right half: `MK.tv` places the crowd's TV (`pitTV`); its slackjaws (12z_pitjaws) stand west of the plate, x -52.5 to -49.5, z 98 to 101.5: keep that free of solid boxes. Crates to the balcony stand at its west end (1.3, 2.4, 3.4 m); the door upstairs is a `lockedDoor`. The mesh ends in two tails of small things: round the tree (`MK.tailE`, camera within 14.5 m of it), then the noodle bar (`MK.tail`, within 14.5 m of the bar; that also draws the first).
 
-## Open: the left joint can't be shot from the ground (found after 2774)
-Tested with real fire input from (-37, 81), sliding sideways past the joint at (-46, 4.5, 81): 0 hits, every bullet passed level, about 4 m under it. The ground aim never lifts to it. Older tests fired a bullet straight at it (`JAX.market.bullet`), so they missed this.
-Tried and dropped: an `aimRegister` entry (tier 2) + a `bulletHit` catch at the joint, the pair that works for the Nap Yard's clock. Here the aim still stays level; not found out why (first suspect: `losClear` to a point inside the pipe). Not tested: shooting it from the air, from a root, a grenade or a rocket.
+## The left pipe's valve (added because the joint overhead could not be hit from the ground)
+The joint has a solid box round it (`MK.jb`), so the aim's line of sight (`losClear`) counts it as hidden: her gun never lifts to it from the floor. Not fixed; instead a shaft comes down from its hub at `MK.vl` (-47.9, 81) with a red wheel at chest height, facing the stairs (live piece 'valve', one draw, hidden when far).
+Any hit counts, on the valve or up on the joint: bullet, kick / blade, slam within 2.6 m, blast within 3 m (3.4 m at the joint). Three hits, as before.
+Played start to end with real key + mouse events: stairs > kick, slam, shot on the valve > left bough > the wagon parked in the street at (-59, 120) > ramp > plate > right bough > crown > out. Not played: walking up the grown boughs, a grenade or rocket on the valve, the phone.
+The wagon is only BROUGHT to the ramp when every car is over 60 m away; normally the parked one is nearer, and she has to fetch it.

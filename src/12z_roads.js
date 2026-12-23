@@ -155,6 +155,7 @@ function rdTerrain() { const M = 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -
     FX[id] = wet > .9 || d >= 1e8 || d <= kE + RDK.apron + .6 || (d > kE + RDK.apron + RDK.verge && h === n0) ? 1 : 0;   /* pinned: the road's footprint, the far hills */
     if (RD.flushW != null && x < RD.flushW + 8 && d > kE + RDK.apron + .25) { const f = Math.max(0, Math.min(1, (x - RD.flushW - 2) / 6)); h = RD.lotY - .05 + (h - RD.lotY + .05) * f * f * (3 - 2 * f); FX[id] = x < RD.flushW + 2 ? 1 : FX[id]; }   /* flush with the lot's floor */
     if ((j === 0 && RD.flushW == null) || k === 0 || j === nx - 1 || k === nz - 1) { h = O.y - 6; FX[id] = 1; }   /* the island's edge: under the water */
+    if (RD.carve) { const c = RD.carve(x, z); if (c === true) EH[id] = 1e9; else if (c !== null && c < h) { h = c; FX[id] = 1; } }   /* (12zzt) the fun track's gaps: open down to the water */
     Hh[id] = h; const nn = Math.sin(j * 12.9898 + k * 78.233) * 43758.5453, r1 = nn - Math.floor(nn), m = .7 + r1 * .45, patch = Math.min(1, Math.max(0, .5 + .45 * Math.sin(x * .09) * Math.cos(z * .11) + .35 * Math.sin(x * .31 + z * .23)));   /* grass: patchy + speckled */
     cg.setHex(C.grass).lerp(cv.setHex(C.grass2), patch); void gr; col[id * 3] = cg.r * m; col[id * 3 + 1] = cg.g * m; col[id * 3 + 2] = cg.b * m; }
   /* the BEACH: sand where the ground runs down to the water (after the relax, below) */
@@ -162,6 +163,7 @@ function rdTerrain() { const M = 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -
      by the road below) the ground slopes smoothly between them instead of stepping where the nearest road changes */
   for (let it = 0; it < 90; it++) for (let k = 1; k < nz - 1; k++) for (let j = 1, id = k * nx + 1; j < nx - 1; j++, id++) { if (FX[id]) continue; const avg = (Hh[id - 1] + Hh[id + 1] + Hh[id - nx] + Hh[id + nx]) * .25; Hh[id] += 1.7 * (avg - Hh[id]); }
   if (RD.meet) { const t0 = performance.now(); rdMeet(Hh, { x0, z0, nx, nz, gs }); RD.meetMs = Math.round(performance.now() - t0); }
+  if (RD.after) RD.after(Hh, { x0, z0, nx, nz, gs });   /* (12zzt) */
   { const cs = new THREE.Color(C.sand); for (let id = 0; id < N; id++) { const f = Math.max(0, Math.min(1, (O.y - 1.05 - Hh[id]) / .4), rdLapBeach(x0 + (id % nx) * gs, z0 + Math.floor(id / nx) * gs));   /* SAND: a wide pale beach round the ponds + channels (his sandy rims), and down to the sea */ if (f > 0) { col[id * 3] += (cs.r - col[id * 3]) * f; col[id * 3 + 1] += (cs.g - col[id * 3 + 1]) * f; col[id * 3 + 2] += (cs.b - col[id * 3 + 2]) * f; } } }
   const pos = new Float32Array(N * 3); for (let k = 0; k < nz; k++) for (let j = 0; j < nx; j++) { const id = k * nx + j; pos[id * 3] = x0 + j * gs; pos[id * 3 + 1] = Hh[id]; pos[id * 3 + 2] = z0 + k * gs; }
   const idx = new Uint32Array((nx - 1) * (nz - 1) * 6); let q = 0;
