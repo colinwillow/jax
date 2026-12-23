@@ -268,6 +268,7 @@
 12zzs_balloons
 12zzr_paints
 12zzr_carpaint
+12zzr_gunpaint
 12zzs_ultrasuit
 12zzs_ultrafit
 12zzt_suitup

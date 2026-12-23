@@ -53,7 +53,7 @@ All of it is in the first 40 lines of `src/12zzv_breaksuit.js`. Usually only the
 **What a piece may do** (`g.cap` = its worst state):
 | cap | which | why |
 |---|---|---|
-| 0 never moves | `BSUDARK`: spine, glove | spine is part of the unit's line. Colin: the GLOVES MAY COME OFF; not done yet: take `glove` out of `BSUDARK` (or put it in `BSUUNDER`, it lies under `hand` and `cuff`) |
+| 0 never moves | `BSUDARK`: spine | part of the unit's line. The GLOVES come off (Colin): `glove` is in `BSUUNDER`, spared until `cuff` + `hand` are gone |
 | 1 only shifts | `bsuCover`: names in `BSUKEEP` (breast, belt, hip cover, tail cover), every part on limb `seat` or `hip`, and torso parts at t .18-.5 within 75 degrees of the front | Colin: chest and hip plates never fall. By PLACE, so a new name is still kept. If limbs or `seat` are renamed or left out, this rule goes blind: check it first |
 | 3 falls off | all the rest | |
 

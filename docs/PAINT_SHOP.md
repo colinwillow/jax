@@ -11,6 +11,9 @@ Play it: `?sb=paintshop` (dev list, folder VEHICLES).
     STICKER = { id: 'skulls.3' (sheet . 0..15), at: 'door' or 'door.L', k: size, r: quarter turns }
 
 - `PAINTS` = 24 prints (`textures/paints/<id>.webp`, 512 px, tile). `STICKERS` = 6 sheets of 16 (`textures/stickers/<sheet>.webp`). `PAINTCOL` = 16 colours. `thumbs.webp` in both folders = the menu's little pictures.
+- **PLAYER STYLE** = one record per player, for anything of theirs with no look of its own (robots, hives, turrets, vehicles): `{ a: main colour, b: second colour, p: print or x_ shape, t: 1 = print in their colours, st: [1..3 sticker ids] }`, saved in `jax.paint.me`.
+  `styPack` / `styRead` = a string for the net (90 characters at most, checked on reading). `styLook(style, places, teamColour)` = a LOOK for one item: its own sticker places, best first; a team colour takes the main colour and draws the print in it.
+  Use: `itemLook || styLook(owner's style, places, team)`. FORMAT ONLY so far: no menu sets it, the net does not send it, no item reads it.
 - `pntClean(look)` drops everything that is not a known id or a colour: use it on anything from disk or the net.
 - A look is only ids and colours, about 200 bytes: ready to be a drop, a shop item, or sent to other players.
 - The pictures are made by `tools/paintshop/make.py paints stickers cars thumbs` out of `images/reference/clothes/`.
@@ -25,6 +28,17 @@ The car's own picture shares cells between many panels, so nothing could be pain
 - Shapes that know the car: RACE STRIPES, TWO TONE, SLASHES, HALFTONE FADE, WET DRIP. Ready-made: `HCPLOOK` (8).
 - Saved per car in `jax.paint.car.<cyan | kuro | mammoth | plain>`. The wheels, the scarf, the hero's flight wings and the breakaway pieces read the same picture. Bolt-on armour plates keep their own art.
 - One canvas + one texture for whichever hero car is out; 1024 on LOW, 2048 otherwise (perf VEHICLES: CAR PAINT JOBS, CAR PAINT PICTURE). A painted car's own picture is never put on the graphics card.
+
+## The guns (`src/12zzr_gunpaint.js`)
+
+All our guns share one atlas and one shader, so a gun keeps its mesh, its uvs and its one draw. Her copies read one more small picture, the gun's SKIN: her gun seen from the side, one cell each for BODY, TRIM, METAL, GRIP and the stickers left + right (z along the gun, y + 0.7 |x| up, so the top and the belly get the print too).
+The atlas still gives wear, scratches and joints: its light and dark goes over the paint. Coils, lights, bores, glass and brass are never painted.
+
+- Zones: `main`, `second`, `metal`, `grip`; which triangle is which comes from its atlas cell + tint (`gnpInfo`, attribute `aZn`). Sticker places: the two largest flat spots on the side, found by the code, never on the grip.
+- 13 guns: the super cannon and the whole arsenal, one-hand and long. Saved in `jax.paint.gun.<id>`. Ready-made: `GNPLOOK` (8).
+- Only hers: right hand + hip, left hand, long gun, cannon. Bots, other players and guns on the ground keep the factory art.
+- Skins are kept for 3 guns on LOW (1024 x 512), 5 otherwise (1024 x 1024); the one used longest ago is painted over. What she carries is painted ahead.
+- The patch only goes on once something is painted: nobody who paints nothing pays for it. Perf PLAYER & MOVES: GUN SKINS.
 
 ## The menu (`src/12zzw_paintshop.js`)
 
@@ -41,3 +55,4 @@ CYAN's car in the drive sandbox, headless: 155 draws painted, 155 in its own art
 Breakaway on LOW: whole, hanging, mostly off and swapped to KURO's car, all painted, no errors.
 Not checked: a real phone, frame rate, the shop by evening / night / dream (it has its own light).
 The Rambler is not in: its GLB has one picture shared by all its panels and its own graffiti, so it needs its own layout first.
+Guns on LOW, sniper in hand: 80 draws and 97,050 triangles with skins on and off. The bake took 11 to 60 ms. Up to 3 more pictures of about 2.7 MB each on LOW (worked out from their size, not weighed).
