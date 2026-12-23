@@ -1,9 +1,9 @@
 # THE CAR CRATE'S STICKERS: paints the lid + the side cell into the free corner of every hero car atlas (800,928, 224x96) and of its ink layer: python3 tools/herocar_crate.py
 # Run it again after an atlas was rebuilt (tools/herocar_atlas.py, tools/herocar_sheet.py). The cells: src/12zzm_herocar.js HCA crateL / crateS.
-import os
+import os, sys
 from PIL import Image, ImageDraw, ImageFilter
 D = 'textures/vehicles/herocar_'; K = 4; N = 96 * K; INK = (11, 9, 16, 255); PINK = (255, 58, 168, 255); CREAM = (242, 234, 216, 255); YEL = (240, 176, 32, 255); CYAN = (90, 238, 255, 255)
-BASE = dict(cyan=(520, 456, 200, 140), kuro=(576, 740, 200, 110), mammoth=(300, 480, 130, 90), plain=(524, 470, 170, 110))   # a clean piece of that car's own paint
+BASE = dict(cyan=(520, 456, 200, 140), kuro=(576, 740, 200, 110), mammoth=(300, 480, 130, 90), plain=(524, 470, 170, 110), stretch=(20, 20, 200, 120))   # a clean piece of that car's own paint
 def car(w):   # a chunky off-road car from the side, as a die-cut sticker
     im = Image.new('RGBA', (w, w)); d = ImageDraw.Draw(im); q = w / 100; P = lambda *a: [(x * q, y * q) for x, y in a]; L = lambda a, c, t: d.line(P(*a), fill=c, width=int(t * q), joint='curve')
     body = [(7, 60), (9, 47), (30, 42), (72, 42), (92, 48), (94, 61), (80, 66), (20, 66)]; cage = [(30, 43), (39, 23), (66, 23), (77, 43)]
@@ -29,8 +29,9 @@ def art(lid):
     for a, b in (((c, 0), (0, c)), ((N - c, 0), (N, c)), ((c, N), (0, N - c)), ((N - c, N), (N, N - c))): d.line([a, b], fill=INK, width=2 * K)
     d.rectangle([0, 0, N - 1, N - 1], outline=INK, width=int(2.5 * K)); w = int(N * .74); im.alpha_composite(car(w), ((N - w) // 2, (N - w) // 2 + (0 if lid else int(N * .05)))); return im
 A = [art(True), art(False)]
-for k in BASE:
+for k in (sys.argv[1:] or BASE):   # names = only those cars
     for ink in ('', '_ink'):
+        if not os.path.exists(D + k + ink + '.webp'): continue
         f = D + k + ink + '.webp'; im = Image.open(f); mode = im.mode; im = im.convert('RGBA')
         if not ink: x, y, w, h = BASE[k]; paint = im.crop((x, y, x + w, y + h)).resize((N, N), Image.LANCZOS)
         for i, a in enumerate(A):
