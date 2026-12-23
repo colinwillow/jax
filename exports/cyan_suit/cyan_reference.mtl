@@ -1,0 +1,29 @@
+newmtl REF_her
+Kd .78 .52 .38
+Ks 0.2 0.2 0.2
+Ns 40
+
+newmtl REF_covers
+Kd .2 .2 .24
+Ks 0.2 0.2 0.2
+Ns 40
+
+newmtl REF_tank
+Kd .1 .1 .13
+Ks 0.2 0.2 0.2
+Ns 40
+
+newmtl REF_shorts
+Kd .2 .21 .3
+Ks 0.2 0.2 0.2
+Ns 40
+
+newmtl REF_corset
+Kd .17 .16 .22
+Ks 0.2 0.2 0.2
+Ns 40
+
+newmtl REF_parts
+Kd .55 .55 .6
+Ks 0.2 0.2 0.2
+Ns 40

@@ -1,0 +1,29 @@
+newmtl MAIN
+Kd 1 1 1
+Ks 0.2 0.2 0.2
+Ns 40
+map_Kd cyan_suit.jpg
+
+newmtl SECOND
+Kd 1 1 1
+Ks 0.2 0.2 0.2
+Ns 40
+map_Kd cyan_suit.jpg
+
+newmtl DARK
+Kd 1 1 1
+Ks 0.2 0.2 0.2
+Ns 40
+map_Kd cyan_suit.jpg
+
+newmtl METAL
+Kd 1 1 1
+Ks 0.2 0.2 0.2
+Ns 40
+map_Kd cyan_suit.jpg
+
+newmtl LIGHT
+Kd 1 1 1
+Ks 0.2 0.2 0.2
+Ns 40
+map_Kd cyan_suit.jpg

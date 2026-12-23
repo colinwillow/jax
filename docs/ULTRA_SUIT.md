@@ -63,6 +63,20 @@ Colin on 2846: the rear plate + front flap "looks like a DIAPER ... there's no b
 - **Under the squeeze** (`ofMerge`): skin-tight one-pieces lie 3 mm out, a tee's hem 4.5 mm over trousers. The hip plates used to hide both.
 - **The breakaway target** wears the default outfit with the leggings, pulled in tight.
 
+## Round trip to Cinema 4D (Colin edits the shapes himself)
+
+**For him: `exports/cyan_suit/README.txt`** (what to open, what he may change, what keeps its name, where it goes back). `exports/` is in the repo, never in the game (`tools/cfdeploy.mjs` SKIP).
+
+- **Out:** `node tools/suit_export.mjs` (10 s). `cyan_suit.obj/.mtl/.jpg`: 138 objects, 21,629 triangles, metres, Y up, bind pose, `name_L` / `name_R`, five materials (MAIN SECOND DARK METAL LIGHT, from `_paint.json`), the full version (not LOW). `cyan_reference.obj`: all `REF_*`, she always wears tank, shorts and corset (public repo: never the body alone). It stops if the viewer and the file disagree by 3 mm. OBJ only: there is no Blender here for an FBX. **Run it again after every `tools/armour/make.mjs`**, or he edits an old suit.
+- **Back:** `node tools/suit_import.mjs his.obj [mirror=L|R|off] [dry]`. Writes `models/outfits/armour_cyanbase_colin.json/.bin` + its own `_colin_cloth` list. Same format as the code's file plus `hiR/loR/shR` (her right side has its own shape), `one: 1 / -1` (on one side only), `colin: 1`.
+  - Size (m, cm, mm ..), Z turned over and Z up are found by trying them against the plates' known places. Quads and n-gons are read.
+  - Same points (by order in the file, by order of the faces, or by place): only the movement is taken. Normals turn with their faces, so hard edges stay; the LOW shape gets the same movement; paint and seam data stay.
+  - Other points: hard edges from a 38 degree limit, seam data from the nearest old point, LOW = his shape as it is (it warns when LOW gets heavy).
+  - One side changed = mirrored. Both changed = each its own. Bone, flight, hinge, breakaway: from the plate of that name; a new plate takes the nearest one's (`like`).
+- **In the game:** HERO, SUIT SHAPE: COLIN / CODE (`jax.usshape`, `JAX.ufShape('COLIN')`, no reload). Without his file COLIN falls back to CODE and the button says so. To ship his: the word `'CODE'` at `UF.shape` in `12zzs_ultrafit.js`. The old-feet body (`_old`) always uses CODE.
+- **When the code's plates change after he has edited:** his file is a whole suit, it does not pick up later changes of `design.mjs`. Import his OBJ again (bones, zones, new `gone` list come from the new file); plates whose points changed in the code come back as "new points".
+- **Try it without Cinema 4D:** `node tools/armour/roundtrip.mjs out.obj` writes an edited suit as another program would (cm, Z over, points renumbered); then import it. Picture of such a test: `images/feedback/suit_roundtrip.jpg`. `SHAPE=COLIN node tools/outfits/view.mjs ..` or `ultrasuit_view.mjs out.png colin` shows it. Delete the `_colin` files afterwards.
+
 ## Boots: what the next worker needs
 Not done. The clothes worker is giving `cyan_base_game.glb` FLAT feet: bone names, rest turns and all above the ankle stay; the body sits about 9 cm lower; heel on the ground, ankle joint 8.5 to 9 cm up, toe joint 2 cm up and 10 to 11 cm in front of it, sole 24 to 25 cm. They run `node tools/armour/make.mjs` in their push and leave `SOLES`, the `BOOT` rows and the boot table in `field.mjs` to us. When it is on main: refit compact stacked boots as on sheet B, the ankle cuffs (now 3 cm off), the `heel` number in `USFIT`, and the shoe rule in `ofMerge` (slot `feet`). Tie the calf's lower edge to the bones, not to fixed numbers. Then the 60-clip test, the breakaway, the skates' seat and `usLift`.
 
