@@ -56,3 +56,17 @@ tyre walls, dirt grip), 05 the upper deck (a dirt loop climbing to +6.2 m), 06 t
 bend, 08 lagoon jumps (3 GAPS over water channels, orange LIPS that kick +.55 m), 09 the drift ring (its teardrop crosses itself: an auto overpass, +3.4 /
 -2.4 m), 10 the rail return (a rail line across it). Frames: `node tools/rdlap.mjs <dir> [sb=drive]` + `python3 tools/rdlapside.py <dir>` (his plan | our
 top-down, and a sheet of the 10 sections + the chase cam).
+
+## The race track's size (Dec 23)
+
+Perf VEHICLES/ROADS: **TRACK SIZE** (next load; `?rds=1|2|3` for a test). One traced plan (`RDLAP.path`), scaled by `rdSize()` in `src/12z_roads.js`:
+
+| | scale | road | lap | tightest centre line | autopilot lap, truck / rambler | Ramblers (2.6 m) / trucks (4.2 m) abreast, .8 m apart |
+|---|---|---|---|---|---|---|
+| NOW | x1 | 16 m | 3.10 km | 10.7 m | 2:13 / 2:09 | 4 / 3 |
+| BIGGER (default) | x1.35 | 20 m | 4.18 km | 14.4 m | 2:44 / 2:38 | 5 / 4 |
+| BIGGEST | x1.6 | 24 m | 4.95 km | 16.2 m | 3:06 / 2:59 | 7 / 4 |
+
+- Stay in metres at every size: kerbs, walls, props, heights, the jumps' lips and gaps (their channels shrink in the plan).
+- Go with the size: camber radius, rim-wall and paint thresholds, the overpass's deck + ramps, the side road, tree / rock / shrub counts (area).
+- Drawing: the roadside, neon and ground are cut into squares (they were one mesh each, drawn whole, the roadside again in the mirror); road tiles past `RD.ribD` (110 m) use a flat 5-strip cross-section (`rdRibLod`).
