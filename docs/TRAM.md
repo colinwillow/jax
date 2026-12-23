@@ -4,28 +4,28 @@ Colin: "We should make some sort of TRAM system, like a rail car / train you can
 
 Map: `images/feedback/city_grows/map.png` (pink line, yellow T = a stop). Code: `src/12zh_tram.js`. Switch: VEHICLES/ROADS > TRAM.
 
-## The whole loop (plan)
+## The loop (built Dec 23)
 
-One loop, 1.2 km, over the city we already have. About 2 min 50 s round, stops included. Top speed 15 m/s; 8 s at each stop.
+1,249 m round, six stops, one car, 3 min 7 s a lap with the stops (8 s each).
 
-| stop | to the next | ride | why there |
-|---|---|---|---|
-| MART | 159 m | 17 s | the first thing you see leaving the mart |
-| FOOD PIT | 212 m | 21 s | a high stop between the flyover's two legs, looking down on the tree |
-| SPIRE | 158 m | 17 s | foot of the tower, end of the start straight |
-| CAR WASH | 154 m | 17 s | the way out to Trinity |
-| THE STACK | 232 m | 22 s | its top floor |
-| NAP YARD | 305 m | 27 s | beside the capsule court, then back to the mart |
+| stop | at | height of the rail | stairs | top speed to the next |
+|---|---|---|---|---|
+| MART | 9 m | 12 m | 1 storey | 15 m/s |
+| FOOD PIT | 166 m | 17 m | 2 | 15 |
+| SPIRE | 377 m | 10 m | 1 | 10 (two tight bends) |
+| CAR WASH | 484 m | 14 m | 2 | 12 |
+| THE STACK | 707 m | 21 m | 2 | 11 |
+| NAP YARD | 902 m | 15 m | 2 | 11 |
 
-- **Height:** the rail runs about 17 m up, over the flyovers (decks 10 to 12 m) with room for a car under it. Where the diagonal flyover is at its highest (15 m) it has to climb to about 21 m. It comes down to 9 to 11 m at the stops.
-- **Clear of:** the pit's tree and every tall building on the map. Its supports are only placed off the roads for the first piece; the rest gets the same check when it is built.
-- **Later:** a switch piece just past SPIRE and one at CAR WASH, for branches to Trinity and to the lift down to the old city.
+- From THE STACK it rides over the diagonal flyover for about 90 m, a deck below it, then turns up between the hairpin's two legs.
+- The last three stops stand on empty ground: no building moved. The spaces they are named after are not built yet; CAR WASH is about 55 m south of where the first map had it, because that is where the ground is free.
+- Heights are metres over the kit's zero; the ground there runs from -4 to +4.
 
-## Built so far: MART <-> FOOD PIT <-> SPIRE
+## How it is made
 
-388 m of track, three stops, one car. FOOD PIT is the high one: 18 m up between the flyover's two legs, two storeys of stairs, looking down on the pit. `TRMLINE.st` lists the stops (name, metres along the line, its name's place on the sign sheet, storeys of stairs).
+`TRMLINE` in `src/12zh_tram.js`: `P` the pieces, `st` the stops (name, metres along, its name's place on the sign sheet, storeys of stairs, top speed to the next stop), `key` the heights past SPIRE. `TRM.n` samples a metre apart, index 0 follows the last: anything reading `TRM.X[i]` has to wrap. A stop is built facing east in its own frame, then turned a quarter at a time (`tmTurn`, `tmSol`, `tmOut`); the line must be straight and square to the map for 11 m at a stop. `tmBeam` finds the rail by a 4 m grid.
 
-- **Track kit:** straight, eased bend, heights keyed along the line with the grade eased in and out, supports placed by rule (off the road, lamps, trees, flyovers). `TRMLINE` holds the pieces. The switch piece is only a marked place in the data so far.
+- **Track kit:** straight, eased bend, heights keyed along the line with the grade eased in and out, supports placed by rule (off the road, lamps, trees), a longer arm where the road is in the way, and a leg on a flyover's own edge where there is no ground. The switch piece is only a marked place in the data so far.
 - **Her:** in or on the car she moves in the car's own frame, so nothing shakes. Jump off and you keep its speed. In its way on the rail, it knocks you aside.
 - **For the puzzle (nothing shows yet):** `JAX.tram.power(on)`, `.stopAt(i)`, `.reverse()`, `.hold(on)`.
 
@@ -41,4 +41,4 @@ One loop, 1.2 km, over the city we already have. About 2 min 50 s round, stops i
 
 ## Not done
 
-The rest of the loop.
+More than one car; the switch pieces for the branches; the spaces at the last three stops.

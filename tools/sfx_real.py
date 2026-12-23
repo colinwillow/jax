@@ -434,3 +434,8 @@ if GROUP == 'carwater':   # a CAR in water, take 2 (Colin on water_big + water_w
         y = band(y, 210, V[v]['hi']); f = int(.4 * FS); y[-f:] *= np.linspace(1, 0, f); return np.tanh(y / (np.abs(y).max() + 1e-9) * 1.6)
     for v in V:
         for i in (1, 2, 3): save(entry(v, i), f'wcar_{v}_in_{i}', None, target=.13)
+    # d = Colin's pick, blended: version 2 ("the most balanced"), its slow loop as it is, version 1's fast spray mixed into the fast one; its entry with hardly any single drops ("nothing that drips")
+    save(padloop(np.tanh(level(band(.8 * nz(V['b']['run']) + .5 * nz(V['a']['run']), 210, 9500)) * .6)), 'wcar_d_run', None, target=.13)
+    for i in (1, 2, 3):
+        rng = np.random.default_rng(40 + i); N = int(1.7 * FS); t = np.arange(N) / FS; sheet = nz(grains((2, 11, 13, 5, 12), 1.7, 300, .12, (.9, 1.2))) * np.minimum(1, t / .06) ** 1.5 * np.exp(-np.maximum(0, t - .06) * 2.7); x = n1(band(SP((2, 11, 8)[i - 1]), 240, 9000)); x = rate(x, (1.0, .92, 1.1)[i - 1])[:int(.5 * FS)]; a = int(.018 * FS); x[:a] *= np.sin(np.linspace(0, np.pi / 2, a)) ** 2
+        y = sheet.copy(); y[:len(x)] += 2.7 * x * np.exp(-np.arange(len(x)) / FS * 5); y = band(y, 210, 8500); f = int(.4 * FS); y[-f:] *= np.linspace(1, 0, f); save(np.tanh(y / (np.abs(y).max() + 1e-9) * 1.6), f'wcar_d_in_{i}', None, target=.13)
