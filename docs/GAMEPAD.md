@@ -59,7 +59,7 @@ So the robot stays in both: the bar sends him out or away, the backpack decides 
 
 ## Driving and riding
 Owned by the vehicles code (`12z_drive` and friends); the on-foot buttons are off while she rides. The plan: RT gas, LT brake, X e-brake,
-RB shoot, LB grenade, Y in / out, R3 boost. In the mech, a Y tap gets out.
+RB shoot, LB grenade, Y in / out, R3 boost. In the mech, a Y tap gets out. BIG LUG (docs/MECH.md): RT gun, X claw (again = throw), R3 stomp, L3 tap = shoulder charge / held = run, A jump, held = jets.
 
 ## How it works
 - `06_audio_input` readInput reads the pad; `06b_padfoot` gpFoot is the on-foot part. Switch: perf GAMEPAD > PAD ON-FOOT BUTTONS (`jax.padfoot`); OLD brings back PAD LAYOUT + FACE BUTTONS. PAD MELEE (`jax.padmel`): UNARMED LUNGE / BLADE (the saber slash with a gun out).

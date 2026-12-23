@@ -34,3 +34,29 @@ Perf panel, VEHICLES/ROADS, all `CUBE RACE ...`: air time, float, help, the came
 - Pictures: `node tools/live/page.mjs <repo> 9811 cuberace`, then `bash tools/cuberace/live.sh <outdir> <speed> <l1,l2,...>`. l = metres of the lap (visits start at 0 212 617 1032 1254 1709 1959 2226 2426 2999 3295 3557).
 - **Is falling fair?** Let the autopilot wander 5 m and pull the wheel the wrong way for .4 s every 4 s: 0 to 3 falls a lap, all off the open straights (12 before the rails); .25 s: none.
 - **Trap:** the steering eases by `performance.now()`. A test that steps the game faster than real time makes the autopilot swerve off: move the clock with the steps.
+
+## The world: six faces, six places
+
+The design sheet: `images/reference/bigpush/cuberace/six_faces.webp`. Old / before / after: `images/feedback/bigpush/cuberace/`. The road's line, rails, edges and physics are the old ones: only what is drawn is new.
+
+**What the old cube had and the big one lacked** (the target): the place comes right up to the kerb on both sides; the next world stands over the crest; layered cliffs and arches; a worn wet road with reflections; glowing cracks; its own light and sky. The big one had stars, a grid and the same violet on all six sides.
+
+| Face | Place, light | Ahead of a straight | What moves |
+|---|---|---|---|
+| T | rainy city, hot pink | the spire with its screens | trams on a high beam |
+| S | red-leaf country, crimson | the cliff with the fall | the water wheel |
+| E | broken sea, cyan | the lighthouse in the bowl | its lamp, the stern in the swell, lightning |
+| B | the sump, acid green | the figure eight over acid | the pumpjack |
+| W | the quarry, amber | the excavator on the last bench | its wheel and boom |
+| N | the listeners, pale lilac | the great dish | three slewing dishes |
+
+- `src/12zzzz_cbrworld.js`: the ground (the cube world's builders and shaders with this cube's bend and a face's own colours), the road's finish, piers' ground, light, what is drawn. **The land is cut away exactly where the road has no rail** (`CBR.WL`), so what looks like a drop is one.
+- `src/12zzzz_cbrplaces.js`: `CBW.P` a place's colours + ground, `CBW.place` its things, `CBW.dress` a road's piers, lamps, bend signs, gantries, boulders, `CBW.gate` the gate over an edge: it belongs to the place she is coming to.
+- `src/12zzzz_cbrsky.js`: the sky (its colours go by which way is up in the cube, so six skies melt into each other; low over a crest it has the next place's light), the shattered worlds, the heart in the middle, the fall through the nearest gap.
+- `src/12zzzz_cbrlife.js`: what is in the air (rain, leaves, sparks, dust: one draw, `CBWL` per place) and the shortcut's dare (three hand-painted boards, burning barrels).
+- `src/12zzzz_cbrhud.js`: the race's screen with the UI kit: place, clock, a map of the face she is on (her way up, shortcut dashed gold), the finish, the result card. A race = CUBE RACE LAPS (1). Hold A / Enter = race again. Trap: on lap 2 and later her position belongs to a shifted copy of the lap (`cbrCx(CBR.KK)`).
+- Rivals: tops 32.5 / 33.5 / 34.5 m/s, bends at 16 m/s2 sideways, and they wait less for her (.92, was .86). Against the plain 34 m/s autopilot all four finish within 5 s.
+- Switch: perf panel, VEHICLES/ROADS, CUBE RACE WORLD (reloads).
+- Tools, all on one open page (`node tools/live/page.mjs <repo> 9811 cuberace`): `tools/cuberace/hot.mjs` sends the three files in without a reload (2 s), `shots.sh` stills from the driver's eye, `tour.sh` a free camera on a face, `fall.sh` a fall in stills, `cost.sh` draws + triangles round the lap, `lap.sh` the autopilot's lap, `race.sh` a whole race from the grid + the card (45 s).
+- Trap: a shader that does not compile draws nothing and says nothing (error checks are off in the game). `hot.mjs` turns them on.
+

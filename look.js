@@ -85,7 +85,7 @@ export function kPatch(m) {
 ` + LOOKFS + '#include <opaque_fragment>');
     // THE SHADER BEVEL (lookPatch m1978): only geometry carrying aBoxC / aBoxH (bevTag) rounds; everything else reads zeros = no bevel
     if (sh.vertexShader.indexOf('#include <begin_vertex>') >= 0 && F.indexOf('#include <normal_fragment_maps>') >= 0) {
-      sh.vertexShader = 'attribute vec3 aBoxC; attribute vec3 aBoxH; varying vec3 vBevQ; varying vec3 vBevH; varying mat3 vBevNM;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBevQ = position - aBoxC; vBevH = aBoxH; vBevNM = normalMatrix;');
+      sh.vertexShader = 'attribute vec3 aBoxC; attribute vec3 aBoxH; varying vec3 vBevQ; varying vec3 vBevH; varying mat3 vBevNM;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBevQ = position - aBoxC; vBevH = aBoxH; vBevNM = normalMatrix;\n#ifdef USE_SKINNING\n if (skinWeight.y < 0.) vBevNM = normalMatrix * mat3(bindMatrixInverse * boneMatX);\n#endif');
       F = 'varying vec3 vBevQ; varying vec3 vBevH; varying mat3 vBevNM;\n' + F.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n if (vBevH.x > 0.0 && uLkBevOn * uLkLook > 0.001 && all(lessThan(abs(vBevQ), vBevH + 0.03))) { float br = min(uLkBev, min(vBevH.x, min(vBevH.y, vBevH.z)) * .9); vec3 inr = clamp(vBevQ, -(vBevH - br), vBevH - br); vec3 nr = vBevQ - inr; float nl = length(nr); if (nl > 1e-5) { vec3 nv = normalize(vBevNM * (nr / nl)); if (dot(nv, normal) > -0.2) normal = normalize(mix(normal, nv, uLkBevOn * uLkLook)); } }');
     }
     if (F.indexOf('#include <fog_fragment>') >= 0 && sh.vertexShader.indexOf('#include <fog_vertex>') >= 0) {   /* ATMOSPHERIC FOG: the world position from mvPosition (every vertex path has it) */
