@@ -215,3 +215,13 @@ A brick in her fist that opens into a hammer with each swing (right stick swipe)
 - **Tried and dropped**: folding the pistol and uzi upward (the front floated off its hinge; they fold sideways).
 - **Open**: rocket launcher and heat-seekers still fold into big blocks; the hammer borrows the saber's timing, so its weight comes from sound, push and lighting, not a slower clip; bots and other players do not show it; the hammer in versus was not tried; no real phone yet.
 - **Next, one at a time**: a slow slug gun that kicks her backwards (hook `lootShot`, 05g), saw disc, glue gun, grapple claw, net launcher, then the three trick grenades.
+
+## 3j. HANDOVER: how to add the next gun (written at build 2920; nothing below is built)
+
+The plan for the next one, THE KICKER (`slug`): a slow fat slug, and the kick throws HER back; fired downward in the air it lifts her. Design sheet first, then its own file `src/12qg_kicker.js` (tools/guns/view.mjs already loads that name if it exists).
+
+- **Art**: a recipe `ARZ.D.slug = q => {...}` in the kit's gun space (+z muzzle, +y up, +x her left, the fist at the origin, the left palm at z .205 to .22), its `UNS.slug`, and its row in `GSH.rows` (12qe).
+- **Shot**: wrap `lootShot(w, U, GN)` (05g), the way `sgShot` does.
+- **Where a gun is registered**: `WEAPONS` + `isLong`, `EQSND` / `RLSND` (06_audio_input); `GUNS`, `GACC.g` (09_combat); `ARZ.L3`, `ARZ.lh`, `ARZ.icon` (12qb; `tools/guns/icon.py` traces the icon); the accuracy table's cap / length (09h); `LOOT.col` + its band (05g); `GB.gunName` (05k); the `#wswap` slot in index.html; the budget table (12t); `GNP.N` (12zzr) for paint.
+- **Parts**: a new file goes in BOTH `src/PARTS.txt` and the `PARTS` line of index.html, after `12qd_newguns` and before `12qe_gunshow`. That line conflicts at nearly every merge: `python3 tools/assets/mergeparts.py`.
+- **Not checked for the rebuilt guns**: reloading with the new magazines, bots and drops holding them, the title-screen copies, desktop and pad, a real phone.
