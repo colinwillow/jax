@@ -596,6 +596,7 @@ function update(dt) {
     if (over > 0 && TPS.k < .5) P.camRaise = Math.min(CAMSAFE.max || 6, (P.camRaise || 0) + over * H * 1.3 * (1 - Math.exp(-CAMSAFE.in * dt))); /* (build 520) bounded, and not under the over-the-shoulder camera: it grew without end there (her head sits high when you look UP) and leaked through TPS.k's last 0.1 % -- the camera drifted off and the aim flipped BACKWARDS */
     else if (TPS.k >= .5) P.camRaise = (P.camRaise || 0) * Math.exp(-CAMSAFE.out * dt);
     else if (_t.y < CAMSAFE.rel || P.grounded) P.camRaise = (P.camRaise || 0) * Math.exp(-CAMSAFE.out * dt); }
+  try { if (typeof uspCam === 'function') uspCam(P, dt); } catch (e) { if (!USP.err++) console.warn('suit-up camera', e); } /* (12zzt) the suit-up pose: the camera eases closer, standing still */
   P.pos.y -= _stDy;
   selLights(selecting, dt);
   if (selecting) { // the select stage: a close, slightly low view; he stands turned 3/4 (SEL.yaw) so the shouldered RPG reads side-on
