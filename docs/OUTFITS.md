@@ -11,7 +11,9 @@ Pictures: `images/feedback/dressup/`.
 | `tools/outfits/garments.mjs` | **THE TABLE: one row a piece** + the colours |
 | `tools/outfits/cloth.mjs`, `body.mjs`, `mesh.mjs` | how a piece is made (below) |
 | `tools/outfits/paint.mjs` | the pattern of each piece: seams, stitches, pockets, laces, in ink lines |
-| `tools/outfits/decals.mjs` | the 16 stickers (our own drawings, no real brand): `textures/outfits/decals.webp`, 4 x 4 |
+| `tools/outfits/decals.mjs` | our own 36 prints (no real brand): `textures/outfits/decals.webp` (0-15) + `prints.webp` (16-31, and 32-35 = four long ones) |
+| `tools/outfits/paints.mjs` | our own 12 paint jobs, drawn as SVG: `textures/outfits/paint/<id>.webp`, 4 s |
+| `src/12zzs_ofpaint.js` | paint jobs, prints, the ready-made looks, RANDOM: all tables |
 | `tools/outfits/view.mjs` | a picture in 10 s without the game: `node tools/outfits/view.mjs shots.json out.png [columns]` (a shot = `{look, yaw, pose, vel, sec, suit}`; `sec` = seconds into the armour). With `CLIPS=/path/in/repo.json` a shot can be a moment of a real move: `{clip, at: 0..1, vel}`; the file is the game's own clips: `clip.constructor.toJSON` of `JAX.RECS.cyanbase.full` |
 | `src/12zzs_outfit.js` | wearing it: one mesh, one picture, the skin under it hidden, the armour, the skirt |
 | `src/12zzs_dressup.js` | the room |
@@ -34,17 +36,45 @@ Skirts, soles, sneaker uppers, pockets and the cap are grids of our own (`grids`
 ## A new piece = one row in `garments.mjs`
 `slot` (top, bottom, one, head, feet), `layer` (what goes over what: leotard 1, tank 2, trousers 3, tee 4, cap 9), `cuts`, `ease`, `drape`, `folds`, `trims`, `decals` (places), `colours` (`[name, cloth, trim, thread]`). Then a painter with the same name in `paint.mjs`, and run the tool. A leotard goes under any trousers; a dress takes the bottom's place (`OFFULL`).
 
+## PAINT JOBS + PRINTS
+**A piece = SHAPE + PAINT JOB + PRINTS.** The paint job is a picture on the flat sewing pattern, under the folds, seams and ink. The prints are cells of an atlas on named places. Everything ends in the ONE picture of the outfit: no extra texture, no extra draw.
+
+**ADD A PAINT JOB (Colin's recipe)**
+1. Make a square picture that tiles, 512 x 512 px, webp. Thick ink, flat colours, no photo.
+2. Put it in `textures/paints/` as `<id>.webp` (small letters, a-z and _).
+3. Add ONE entry to `PAINTS` in `src/12zzr_paints.js`: `<id>: 'ITS NAME'`. That is all: clothes, cars and guns can all wear it. On clothes it shows twice: in its own colours, and redrawn in the colours of the piece.
+4. Optional: how wide it lies on the cloth, in cm, in `OFCM` (`src/12zzs_ofpaint.js`); without it 50.
+
+Only for clothes, and tinted by the piece's three colours: draw it in pure RED (= the cloth colour), GREEN (= trim), BLUE (= thread), WHITE and BLACK (= ink), save it as `textures/outfits/paint/<id>.webp`, and add a row to `OFPAINTS`: `['<id>', 'ITS NAME', { cm: 40 }]`. `body: 1` instead of `cm` = laid ONCE over the whole garment (a split, a drip from the collar); `full: 1` = keep the picture's own colours.
+
+**ADD STICKERS:** a 4 x 4 sheet in `textures/stickers/<sheet>.webp` + one entry in `STICKERS` (`12zzr_paints.js`). All 16 are prints for clothes at once.
+
+**A look is ids only:**
+`{ top: { id: 'over', c: 5, p: 's.skulls', c2: 6, p2: 'checker', pr: { chest: 'skulls.5', back: [21, 1.3, 12] } }, bottom: { .. }, .. }`
+- `c` colours (a number in the piece's list; in `OFLOOKS` a name). `p` paint job: `acid` = ours, `s.skulls` = shared in its own colours, `t.skulls` = shared in the piece's cloth + trim colours. None = plain.
+- `c2`, `p2` = the second material of the piece (`zone` in `garments.mjs`: sleeves, one leg, below the knee ..). Left out = the same as the first; `p2: null` = plain.
+- `pr` = prints by place: an id, or `[id, size, turn in degrees]`. Ids: 0-35 ours, `skulls.3` = shared sheet + cell. Long places (down a leg, along a sleeve) take a long print once, or a square one three times.
+- An old saved look (`d` = one sticker) still works: `ofPr` turns it into the first two places.
+- A paint job or print that will not load is left off; the cloth is there anyway.
+
+**The second material** is the alpha of the mask sheet (170 = second, 255 = first); a painter in `paint.mjs` sets `o.z`.
+**Slots:** top, outer (over the top), bottom, one, extra, head, feet. The outfit picture is 2 x 2 cells and gets a third row only while outer or extra is worn: 2048 x 2048 or 2048 x 3072; on LOW 1024 x 1024 (5.6 MB with mipmaps) or 1024 x 1536 (8.4 MB).
+**Looks:** `OFLOOKS` = the ready-made ones. `ofRandom` = one set of colours, one loud piece, the rest quiet, one oddity, one to three prints.
+See them: `node tools/outfits/view.mjs tools/outfits/views/looks.json out.png 8` (`look: 3` = ready-made look 3, `look: { rnd: 7 }` = a throw of the dice, `look: { $: 1, .. }` = colours by name).
+
 ## A new hero
 Her base body on the Mixamo bones with her own covers in the texture, then `make.mjs <hero>` and a row in `OF.heroes`. The cuts are given in her own joints and centimetres, not in numbers of this body. Not tried on a second body yet.
 
 ## Wearing it (`ofPut(rec, look)`)
-A look = `{ top, bottom, one, head, feet: { id, c: colour, d: sticker or -1 } }`, saved in `jax.outfit.<hero>`, worn in the game when that hero is played. **Nothing saved yet = the default outfit** (`OFDEF`: cropped tee, cut-off shorts, high-tops); a saved look may leave any place empty. Perf panel, HERO: OUTFITS on / off.
+A look (its fields: PAINT JOBS + PRINTS above) is saved in `jax.outfit.<hero>`, worn in the game when that hero is played. **Nothing saved yet = the default outfit** (`OFDEF`: cropped tee, cut-off shorts, high-tops); a saved look may leave any place empty. Perf panel, HERO: OUTFITS on / off.
 - All pieces become **one skinned mesh + one picture** (2048 px; 1024 on LOW). Built first, then swapped in one go.
 - Her skin under it is left out by a new index on a geometry of her own. The KTX2 copy of her model has its triangles in another order, so they are matched by their middles.
 - **Shoes** lift her by how far their soles really reach under her own feet (`ofLift`, also given to the idle foot plant in 07b), and hand over to the suit's boots.
 - **The skirt** (`ofSway`): every point hangs on a line from the waist. A thigh under it lifts the line until the cloth lies on the leg. Speed, a fall and a turn push it on a spring. Shorts are built in under it. 48 balls inside those shorts move with her skin and push the cloth off a bent hip, and the skirt's outer side is drawn as if 5 cm nearer (`aSway` in the shader), so nothing looks through between two of its points.
 - **Armour:** as a plate lands (`OFZ`, the suit's own lock times by bone), the cloth under it is pulled to its `tight` place, so nothing loose sticks out. The suit has no undersuit (since 2805): the clothes are what shows between the plates. A hat stays on: the suit has nothing on her head.
-- Another player's puppet is cloned from her plain body, not in my clothes.
+- **Never undressed in play.** Bots, other players and the breakaway target get the DEFAULT outfit: it is baked once per hero when she loads (`ofDefBake`: one geometry, one half-size picture, one material) and every copy shares it, on the copy's own skeleton (`ofCopy`, through `netPuppet` and `botClone`). The target wears the `tight` version, because its armour is on.
+- Her clothes are put on inside her load, so nobody sees her before them. The download is tried 4 times; if it fails for good, she is replaced by the hero in `OFALT` (`OF.fell` says so). Only a player who saved an EMPTY look has just her base covers.
+- Tests: `BLOCK='models/outfits' node tools/outfits/game.mjs ...` makes those downloads fail; `JAXDIR=/other/checkout/` serves another tree.
 
 ## Cost
 A full outfit: 3,100 to 5,500 triangles, 1,300 to 2,500 of her skin hidden, so **+1,800 to 3,000** (budget 6,000). One draw + her x-ray twin + a shadow. Dressing takes 65-200 ms on a desk computer.
@@ -55,7 +85,7 @@ Not checked: a real phone, frame rate, the room at night, the bike and the jet, 
 Known: legs and arms can still cross the skirt for a moment in a roll; laces are soft up close; the high top is tall, because it hides a heel that stands 11 cm up.
 
 ## The room
-Arrows beside her at the height of each piece; the panel colours and stickers the piece last touched (tap the sticker = on / off); RANDOM; ARMOUR; IDLE / RUN / MELEE / SLIDE are the real moves held on the spot. Dragging turns the camera and the set together, so she never has to turn. No guns in the room. Opening it picks CYAN / BASE as the hero.
+Arrows beside her at the height of each piece; the panel changes the piece last touched: COLOUR, PAINT (BODY / its second material; ITS COLOURS / MY COLOURS for a shared print), PRINTS (tap a place, tap a print; SIZE, TURN; the crossed one = none), LOOKS (the ready-made ones). The rows scroll sideways. RANDOM; ARMOUR; IDLE / RUN / MELEE / SLIDE are the real moves held on the spot. Dragging turns the camera and the set together, so she never has to turn. No guns in the room. Opening it picks CYAN / BASE as the hero.
 
 ## HANDOVER (build 2818, for the next worker)
 **Where it stands.** 10 pieces on CYAN / BASE, colours, 16 stickers, skirt, armour, the room, a default outfit. Colin, on 2816: "I love those outfits, way to go." Next (his idea): paint jobs + several prints a piece, then new shapes. Not begun.
