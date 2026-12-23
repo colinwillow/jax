@@ -24,6 +24,14 @@ Robots only. They leak cyan coolant, sparks and smoke. No blood. Code: `src/12zz
 ## The horde's crawlers
 They still die in one hit. About 40 % flip on their backs or spin in a tight circle, a leg short, for 1.7 s (12 at most); anything pops them. They are drawn as extra copies in the horde's own mesh: no extra draw. The flyers just burst.
 
+## The look (build 3)
+- **The wound is the loudest spot**: a black hole into the part (not a lid), a torn lip + bent tongues of metal that glow white-orange and cool to dull red in about 4 s, and red + yellow wires that hang down and whip (`WRKA` = what a cut corner is; the wires move in the vertex shader). Hits take the whole limb more often than half of it.
+- **The power goes** (`wkPower`): a hard flicker at the hit, then dimmer and dimmer with dips, its lights dying patch by patch, out with the last twitch. Loose limbs flicker and go dark in half a second. Heat + power ride in the unused bottom row of each bone's matrix, so there are no uniforms per wreck.
+- **Coolant is goo** (`WRKD`): stretched drops make one squirting stream; splats have their own ragged outline, runs, stray blobs and a dark ink edge, and flow into each other; a crawling cripple smears it (`wkSmear`). Still one instanced mesh.
+- **Limbs** fly about half again as far, land once with a thud, sparks and dust, then skid.
+- **Low model** (`wkSlim`, at load): each part is thinned to `WRK.slim` of its triangles as far as its paint seams allow; open rims are kept.
+- The "little walker" of the design is the spider (05j calls it that); the two-legged one is the mech.
+
 ## Rules it keeps
 - **The kill is the kill.** On the last hit everything the game does for a dead enemy runs as always (score, drops, doors, spawns, encounters) and it leaves `golems`. Only its body goes on. No other system knows wrecks exist, so they cannot hold a door shut or block a wave.
 - A limb hit earlier is remembered, so shots at one leg take that leg.
@@ -39,7 +47,7 @@ They still die in one hit. About 40 % flip on their backs or spin in a tight cir
 WRECKS on / off, chance (.5), seconds (4), cap (6). Kept in `jax.wrecks`, `jax.wrk.chance`, `jax.wrk.sec`, `jax.wrk.cap`. Default ON everywhere (build 2).
 
 ## Checking it
-`node tools/wreck.mjs <outprefix> <modes> [DAY|EVENING|NIGHT|DREAM]`, modes in one list: `strip:knL:crawl` (one robot from the shot to the finish), `kinds`, `hits` (real bullets at each part), `ends` (every way to finish one), `mix` (share of real kills that leave a cripple), `cap`, `cost`, `spider:h1:drag` (h = whole leg, k = from the knee; drag, circle, stilt, flip), `shoot` (real bullets at spiders), `horde`, `city` (the normal game), `cityprogs` (shader programs before and after the first kills: 2 and 2; the `cost` / `city` counter renders to the canvas and so makes 2 more by itself). In the console: `JAX.wreck`.
+`node tools/wreck.mjs <outprefix> <modes> [DAY|EVENING|NIGHT|DREAM]`, modes in one list: `strip:knL:crawl` (one robot from the shot to the finish), `kinds`, `hits` (real bullets at each part), `ends` (every way to finish one), `mix` (share of real kills that leave a cripple), `cap`, `cost`, `spider:h1:drag` (h = whole leg, k = from the knee; drag, circle, stilt, flip), `shoot` (real bullets at spiders), `horde`, `look` / `look:night` (portrait before + after: leg, head, arm, walker), `goo`, `city` (the normal game), `cityprogs` (shader programs before and after the first kills: 2 and 2; the `cost` / `city` counter renders to the canvas and so makes 2 more by itself). In the console: `JAX.wreck`.
 
 ## Cost (headless, LOW, Dec 23)
 - Normal city, 6 cripples and 10 pieces: +4 draws, +33k triangles, .9 ms of game code per tick on the slow test machine.
