@@ -231,6 +231,7 @@
 12zzq_racebanner
 12zzr_minigunarm
 12zzs_sidein
+12zzs_getin
 12zzt_citycars
 12zz_sbiso
 12z_alleypuzzle

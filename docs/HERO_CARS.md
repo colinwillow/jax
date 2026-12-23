@@ -141,3 +141,10 @@ Colin wants: shield plates come off first, then panels shift and sit crooked, th
 - Far away (over 29 m) the car draws the short list: small bits are not there.
 
 **Rule for every new car:** a new panel = its own `hcP` with its pivot at its real hinge or bolts, a closed back side (`hcFlank`, `plate` have one), no two panels in one kit, and nothing important hanging on a panel that can go.
+
+## GETTING IN (`src/12zzs_getin.js`, all open cars; perf VEHICLES: GETTING IN)
+- Colin did not notice it: the car opened from the first frame and the camera swung to the far side. Now one move: RUN (her run clip, or the slide still going) to the side of the seat, VAULT (a hand planted, legs first), DROP: the car dips, the hands go to the wheel, and **the drop starts the unfolding** (`hcTick` asks `gtiHolds`).
+- .6 s from the jump to the seat + up to .42 s of running from the side (longer from the nose or tail). A stick or gas still held after .25 s = 1.7 x quicker. She can drive about half a second after the drop, on the bare chassis, while the rest unfolds.
+- It wraps `sdIn / sdStep / sdPose / sdBack` of 12zzs_sidein; getting OUT is that file's own. A car with a bar over either side keeps sdKeys' path under it; a folded hero car and an open one have their own keys (`gtiKeys`).
+- The camera stays on her side (`GTI.side`, `near`, `look`), then goes round behind; a hero car's slow arc runs on the same side.
+- `JAX.getIn.at = s` holds the move at a moment (for pictures).
