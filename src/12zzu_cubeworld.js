@@ -260,4 +260,4 @@ if (CW.on) {
 }
 setTimeout(() => { if (!CT.on) return; if (window.JAX) window.JAX.cw = { CW, land: cwLand, crack: cwCrack, pen: cwPen, shot: cwShot, stats: () => CW.stats }; if (typeof perfStep !== 'function') return;
   perfStep('CUBE WORLD (city + country; reloads)', () => CW.on ? 1 : 0, v => { try { localStorage.setItem('jax.cubeworld', v ? 'ON' : 'OFF'); location.reload(); } catch (e) {} }, 1, 0, 1, v => v ? 'ON' : 'OFF', 'VEHICLES/ROADS');
-  perfStep('CUBE EDGE CAMERA SEES MORE', () => CT.over || 0, v => { CT.over = v; }, .5, 0, 1.5, v => v ? 'x' + v.toFixed(1) : 'OFF', 'VEHICLES/ROADS'); perfStep('CUBE WORLD CRACK LIGHT', () => CWU.uGl.value, v => { CWU.uGl.value = v; }, .1, 0, 2, v => v.toFixed(1), 'VEHICLES/ROADS'); }, 0);
+  perfStep('CUBE EDGE CAMERA SEES MORE', () => CT.over, v => { CT.over = v; try { localStorage.setItem('jax.cubeover', String(v)); } catch (e) {} }, .5, 0, 1.5, v => v ? 'x' + v.toFixed(1) : 'OFF', 'VEHICLES/ROADS'); perfStep('CUBE WORLD CRACK LIGHT', () => CWU.uGl.value, v => { CWU.uGl.value = v; }, .1, 0, 2, v => v.toFixed(1), 'VEHICLES/ROADS'); }, 0);

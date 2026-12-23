@@ -41,7 +41,7 @@ function drsCam(cam) { const D = DRS, land = innerWidth > innerHeight * 1.05, R 
 // ---- THE LOOK
 const drsRec = () => { const r = RECS[charId]; return r && model === r.scene && OF.heroes[charId] ? r : null; };
 const drsItems = s => { const M = DRS.M; return M ? Object.values(M.items).filter(i => i.slot === s) : []; };
-async function drsStart() { DRS.look = ofLook(DRS.hero) || JSON.parse(JSON.stringify(OFSTART)); try { DRS.M = await ofPack(DRS.hero); } catch (e) { console.warn('dressup pack', e); } drsUIRef(); drsWear(); }
+async function drsStart() { DRS.look = ofLook(DRS.hero) || {}; try { DRS.M = await ofPack(DRS.hero); } catch (e) { console.warn('dressup pack', e); } drsUIRef(); drsWear(); }
 /* one outfit at a time: the last tap wins */
 function drsWear(save = true) { const D = DRS, r = drsRec(); if (save) ofSave(D.hero, D.look); drsUIRef(); if (!r) { D.want = true; return; } if (D.busy) { D.want = true; return; } D.busy = 1; D.want = false; r.ofAsk = 1; ofPut(r, D.look, D.hero).catch(e => { console.warn('dressup', e); }).then(() => { D.busy = 0; if (D.want) drsWear(false); }); }
 function drsStep(slot, d) { const D = DRS, L = drsItems(slot), n = L.length + 1, cur = D.look[slot] ? L.findIndex(i => i.id === D.look[slot].id) + 1 : 0, i = (cur + d + n) % n; D.slot = slot; D.mem = D.mem || {}; if (D.look[slot]) D.mem[D.look[slot].id] = D.look[slot]; const it = i && L[i - 1]; D.look[slot] = it ? D.mem[it.id] || { id: it.id, c: 0, d: it.decals.length ? (it.id.length * 3 + it.nt) % 16 : -1 } : null; ofRule(D.look, slot); drsSnd(); drsWear(); }
@@ -55,7 +55,7 @@ function drsMoves(dt) { const D = DRS, P = player, run = D.mode === 'RUN'; if (D
 
 // ---- THE UI
 const DRSCSS = `
-${'hud hudstack hudtop hudpill sblabel suitbtn build wswap cam inv pads fuel fltbtn fltfps fpschip thrpick thrring equipprompt bikeprompt hbsum bombbtn shotfx stackpill railpill gog mappill minimap mapframe mapexpand thudmap pfbcard bbxbtn vcbbtn vcbjet pwrail skbtn xh2 xhair treschip hubtalkprompt'.split(' ').map(i => 'body.dressup #' + i).join(', ')} { display: none !important; }
+${'spkc hud hudstack hudtop hudpill sblabel suitbtn build wswap cam inv pads fuel fltbtn fltfps fpschip thrpick thrring equipprompt bikeprompt hbsum bombbtn shotfx stackpill railpill gog mappill minimap mapframe mapexpand thudmap pfbcard bbxbtn vcbbtn vcbjet pwrail skbtn xh2 xhair treschip hubtalkprompt'.split(' ').map(i => 'body.dressup #' + i).join(', ')} { display: none !important; }
 #drs { position: fixed; inset: 0; z-index: 60; touch-action: none; user-select: none; -webkit-user-select: none; font: 800 12px/1 system-ui, sans-serif; color: #fff; --p: #ff4aa0; --c: #39e0ee; --k: #1d1230; }
 #drs button { all: unset; box-sizing: border-box; cursor: pointer; text-align: center; touch-action: none; -webkit-tap-highlight-color: transparent; }
 #drs button:active { transform: scale(.94); }

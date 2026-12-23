@@ -21,11 +21,13 @@ The tools need `cd tools && npm i` (gltf-transform, draco, sharp).
 ## How a piece is made
 1. **Cut** out of her welded body along lines (heights, planes, a slanted neck), so a hem is a clean edge.
 2. **Remeshed** evenly, pushed out along smoothed normals. `ease` = how far it stands off.
-3. **Draped:** cloth hangs straight down from the widest place above it (`drape`), so a tee falls from the chest and jeans from the hip, instead of sticking to her.
-4. **Folds** are real shape + painted ink, placed where cloth pulls: armpit, chest, knee, ankle.
+3. **Draped:** cloth hangs straight down from the widest place above it (`drape`), so a tee falls from the chest, instead of sticking to her. **Trousers (`hang`)** hang round one straight line from the crotch to the ankle, not round her leg's own bends: the outline of the leg + ease, then a taut line over the bulges down to the hem (`r` = how wide), and `gather` draws it in to a cuff. Their triangles are laid out on the hanging shape, not on her thin ankle.
+4. **Folds** are real shape + painted ink, placed where cloth pulls: armpit, waist, crotch, back of the knee, ankle. Few, left and right never the same; a wide fold gets a heavy line, a small one a thin line.
 5. Hems get a **lip** (thickness). Weights are copied from the skin under it.
 6. Laid **flat like a sewing pattern** and painted: one grey picture a piece. R = light, G = trim, B = thread. Colours come at run time. An armhole's trim is measured on the flat pattern from its real edge (`rimD`).
 7. It writes which skin it covers (`cov`), which pieces under it it covers (`cov2`), and for every point a second place just off her skin (`tight`), for the armour.
+
+**Shoes:** her bare foot always stands on its toes, heel 11 cm up, in the model and in every clip looked at. So the shoe does not follow her foot: a flat stiff sole on the ground from heel to toe, a high top that hides the raised heel, and only the front bends with her toes (`footW`).
 
 Skirts, soles, sneaker uppers, pockets and the cap are grids of our own (`grids`).
 
@@ -36,29 +38,52 @@ Skirts, soles, sneaker uppers, pockets and the cap are grids of our own (`grids`
 Her base body on the Mixamo bones with her own covers in the texture, then `make.mjs <hero>` and a row in `OF.heroes`. The cuts are given in her own joints and centimetres, not in numbers of this body. Not tried on a second body yet.
 
 ## Wearing it (`ofPut(rec, look)`)
-A look = `{ top, bottom, one, head, feet: { id, c: colour, d: sticker or -1 } }`, saved in `jax.outfit.<hero>`, worn in the game when that hero is played. Perf panel, HERO: OUTFITS on / off.
+A look = `{ top, bottom, one, head, feet: { id, c: colour, d: sticker or -1 } }`, saved in `jax.outfit.<hero>`, worn in the game when that hero is played. **Nothing saved yet = the default outfit** (`OFDEF`: cropped tee, cut-off shorts, high-tops); a saved look may leave any place empty. Perf panel, HERO: OUTFITS on / off.
 - All pieces become **one skinned mesh + one picture** (2048 px; 1024 on LOW). Built first, then swapped in one go.
 - Her skin under it is left out by a new index on a geometry of her own. The KTX2 copy of her model has its triangles in another order, so they are matched by their middles.
 - **Shoes** lift her by how far their soles really reach under her own feet (`ofLift`, also given to the idle foot plant in 07b), and hand over to the suit's boots.
 - **The skirt** (`ofSway`): every point hangs on a line from the waist. A thigh under it lifts the line until the cloth lies on the leg. Speed, a fall and a turn push it on a spring. Shorts are built in under it. 48 balls inside those shorts move with her skin and push the cloth off a bent hip, and the skirt's outer side is drawn as if 5 cm nearer (`aSway` in the shader), so nothing looks through between two of its points.
-- **Armour:** as a plate lands (`OFZ`, the suit's own lock times by bone), the cloth under it is pulled to its `tight` place, so nothing loose sticks out. The cap goes as the helmet closes.
+- **Armour:** as a plate lands (`OFZ`, the suit's own lock times by bone), the cloth under it is pulled to its `tight` place, so nothing loose sticks out. The suit has no undersuit (since 2805): the clothes are what shows between the plates. The cap goes as the helmet closes.
 - Another player's puppet is cloned from her plain body, not in my clothes.
 
 ## Cost
-A full outfit: 3,100 to 4,200 triangles, 1,000 to 2,000 of her skin hidden, so **+1,600 to 2,200** (budget 6,000). One draw + her x-ray twin + a shadow. Dressing takes 65-200 ms on a desk computer.
+A full outfit: 3,100 to 5,500 triangles, 1,300 to 2,500 of her skin hidden, so **+1,800 to 3,000** (budget 6,000). One draw + her x-ray twin + a shadow. Dressing takes 65-200 ms on a desk computer.
 
 ## Checked (build 2)
-Four outfits in the kick, hurricane kick, slam, slide, roll and run (`2_moves.jpg`); in the city by day, evening and night (`2_in_game_day_evening_night.jpg`); the armour closing over the dress (`2_armour_over_dress.jpg`) and the oversized tee (`1_armour_over_loosest.jpg`); the LOW picture size. The clothes give off 13% of their own colour, so they read at night.
-Not checked: a real phone, frame rate, the room at night, the outfit on skates, the bike and in the jet.
-Known: legs and arms can still cross the skirt for a moment in a roll; laces are soft up close.
+Four outfits in the kick, hurricane kick, slam, slide, roll and run (`2_moves.jpg`); in the normal city, her car, on skates (standing, rolling, in the air) and in the SMASHBALL arena (`2_everywhere_city_car_skates_ball.jpg`); the city by day, evening and night (`2_in_game_day_evening_night.jpg`, taken with the first trousers and shoes); the armour over jeans and cargos (`2_armour_over_loose_legs.jpg`) and over the dress (`2_armour_over_dress.jpg`); the LOW picture size.
+Not checked: a real phone, frame rate, the room at night, the bike and the jet, the dress in the car.
+Known: legs and arms can still cross the skirt for a moment in a roll; laces are soft up close; the high top is tall, because it hides a heel that stands 11 cm up.
 
 ## The room
 Arrows beside her at the height of each piece; the panel colours and stickers the piece last touched (tap the sticker = on / off); RANDOM; ARMOUR; IDLE / RUN / MELEE / SLIDE are the real moves held on the spot. Dragging turns the camera and the set together, so she never has to turn. No guns in the room. Opening it picks CYAN / BASE as the hero.
+
+## HANDOVER (build 2818, for the next worker)
+**Where it stands.** 10 pieces on CYAN / BASE, colours, 16 stickers, skirt, armour, the room, a default outfit. Colin, on 2816: "I love those outfits, way to go." Next (his idea): paint jobs + several prints a piece, then new shapes. Not begun.
+
+**How the parts fit for that job**
+- `make.mjs` paints ONE sheet a piece with three masks (R light, G trim, B thread). `ofPaint` (12zzs_outfit) colours them on a canvas at run time: 4 quarters (`OFQ` = slot to quarter), 1024 px each, 512 on LOW, and draws the sticker. A paint job belongs there: between the plain cloth colour and the R light, so folds, seams and ink stay on top. A second material zone needs a mask: G and B are taken, alpha is the free one.
+- Print places are the rows' `decals` (`n, limb, a` = degrees, `s` = height, `w` = cm); the tool turns them into a place + turn on the sheet. A look holds one `d` a piece now; several prints need a new, still small, field. Old saved looks must keep working.
+- UVs are flat panels in cm, one scale a piece (5.9 to 12.7 px per cm at 1024), panels in no fixed place: a pattern that must run on over a seam should be laid out by limb angle + height, not by sheet position.
+- `hang` (cloth.mjs) = trousers and any wide leg. `ofSway` moves every grid with `sway: 1`, but it is written for ONE ring round the hips; a coat tail or a hanging sleeve needs it made general.
+- `layer` + `cov` / `cov2` decide what hides what. One piece a slot now, so a jacket over a tee needs a new slot (and a quarter of the picture: there are 4 for 5 slots, as `one` shares).
+- The armour's lock times are copied in `OFZ`. If the armour is rebuilt, they must be read again.
+
+**Tools for looking** (first `cd tools && npm i`; `node_modules` must not be committed, and `bump.sh` wants it gone)
+- `node tools/outfits/view.mjs tools/outfits/views/eight.json out.png 8`: 8 outfits front + back in 20 s. Also `trousers.json`, `armour.json`; moves: `CLIPS=/tools/outfits/views/clips.json node tools/outfits/view.mjs tools/outfits/views/moves.json out.png 8`.
+- `tools/outfits/game.mjs`: the real game, headless. `Q='go=1' SUIT_OUT=<dir> RAPIER=<folder with node_modules/@dimforge/rapier3d-compat> node tools/outfits/game.mjs 7961 '{"jax.char":"cyanbase"}'`; then POST JS to `localhost:7961/`, `/shot/x.png`, `/log`, `/quit`. It takes 2 to 4 minutes to load: wait until `#load` is gone. `JAX.ofPut(rec, look)`, `JAX.camHook = cam => ..`, `JAX.usSet(true)`, `JAX.ultraSuit.hold = 1.2`, `JAX.veh.spawn('hero')` then `.on('hero')`, a pointerdown on `#skbtn` = skates.
+
+**Open**
+- Bots and other players' CYAN / BASE are cloned from her plain body (12_bots, 11_net), so they should still show only the base covers. Read in the code, not tested. Asked, no answer yet.
+- Not checked: a real phone, frame rate, the whole game on LOW, the room at night or opened fresh with the default look, bike + jet, the dress in the car or on skates, evening + night with the new trousers, the suit-up pose with dress / cargos / leotard / tank / cap, whether the base covers show for a moment while the clothes load.
+- Weak: laces soft, the high top is tall (it hides a heel that stands 11 cm up), a limb can cross the skirt in a roll, spikes on the tee's sleeve in a slide.
+- Pictures in the repo: always clothed, no low angles under the skirt.
 
 ## What failed
 - Picking triangles by their middles for a hem: zigzag edges. Hence real cuts.
 - Shoes out of her foot skin: lumpy toes. Uppers are swept rings now.
 - Image generation for the stickers: no credits on the account, so they are drawn by hand (SVG).
+- Trousers draped down from the thigh round the leg bone: they followed the calf and pinched at the ankle.
+- Shoe soles along her raised foot: a wedge, read as a high heel.
 - Trims by the distance to the cut's plane: they jumped at the armpit.
 - The skirt lifted by the thighs only: in a slide the seat came through it.
 - `glowPatch` on the clothes: hot pink glowed. Left out on purpose.
