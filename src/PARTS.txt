@@ -353,6 +353,7 @@
 12zzzd_menus
 12zzze_room
 12zzzf_cardskin
+12zzzg_hudbtn
 12zzz_street
 12zzzd_carparts
 12zzzd_garageroom
