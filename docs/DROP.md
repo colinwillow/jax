@@ -30,9 +30,13 @@ fall .4 s, landing and character about 1 s, locks and opening about 2 s, the pri
 - At the end: a card with everything you got, doubles as chips, and the ODDS page (it prints the numbers that are really rolled).
 
 ## What can be inside (about 300 things)
-stickers (96), paint colours + prints, clothes in their own colours, gun skins, armour pieces, car parts, robots. Every prize is the real mesh (the garment, the gun, the wheel), not a picture. Clothes unfold in five, robots stand up out of their ball or cube, a can shakes itself.
+stickers (96), paint colours + prints, clothes in their own colours, gun skins, armour pieces, car parts, robots. Every prize is the real mesh (the garment, the gun, the wheel), not a picture. Clothes unfold in five, robots stand up out of their ball or cube, a can shakes itself, a gun's magazine clicks home.
 Kinds have the same chance inside a rank; things have the same chance inside a kind. Doubles: 4 to 30 chips.
 Armour pieces are three plates made for this (shoulder, gauntlet, shin guard) in seven looks, not cut from the suit.
+
+The words are the UI kit's (`docs/UI_KIT.md`): name in brush letters on a paint stroke in the rank's colour, plates, a metal frame for the tab, cards for the end and the odds.
+
+![the drop](../images/feedback/bigpush/crates_portals/drop.webp)
 
 ## Files
 - `src/12zzzz_drop.js` the small part that is always there: the hook, the odds, what she owns, the draw hook, the sandbox, the showroom rows, perf DROP: WIN A CRATE (test).
@@ -50,5 +54,6 @@ A crate's shaders are compiled before it falls.
 
 ## Open
 - It is not wired to a mode, and what you win does not lock or unlock anything: in the paint shop and wardrobe everything is still free. That is Colin's call.
-- The card, the stamp and the tab are our own CSS until the UI kit (`docs/UI_KIT.md`) is there; their markup is only in `dropui.js`.
+- While the show runs the world behind it goes on: call the hook when the race or match is over, not in a fight.
+- One sticker (MOSTLY SAFE) carries a small bubble of its neighbour on the sheet.
 - Tried and dropped: a car mirror and a side light as prizes (nothing to look at), the prize next to the crate (too small upright; it now comes near the eye).
