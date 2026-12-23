@@ -79,9 +79,9 @@ function ctrFx(T) { const S = T._tr; if (!S) return; const K = (T === TRK ? 1.6 
 function ctrRide() { return typeof TRK !== 'undefined' && TRK.ride && !TRK.board ? TRK : typeof VEH !== 'undefined' ? VEH.list.find(V => V.ride) : null; }
 /* THE SWIPE, read as the thumb lets go (before 06 clears its pad): CTR.at of the pad within ~.16 s, still moving at the release. A slow drag, a hold and a tap never are */
 const ctrDir = (x, y) => Math.abs(x) > Math.abs(y) ? (x < 0 ? 'L' : 'R') : (y < 0 ? 'U' : 'D');
-addEventListener('pointerup', e => { try { const p = pads.R; if (!CTR.on || p.id === null || p.id !== e.pointerId) return; const T = ctrRide(); if (!T) return; const now = performance.now(); let x = 0, y = 0;
+addEventListener('pointerup', e => { try { const p = pads.R; if (!CTR.on || p.id === null || p.id !== e.pointerId) return; const T = ctrRide(), bk = !T && BIKE.ride && !BIKE.board && CM.down && CM.flick; if (!T && !bk) return; const now = performance.now(); let x = 0, y = 0;
   if (p.pend && now - p.pend.t < 140) { x = p.pend.x; y = p.pend.y; } else { const H = p.hist, a = H[0], b = H[H.length - 1]; if (a && now - b.t < 90 && b.t - a.t < 200) { x = b.x - a.x; y = b.y - a.y; } }
-  if (Math.hypot(x, y) < CTR.at) return; CTR.swipe = { k: ctrDir(x, y), t: now }; } catch (er) {} }, true);
+  if (Math.hypot(x, y) < CTR.at) return; if (bk) { if (ctrDir(x, y) === 'U' && !BIKE.air) cmFlick(BIKE); return; } CTR.swipe = { k: ctrDir(x, y), t: now }; } catch (er) {} }, true);
 /* each frame (12z drvInput): hands the swipe over; true = the thumb / stick is moving FAST, so 'held up = fire' and 'sideways = orbit' wait for it to settle */
 const CTRP = { h: [], out: null };
 function ctrInput(T, R, on, gp) { const now = performance.now(), C = CTR; if (!C.on || !T) { C.swipe = null; return false; } let sw = null; if (C.swipe) { if (now - C.swipe.t < 400 /* (a slow frame must not lose it) */) sw = C.swipe.k; C.swipe = null; }
