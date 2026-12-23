@@ -134,6 +134,7 @@
 12k_tervert
 12l_cubebase
 12l_skatepark
+12la_skateyard
 12m_nature
 12mc_capture
 12m_reach
@@ -403,6 +404,7 @@
 12zzzz_opstair
 12zzzz_opcanal
 12zzzz_oplaundry
+12zzzz_opnoodle
 12zzzzz_showpieces
 12zzzzz_showroom
 12zzzz_drop
