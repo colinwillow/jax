@@ -20,7 +20,7 @@ Dev menu VEHICLES > FUN TRACK (`?sb=funtrack`, the same as `?sb=roads&fun=1`). C
 | last straight | JUMP 3, a LAUNCH PAD over 100 m of water, then THE LOOP, then the drift ring |
 
 - **The loop** is a piece: `ftLoopAdd({ s, r, lane, half })` on any straight. Rails close in on its lane from 60 m out. Every car (hover or wheels) and the bike rides it on the same few lines: speed against gravity, about a sixth of it lost at the end; too slow and it peels off, turns back onto its wheels and drops on the road. The camera stays behind the car in the car's own up.
-- **SELF-DESTRUCT (12zzz_selfdestruct, the default since BUILDNO)**. In a race, wheels down off the road for .35 s starts the count: beeps at .1 / 1.55 / 2.65 s (`SD.beeps`, `SD.hz`), red lamps, rattling plates; back on the road stops it. At 3.1 s (`SD.zero`): the car's own breakaway, she flies up, the picture goes with her, the folded car slams down a little behind where she left the road (.66 s), opens, she lands in it (1.62 s), away at 13 m/s (`SD.go` 1.95 s), 1.8 s without damage.
+- **SELF-DESTRUCT (12zzz_selfdestruct, the default since 2951)**. In a race, wheels down off the road for .35 s starts the count: beeps at .1 / 1.55 / 2.65 s (`SD.beeps`, `SD.hz`), red lamps, rattling plates; back on the road stops it. At 3.1 s (`SD.zero`): the car's own breakaway, she flies up, the picture goes with her, the folded car slams down a little behind where she left the road (.66 s), opens, she lands in it (1.62 s), away at 13 m/s (`SD.go` 1.95 s), 1.8 s without damage.
   - THE SAVE: a fresh boost press (button, flick, Space, pad B / R3; an empty tank is fine) between 2.65 and 3.1 s (`SD.win`): an arc of 1.3 s with a backflip, away at 23 m/s, up to 4 plates lost, 5 chips.
   - A real fall (flight gap, deep water, the cube's hole) blows at once, in a race or not. Free driving has no count: only a fall out of the world, deep water, or stuck for 4 s. A skipped gate in free driving ends the lap and fetches nobody.
   - Rivals off the road within 90 m of her blow and fold out again in about 5 s; further off they go back on their rail.
@@ -147,7 +147,7 @@ Cost upright: gate 106 to 116 draws / 184k; mid-flight 92 to 146 / 131 to 192k; 
 - `_kuro`, `_mammoth`, `_truck`, `_plain`, `_buggy` can not be boarded by hand (12zzv, `vehHold`).
 - The cube page for the headless kit: `page.mjs <root> <port> cuberace`; it never prints READY (it waits for the roads), but answers.
 
-## What is left (the worker who built the race, the flips, the peel out and the self-destruct has stopped; BUILDNO)
+## What is left (the worker who built the race, the flips, the peel out and the self-destruct has stopped; 2951)
 - To judge by hand or ear, never done here: the beeps, the power-down and the save's sound; the save's window (`SD.win`) on a phone's flick and on a pad; how the flight of the picture feels.
 - The motorcycle's self-destruct is written but was never run (new bikes are coming). The cube TRACK page shares the cube race's code and was not run by itself.
 - The truck and the cube pages' cars have no crate model of their own on the track: the truck folds out of pink blocks.

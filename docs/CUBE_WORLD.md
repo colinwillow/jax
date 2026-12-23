@@ -44,4 +44,4 @@ CUBE EDGE CAMERA SEES MORE (x1 by default, kept in `jax.cubeover`; OFF = the cam
 
 **A fall.** The hole takes the car, then the shared teleporter (`carRescue`, 12zzz_teleport, only its second half) builds it at the last checkpoint with her in it (`ctFallTick`). The hero car's own "fell 40 m" rule rests meanwhile (`CT.park`).
 
-Since BUILDNO a fall with her in the car blows it up in the air at once and it folds out at the last checkpoint (12zzz_selfdestruct wraps `ctFallStart`; docs/FUN_TRACK.md). The teleporter text above is the OLD HELPER switch and the empty car.
+Since 2951 a fall with her in the car blows it up in the air at once and it folds out at the last checkpoint (12zzz_selfdestruct wraps `ctFallStart`; docs/FUN_TRACK.md). The teleporter text above is the OLD HELPER switch and the empty car.

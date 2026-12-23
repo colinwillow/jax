@@ -59,7 +59,7 @@ def rects(h, w, L):
     m = Image.new('L', (w, h)); d = ImageDraw.Draw(m)
     for r in L: d.rounded_rectangle(r, 6, fill=255)
     return np.asarray(m) / 255.
-P = {k: np.asarray(Image.open(R + f'textures/vehicles/herocar_{k}.webp').convert('RGB')) / 255. for k in ('cyan', 'kuro', 'mammoth', 'plain')}
+P = {k: np.asarray(Image.open(R + f'textures/vehicles/herocar_{k}.webp').convert('RGB')) / 255. for k in ['cyan', 'kuro', 'mammoth', 'plain'] + [w[4:] for w in what if w.startswith('car:')]}   # car:stretch = only that car
 def wear(w, h, seed, amt=1., mid=.7):
     """rust patches + chips + hairline scratches, painted: lifted off the plain car's white plates, several turned pieces of them laid over each other. Whole patches at the edges, only small chips in the middle, so a print stays readable"""
     S = [cell(P['plain'], 'bonnet')[4:-4, 4:-4], cell(P['plain'], 'skid')[4:-4, 4:-4]]; rng = np.random.default_rng(seed); b = np.array([232, 225, 212]) / 255; col = np.zeros((h, w, 3)); al = np.zeros((h, w))
@@ -98,7 +98,7 @@ def car(k):
         bolts(d, q, [(12, 12), (w - 12, 12), (12, h - 12), (w - 12, h - 12)], 4)
     put('bonnet', over(o, lines(w, h, f)))
     c = cell(A, 'front'); w, h = 480, 160; o = over(shade(w, h, .1, .2), wear(w, h, 3, .8)); edge = lines(w, h, lambda d, q: d.rectangle([2 * q, 2 * q, (w - 2) * q, (h - 2) * q], outline=INK + (230,), width=int(3 * q)))
-    if k == 'plain': o = over(over(o, light(c, np.percentile(lum(c), 55), .5, .2)), edge)
+    if k not in ('cyan', 'kuro', 'mammoth'): o = over(over(o, light(c, np.percentile(lum(c), 55), .5, .2)), edge)
     else: o = over(over(o, edge), np.concatenate([c, rects(h, w, {'cyan': [(15, 26, 465, 133)], 'kuro': [(5, 30, 117, 123), (122, 40, 358, 123), (362, 30, 475, 123), (9, 136, 40, 152), (442, 136, 472, 152)], 'mammoth': [(12, 16, 470, 121), (14, 126, 72, 153), (410, 126, 466, 153)]}[k])[..., None]], -1))
     put('front', o)
     for n, sd, bt in (('plain', 5, 0), ('skid', 6, 1), ('char', 7, 0)):
@@ -116,8 +116,9 @@ def car(k):
     # the wheel: the tyre stays as it is, only the rim takes paint
     c = cell(A, 'wheel'); yy, xx = np.mgrid[0:256, 0:256] - 128 + .5; r = np.hypot(xx, yy); ro = {'cyan': 80, 'kuro': 89}.get(k, 78); tyre = np.clip((r - ro) / 2, 0, 1); L = light(c, {'cyan': .42, 'kuro': .4}.get(k, .62), .95, .5); keep = np.concatenate([c, tyre[..., None]], -1); put('wheel', over(L * np.array([1, 1, 1, 1]), keep))
     im = Image.fromarray((O.clip(0, 1) * 255).round().astype('uint8'), 'RGBA'); f = R + f'textures/vehicles/herocar_{k}_ink.webp'; im.save(f, quality=84, alpha_quality=88, method=6); print(k, os.path.getsize(f) // 1024, 'KB'); return im
-if 'cars' in what:
-    for k in P: car(k)
+if 'cars' in what or any(w.startswith('car:') for w in what):
+    for k in P:
+        if 'cars' in what or 'car:' + k in what: car(k)
 if 'thumbs' in what:   # the menu's little pictures: 24 prints 6 x 4, 96 stickers 16 x 6 (a row = a sheet), in the order of PAINTS / STICKERS in src/12zzr_paints.js
     import re; J = open(R + 'src/12zzr_paints.js', encoding='utf8').read(); keys = lambda n: re.findall(r"(\w+): '", re.search(r'const ' + n + r' = \{(.*?)\};', J, re.S).group(1)); q = 112; T = Image.new('RGB', (q * 6, q * 4))
     for i, k in enumerate(keys('PAINTS')): im = Image.open(R + f'textures/paints/{k}.webp').convert('RGB'); s = 330; T.paste(im.crop((60, 60, 60 + s, 60 + s)).resize((q, q), Image.LANCZOS), (i % 6 * q, i // 6 * q))
