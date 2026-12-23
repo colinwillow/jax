@@ -1283,13 +1283,13 @@ function headLamps(dt) {
   // (ROBOTHEAD) gets no side lamps -- ONE beam from the lens on the front of his TV head (fwd / up off the head bone, measured from his mesh), aimed
   // where the head faces (pitch: a touch down), and the same single spot light (no shadow) from there
   beamMat.uniforms.uS.value = RECS[charId] && RECS[charId].def.lampAim === 'body' ? .01 : .06; /* (KURO, all black: the 33 cm fade-in made the beam start in the middle of her chest; hers is lit from the lens) */
-  const FL = RECS[charId] && RECS[charId].def.faceLamp, pitch = FL ? FL.pitch : HLAMP.pitch;
+  const FL = RECS[charId] && RECS[charId].def.faceLamp, HL = (RECS[charId] && RECS[charId].def.lampHead) || HLAMP /* a hero's own seat for the two head lamps { side, up, fwd } (CYAN BASE: on top of her ear pieces) */, pitch = FL ? FL.pitch : HLAMP.pitch;
   if (lampMount() !== 'posts') for (const g of HLAMPS) if (g.userData.post) { g.userData.post = false; g.children[0].scale.setScalar(1); g.children[1].scale.setScalar(1); g.children[1].position.z = .018; }
   if (!FL && lampMount() === 'shoulder' && shoulderLamp(pitch)) return;
   if (!FL && lampMount() === 'posts' && postLamps(pitch)) return;   /* (HAVOC) her two lamps on her backpack posts */
   const cp = Math.cos(pitch), sp = Math.sin(pitch); _gd.copy(F).multiplyScalar(cp).addScaledVector(U, -sp);
   HLAMPS.forEach((g, i) => { const s = i ? 1 : -1; g.visible = !FL || i === 0; g.children[0].visible = g.children[1].visible = !FL; /* the face lamp: the beam only (the lens is in his texture) */
-    if (FL) g.position.copy(_gp).addScaledVector(F, FL.fwd).addScaledVector(U, FL.up); else g.position.copy(_gp).addScaledVector(R, HLAMP.side * s).addScaledVector(F, HLAMP.fwd).addScaledVector(U, HLAMP.up);
+    if (FL) g.position.copy(_gp).addScaledVector(F, FL.fwd).addScaledVector(U, FL.up); else g.position.copy(_gp).addScaledVector(R, HL.side * s).addScaledVector(F, HL.fwd).addScaledVector(U, HL.up);
     g.up.copy(U); g.lookAt(_lp.copy(g.position).add(_gd)); if (FL) g.children[2].scale.set(FL.w, FL.w, FL.len); else g.children[2].scale.set(.5, .5, HLAMP.cone); });
   gunSpot.intensity = FL ? FL.I : HLAMP.I; gunSpot.position.copy(_gp).addScaledVector(F, FL ? FL.fwd : HLAMP.fwd).addScaledVector(U, FL ? FL.up : HLAMP.up); gunSpot.target.position.copy(gunSpot.position).addScaledVector(_gd, 6);
 }

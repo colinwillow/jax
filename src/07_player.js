@@ -182,6 +182,9 @@ const CHARS_ALL = [ /* (1371) the FULL list: a hidden hero can still lend its cl
   // (CYAN 03) his cyan_skin_03 ('the full monty'): a Mixamo rig (full fingers, no clips, 1 skin / mesh / 2K WebP texture) like MINIMAL -- weapon joints baked in
   // (tools/addweapjoints.py, weighted to nothing; re-seated at load on the fist axis), CYANIDE CLASSIC's clips + stance poses retargeted, a Cyan skin (HVAR) after MINIMAL
   { id: 'cyan3', name: 'CYAN 03', lampMount: 'head', holGap: .085, armClip: { pose_pistol: [0, 5, 'yaw'], run_r: [0, 16], hithead1: [0, 24], hithead2: [0, 16], hurricane_kick: [0, 16, 'yaw'] }, armOut: [3, 8], /* (measured, every clip: armAuto stalled at 0 on the right -- the rifle-stance idle she never plays stays -0.8 cm at any spread -- so her standing / run / hit clips held the right arm ~2 cm closer than ULTRA's) */ danceArm: [18, 14], /* (the title dance: her left hand cleared her bulky hip plate, groove -2.8 cm) */ file: './models/characters/cyan_skin_03.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, leanFix: 10, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
+  // (CYAN BASE, Dec 23) his models/cyan_bare.glb -> tools/cyanbase/rig.mjs: the body UNDER the ultra suit. His mesh + texture exactly as uploaded (its own chest + hip covers); a Mixamo rig on
+  // CYAN 03's frame, weapon joints + the suit's SOCKETS (socket_back / _ear / _shoulder / _forearm / _thigh / _shin). Hair rigid on the head, as every Cyan skin
+  { id: 'cyanbase', name: 'BASE', lampMount: 'head', lampHead: { side: .13, up: .1, fwd: .01 }, skSole: .019, armClip: { throw: [6, 10], flip: [6, 0] }, /* (measured, every clip) */ danceArm: [16, 8], /* (title groove: her left hand brushed her side) */ file: './models/characters/cyan_base_game.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, leanFix: 10, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 303) THE NEW HERO (his cyber_girl_outfit_03 -> tools/mixamo/pack.sh): his mixamorig rig scaled to CYANIDE's height with the scale APPLIED,
   // every clip + his three stance poses baked on (for now retargeted from CYANIDE -- the Mixamo set fitted to HER body replaces them: mixamo_set.js
   // then pack.sh), her weapon joints set to the original's hold in the file itself (measured 14.6 deg / ~8 cm off as authored; tools/mixamo/weaponframe.mjs)
@@ -296,7 +299,7 @@ const CHARS_ALL = [ /* (1371) the FULL list: a hidden hero can still lend its cl
    flip through the lead's texture skins + every variant model (08 hvarList / hvarPick). The chosen variant (jax.var.<lead>) is what is shown + loads into play.
    Perf PLAYER & MOVES: HERO VARIANTS ON / OFF (jax.hvar, a reload; OFF = the old roster, each a hero of its own) */
 const HVAR = { on: (() => { try { return localStorage.getItem('jax.hvar') !== '0'; } catch (e) { return true; } })(),
-  g: { cyanb: ['cyanb', 'cyanrobe', 'cyber2', 'cyberx', 'cyanmin', 'cyan3', 'cyber', 'cyber3', 'cyan'], bunny: ['bunny', 'bunnybase', 'bunnymix'], pink: ['pink', 'pink2'] }, lead: {} };
+  g: { cyanb: ['cyanb', 'cyanrobe', 'cyber2', 'cyberx', 'cyanmin', 'cyan3', 'cyanbase', 'cyber', 'cyber3', 'cyan'], bunny: ['bunny', 'bunnybase', 'bunnymix'], pink: ['pink', 'pink2'] }, lead: {} };
 if (HVAR.on) for (const L in HVAR.g) for (const v of HVAR.g[L]) HVAR.lead[v] = L;
 function hvarDefs(lead) { return (HVAR.on && HVAR.g[lead] || [lead]).map(id => CHARS_ALL.find(c => c.id === id)).filter(c => c && (!c.dev || ROSTERF.dev)); } /* a dev variant (BUNNY MIX): only with DEV UNLOCK ALL */
 function hvarCur(lead) { if (lead && lead.id) lead = lead.id; const L = hvarDefs(lead); let v = null; try { v = localStorage.getItem('jax.var.' + lead); } catch (e) {} return L.find(c => c.id === v) || L[0] || CHARS_ALL.find(c => c.id === lead); }
@@ -1538,6 +1541,9 @@ const HERO_GLOW = {
               // the stock magenta floor lit 6.4 % of the atlas, this one ~1.4 %)
     { hue: [300, 308, 335, 342], sat: [.66, .74], val: [.95, .975], k: .9, pulse: .25 },
     HAIRKEY() ],
+  cyanbase: [ // her HAIR + the ear discs' cyan (the hair key), the ear pieces' pink rings; her pink eyes (sat ~.5) stay out
+    { hue: [322, 329, 350, 356], sat: [.6, .7], val: [.5, .64], k: 1.1, pulse: .25 },
+    { ...HAIRKEY(), hk: .5 } ],   /* her painted hair is 1.4x as bright as CYANIDE's (value .81 vs .57): at full strength it washed out white */
   cyberx: [   // (build 714) CYANIDE X: her small cyan lights (chest gem, thigh / shin slits -- her teal HAIR sits below these sat / val floors) + her brightest magenta lights
     { hue: [165, 172, 198, 206], sat: [.55, .66], val: [.7, .8], k: 2.6, pulse: .3 },
     { hue: [300, 308, 335, 342], sat: [.45, .6], val: [.88, .95], k: 1.0, pulse: .25 },
@@ -1604,7 +1610,7 @@ function heroGlowPatch(m, keys) { if (!m || m.userData.hgP || !keys || !m.isMesh
   const n = Math.min(6, keys.length), V4 = a => new THREE.Vector4(...a), own = {
     uHGHue: { value: keys.slice(0, n).map(k => V4(k.hue)) }, uHGSV: { value: keys.slice(0, n).map(k => V4([...k.sat, ...k.val])) },
     uHGK: { value: keys.slice(0, n).map(k => V4([...(k.tint || [0, 0, 0]), k.k])) }, uHGP: { value: keys.slice(0, n).map((k, i) => V4([k.pulse || 0, i * 1.7, k.tint ? .5 : 0, k.hair ? 1 : 0])) } };
-  const hair = keys.slice(0, n).map((k, i) => k.hair ? i : -1).filter(i => i >= 0); if (hair.length) { for (const i of hair) own.uHGK.value[i].w = HAIRG.k(); m.userData.hgHair = hair; HAIRG.mats.add(m); }
+  const hair = keys.slice(0, n).map((k, i) => k.hair ? i : -1).filter(i => i >= 0); if (hair.length) { for (const i of hair) own.uHGK.value[i].w = HAIRG.k() * (keys[i].hk || 1); /* hk: this hero's own hair strength */ m.userData.hgHair = hair; m.userData.hgKeys = keys; HAIRG.mats.add(m); }
   m.userData.hgU = own; m.userData.hgK = keys.slice(0, n).map(k => k.k); // (706) kept for a per-hero glow switch (ROACH GLOW)
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, own, HGU, { uGT: GLOWU.uGT });
     const gt = /uniform float uGT\b/.test(sh.fragmentShader) ? '' : 'uniform float uGT;';   // (01 glowPatch, when it ran first, already declared it: twice = no shader at all)
@@ -1633,7 +1639,7 @@ function hairHeadAttr(sc) { sc.traverse(o => { if (!o.isSkinnedMesh || o.geometr
   const hb = new Set(o.skeleton.bones.map((b, i) => /Head(Top_End)?$/.test(b.name) ? i : -1).filter(i => i >= 0)), a = new Float32Array(SI.count);
   for (let i = 0; i < SI.count; i++) { let w = 0; for (let c = 0; c < 4; c++) if (hb.has(SI.getComponent(i, c))) w += SW.getComponent(i, c); a[i] = w; }
   o.geometry.setAttribute('aHGHead', new THREE.BufferAttribute(a, 1)); }); }
-function hairGlowSet(f) { HAIRG.f = f; try { localStorage.setItem('jax.hairglow', String(f)); } catch (e) {} for (const m of HAIRG.mats) { const U = m.userData.hgU; if (U) for (const i of m.userData.hgHair || []) U.uHGK.value[i].w = HAIRG.k(); } }
+function hairGlowSet(f) { HAIRG.f = f; try { localStorage.setItem('jax.hairglow', String(f)); } catch (e) {} for (const m of HAIRG.mats) { const U = m.userData.hgU; if (U) for (const i of m.userData.hgHair || []) U.uHGK.value[i].w = HAIRG.k() * (m.userData.hgKeys[i].hk || 1); } }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'HAIR GLOW: ' + HAIRG.f.toFixed(1) + (HAIRG.f === 1 ? ' (old: her hair unlit)' : ' (CYAN: her teal hair a glowing spot colour)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const L = [1, 1.5, 2]; hairGlowSet(L[(L.indexOf(HAIRG.f) + 1) % L.length]); l(); }); perfRow('LOOK', b); if (window.JAX) window.JAX.hairg = { HAIRG, set: hairGlowSet }; }, 0);
 /* perf switch below */ const CLIPLAZY = { on: (() => { try { return localStorage.getItem('jax.cliplazy') !== '0'; } catch (e) { return true; } })(), title: ['idle', 'calm'], lazy: 0, full: 0,
