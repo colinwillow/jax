@@ -19,3 +19,4 @@ function vshCar(id) { const def = HCSETS[id] || FLTD[id], keep = () => hcSize(HC
 (window.SHOWPIECES = window.SHOWPIECES || []).push({ id: 'rodeo-truck', name: "RODEO'S TRUCK", kind: 'VEHICLES', size: 5.8, r: 3.4, make: async () => vshCar('rodeo') });
 window.SHOWPIECES.push({ id: 'gun-buggy', name: 'GUN BUGGY', kind: 'VEHICLES', size: 5.4, r: 3.4, make: async () => vshCar('gunbuggy') });
 window.SHOWPIECES.push({ id: 'hovercraft', name: 'HOVERCRAFT', kind: 'VEHICLES', size: 5.4, r: 3.4, make: async () => vshCar('hovercraft') });
+window.SHOWPIECES.push({ id: 'egg', name: 'THE EGG', kind: 'VEHICLES', size: 4.6, r: 2.8, make: async () => vshCar('egg') });

@@ -281,6 +281,7 @@
 12zzr_rodeotruck
 12zzr_gunbuggy
 12zzr_hovercraft
+12zzr_egg
 12zzr_vehshow
 12zzr_gunpaint
 12zzs_ultrasuit
@@ -346,6 +347,7 @@
 12zzzz_unseen
 12zzzzz_carsall
 12zzzzz_fleet
+12zzzzz_eggfly
 12zzz_nightroad
 12zzz_peelout
 12zzz_teleport

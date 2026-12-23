@@ -6,6 +6,7 @@ The hero cars are in `docs/HERO_CARS.md`. These stand in the drive lot (`?sb=dri
 |---|---|---|---|---|
 | **GUN BUGGY** | `?sb=drive`, at the end of the row of cars; `?sb=showroom&piece=gun-buggy` | `src/12zzr_gunbuggy.js` | `tools/vehicles/paint_gunbuggy.py` | `images/reference/bigpush/vehicles/gun_buggy.webp` |
 | **HOVERCRAFT** | `?sb=drive`, left of the row, nearest the lake; `?sb=showroom&piece=hovercraft` | `src/12zzr_hovercraft.js` | `tools/vehicles/paint_hovercraft.py` | left half of `images/reference/bigpush/vehicles/hover_and_egg.webp` |
+| **THE EGG** (flyer) | `?sb=drive`, left of the row, past the hovercraft; `?sb=showroom&piece=egg` | `src/12zzr_egg.js`; flies in `src/12zzzzz_eggfly.js` | `tools/vehicles/paint_egg.py` | right half of `images/reference/bigpush/vehicles/hover_and_egg.webp` |
 
 ## How one is made
 1. A design sheet (one picture) in `images/reference/bigpush/vehicles/`.
@@ -32,3 +33,22 @@ It floats on whatever is under it, ground or lake, and slides. All its numbers a
 - Fan, rudders and handlebar move with the driving. On deep water it makes the hover cars' wake (`cwWater`); on land it blows dust out at the skirt.
 - Walls: it bounces off, it is rubber.
 - Test on the lake: `LAKE=150,-55,1.57 node tools/vehicles/ride.mjs <outprefix> hovercraft DAY lake` (x, z, heading).
+
+## THE EGG
+A one-seat flyer. The buttons are the cars' own, as they are when a car is in the air (its in-air jets):
+
+| | thumb | pad | keys |
+|---|---|---|---|
+| go, turn, stop (let go = it hangs where it is) | left stick | left stick, triggers | W A S D |
+| climb | right thumb rests | A held | Space held |
+| one step up (4 m) | tap | A tapped | Space tapped |
+| down, on to the skids | pulled down | X | K |
+| boost: fast with the stick forward, else up | flick up | B / R3 | Shift |
+| barrel roll + a dash aside | flick aside | a short X with the stick aside | J / L |
+
+- Numbers: `EGF` (`up`, `dn`, `step`, `ceil` = metres over the floor, `top`, `acc`, `turn`, `slide`, `bank`). `EGGG` = its shape.
+- It keeps its height, rises over what comes up slowly, and treats what stands higher than its belly as a wall (it bounces off).
+- She gets out: it lands by itself. One fan shot off: it leans, turns and sinks to a low hover. Both: it falls.
+- The skids sit on springs. The fans tilt up to hang and forward to go.
+- NOT YET: the fun track's flight rings do nothing for it, and it has no gun of its own.
+- Tests: steps `fly`, `swoop`, `limp` in `tools/vehicles/ride.mjs`.
