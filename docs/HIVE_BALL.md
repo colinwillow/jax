@@ -51,13 +51,54 @@ BUILDER in her throwables (`builderbot`); in the sandbox: KIND, or `?sb=hiveball
 - The cube: tracks = its lower sides, arms folded in a V on the upper sides (the clamp is a front top corner), lamp on its back in the roof, rack = the back. .1 tracks out | .46 it lifts | .8 shoulder plates | 1.0 + 1.24 arms swing over | 1.5 rack rises | 1.84 lamp up, 2.02 it tips forward. 2.7 s.
 - **It takes over every `bldJob` with `robot: true`** (05zl): the cube base's hives, BUILD HIVE in the deploy workshop, the hex pad. A free builder within 30 m takes the job; else one comes out of her hand (or the pad) as a cube, builds, folds up and leaps back. Lost twice: the pieces finish by themselves.
 - The work (`bdJobTick`): the clamp takes a block off the rack and sets it as the KEY where the next piece goes; the piece leaps from the kit pile and slams down over it. The 16 biggest pieces get a key each, the thin ones follow alone. Now and then the driver runs a seam in. At the end it looks up at the result, the clamp snaps twice.
+- **Thrown by itself it puts up a NEW hive** (`src/12zzx_podbuild.js`): HIVE, WASP TOWER, GARAGE, EGGS or BEACON. Choose: pick BUILDER again in the throwables (pad: the open press on it in the quick bar); the small picture on its icon shows which. DEBUG > DEPLOY: `BUILDER BUILDS: THE NEW HIVES / OLD (the grey block hive)`.
+  The pod's own parts come down as a kit beside the site, one key each, 9 to 14 s; then it wakes and makes its robots inside. Broken half way, the parts it has fall apart. The other phones see it unfold from a ball.
+  The cube base (its own mode, on the cube's faces) still has its block hives.
 - Why keys: the pieces are up to 3 m long, they cannot come out of a rack on a robot 60 cm high.
 - Any face of the cube: everything is in the job's own `up`. The board's block hive (41 pieces) takes ~14 s.
-- Thrown by itself it builds the hex pad's block hive once (board: nearest free plate, claimed; elsewhere: beside where it lands, if there is room), then follows her. The finished hive is merged to one mesh per colour.
+- OLD: thrown by itself it builds the hex pad's block hive once (board: nearest free plate, claimed; elsewhere: beside where it lands, if there is room), then follows her. The finished hive is merged to one mesh per colour.
 - Repair: her own hurt hive, tower or robot within 14 m; one block pressed in + driven home = 3 hit points, ~1 s each. It does not mend the cube base's hives, nor itself.
 - Arms: `bdAim` (two real links + the slide, sprung joints), posed in `R.onPose` by `bdPose`. The tracks hang on the root, so the body rocks over them.
 - 58 bones. Near ~5,800 triangles, far ~2,650. Measured on LOW: near +3 draws / +2.4k, far +0 / +2.6k (rough). Not solid, no weapon, 30 hit points, at most 3.
 - Online: the others see it thrown, unfolding and driving; its arms at work and the building going up are not sent.
+
+## THE PODS: garage, egg cluster, beacon (`src/12zzx_podlife.js` = what they share; `hive_four_kinds.webp`)
+WALKER GARAGE, EGG CLUSTER and BEACON in her throwables (`walkergarage`, `eggcluster`, `robotbeacon`); sandbox `?sb=hiveball&kind=garage|eggs|beacon`; showroom `?sb=showroom&piece=walkergarage|eggcluster|robotbeacon`. Throw, landing, paint, online and break as the hive ball; they count in its 3 at a time.
+- **A new kind** = a model file + one `podKind(k, {...})`: `bird` (one frame of a robot of it), `live`, `hurt`, `shed`, `need` (free floor), `ev` (sounds of the unfolding), `size` (showroom row).
+- **Broken in stages** (`shed: [[share, R => nodes]]`): under that share of its health the real parts fall off and lie there, thin smoke comes out; mended 12 % above it they go back.
+- Ground robots (`podWalk`): the swarm's order first, then a target near the house, then home or round the house. The feet never slide (`podFoot`).
+- Four new marks (crown, X, arrow, burst); a style's sticker replaces them.
+
+### WALKER GARAGE (`12zzx_hivegarage.js`)
+- 4 little walkers: 2 patrol, 2 stand in the lit bay behind the ramp. An enemy or an order brings all 4 out. A lost one is built behind the shut ramp, then walks down it.
+- The ball: the dome's slabs are its upper half, the ramp its front, the walkers sit folded in the bay from the first frame.
+- Near ~14,400 triangles, far ~4,900. 93 bones.
+
+### EGG CLUSTER (`12zzx_hiveeggs.js`)
+- 5 glass pods, 3 crawlers out, 5 with an enemy near. They bite, they do not shoot. A pod swells, shakes, opens, refills.
+- Shoot a pod: it bursts, the crawler in it is lost, the cluster loses 5 of its 30.
+- The glass is an opaque painted skin (`goo` cell) with a pale rim shell and an ink shell; highlights are real little plates, bubbles are bones. No transparency, no glow. The pods swell out of their cups: the one place where something grows.
+- Near ~20,600 triangles (the heaviest), far ~7,200. 95 bones.
+
+### BEACON (`12zzx_hivebeacon.js`)
+- Robots of the same side within `HVNB.r` (14 m) of it run on a faster clock (`fast` 1.4: they move, shoot and are rebuilt faster) and see, guard and follow farther (`far` 1.45). Two beacons do not add up. It works on hive flyers, wasps, garage walkers, crawlers and little walkers.
+- It shows: their lights breathe brighter, and the frames turn faster the more robots it carries.
+- The frames of the ball are the two ring frames: they lie crossed round it, then level out and rise on the mast. Three blades stand in the core.
+- Near ~13,100 triangles, far ~5,600. 42 bones.
+
+## UPGRADES that build themselves onto a pod (`src/12zzx_podup.js`; design sheet `images/reference/bigpush/pods/upgrades_defences.webp`)
+Each is a machine of its own (an `HBKIND` row with `up: 1`): it leaps out of her hand as a ball, lands at its place beside the pod and unfolds there. It lives as long as its pod. Paint, damage in stages, far version and online come from the kit.
+- **For a mode that sells them:** `podUpCan(B, kind)` gives `''` or the reason why not; `podUp(B, kind, from)` starts it; `B.ups = { gun: 1, ... }` is what stands; `PODUPS[kind] = { n, ic, t, cost }`. No price is taken here. In the sandbox: the button UPGRADE (one more on the nearest hive); `JAX.podUp`.
+- **`gun` GUN CROWN** (`12zzx_podgun.js`), behind the pod: a mast on four legs reaches over it and closes a ring round its upper half. The ring is two chains of five beams that lie zigzag in the ball. Three guns, one target, 20 m (farther near a beacon). ~10,000 triangles near, 3,500 far.
+- **`armour` ARMOUR SKIRT** (`12zzx_podscreen.js`), before the pod's front: the ball is a barrel of five staves that unrolls. It takes 70 % of what hits the pod (`PDG.soak`) and stops shots and bodies. 5,300 / 1,100.
+- **`repair` REPAIR ARM** (`12zzx_podarm.js`), at its left: reaches to the broken spot, welds, mends ~2.6 health a second; also the other upgrades and itself. 7,200 / 3,100.
+- **`bay` SECOND BAY** (`12zzx_podarm.js`), at its right: two launch tubes, two wasps more; the swarm commands them. 7,200 / 2,800.
+
+## DEFENCES, thrown (`src/12zzx_podguard.js`, `src/12zzx_podturret.js`; same sheet)
+- **`wall` FOLDING WALL**: unrolls across the throw, 2.2 m wide, 1.15 m high, three plates deep. `K.seg` = its solid as a row of small boxes (also what a shot hits).
+- **`gate` POWER GATE**: the ball splits into two towers on a sliding rail; the doors are leaves folded in a zigzag. Shut for everyone; it folds open for her, her friends' view of its owner, and her ground robots, and shuts a second later.
+- **`turret` HEAVY TURRET**: two domes become its shoulder shields; twin cannon, slow, 7 damage a shell, 24 m.
+- At most six walls, four gates, four turrets at a time (`max`). They do not count as hives.
 
 ## Dust
 `hvbDust`: small inked clouds that hug the ground, roll out and sink back, plus chips. One instanced pool (36), one draw, only while there are any.
@@ -72,7 +113,7 @@ One SkinnedMesh + one mesh for the lights: 2 draws, plus its shadow. Near ~12,50
 `hv` thrown (with the style) | `hvs` where it settles | `hvx` gone | `hvh` your hive was hit. Someone who joins later is told what stands. The other phones show the hive and its flyers circling; its fights run on the owner's phone only, so they don't see it aim or lose flyers.
 
 ## Tools
-`tools/hive/view.mjs` the model alone, seconds. `tools/hiveball.mjs <out> strip,scale,place,real,net,fight,break,cost [ball | tower | walker | builder]` (walker also: `walk`, and `foe` instead of `fight`; builder also: `build`, `fix`, `jobs`) in the game, one boot (~100 s).
+`tools/hive/view.mjs` the model alone, seconds. `tools/hiveball.mjs <out> strip,scale,place,real,net,fight,break,cost [ball | tower | walker | builder]` (walker also: `walk`, and `foe` instead of `fight`; builder also: `build`, `raise` with a pod's name, `fix`, `jobs`; `up <pod> <upgrade>`; `guard` for wall, gate, turret) in the game, one boot (~100 s).
 
 ## Weak / open
 - Cannot be folded up and taken back. Enemies don't choose it as a target (their stray shots and blasts do hurt it).
