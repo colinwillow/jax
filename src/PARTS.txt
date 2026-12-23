@@ -324,6 +324,9 @@
 12zzx_hivebuilder
 12zzx_mother
 12zzx_hiveball
+12zzx_lugkit
+12zzx_lugwalk
+12zzx_lug
 12zzx_podlife
 12zzx_hivegarage
 12zzx_hiveeggs
