@@ -2,8 +2,29 @@
 //   water_wade   a car pushing through water, a seamless loop: sfxRun('water_wade', rate, vol, at) every frame (12zh_tramsnd: it starts, fades with distance and stops by itself)
 //   ONE-SHOTS    sfxSet(name, vol, r0, r1, at, true = carries 60 m): water_big (3) a car going in fast or landing in it, water_step (3) a leg wading, splash (3, 06) any small splash
 //   They load when a place with water is in play, not at boot. Debug: JAX.watersnd.
-const WSN = { sets: { water_wade: 1, water_big: 3, water_step: 3 }, got: false };
+// WIRED HERE (2746), from outside: 12zk_water itself is not touched.
+//   THE LOOP   the loudest car (or her on skates) that is really IN it (wtrxFeel's own depth): pitch + volume by speed and depth, nothing under 1 m/s, a whisper at a crawl; cut in a tenth of a second the moment
+//              nothing is in the water. While it plays the driving part's synth hiss for wet ground (12zw n.spray) is silent.
+//   IN         a car going in fast / landing in it, or any hard splash = water_big; a small one = splash. Her slam has its own (06 sfxSlamLand).
+//   HER        a step in water over WSN.wade m deep = a leg wading (water_step) instead of the puddle step.
+//   AFTER      what comes out wet drips for a couple of seconds (WTRX.drip): single recorded drops, thinning out.
+const WSN = { sets: { water_wade: 1, water_big: 3, water_step: 3 }, got: false, on: (() => { try { return localStorage.getItem('jax.watersnd') !== 'OFF'; } catch (e) { return true; } })(), wade: .16, in: [], was: 0, lastIn: 0, hush: 0, wet: new Map(), n: { big: 0, small: 0, step: 0, drip: 0, stop: 0 } };
+SNDS.water_drip = ['rn_drop_1', 'rn_drop_2', 'rn_drop_4', 'rn_plop_1', 'rn_plop_3'];   /* the rain's own recorded drops */
 for (const k in WSN.sets) SNDS[k] = WSN.sets[k] > 1 ? Array.from({ length: WSN.sets[k] }, (_, i) => `${k}_${i + 1}`) : [k];
-function wsnLoad() { if (WSN.got) return; WSN.got = true; for (const k in WSN.sets) for (const n of SNDS[k]) if (!SND[n] && !SNDRAW[n]) sndFetch(n).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) SNDRAW[n] = b; }).catch(() => {}); }
+function wsnLoad() { if (WSN.got) return; WSN.got = true; for (const k of [...Object.keys(WSN.sets), 'water_drip']) for (const n of SNDS[k]) if (!SND[n] && !SNDRAW[n]) sndFetch(n).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) SNDRAW[n] = b; }).catch(() => {}); }
+setInterval(() => { try { if (TRSN.run.water_wade && (selecting || PAUSE.on || document.hidden)) sfxRunEnd('water_wade', .05); } catch (e) {} }, 100);   /* paused / away: no waiting for sfxRun's own half second */
 { const iv = setInterval(() => { try { if (selecting || !WTRX.on || !(RD.on || SRF.wet.length)) return; wsnLoad(); clearInterval(iv); } catch (e) {} }, 700); }
-setTimeout(() => { if (window.JAX) window.JAX.watersnd = Object.assign(WSN, { run: sfxRun, one: sfxSet, load: wsnLoad }); }, 98);
+const _wsnV = new THREE.Vector3();
+wtrxFeel = (f => function (b, sub) { if (sub > .015 && (b.car || player.sk)) WSN.in.push({ b, sub }); return f.apply(this, arguments); })(wtrxFeel);
+function wsnTick(dt) { const W = WSN, L = W.in; let F = null; if (L.length) W.seen = performance.now(); if (W.on && WTRX.on) for (const { b, sub } of L) { const d = Math.min(1, sub / .42), k = Math.max(0, Math.min(1, (b.v - 1) / 17)), v = .62 * Math.pow(k, 1.25) * (.3 + .7 * d) * (b.car ? 1 : .45), n = v * sfxFall(_wsnV.set(b.x, b.w.y, b.z), true); if (v > .004 && (!F || n > F.n)) F = { b, v, d, n }; } L.length = 0;
+  if (F) { W.was = performance.now(); const b = F.b; sfxRun('water_wade', (b.id === 'truck' ? .66 : b.car ? .76 : .95) + .5 * Math.min(1.2, b.v / 22) - .12 * F.d, F.v, _wsnV.set(b.x, b.w.y, b.z)); if (b.car && b.car.ride && DSND.n) dsnSet(DSND.n.spray.g.gain, 0, AC.currentTime, .04); }
+  else if (W.was && performance.now() - W.was > 110) { W.was = 0; if (TRSN.run.water_wade) W.n.stop++; sfxRunEnd('water_wade', .05); }   /* out of it: gone at once (.11 s of grace, a wheel hops) */
+  for (const [id, D] of WTRX.drip) { const o = W.wet.get(id); W.wet.set(id, D.wet); if (!W.on || !(D.wet > 0) || !(o > D.wet)) continue; const T = id === 'truck' ? TRK : VEH.byId[id], P = T || (id === 'her' ? player : null); if (!P || Math.random() > dt * (T ? 6.5 : 3.5) * Math.min(1, D.wet / 1.6)) continue; W.n.drip++; sfxSet('water_drip', (T ? .34 : .22) * (.5 + .5 * Math.random()), .8, 1.25, P.pos.clone()); }
+  if (W.wet.size > WTRX.drip.size) for (const id of W.wet.keys()) if (!WTRX.drip.has(id)) W.wet.delete(id); }
+wtrxTick = (f => function (dt) { WSN.in.length = 0; const r = f.apply(this, arguments); try { wsnTick(dt); } catch (e) { WSN.err = String(e && e.message || e); } return r; })(wtrxTick);
+waterSplash = (f => function (x, z, k = 1, b = null) { if (!WSN.on) return f.apply(this, arguments); const now = performance.now(), was = WTRX.sT; WTRX.sT = now; const r = f.apply(this, arguments); WTRX.sT = was; if (!r || WSN.hush || now - WSN.lastIn < 160) return r; WSN.lastIn = now; const y = waterHeightAt(x, z) ?? player.pos.y, big = k > .8 || !!(b && b.car && k > .3); WSN.n[big ? 'big' : 'small']++; const q = Math.min(1, k / 1.3), lo = (big ? 1.08 : 1.1) - .2 * q - (b && b.id === 'truck' ? .08 : 0);
+  sfxSet(big ? 'water_big' : 'splash', big ? .45 + .6 * q : .22 + .5 * q, lo, lo + .12, new THREE.Vector3(x, y, z), big); return r; })(waterSplash);
+slamImpact = (f => function () { WSN.hush = 1; try { return f.apply(this, arguments); } finally { WSN.hush = 0; } })(slamImpact);
+sfxStep = (f => function (x, y, z, v, land = false, rate = 1) { try { if (WSN.on && WTRX.on && waterDepthAt(x, z) > WSN.wade && Math.abs((waterHeightAt(x, z) ?? 1e9) - y) < 1.6) { WSN.n.step++; if (sfxSet('water_step', Math.min(.75, .5 * v * (land ? 1.4 : 1)), .9 * rate, 1.12 * rate)) return 'water'; } } catch (e) {} return f.apply(this, arguments); })(sfxStep);
+setTimeout(() => { if (window.JAX) window.JAX.watersnd = Object.assign(WSN, { run: sfxRun, one: sfxSet, load: wsnLoad }); if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'WATER SOUNDS: ' + (WSN.on ? 'ON' : 'OFF (as 2737)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WSN.on = !WSN.on; try { localStorage.setItem('jax.watersnd', WSN.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('AUDIO', b); }, 98);

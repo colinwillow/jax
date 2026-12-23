@@ -385,3 +385,16 @@ if GROUP == 'water':   # the new water (12zk_water): a car wading, a big splash,
         save(shape(mixw([(body(a), ar, .8, 0, 7, 3800, 120), (body(b), br, .6, t1, 6, 3000, 100)], .42, 1.2), .42, .22, hp=90), f'water_step_{i}', None, target=.12)
     for i, (a, ar, b, br) in enumerate((('splash_10.ogg', .7, 'splash_02.ogg', .8), ('bucket2.wav', .85, 'splash_09.ogg', .7), ('splash_08.ogg', .75, 'splash_10.ogg', .6)), 1):   # any small splash
         save(shape(mixw([(body(a), ar, .8, 0, 4.5, 6000, 0), (body(b), br, .6, .02, 5, 5000, 0), (body(('milk.mp3', 'cannon_miss.ogg', 'splash_11.ogg')[i - 1]), (1.0, 1.25, .8)[i - 1], .5, .015, 4.5, 5500, 150)], .65, 1.8), .65, .35, hp=90), f'splash_{i}', None, target=.15)
+
+
+if GROUP == 'gaps':   # four sounds the code asked for and nobody had made (chime, spark, plastic; 'servo' reuses mech_servo): quiet ones; all CC0, see audio/CREDITS.txt
+    GP = lambda f: load(os.path.join(SRC, f)); n1 = lambda x: x / (np.abs(x).max() + 1e-9); hp1 = lambda x, fc: x - lp(x, fc)
+    b = rate(onset(GP('bell_ding3.wav')), 1.68); q = np.arange(len(b)) / FS; y = n1(np.tanh(n1(b) * 2.5) * np.minimum(1, q / .008 + .1)); save(shape(lp(hp1(y, 250), 5500), 1.05, .6), 'chime_1', None, target=.09)   # one bell (the callers climb it by pitch)
+    sp, cs, sn = GP('spark.wav'), GP('continuousspark.wav'), GP('snaploop.wav')
+    for i, (r, c0, s0) in enumerate(((.8, 0, 2.7), (.7, .04, 1.2), (.9, .02, 3.6)), 1):   # a dry electric spit: a small Tesla generator's sparks, no tone in it
+        N = int(.32 * FS); y = np.zeros(N)
+        for x, t0, g in ((onset(rate(sp, r)), 0, .9), (rate(cs[int(c0 * FS):], r), .05, .5), (sn[int(s0 * FS):int((s0 + .16) * FS)], .1, .45)): x = n1(x); k = int(t0 * FS); m = min(len(x), N - k); y[k:k + m] += g * x[:m] * np.exp(-np.arange(m) / FS * 9)
+        save(shape(lp(y, 6500), .32, .15, hp=500), f'spark_{i}', None, target=.07)
+    for i, (f, r, f2) in enumerate((('08', .8, '11'), ('10', .72, '07'), ('09', .7, '08')), 1):   # a hollow plastic knock + its rattle
+        x = GP(f'Plastic_{f}.wav'); k = int(np.argmax(np.abs(x))); x = rate(x[max(0, k - 200):], r); z = GP(f'Plastic_{f2}.wav'); k = int(np.argmax(np.abs(z))); z = rate(z[max(0, k - 200):], r * .85); N = int(.34 * FS); y = at(n1(x), N) * .9; m = N - int(.03 * FS); y[-m:] += .5 * at(n1(z), m)
+        save(shape(np.tanh(lp(y, 4500) * 1.6), .34, .2, hp=110), f'imp_plastic_{i}', None, target=.12)
