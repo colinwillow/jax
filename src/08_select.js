@@ -254,7 +254,7 @@ function animate(dt, moveLocal, speed01) {
   const idle2 = !over && act.idle2 && P.stillT > IDLE2.after && weapon() === 'grenade'; // (his: with a gun out the second idle swung the RPG / pistol about -- it waits for empty hands)
   // the PISTOL is only raised while shooting (his: "if you're not shooting she should just be running with my run animations"), then for
   // COMBAT.hold after the last shot; the RPG rides the shoulder all the time
-  const pisDown = isPis() && !(P.aimNow || input.firing || P.downT > 0 || (P.shotT != null && clock - P.shotT < AIMUP.hold) /* (612) a touch shot: raised for its aim */ || (tposeOn() && !tqIdle())); /* (629) TITLE POSE IDLE: her own idle, the gun down */ /* (build 493) on the title EVERY hero stands in the upright ready stance (CYANIDE's own idle hunched + bowed her head: the 'looking down' look); the cursor aims it (titleAim) */ // (his, build 58: the moment the thumb leaves the right stick she runs free)
+  const pisDown = isPis() && !(P.aimNow || input.firing || P.downT > 0 || (SHOTF.on && P.combatT > 0) /* (08a) up through the beat: no arm pumping between taps */ || (P.shotT != null && clock - P.shotT < AIMUP.hold) /* (612) a touch shot: raised for its aim */ || (tposeOn() && !tqIdle())); /* (629) TITLE POSE IDLE: her own idle, the gun down */ /* (build 493) on the title EVERY hero stands in the upright ready stance (CYANIDE's own idle hunched + bowed her head: the 'looking down' look); the cursor aims it (titleAim) */ // (his, build 58: the moment the thumb leaves the right stick she runs free)
   const bare = weapon() === 'none'; /* (build 474, his: "she goes unarmed, but she's running around in a RIFLE POSE ... she should be running around UNARMED"): no gun = no hold, the plain runs */
   const holdUp = !DANCEN.has(over) && !P.kd && !swapping && !nade && !bare && !idle2 && !pisDown && !(MELCLIPS.includes(over) || over === 'slam' || over === 'tuck' || over === 'flip_open' || over === 'chop' || over === 'sweep' || over === 'roll' || over === 'flip' || over === 'slide' || over === 'fallroll' || over === 'hithead1' || over === 'hithead2' || (over && over.startsWith('rch_'))) && (P.grounded || shooting || over === 'jump' || over === 'land');
   /* (05z) ON BLADES: his move brain's weight table (girlAnimMoves r159) is the base layer -- a move above (melee, a hit, a slide) still wins */
@@ -266,11 +266,12 @@ function animate(dt, moveLocal, speed01) {
     // (his, build 59: "the walk is crooked at low speed... the feet aren't really moving and the body just floats") -- the legs used to be
     // weighted by speed (an idle + walk half-blend = a shuffle); now they are FULLY on the moment she moves (moveW) and the stride is
     // paced by distance. Not aiming she faces where she goes, so the legs are pure forward (the turn lag used to blend in a strafe).
-    const strafing = P.aimNow || input.firing || P.combatT > 0 || QN.held || (P.throwT < THROW.end + .2 && P.throwYaw != null); /* (build 470) the throw strafes too */
+    const strafing = P.aimNow || input.firing || P.combatT > 0 || P.turnOut /* (08a) turning back into the run: the legs stay on her travel */ || QN.held || (P.throwT < THROW.end + .2 && P.throwYaw != null); /* (build 470) the throw strafes too */
     const ang = strafing ? Math.atan2(moveLocal.x, moveLocal.y) : 0; // 0 = forward, +90 = his left
     const moveW = THREE.MathUtils.smoothstep(speed01, LOCO.on0, LOCO.on1);
     let f = ((ang / (Math.PI / 4)) % 8 + 8) % 8; const a0 = Math.floor(f) % 8, a1 = (a0 + 1) % 8; f -= Math.floor(f);
-    for (const [sec, w] of [[RUNS[a0], (1 - f) * moveW], [RUNS[a1], f * moveW]]) for (const [k, m] of Object.entries(LEGMIX[sec])) lo[k] = (lo[k] || 0) + w * m;
+    if (strafing && SHOTF.on && act.legs_b) legDir(lo, ang, moveW, speed01, dt); /* (08a) the legs' own direction */
+    else { LEGW.back = false; for (const [sec, w] of [[RUNS[a0], (1 - f) * moveW], [RUNS[a1], f * moveW]]) for (const [k, m] of Object.entries(LEGMIX[sec])) lo[k] = (lo[k] || 0) + w * m; }
     lo[nade || bare || pisDown || (RECS[charId] && RECS[charId].def.ownIdle) ? 'calm' : 'idle'] = 1 - moveW; // GRENADE out (or her own idle): a plain stand, not the rifle stance
     if (act.walk && act.jog && lo.legs_f) { // forward legs: walk -> jog -> run by speed
       const wf = lo.legs_f, a = THREE.MathUtils.smoothstep(speed01, TIER.walkTo[0], TIER.walkTo[1]), b = THREE.MathUtils.smoothstep(speed01, TIER.runFrom[0], TIER.runFrom[1]);
@@ -319,9 +320,9 @@ function animate(dt, moveLocal, speed01) {
   // ONE STRIDE CYCLE PER STRIDE.LEN METRES travelled (build 25: it was ~4 cycles/s whatever the speed, so Standard Run's .73 s cycle
   // played at ~3x: tiny frantic steps -- "walking is stubby"). At a standstill the phase still drifts slowly so a start is not frozen.
   { const a = THREE.MathUtils.smoothstep(speed01, TIER.walkTo[0], TIER.walkTo[1]), b = THREE.MathUtils.smoothstep(speed01, TIER.runFrom[0], TIER.runFrom[1]);
-    const len = act.walk ? (hipFull(charId) ? TIER.len.walkC : TIER.len.walk) * (1 - a) + (TIER.len.jog * (1 - b) + TIER.len.run * b) * a : STRIDE.len;
+    const len = act.walk ? (hipFull(charId) ? TIER.len.walkC : TIER.len.walk) * (1 - a) + (TIER.len.jog * (1 - b) + TIER.len.run * b) * a : STRIDE.len, lenD = legLen(len, speed01); /* (08a) the backpedal's own stride */
     const sk = typeof FSPR !== 'undefined' && FSPR.feel.STRIDE && P.grounded ? fsprK() : 0; /* (07b SPRINT STRIDE) her real speed over a longer stride */
-    runPhase = (runPhase + dt * (speed01 > LOCO.on0 ? (sk > .01 ? Math.max(speed01 * RUN, Math.hypot(P.vel.x, P.vel.z)) / (len * (1 + FSPR.stride * sk)) : speed01 * RUN / len) : .6)) % 1; }
+    runPhase = (runPhase + dt * (speed01 > LOCO.on0 ? (sk > .01 ? Math.max(speed01 * RUN, Math.hypot(P.vel.x, P.vel.z)) / (len * (1 + FSPR.stride * sk)) : speed01 * RUN / lenD) : .6)) % 1; }
   for (const n in act) {
     const A = act[n], d = A.lo.getClip().duration;
     A.lo.setEffectiveWeight(sl > 1e-4 ? W[n].lo / sl : (n === 'idle' ? 1 : 0));
@@ -351,6 +352,7 @@ function animate(dt, moveLocal, speed01) {
   if (rc && rc.wRoll) { rc.wRoll.pre.copy(rc.wR.quaternion); rc.wR.quaternion.multiply(rc.wRoll.q); }
   if (rc && rc.spineRest) for (const e of rc.spineRest) { e[1].copy(e[0].quaternion); e[2].copy(e[0].position); } // remember the clip pose, before any procedural edit
   if (window.__melProbe) try { window.__melProbe('mix', rc); } catch (e) {} /* (1649) tools/melbody.mjs: the pose right after the mixer (before the procedural layers) */
+  legWarp(rc, dt, speed01); /* (08a) the hips turned onto the backpedal's direction + its stride; the spine turned back by as much */
   if (rc && rc.wFix) { rc.wR.quaternion.copy(rc.wFix.q); rc.wR.position.copy(rc.wFix.p); }
   // (build 634, his: "for those pistol aims, just tilt his head up so he's looking straight"): her gun clips bow the head to sight down the barrel -- on ROBOTHEAD's
   // deep TV head that put the head box over the gun. With a gun up, his neck + head ease toward their rest (level, straight ahead) by def.aimHead
@@ -377,7 +379,7 @@ function animate(dt, moveLocal, speed01) {
     rec.upL.getWorldPosition(_a); rec.upR.getWorldPosition(_b); _a.sub(_b);
     const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw); // his left is (fz, -fx)
     const th = Math.atan2(-(_a.x * fx + _a.z * fz), _a.x * fz - _a.z * fx);
-    P.hipYaw = damp(P.hipYaw || 0, holdUp ? clamp(th, -1.4, 1.4) : 0, 10, dt); if (!isFinite(P.hipYaw)) P.hipYaw = 0;
+    P.hipYaw = damp(P.hipYaw || 0, holdUp ? clamp(Math.atan2(Math.sin(th - LEGW.h), Math.cos(th - LEGW.h)), -1.4, 1.4) : 0, 10, dt); /* (08a: its own hip turn is already out of the spine) */ if (!isFinite(P.hipYaw)) P.hipYaw = 0;
     if (Math.abs(P.hipYaw) > .01) {
       _dq.setFromAxisAngle(_up, -P.hipYaw);
       rec.spine.getWorldQuaternion(_wq); rec.spine.parent.getWorldQuaternion(_pq);

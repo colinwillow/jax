@@ -42,6 +42,7 @@ Every order goes through `swmOrder`: send that call (unit ids, order, place) to 
 `node tools/swarm.mjs <out> sim,fightback,defend,follow,cycle,dummy,base,wide,look,cost,orders,marks,pad` (one boot, about 70 s, then 5-70 s each).
 
 ## Weak / open
+- The builder robot (12zzx_hivebuilder) takes no orders: it has its own work.
 - The marks are fixed to the robot, so from its side they are thin.
 - The pad was tested with a faked pad only; the view's slow motion touches the whole world, her too.
 - No route planning: a deep pocket can hold a walker until it hops. Getting up the ledge can take a few hops.

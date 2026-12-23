@@ -5,7 +5,7 @@ const SWC = { on: false, k: 0, menu: false, tM: 0, F: new THREE.Vector3(), pan: 
 const SWCO = { attack: { n: 'ATTACK', c: '#ff5a2a', i: '<path d="M12 2.5l4 6.5v7l2 5-6-3-6 3 2-5V9z"/>' }, defend: { n: 'DEFEND', c: '#ffc72e', i: '<path d="M12 2.5l8 3v6c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10v-6z"/>' }, follow: { n: 'FOLLOW', c: '#b6f23a', i: '<path d="M12 20.5S3.5 15 3.5 8.800C3.5 5.800 5.700 4 8 4c1.800 0 3.200 1 4 2.5C12.800 5 14.200 4 16 4c2.300 0 4.5 1.800 4.5 4.800C20.5 15 12 20.5 12 20.5z"/>' } };
 const _swcA = new THREE.Vector3(), _swcB = new THREE.Vector3(), _swcC = new THREE.Vector3(), _swcM = new THREE.Matrix4(), _swcN = new THREE.Matrix4(), _swcQ = new THREE.Quaternion(), _swcE = new THREE.Euler(), _swcK = new THREE.Color();
 const swcFail = e => { if (!SWC.err++) console.warn('swarm orders', e); }, swcSnd = (p = 1, v = .45) => { try { sfxSet('ui', v, p, p * 1.06); } catch (e) {} }, swcBuzz = n => { try { haptic(n); } catch (e) {} };
-const swcOwn = () => SWM.on && !selecting && GF.kind === 'flat' && !(player && player.down) && HBL.list.some(B => B.own && B.st !== 'broke' && B.st !== 'fly'), swcRide = () => { try { return !!gioRiding(); } catch (e) { return false; } };
+const swcOwn = () => SWM.on && !selecting && GF.kind === 'flat' && !(player && player.down) && HBL.list.some(B => B.own && !B.K.tick && B.st !== 'broke' && B.st !== 'fly'), swcRide = () => { try { return !!gioRiding(); } catch (e) { return false; } };
 const swcPick = () => SWM.U.filter(u => u.sel && u.alive);
 
 // ---- AN ORDER, from anywhere: the picked ones; none picked = the pad's own robot, else all of them

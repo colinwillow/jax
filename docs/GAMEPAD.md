@@ -24,6 +24,9 @@ One table for every button. The same list is in the game: pause menu > CONTROLS,
 ## On the blades
 The same, except **L3 held** = boost (it is the sprint on foot).
 
+## In a car
+`docs/DRIVING_PAD.md` has the table. **A** = jump; when the car lies on its roof, the same press rolls it back onto its wheels (touch: a tap on the right; keys: Space).
+
 ## The quick bar (D-pad)
 The bottom row: robot, goggles, bike, throwables, blades. With a pad in use it sits small and dim; the first D-pad press only raises it.
 

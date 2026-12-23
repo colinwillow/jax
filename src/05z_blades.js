@@ -236,7 +236,7 @@ function bladeGround(P, S, dt, wish, mag, boosting) { const B = BLADES, p = P.po
      WITHOUT turning around") BLADES STRAFE: aiming / shooting, her NOSE holds the aim (14 rad/s) and the stick moves her RELATIVE to it -- forward = a push, back =
      skating backwards (his stance rule turns that to fakie: his backward clips), sideways = a glide; letting the aim go, his steering turns her back into her line */
   let go = false, braking = false; if (BLADES.forceAim != null) aimW.set(Math.sin(BLADES.forceAim), 0, Math.cos(BLADES.forceAim));   /* (debug: JAX.blades.aim(yaw)) */
-  S.strafe = !!(P.aimNow || input.firing || input.aiming || input.tpsAim || BLADES.forceAim != null) && aimW.lengthSq() > .5;
+  S.strafe = !!(P.aimNow || input.firing || input.aiming || input.tpsAim || (SHOTF.on && P.combatT > 0 && isGun()) /* (08a) between taps too */ || BLADES.forceAim != null) && aimW.lengthSq() > .5;
   if (S.strafe) { S.steer = 0; S.braked = 0;
     /* (SMART SKATING, aiming) a hard pull against a fast forward roll = the HOCKEY STOP (then the strafe goes on); a sideways thumb at speed = a CARVE that way */
     { const Q = SKSM, al = v.dot(S.H), hs = Math.hypot(v.x, v.z); bladeStick(wish, nrm, _zbS); const sf = _zbS.dot(S.H) * mag, sr = _zbT.crossVectors(S.H, _zbS).dot(nrm) * mag;

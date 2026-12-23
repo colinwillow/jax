@@ -43,6 +43,20 @@ LITTLE WALKER in her throwables (`littlewalker`); in the sandbox: KIND, or `?sb=
 - Not like the sheet: legs are fatter + squarer (they have to be the cube's corners), the bunny lies on the hatch instead of on a smooth dome, the eyes are our lime, not yellow.
 - Idea, not built: the sheet's icon hints at a finder (its dish points at loot or enemies).
 
+## THE BUILDER ROBOT (`src/12zzx_hivebuilder.js`; `helper_robots_and_cubes.webp`, last row)
+BUILDER in her throwables (`builderbot`); in the sandbox: KIND, or `?sb=hiveball&kind=builder`, and HURT to give it something to mend. DEBUG > DEPLOY: `BUILDER: NEW / OLD`, `BUILDER: REPAIR`.
+- The sheet cuts it off below the body: the two tracks are ours. Clamp right, driver left, lamp, X plate, a rack of six blocks behind. A style's sticker replaces the X.
+- The cube: tracks = its lower sides, arms folded in a V on the upper sides (the clamp is a front top corner), lamp on its back in the roof, rack = the back. .1 tracks out | .46 it lifts | .8 shoulder plates | 1.0 + 1.24 arms swing over | 1.5 rack rises | 1.84 lamp up, 2.02 it tips forward. 2.7 s.
+- **It takes over every `bldJob` with `robot: true`** (05zl): the cube base's hives, BUILD HIVE in the deploy workshop, the hex pad. A free builder within 30 m takes the job; else one comes out of her hand (or the pad) as a cube, builds, folds up and leaps back. Lost twice: the pieces finish by themselves.
+- The work (`bdJobTick`): the clamp takes a block off the rack and sets it as the KEY where the next piece goes; the piece leaps from the kit pile and slams down over it. The 16 biggest pieces get a key each, the thin ones follow alone. Now and then the driver runs a seam in. At the end it looks up at the result, the clamp snaps twice.
+- Why keys: the pieces are up to 3 m long, they cannot come out of a rack on a robot 60 cm high.
+- Any face of the cube: everything is in the job's own `up`. The board's block hive (41 pieces) takes ~14 s.
+- Thrown by itself it builds the hex pad's block hive once (board: nearest free plate, claimed; elsewhere: beside where it lands, if there is room), then follows her. The finished hive is merged to one mesh per colour.
+- Repair: her own hurt hive, tower or robot within 14 m; one block pressed in + driven home = 3 hit points, ~1 s each. It does not mend the cube base's hives, nor itself.
+- Arms: `bdAim` (two real links + the slide, sprung joints), posed in `R.onPose` by `bdPose`. The tracks hang on the root, so the body rocks over them.
+- 58 bones. Near ~5,800 triangles, far ~2,650. Measured on LOW: near +3 draws / +2.4k, far +0 / +2.6k (rough). Not solid, no weapon, 30 hit points, at most 3.
+- Online: the others see it thrown, unfolding and driving; its arms at work and the building going up are not sent.
+
 ## Dust
 `hvbDust`: small inked clouds that hug the ground, roll out and sink back, plus chips. One instanced pool (36), one draw, only while there are any.
 
@@ -56,7 +70,7 @@ One SkinnedMesh + one mesh for the lights: 2 draws, plus its shadow. Near ~12,50
 `hv` thrown (with the style) | `hvs` where it settles | `hvx` gone | `hvh` your hive was hit. Someone who joins later is told what stands. The other phones show the hive and its flyers circling; its fights run on the owner's phone only, so they don't see it aim or lose flyers.
 
 ## Tools
-`tools/hive/view.mjs` the model alone, seconds. `tools/hiveball.mjs <out> strip,scale,place,real,net,fight,break,cost [ball | tower | walker]` (walker also: `walk`, and `foe` instead of `fight`) in the game, one boot (~100 s).
+`tools/hive/view.mjs` the model alone, seconds. `tools/hiveball.mjs <out> strip,scale,place,real,net,fight,break,cost [ball | tower | walker | builder]` (walker also: `walk`, and `foe` instead of `fight`; builder also: `build`, `fix`, `jobs`) in the game, one boot (~100 s).
 
 ## Weak / open
 - Cannot be folded up and taken back. Enemies don't choose it as a target (their stray shots and blasts do hurt it).
