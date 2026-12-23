@@ -160,7 +160,7 @@ Her kicks, punches + the slam landing (06 sfxMelHit / sfxSlamLand; built by tool
 - slm_splash: "40 CC0 water / splash / slime SFX" by rubberduck (CC0): https://opengameart.org/content/40-cc0-water-splash-slime-sfx
 
 The water (12zk_watersnd + 06 splash; built by tools/sfx_real.py water; all recordings, all CC0)
-- water_wade: "Sea and river wave sounds" VistulaShort by RandomMind (CC0): https://opengameart.org/content/sea-and-river-wave-sounds , + splashes from the two sets below
+- wcar_a / b / c (a car in water: _lap, _run, _in_1..3; built by tools/sfx_real.py carwater): "40 CC0 water / splash / slime SFX" by rubberduck (CC0), only its bright splashes + water, rain and bubble loops: https://opengameart.org/content/40-cc0-water-splash-slime-sfx
 - water_big: "Ocean splash" cannon_miss by Thimras (CC0): https://opengameart.org/content/ocean-splash ; "Milk carton spill" by Traceletz (CC0): https://opengameart.org/content/milk-carton-spill-sound-made-by-dropping-a-gallon-of-milk-full-of-water-in-my-bath-tub-and ;
   "37 hits/punches" hit21 (independent.nu, CC0): https://opengameart.org/content/37-hitspunches
 - water_step, splash: "Water splash and sand footsteps" splash1 / splash2 (a bucket of water) by Peludo (CC0): https://opengameart.org/content/water-splash-and-sand-footsteps ; "40 CC0 water / splash / slime SFX" by rubberduck (CC0): https://opengameart.org/content/40-cc0-water-splash-slime-sfx
