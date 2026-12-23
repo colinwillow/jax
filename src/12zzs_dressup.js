@@ -41,7 +41,7 @@ function drsCam(cam) { const D = DRS, land = innerWidth > innerHeight * 1.05, R 
 // ---- THE LOOK
 const drsRec = () => { const r = RECS[charId]; return r && model === r.scene && OF.heroes[charId] ? r : null; };
 const drsItems = s => { const M = DRS.M; return M ? Object.values(M.items).filter(i => i.slot === s) : []; };
-async function drsStart() { DRS.look = ofLook(DRS.hero) || JSON.parse(JSON.stringify(OFSTART)); try { DRS.M = await ofPack(DRS.hero); } catch (e) { console.warn('dressup pack', e); } drsUIRef(); drsWear(); }
+async function drsStart() { DRS.look = ofLook(DRS.hero) || {}; try { DRS.M = await ofPack(DRS.hero); } catch (e) { console.warn('dressup pack', e); } drsUIRef(); drsWear(); }
 /* one outfit at a time: the last tap wins */
 function drsWear(save = true) { const D = DRS, r = drsRec(); if (save) ofSave(D.hero, D.look); drsUIRef(); if (!r) { D.want = true; return; } if (D.busy) { D.want = true; return; } D.busy = 1; D.want = false; r.ofAsk = 1; ofPut(r, D.look, D.hero).catch(e => { console.warn('dressup', e); }).then(() => { D.busy = 0; if (D.want) drsWear(false); }); }
 function drsStep(slot, d) { const D = DRS, L = drsItems(slot), n = L.length + 1, cur = D.look[slot] ? L.findIndex(i => i.id === D.look[slot].id) + 1 : 0, i = (cur + d + n) % n; D.slot = slot; D.mem = D.mem || {}; if (D.look[slot]) D.mem[D.look[slot].id] = D.look[slot]; const it = i && L[i - 1]; D.look[slot] = it ? D.mem[it.id] || { id: it.id, c: 0, d: it.decals.length ? (it.id.length * 3 + it.nt) % 16 : -1 } : null; ofRule(D.look, slot); drsSnd(); drsWear(); }

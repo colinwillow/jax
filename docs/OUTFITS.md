@@ -38,7 +38,7 @@ Skirts, soles, sneaker uppers, pockets and the cap are grids of our own (`grids`
 Her base body on the Mixamo bones with her own covers in the texture, then `make.mjs <hero>` and a row in `OF.heroes`. The cuts are given in her own joints and centimetres, not in numbers of this body. Not tried on a second body yet.
 
 ## Wearing it (`ofPut(rec, look)`)
-A look = `{ top, bottom, one, head, feet: { id, c: colour, d: sticker or -1 } }`, saved in `jax.outfit.<hero>`, worn in the game when that hero is played. Perf panel, HERO: OUTFITS on / off.
+A look = `{ top, bottom, one, head, feet: { id, c: colour, d: sticker or -1 } }`, saved in `jax.outfit.<hero>`, worn in the game when that hero is played. **Nothing saved yet = the default outfit** (`OFDEF`: cropped tee, cut-off shorts, high-tops); a saved look may leave any place empty. Perf panel, HERO: OUTFITS on / off.
 - All pieces become **one skinned mesh + one picture** (2048 px; 1024 on LOW). Built first, then swapped in one go.
 - Her skin under it is left out by a new index on a geometry of her own. The KTX2 copy of her model has its triangles in another order, so they are matched by their middles.
 - **Shoes** lift her by how far their soles really reach under her own feet (`ofLift`, also given to the idle foot plant in 07b), and hand over to the suit's boots.
