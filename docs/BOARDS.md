@@ -30,7 +30,7 @@ Design sheet: `images/reference/bigpush/boards/boards.webp`. See each alone: `?s
 - The pushing foot follows the skates' own push clock (`S.pushT`), so the foot is down when the speed comes.
 
 ## Check
-`node tools/boards.mjs [--kind=skate|hover] [--char=<id>|all] [--only=push,carve,...] [--shots --out=dir] [--day=NIGHT]`, and `--sb=skatepark --only=park` for a quarter pipe: sole to deck, wheels to ground, lean, off-the-shot angle, rails, the chooser. Boot about 80 s, then a few seconds a scene. All 18 heroes: soles within .4 cm, wheels within .2 cm.
+`node tools/boards.mjs [--kind=skate|hover] [--char=<id>|all] [--only=push,carve,...] [--shots --out=dir] [--day=NIGHT]`, and `--sb=skatepark --only=park` for a quarter pipe: sole to deck, wheels to ground, lean, off-the-shot angle, rails, the chooser. Boot about 80 s, then a few seconds a scene. All 18 heroes: soles within .4 cm, wheels within .2 cm. On a quarter pipe at 11 m/s: soles 0, wheels within 5 cm for a few frames where the curve starts (mostly 1 to 2).
 
 ## Not done
 - Skate pieces for the park (kicker, pipe, broken escalator). A trick score.
