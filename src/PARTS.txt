@@ -312,6 +312,11 @@
 12zzx_hivewalker
 12zzx_hivebuilder
 12zzx_hiveball
+12zzx_podlife
+12zzx_hivegarage
+12zzx_hiveeggs
+12zzx_hivebeacon
+12zzx_podbuild
 12zzx_swarm
 12zzx_swarmground
 12zzx_swarmcmd
