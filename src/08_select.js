@@ -712,7 +712,7 @@ function mmDraw() { const S = MMS[MM.at], B = MM.body; B.innerHTML = ''; B.class
     if (!document.body.classList.contains('gpnav')) try { inp.focus({ preventScroll: true }); } catch (e) {} } // a touch / click: the keyboard comes straight up
   if (MM.at === 'finding') { B.innerHTML = '<div class="mmfind"><div class="spin"></div><b id="mmfst">' + (MM.mo === 'join' ? 'JOINING ' + MM.code : 'FINDING A MATCH') + '</b><i id="mmfsub"></i></div>';
     B.appendChild(mmBtn('tile wide', '<b>CANCEL</b>', () => mmBack())); }
-  if (document.body.classList.contains('gpnav') || MNAV.focus) { const f = MM.el.querySelector('.tile.hot:not(.soon)') || MM.el.querySelector('.tile:not(.soon)') || MM.el.querySelector('.mmback'); mnavSet(f); } }
+  if (document.body.classList.contains('gpnav') || MNAV.focus) { const f = MM.el.querySelector('.tile.hot:not(.soon)') || MM.el.querySelector('.tile:not(.soon)') || MM.el.querySelector('.mcard:not(.soon)') || MM.el.querySelector('.mmback'); mnavSet(f); } }
 function mmSlots() { const sp = MM.el.querySelectorAll('.mmslots span'); sp.forEach((el, i) => { el.textContent = MM.code[i] || ''; el.classList.toggle('cur', i === MM.ci && MNAV.focus && MNAV.focus.classList.contains('mmslots')); }); }
 function mmLink(c, mo) { return location.origin + location.pathname + '?match=' + c + '&mode=' + (mo === 'robugs' ? 'coop' : mo); }
 function mmShare(c, link) { const t = 'Play CYANIDE with me -- room ' + c; if (navigator.share) navigator.share({ title: 'CYANIDE', text: t, url: link }).catch(() => {});

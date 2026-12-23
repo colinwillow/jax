@@ -148,12 +148,26 @@ Before = what was there on build 2857, looked at 1600x900 and 390x844. "Plain" =
 | DEV list, folders | plain | one style |
 | Wardrobe | plain, arrows scattered round her | one style, one panel |
 | Paint shop | plain | one style, the same foot row |
-| PLAY cards, SETUP pages | plain (cards are pictures) | next build |
-| ONLINE, CO-OP, PRIVATE, HOST, JOIN, ROBUGS | plain tiles | next build |
-| LOCKER | plain; closing it opened the old plain list | next build; closing it goes back to the ring |
-| OPTIONS card, pause card, RESTART, controls | plain | next build |
-| Sound shop, match-end card | plain | next build |
+| PLAY cards, SETUP pages | plain (cards are pictures) | one style; PLAY opens with the highlight on the first world |
+| ONLINE, CO-OP, PRIVATE, HOST, JOIN, ROBUGS, YOUR ROOM | plain tiles | one style |
+| LOCKER | plain; closing it opened the old plain list | one style; closing it goes back to the ring |
+| OPTIONS card, pause card, RESTART, controls | plain; OPTIONS listed an old pad layout | one style; OPTIONS shows the same pad list as CONTROLS |
+| TUNES (music station) | plain, no gamepad at all | one style, gamepad |
+| Score card after a run | plain, no gamepad | one style, gamepad |
+| TERRITORY and CHIP FIGHT cards, the slots' prize | plain; TERRITORY had no gamepad, CHIP FIGHT's A always started | one style, gamepad |
+| Sound shop, match-end card | plain | one style |
 | Debug panel | plain | stays plain; works by gamepad |
+
+### The gamepad pass (Dec 23, a pretend gamepad in headless Chromium)
+
+Entered, used and left by gamepad only: character select, ring and sub-rings, DEV list, wardrobe, paint shop, PLAY, SHOOTOUT setup, YOUR ROOM, LOCKER, OPTIONS, TUNES, score card, pause card, CONTROLS, sound shop, TERRITORY card, CHIP FIGHT card, match-end card, debug panel (title).
+
+Needs something else:
+- Text: signing in to an account, the LOCKER's code box, the DEV list's search. The pad lights the field; the letters need a keyboard.
+- CHIP FIGHT's slots: FIGHT on the bar at the top is touch or mouse only. By pad: START, RESTART.
+- The slots' prize card, the crate opening and the boombox's own panel in the game were not tried.
+
+Next worker: a new box of buttons = one `NBSKIN` row (the look) + one `MNSCR` row (the pad), nothing else. B on a card with no way back opens the pause menu, which hides the card (`body.paused`).
 
 ## CUSTOMIZE (Dec 23; `src/12zzzc_customize.js`)
 
