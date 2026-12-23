@@ -240,7 +240,7 @@ gogBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagat
 for (const ev of ['touchstart', 'touchmove', 'touchend']) gogBtn.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat && !selecting) gogSet(!GOG.on); });
 setInterval(() => { try { const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(p => p && p.connected) : null; const b = !!(gp && gp.buttons[12] && gp.buttons[12].pressed && !qbOwns());   /* D-pad UP (the quick bar has the D-pad on foot, 12zzl) */
-  if (b && !GOG.pad) gogSet(!GOG.on); GOG.pad = b; } catch (e) {} }, 50);
+  if (b && !GOG.pad && !(typeof cpRiding === 'function' && CPAD.on && cpRiding() === 'car') /* in a car D-pad UP is HOVER (12zzm) */) gogSet(!GOG.on); GOG.pad = b; } catch (e) {} }, 50);
 // perf panel: the button + the range
 setTimeout(() => { const b = document.createElement('button'), lbl = () => b.textContent = 'GOGGLES BUTTON ' + (GOG.btn ? 'ON' : 'OFF'); lbl();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GOG.btn = !GOG.btn; gogBtn.style.display = GOG.btn ? 'flex' : 'none'; try { localStorage.setItem('jax.gogBtn', GOG.btn ? '1' : '0'); } catch (er) {} lbl(); });
