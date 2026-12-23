@@ -317,6 +317,12 @@
 12zzx_hiveeggs
 12zzx_hivebeacon
 12zzx_podbuild
+12zzx_podgun
+12zzx_podscreen
+12zzx_podarm
+12zzx_podup
+12zzx_podguard
+12zzx_podturret
 12zzx_swarm
 12zzx_swarmground
 12zzx_swarmcmd

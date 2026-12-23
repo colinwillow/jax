@@ -84,6 +84,20 @@ WALKER GARAGE, EGG CLUSTER and BEACON in her throwables (`walkergarage`, `eggclu
 - The frames of the ball are the two ring frames: they lie crossed round it, then level out and rise on the mast. Three blades stand in the core.
 - Near ~13,100 triangles, far ~5,600. 42 bones.
 
+## UPGRADES that build themselves onto a pod (`src/12zzx_podup.js`; design sheet `images/reference/bigpush/pods/upgrades_defences.webp`)
+Each is a machine of its own (an `HBKIND` row with `up: 1`): it leaps out of her hand as a ball, lands at its place beside the pod and unfolds there. It lives as long as its pod. Paint, damage in stages, far version and online come from the kit.
+- **For a mode that sells them:** `podUpCan(B, kind)` gives `''` or the reason why not; `podUp(B, kind, from)` starts it; `B.ups = { gun: 1, ... }` is what stands; `PODUPS[kind] = { n, ic, t, cost }`. No price is taken here. In the sandbox: the button UPGRADE (one more on the nearest hive); `JAX.podUp`.
+- **`gun` GUN CROWN** (`12zzx_podgun.js`), behind the pod: a mast on four legs reaches over it and closes a ring round its upper half. The ring is two chains of five beams that lie zigzag in the ball. Three guns, one target, 20 m (farther near a beacon). ~10,000 triangles near, 3,500 far.
+- **`armour` ARMOUR SKIRT** (`12zzx_podscreen.js`), before the pod's front: the ball is a barrel of five staves that unrolls. It takes 70 % of what hits the pod (`PDG.soak`) and stops shots and bodies. 5,300 / 1,100.
+- **`repair` REPAIR ARM** (`12zzx_podarm.js`), at its left: reaches to the broken spot, welds, mends ~2.6 health a second; also the other upgrades and itself. 7,200 / 3,100.
+- **`bay` SECOND BAY** (`12zzx_podarm.js`), at its right: two launch tubes, two wasps more; the swarm commands them. 7,200 / 2,800.
+
+## DEFENCES, thrown (`src/12zzx_podguard.js`, `src/12zzx_podturret.js`; same sheet)
+- **`wall` FOLDING WALL**: unrolls across the throw, 2.2 m wide, 1.15 m high, three plates deep. `K.seg` = its solid as a row of small boxes (also what a shot hits).
+- **`gate` POWER GATE**: the ball splits into two towers on a sliding rail; the doors are leaves folded in a zigzag. Shut for everyone; it folds open for her, her friends' view of its owner, and her ground robots, and shuts a second later.
+- **`turret` HEAVY TURRET**: two domes become its shoulder shields; twin cannon, slow, 7 damage a shell, 24 m.
+- At most six walls, four gates, four turrets at a time (`max`). They do not count as hives.
+
 ## Dust
 `hvbDust`: small inked clouds that hug the ground, roll out and sink back, plus chips. One instanced pool (36), one draw, only while there are any.
 
@@ -97,7 +111,7 @@ One SkinnedMesh + one mesh for the lights: 2 draws, plus its shadow. Near ~12,50
 `hv` thrown (with the style) | `hvs` where it settles | `hvx` gone | `hvh` your hive was hit. Someone who joins later is told what stands. The other phones show the hive and its flyers circling; its fights run on the owner's phone only, so they don't see it aim or lose flyers.
 
 ## Tools
-`tools/hive/view.mjs` the model alone, seconds. `tools/hiveball.mjs <out> strip,scale,place,real,net,fight,break,cost [ball | tower | walker | builder]` (walker also: `walk`, and `foe` instead of `fight`; builder also: `build`, `fix`, `jobs`) in the game, one boot (~100 s).
+`tools/hive/view.mjs` the model alone, seconds. `tools/hiveball.mjs <out> strip,scale,place,real,net,fight,break,cost [ball | tower | walker | builder]` (walker also: `walk`, and `foe` instead of `fight`; builder also: `build`, `raise` with a pod's name, `fix`, `jobs`; `up <pod> <upgrade>`; `guard` for wall, gate, turret) in the game, one boot (~100 s).
 
 ## Weak / open
 - Cannot be folded up and taken back. Enemies don't choose it as a target (their stray shots and blasts do hurt it).
