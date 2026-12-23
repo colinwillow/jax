@@ -59,6 +59,8 @@
 05zs_skstreak
 05zt_skxform
 05zu_airstand
+05zv_boardkit
+05zw_boards
 05za_construct
 05zc_clam
 05zk_deploy
