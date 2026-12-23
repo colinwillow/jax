@@ -324,7 +324,9 @@
 12zzzzz_carsall
 12zzz_nightroad
 12zzz_peelout
+12zzz_teleport
 12zzz_funrace
+12zzz_street
 12zzzz_opkit
 12zzzz_opshapes
 12zzzz_oppeople

@@ -20,7 +20,7 @@ Dev menu VEHICLES > FUN TRACK (`?sb=funtrack`, the same as `?sb=roads&fun=1`). C
 | last straight | JUMP 3, a LAUNCH PAD over 100 m of water, then THE LOOP, then the drift ring |
 
 - **The loop** is a piece: `ftLoopAdd({ s, r, lane, half })` on any straight. Rails close in on its lane from 60 m out. Every car (hover or wheels) and the bike rides it on the same few lines: speed against gravity, about a sixth of it lost at the end; too slow and it peels off, turns back onto its wheels and drops on the road. The camera stays behind the car in the car's own up.
-- **The rescue**: 13 m under the road, at the bottom, in water off the lake's line, or stuck for 2.6 s. The drone lifts it (up first, then across), sets it down 1.7 s later, moving, and it blinks 1.5 s (`FT.safe(T)`). In front of a jump it goes back to the run-up; the third miss of the same jump in a row, it is carried over.
+- **The rescue**: 13 m under the road, at the bottom, in water off the lake's line, or stuck for 2.6 s. THE TELEPORTER (12zzz_teleport): pink blocks run over the car, it is gone, they pour away, the picture is on the road, they close in and the car rolls out of them. .9 s; safe 1.2 s more (`FT.safe(T)`). One instanced draw, no new material. Perf VEHICLES: TRACK RESCUE TAKES. In front of a jump it goes back to the run-up; the third miss of the same jump in a row, it is carried over.
 - **Data**: `FTLAP.path` in the plan's units, heights in metres with a shape per piece (s eased, q kicker, d landing). `RD.roads[0].put`, `cut1.put`, `cut2.put` = the power-ups' placement list; `.at`, `.atLoop` = places on it.
 
 - **Colliders**: grenades, their preview, rockets and shots stop on the lap, the shortcuts, the loop's ribbon and the stompers (`rdSolidP` is wrapped; cars, the bike and the camera are left out there, or a car under the loop would hit it). The lake has no floor of its own: things go into the water.
@@ -53,7 +53,7 @@ Cost: see below.
 `12zzx_launch.js`, the piece in `docs/ROAD_PIECES.md`. Two here: `pad: 1` on jump 3's ramp, and `cut3` (a shortcut that ends in the air: `rise`, `pad: { to, h, T, turn }`).
 
 - It borrows the flight's state (`T._jet` with `lch: 1`), so the camera, the landing and the car's live parts are the flight's. `flyJet(T)` is the real jet only.
-- Held hard over she misses: beside the gap she lands on the grass or in the water, off the mountain she falls and the drone comes. Half a stick still lands.
+- Held hard over she misses: beside the gap she lands on the grass or in the water, off the mountain she falls and the teleporter comes. Half a stick still lands.
 - The fold is the hover's own at 1.7x speed. The bike lays its wheels flat. A car already hovering stays so.
 - At the top the whole sound dips to a sixth for a moment (`LPAD.hush`).
 - The plates drop again after .4 s: up any longer, they hid the car from its own camera.
@@ -65,7 +65,7 @@ Cost: see below.
 `12zzx_laptimer.js`. Nine gates (`FTT.at`, the start line first), none inside a shortcut's stretch, so every shortcut counts. The next one is lit.
 
 - The lap starts at the line. Each gate shows the split against the best lap of that vehicle (kept on the phone, one best per vehicle).
-- Pass a later gate, or go round the outside of one, and the drone takes her back to just before the one she missed; the clock runs on.
+- Pass a later gate, or go round the outside of one, and the teleporter takes her back to just before the one she missed; the clock runs on.
 - Changing vehicle voids the lap.
 - On screen: one line in the gap between the health frame and the map, in place of the sandbox title. `FT.lap = { t, last, best, cp, cps }`.
 - Switch: VEHICLES > LAP TIMER + CHECKPOINTS; next to it, forget the best laps. Test: `tools/live/fun_timer.js`.
@@ -119,7 +119,7 @@ A motorised RING GATE stands on the lip of jump 2. Through it, in .45 s, wings +
 
 - **Code**: `src/12zzv_flight.js` (the piece `flyAdd`, the flying, the camera, the landing), `src/12zzv_flightkit.js` (the machines, wings, jets, trails, wind). The place: `FTLAP.path`'s `fly:1` items + `FTLAP.rings`; `RD.carve` / `RD.after` dig the inlet under it.
 - **Flying** (`flyPhys`, one for every car and the bike): stick = turn + climb, banks, levels by itself, and leans to the next ring when the stick is let go (`FLY.help`). A ring = 3.1 s of push + speed + a little boost; out of push she slows and sinks. Boost, shooting as on the road; flick up = a burst, flick sideways = a barrel roll. The gas thumb still up at take-off is not a climb until it moves.
-- **Lost** (`flyFail`): in the sea, 24 m under the line, 85 m beside it, or 4.5 s without getting on = the drone, back to the run-up; the third time she is carried over.
+- **Lost** (`flyFail`): in the sea, 24 m under the line, 85 m beside it, or 4.5 s without getting on = the teleporter, back to the run-up; the third time it puts her past the jump.
 - **Landing**: carried in over the middle of the road, levelled; springs, dust, a .07 s hit pause (HITSTOP switch), thud + haptic.
 - **Wings**: `FLKS` has one row per car (where the root leaves the body, sizes, angles, jets, tail fins). Heroes with their own row wear their own atlas (their doors are the wing roots): cyan, kuro, mammoth, `_` for the rest. Buggy, Rambler, truck, bike share one painted kit. Built when she gets in.
 - **Rings**: instanced (6 to 8 draws), simple blocks past 105 m, solid to shots + grenades (`rdSolidP`), not to cars.
@@ -133,3 +133,11 @@ Cost upright: gate 106 to 116 draws / 184k; mid-flight 92 to 146 / 131 to 192k; 
 ## Tests
 
 `tools/live/page.mjs` holds a page open; scripts for it: `fun_lap.js` (a lap, any vehicle, with or without the shortcuts), `fun_loop.js` (20 runs at the loop), `fun_nades.js` (the colliders), `fun_cost.js`, `fun_fly.js` (one flight: who, how well), `fun_flyshot.js` (freezes a moment of it for a picture). `node tools/sbcheck.mjs "roads&fun=1"` boots it.
+
+## Handover (the driving list, builds 2890 and up: night races, flips, roof landings, peel out, the race, the teleporter)
+
+- Whole race, fast: `tools/live/fun_race.js`; costs round the lap: the same with `window.LPROF = 1`.
+- Not tried on a real phone or a real pad: any of it. Colin's word on the default laps (2 = about 7 min) is open.
+- Over 220k triangles in a few spots of the lap with or without the race (upright LOW): the stompers, the flight, the last bends.
+- `_kuro`, `_mammoth`, `_truck`, `_plain`, `_buggy` can not be boarded by hand (12zzv, `vehHold`).
+- The cube page for the headless kit: `page.mjs <root> <port> cuberace`; it never prints READY (it waits for the roads), but answers.

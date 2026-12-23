@@ -3,7 +3,7 @@
 //   THE WORLD TURNS UNDER A CAR THAT KEEPS THINKING UP IS UP (as on ?sb=cubetrack, whose hole, sky, fall + dark are used here as they are). The lap (12zzy_cbrpath) unfolds into a flat staircase of squares; the car drives
 //   there with the game's own physics. Each frame the drawn cube (CBR.g) is laid so that the face she is on lies flat under her; everything loose is bent over the edges in the vertex shader (cbrGlsl).
 //   THE GROUND is asked by PLACE + HEIGHT in the plan of the face she is on: every road of that face is solid there (a grenade off the high road lands on the low one). WHERE SHE IS ON THE LAP is followed from her own last
-//   place only (cbrTrack), so a road above or below never takes her over: on another layer = pulled into the hole, the drone, the last checkpoint.
+//   place only (cbrTrack), so a road above or below never takes her over: on another layer = pulled into the hole, the teleporter, the last checkpoint.
 //   AN EDGE THROWS: crossing one she gets the lift for an air time read from her speed (cbrAirT), then plain falling. Flat in the staircase, so she always comes down on the next face's road; a little help toward its middle.
 //   Debug: JAX.cbr. Check: tools/cuberace/*.
 const CBRK = { air: 1, help: 1, look: .62, ease: .34, tip: 1, view: .82, lift: 1.5, back: 1, pull: 1.15, hang: 1, rails: 1 };
