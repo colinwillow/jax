@@ -2,6 +2,10 @@
   "_doc": "TEXFIT (tools/texfit.mjs): the largest side, in px, a texture may ship at. First matching rule wins (regex on the repo path). 0 = keep as uploaded. Colin uploads 2K; these size it by how big the thing is on screen in normal play. Override a file by adding a rule ABOVE the general ones.",
   "rules": [
     [
+      "^textures/characters/armour_cyanbase\\.webp$",
+      2048
+    ],
+    [
       "^models/characters/",
       0,
       "heroes: their own path (07 texCap); never touched here"
