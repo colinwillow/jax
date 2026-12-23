@@ -183,3 +183,13 @@ Length, width and height in metres, smallest to biggest. A hero stands about 1.7
 - Vehicles: the two vehicle workers, from the size table. A vehicle folds out of its crate like the hero cars (`docs/HERO_CARS.md`).
 - New guns, most useful first: rivet gun, lever rifle, drum launcher, harpoon gun, two uzis, discs, crossbow. The weapons worker, in the arsenal's kit (`docs/WEAPONS.md` 3g). Two uzis is only a second hand for a gun we have.
 - Supers: this area, in this order: HAVOC, STRETCH, MAMMOTH; then KILO as soon as the walker lands; then BUNNY, PEACHES, GRIM, FUSE; then the rest.
+
+## What was built, and how
+**The frame** (`src/12zzz_supers.js`). A super comes as a thing: a CELL, a canister with a pump. It flies to the hero, clamps on the left hip and its pump works up and down: that is READY. The same canister is the touch button. Slam the pump (button, L3 + R3, or U) and the machine arrives. One cell at a time.
+A kit is one call: `supKit('havoc', { name, T, open, close, hp, cam, build, move, live, pose, act, armour, bits, shut, end, show })`; the comment at the top of the file says what each one does. The frame eats her other inputs, holsters the gun, takes the hits for her, throws her clear when the machine breaks, and puts everything back.
+`show` gives the kit its showroom row by itself (`src/12zzz_supshow.js`).
+**A machine she wears joins her sharp layer** (hiRoots): it needs a true `boundingBox`, and what flies off it (rockets) must be a mesh of its own out in the world. A machine far bigger than her: `big: true`, it stays in the world and her see-through outline is off meanwhile. Use `supMat(E)`, never `E.mat`.
+**The stray** (`src/12zzz_superorb.js`): a flying wreck with one nervous eye, two fans and the cell in its claws. Three dodges, then the fans overheat for two seconds: that is the moment. It sheds its plates as it is hurt, and bursts. It leaves after 45 s. **The crate** drops from the sky; break it or hit it.
+**In the city** both are OFF until Colin says so (perf panel, PLAYER & MOVES: SUPERS IN THE CITY).
+**HAVOC, BLACK SKY** (`src/12zzz_suphavoc.js`): all numbers in `BSK`. The second move is a hard burst sideways. +3 draws, +9k triangles, no new shader program.
+**Try it**: `?sb=supers`. **Measure and photograph**: `node tools/supers.mjs <out> stray,open,play,cost havoc`, and the hero's own modes in `tools/supers_havoc.mjs`.

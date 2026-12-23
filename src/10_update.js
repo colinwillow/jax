@@ -271,6 +271,7 @@ function update(dt) {
   if ((jetOn || jetHov) && !P.jcWas && P.vel.y < -1) jcStart(P); P.jcWas = jetOn || jetHov; /* (869) the jetpack lighting / its hover while falling: the same eased catch */
   jcTick(P, vyIn, holdJ || jetOn || jetHov || !!P.hoverOn, dt);
   JET.on = jetOn; if (jetOn) CAMAUTO.jumped = true; jetSound(jetOn, dt); // (build 174) the jet roar
+  if (typeof supMove === 'function') supMove(P, dt);   /* (12zzz_supers) a super's machine moves her */
   // move, one axis at a time
   const wasGrounded = P.grounded; P.wasGnd = wasGrounded; /* (05z 1738: the skate evade's landing test) */ const snapY0 = P.pos.y, snapV0 = P.vel.y; // (build 285) the SNAP watch (below)
   P.grounded = false;
@@ -1662,6 +1663,7 @@ const SANDBOXES = [
   { q: 'sb=puzzles', name: 'PUZZLES', d: 'the puzzle kit on the bare cube faces' },
   { q: 'zone=cube', name: 'CUBE ZONE', d: 'the cube planet prototype' },
   { q: 'sb=voxel', name: 'VOXEL MESHER', d: 'the voxel mesher test' },
+  { q: 'sb=supers', name: 'SUPER GROUND', d: 'every hero\'s SUPER: pick a HERO, slam the canister on her hip (the button; pad L3 + R3 together; keys U); STRAY = the flying machine that carries one, CRATE, ENDLESS, dummies that stand, move or fight back' },
   { q: 'sb=swarm', name: 'ROBOT BATTLEGROUND', d: 'your little walkers, flyers and wasps against an enemy base 64 m away: watch them attack, retreat, get patched up and go back; buttons RESET, DUMMIES (stand / move / fight back), HOW MANY, AUTO RESET; every throwable is unlimited' },
   { q: 'sb=hiveball', name: 'HIVE BALL', d: 'a clean pad in the sky: throw a ball, it unfolds into your own small hive with 3 flyers, or into the WASP TOWER with 4 wasps (KIND; STYLE = the player styles, SLOW, BREAK, +ENEMY, TIME at the top; a wall and a step to try it against)' },
   { q: 'sb=workshop', name: 'DEPLOY WORKSHOP', d: 'a clean pad in the sky, no enemies: plant a TURRET / HEALTH STATION / SHIELD PYLON and watch it unfold (FOLD UP, SLOW, REPLAY, +ENEMY at the top)' },
@@ -1765,6 +1767,7 @@ const SBF = {
   'sb=nightalley': ['NATURE & LOOK', 'a dark drizzly alley: shoot-out lamps, wet streaks'],
   'sb=chamber': ['NATURE & LOOK', 'the start-screen assembly chamber set'],
   'sb=sigilpad': ['MECHANICS', 'the turning sigil platform: land, it dips + expands'],
+  'sb=supers': ['MECHANICS', 'every hero\'s super attack, the stray that carries one, dummies'],
   'sb=swarm': ['MECHANICS', 'your thrown robots against an enemy base: attack, defend, follow'],
   'sb=hiveball': ['MECHANICS', 'throw a ball: it unfolds into your own small hive'],
   'sb=workshop': ['MECHANICS', 'deployables: turret, health station, shield pylon'],
