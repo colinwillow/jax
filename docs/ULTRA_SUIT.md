@@ -1,9 +1,34 @@
 # CYAN'S ULTRA SUIT
 
-Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in. State: build 2813 (fourth pass: dark shells inside the pieces, two pinks, slim legs).
-Pictures: `images/feedback/ultra_suit_5_beside_sheet.jpg` (sheet B, now), `ultra_suit_4_strip.jpg` (the transform), `ultra_suit_5_clothes.jpg` (over tee + jeans, tee + shorts). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
+Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in.
+**Since Dec 23 the plates are FITTED: cut from her own body's surface by a tool, see "The fitted plates" just below.** What the sections after that say about how a plate is modelled (`pan`, `loop`, `slab`, the atlas) is the OLD suit; the timeline, the posing, the unit, the tubes, the pose and the tools serve both.
+Pictures: `images/feedback/ultra_suit_8_beside_sheet.jpg` (sheet B, now), `ultra_suit_8_shorts_low.jpg` (LOW), `ultra_suit_8_strip.jpg` (transform), `ultra_suit_8_light.jpg` (four hours, aim, run); older: `ultra_suit_4_strip.jpg` (the transform), `ultra_suit_5_clothes.jpg` (over tee + jeans, tee + shorts). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
 
 **Find it:** hero CYAN, skin BASE. The shield button in the bottom row (gamepad: quick bar, ARMOUR), or debug menu HERO: ULTRA SUIT / ULTRA SUIT LAMPS (sheet A's round pink lamps) / ULTRA SUIT TUBES 1 or 2 PER SIDE. The last two rebuild the suit and are kept (`jax.usextras`, `jax.ustubes`).
+
+## The fitted plates
+Colin, Dec 23: "We need to be building it from extracted body mesh parts instead of block modelling and cutting it after, because it looks really chunky."
+**Change a plate:** edit its row in `tools/armour/design.mjs`, run `node tools/armour/make.mjs` (10 s), look at `node tools/outfits/view.mjs` pictures (clothed). Nothing in `src/` changes.
+
+| file | what |
+|---|---|
+| `tools/armour/design.mjs` | THE TABLE: `LEG`, `ARM`, `BODY`, `BOOT`, `SOLES`, `TUBES`, `DISCS`, `RODS`, `GONE` |
+| `tools/armour/field.mjs` | her body mesh as surfaces to draw on: one per limb (deg, t); `form` / `seatform` = chest and hips smoothed to the overall form, no detail of the body |
+| `tools/armour/plate.mjs` | outline on that surface -> solid: grid, thickness, dome, ridges, rolled rim, facets joined into bigger flat planes (`tol`, cm) |
+| `tools/armour/parts.mjs`, `paint.mjs` | gloves, soles, toe cap; the painted sheet (panel lines, bolts, lights, zones) |
+| `tools/armour/make.mjs` | writes `models/outfits/armour_cyanbase.json` + `.bin`, `textures/characters/armour_cyanbase.webp` (2048) + `_lo.webp` (1024). `tools/texfit.json` keeps the 2048 |
+| `src/12zzs_ultrafit.js` | loads them in the background and swaps them into the suit's own list by name; round shading for the unit and tubes |
+
+**A row:** `name` = the plate's id (its flight, times and seam group stay those of the old plate), `on` = the surface, `pts` = the outline `[deg, t, corner radius cm or S for a smooth point]`, `pad` = room under it, `th` / `rise` / `dome` / `bev` = its thickness, `ridges` = crisp lines, `add` = a raised panel cut from the same surface, `col` / `zones` / `seams` / `lights` / `bolts` = paint, `hinge` = where a wing turns, `like` + `at` = a new plate that flies like another one.
+**Chest and hips** lie on `form` / `seatform` and stay plain, solid and fully covering.
+**LOW** is its own coarser mesh of the same rows, never a cut-down of the big one.
+**Switch:** perf panel HERO: SUIT (FITTED / HALF = limbs only / OLD), `jax.usfit`. Default FITTED. Take HALF and OLD out once Colin has judged it. While the file loads (`ufWait()`) the suit is not built.
+**Ids:** new `knee joint`, `gem`, `sternum gem`, `buckle`, `knee link`; gone in FITTED: the names in `GONE`.
+**A rod between two parts** (`usRod`) grows when it is pulled further than it reaches, so its halves never part. `RODS` moves its ends onto the slimmer leg.
+**Her soles** are measured on her own body (`D.sole`). It used to be the lowest point of anything on her skeleton: with clothes and gear on, the boots' old parts were built 28 cm down and the heel light hung out under the boot like a spike.
+**Shoes** draw in to the middle of her foot while the boots shut (`ofMerge`, slot `feet`), or their soles look out at the arch.
+
+Checks (Dec 23), 60 clips x 6 moments, OLD -> FITTED: upper arm in breast 27 clips, worst -8.8 -> 16, worst -5.4; forearm in breast 7 -> 3 (-1.8); forearm in hip skirt 2 (-1.3) -> 2 (-1.3); arm in gorget -5.3 -> -1.5. Skin outside a plate is a little more than before, all in big kicks and slashes: tail cover 8 clips, 4.1 cm -> 10, 5.0; hip cover 2, 4.7 -> 14, 5.3 (melee_05; the rest about 1); breast 0 -> 8, 1.0. Her own covers are under it.
 
 ## Colin's rules
 - The body is his model exactly as uploaded. No clothing is ever added to her; her own chest and hip covers always stay on. Chest and hip plates are plain solid armour.
@@ -102,6 +127,8 @@ Always on her: the unit (housing, turning core, 6 vertebrae, 4 claws) and the tu
 | folded (unit + tubes) | 2,192 (LOW 1,749) | 1, +1 shadow |
 | armour on (204 parts + the unit) | 13,399 (was 16,904) | 1, +1 shadow |
 | armour on, LOW | 11,064 | 1, +1 shadow |
+| **FITTED**, armour on (210 parts) | 28,984 | 1, +1 shadow |
+| **FITTED**, armour on, LOW | 12,468 | 1, +1 shadow |
 
 ## Tools (`docs/ultra_suit_tools/`)
 Pictures go to `SUIT_OUT` (default `/tmp/suit`). One browser at a time.
@@ -128,6 +155,5 @@ Pictures go to `SUIT_OUT` (default `/tmp/suit`). One browser at a time.
 
 ## Open
 1. Skin that still shows: tops of the shoulders and collarbones (bare on sheet B too), the armpit at the back when an arm is up, the inner thigh in a slide.
-2. LOW is 1k over the 10k target.
 3. A far version, more sound, timing after Colin's notes.
-4. **Never checked:** a real phone, skates under these boots, seated in a car, evening and dream light, the 60-clip test inside the game (it ran in the viewer).
+4. **Never checked:** a real phone, skates under these boots, seated in a car, the 60-clip test inside the game (it ran in the viewer).

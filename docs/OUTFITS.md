@@ -109,7 +109,7 @@ Arrows beside her at the height of each piece; the panel changes the piece last 
 ## What failed
 - Radii in the tools: `X.DT.torso.D` is in cm, `tor.R` in world units. Mixing them put a coat 19 units away.
 - The same leg thickness for every skirt: it blew up everything narrower than the dress. Hence each point's own distance.
-- Two layers pulled to the same `tight` place under the armour: flecks. A jacket rests 4 mm further out, a glove inside the suit's glove.
+- Two layers pulled to the same `tight` place under the armour: flecks. A jacket rests 4 mm further out, a glove 8 mm further in, anything that hangs 4.5 cm further in (else its fold draws a line over the hip plates).
 - Picking triangles by their middles for a hem: zigzag edges. Hence real cuts.
 - Shoes out of her foot skin: lumpy toes. Uppers are swept rings now.
 - Image generation for the stickers: no credits on the account, so they are drawn by hand (SVG).
