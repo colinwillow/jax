@@ -149,7 +149,10 @@ function warpPatch(m, ground) { if (!m || !m.isMaterial || m.userData.wfP || !(m
       #ifdef USE_INSTANCING
         wfp = instanceMatrix * wfp;
       #endif
-      vWfW = (modelMatrix * wfp).xyz; vWfN = normalize(mat3(modelMatrix) * objectNormal); }`);
+      vWfW = (modelMatrix * wfp).xyz; vWfN = normalize(mat3(modelMatrix) * objectNormal); }
+      #ifdef USE_SKINNING
+        if (skinWeight.y < 0.) vWfW = (boneMatX * vec4(transformed, 1.)).xyz;   /* (04r) a rigid batch */
+      #endif`);
     sh.fragmentShader = 'uniform float uWfOn, uWfA, uWfH, uWfRest, uWfG, uWbOn, uWfFac; uniform sampler2D uWfT, uWxT; uniform vec4 uWfO, uWsC, uWxO; varying vec3 vWfW; varying vec3 vWfN;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + WARPFS);
     if (ground) { sh.uniforms.uWsF = U.uWsF;   /* SHEET (build 298, his: "a ground UNDER the grid... only have one"): inside the sheet's footprint the flat ground / street IS NOT DRAWN -- the sheet's own filled surface is the ground there. (Was a gl_FragDepth push: that cost early-z on the ground in every mode) */
       sh.fragmentShader = 'uniform vec4 uWsF;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (uWsF.w > 0. && vWfW.y < .05 && length(vWfW.xz - uWsF.xy) < uWsF.z) discard;'); } };
