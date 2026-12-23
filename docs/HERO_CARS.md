@@ -91,3 +91,53 @@ Every hero car has a mount behind the cage (`hcMount`: a flat plate on a bar, fo
 - A door plate needs 10 columns (`plate(..., 10, 5)`): the show cuts it in three and wants a middle one.
 - The scarf also goes along with `HCCL.carry` of the car's own up + down (else it stands up like a flag in a jump). `geo.ex` = how far apart the bumper parts sit, `geo.coil` = coil size: both so the pink coils show from the front.
 - The hover nozzles are hidden while the wheels are down (`HCSH.hv`): 9 draws driving.
+
+## DAMAGE LATER (Colin's rule, Dec 23; nothing is built yet)
+Colin wants: shield plates come off first, then panels shift and sit crooked, then the car blows up into its pieces. **So every panel stays its own movable piece, with its own pivot. Never merge panels for good.**
+
+**Where it stands today.** One mesh, one draw, but not one lump: every part keeps its own range of points (`S.R[p.i]`, ink line included) and its own matrix (`p.M`). `hcWrite` moves one part alone. So a tilted or flying panel needs no new mesh and no new draw. The list per car: `hcSet(HCSETS.<hero>).parts` (`name`, `up` = what it hangs on).
+
+**Can come off or tilt, on every hero car**
+| piece | made of | what goes with it |
+|---|---|---|
+| door L / R | 6 plates: middle, 2 `door end`, 3 `door top`, 2 hinges | nothing else (the mirror hangs on the sill) |
+| bonnet | middle, front, 4 sides, 4 hinges | **the whole nose**: `nose side`, `face` hang on it |
+| nose side L / R | 2 plates each | |
+| face (grille) | middle + 2 sides | |
+| tail side L / R | 2 plates each | |
+| front bumper | 1, more on some cars | see below |
+| front hoop, rear hoop | 1 each | the rear hoop takes roof rails + rear stays |
+| roof rail, rear stay | 2 + 2 | |
+| weapon mount | plate + 4 latches | |
+| mirrors, antennas | 1 each | |
+| nose + tail lids | 4 pairs | on KURO + CYAN they hang inside, hardly seen |
+| 4 wheels | own meshes | arms + coil springs are two more meshes, drawn to the wheels each frame |
+
+**Per car**
+| car | more loose pieces | hangs on |
+|---|---|---|
+| KURO | 4 arches, 2 rails, 2 sills, 2 side pipes, splitter, wing, tank, luggage, rear bumper, 4 markers | front bumper takes the intercooler, 2 fat pipes, 3 X lamps. Tail plate (3) takes the spare wheel |
+| CYAN | 4 arches, 2 rails, 2 sills, 4 round headlights, under bar, rear bumper, 2 cases, screen box, side bags (4), 2 extra mirrors, 4 markers | the headlights hang on the face, the intercooler on the front bumper, the back bags on the tail plate (3) |
+| MAMMOTH | rear shield (middle + 4 petals), skid plate, 2 tusks, 3 furs, 2 bumper ends, lamps, luggage. The 4 lids are the mudguards | the front bumper takes the tusks, its ends and one fur |
+| the plain car (all other heroes) | lamps. The 4 lids are the mudguards | |
+
+**Cannot come off today, and why**
+| what | why |
+|---|---|
+| a bonnet alone | nose sides + face are its children, a child follows its parent. Give them `par: 'front'` for damage, or let a loose part keep its own matrix |
+| core, floor, sills, front + rear frame, seat | the chassis: everything hangs on it and the hero sits in it. Best kept as the wreck |
+| shield plates | only MAMMOTH has one (`shield`, at the back). The others need new plates: a car part list entry each |
+| KURO's square headlights, all tail lights, number plates, stickers, chips, hub art | paint, or built into the plate they sit on. They leave with it |
+| bonnet scoop, dash screens, bucket-seat sides | same kit as their panel |
+| steering wheel, hanging skull, scarf | one small `hcLive` mesh written each frame. They can be hidden, but have no pivot of their own for flying off |
+| hot-pink light lines | they follow their own part, but a part that flies far should have its line switched off |
+| the engine | it is only drawn during the show (`tmp`). Bonnet off today = an empty nose. Its triangles are there: keep it in the list once the bonnet is gone |
+
+**What the damage build must add** (all in `hcPose` / `hcWrite`)
+- `hcPose` writes only parts that move and knows nothing of an outside push: a part needs a damage matrix (tilt, or "loose" with its own flight) on top of `p.pose(q)`.
+- The fold must not run over it: before folding back, tilted panels go straight, missing ones stay hidden.
+- Pieces that fly live in the car's space: write them relative to the car, or they drive along with it. The mesh's bounds must grow with them, or they vanish at the screen's edge.
+- Hits land on the whole car, not on a panel. Picking a panel = the nearest `p.mid` to the hit.
+- Far away (over 29 m) the car draws the short list: small bits are not there.
+
+**Rule for every new car:** a new panel = its own `hcP` with its pivot at its real hinge or bolts, a closed back side (`hcFlank`, `plate` have one), no two panels in one kit, and nothing important hanging on a panel that can go.
