@@ -267,11 +267,13 @@
 12zzs_chips
 12zzs_balloons
 12zzs_ultrasuit
+12zzt_suitup
 12zzs_outfit
 12zzs_dressup
 12zzt_funtrack
 12zzv_flight
 12zzv_flightkit
+12zzv_flightsea
 12zzu_breakaway
 12zzv_breaksuit
 12zzu_cubeworld
