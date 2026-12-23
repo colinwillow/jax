@@ -27,3 +27,25 @@
 
 ## Tests
 `node tools/combat_film.mjs <outdir> <scene>` (pistol, rifle, shotgun, mg, sniper, chain, lunge, slam, grenade, rocket, mega) films a scene with a hand-stepped clock and prints a table; `serve` keeps one boot for many films (see its header). `tools/dummy.mjs` and `tools/armour_hits.mjs` are the older checks.
+
+## Numbers after (stepped clock, standing target)
+| | first plate | what she does |
+|---|---|---|
+| pistol 4 m | 2nd hit | jolt, a step back; a knee or stagger as it adds up |
+| rifle 5 m | 3rd hit, .3 s | a leg gives way; 28 of 51 plates after 30 rounds |
+| MG 5 m | 4th hit | pushed back 1 m in 1.5 s |
+| shotgun 3 m | at once | half a metre back, down on a knee |
+| chain 1.4 m | 6 pieces a link | stays in reach for two links, the third throws her |
+| lunge 4 m | 17 pieces | held .12 s on the foot, then thrown 5-6 m |
+| slam 1.4 m | 10 pieces | thrown (before: 1 plate, 5 cm) |
+| grenade | 11 pieces | thrown |
+| super cannon | 3 pieces per .1 s | pushed back, thrown after .85 s (before: nothing) |
+
+Bots (tools/hitbots.mjs): the layer adds 11 cm at the head for a bullet, 25 cm for a blow; .07 ms a frame each. Yard: 84 draws / 150k triangles at most.
+
+## Open
+- Filmed frame by frame, never felt on a phone or with a pad. The three levels are first guesses. The sound mix was never heard by ear.
+- She guards and dodges only in `?sb=dummy`. A robot with its own skeleton keeps the old flinch. Online rivals too.
+- The super cannon hides her while she is inside the beam. The lunge's flight is still the one old `float_back` clip.
+- The film tool's rocket scene does not fire: rockets are checked with `tools/dummy.mjs hits`.
+- After a merge conflict in index.html, check that the three `12zzx_hitfeel*` parts are still in PARTS.
