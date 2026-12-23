@@ -26,9 +26,9 @@ Files: `src/12zzw_chiparena.js` (the place, `CFA`), `src/12zzw_chipfight.js` (ch
 
 ## Chips
 
-One instanced mesh (the track chip's shape + paint) draws all: ground, air, backs. The notes are the track's (`chip_note` up the scale, `chip_jack` on every tenth); 12 or more in one go end with the drawer (`cv_tally`) and a big +N. Pulled chips land .034 s apart, so a scoop pays out one by one.
+One instanced mesh (the track chip's shape + paint) draws all: ground, air (and backs, if switched on). The notes are the track's (`chip_note` up the scale, `chip_jack` on every tenth); 12 or more in one go end with the drawer (`cv_tally`) and a big +N. Pulled chips land .034 s apart, so a scoop pays out one by one.
 
-On the back: one slim tower, up to 26 chips.
+What you carry is a number on the HUD, not a tower on your back: see The counter.
 
 ## Bots
 
@@ -66,7 +66,9 @@ Debug: `JAX.chipfight.slots` { open, give(n), force(row of the odds), show(prize
 ## The look of a chip (build 3)
 **What was wrong:** the first builds borrowed the track's scrap chip, a bitten-off armour washer: nine jagged corners in bone white. The ink pass only traced that ragged shape; the CRT filter was not the cause (looked at one chip filling the screen, filter on and off).
 **Now** (`CFCHIP`, `cfChipMat`): an 18-sided disc, thick, drawn wholly in its shader, so there is no picture, mip or alpha edge: coloured rim, six light blocks, thin even ink, one skull. Pink 1, green 5, cyan 25, gold 100. 72 triangles, one draw for all.
-**Carried** (`CFTW`, `cfBacks`): one slim tower from the back unit past the shoulder, 26 chips at most, green / cyan / gold towards the top as she gets richer. It hangs on a spring: leans when she runs, whips over when she is hit. The others carry their number over it (`cfTag`).
+**The counter** (`cfHud`, `CFAIR`; Colin: "you just have the coins on your HUD"): one plate, a chip + a big number. A picked-up chip goes into her, then a drawn one flies to the plate (.42 s, at most 18 at a time, moved by transform only) and the number ticks, bumps and plays its note when it lands. `me.n` is right at once; the screen shows it minus what is still in the air (`cfAir`). A K.O. that costs chips: the plate jumps and goes red, the number runs down in half a second, "-41" falls off it (`cfLost`). A plain hit takes no chips, so it does nothing here. The slots' bar uses the same chip and flight.
+**Who is rich** (`cfTags`): a small chip + number over each rival's name plate, in the scene, so walls hide it. The leader (`cfLead`: most banked; before anyone banked, who carries most) has a small crown, the same name as LEADS on the HUD.
+**On the back** (`CFTW`, `cfBacks`): perf CHIPS ON BACK: OFF (default) / SMALL = at most 10 tiny chips behind the shoulder, on a spring.
 **Stickers** on the cabinets (`CFK`), the reels and the room come from the shared table (`12zzr_paints`).
 **Prize card:** clothes are shown on a turning CYAN, eight frames made once by `tools/outfits/prizes.mjs` (`textures/chipfight/`, 57 strips, 1.9 MB in all, about 35 KB fetched per prize). Run it again when a garment changes or a new one is added, else its card has no picture. **What can be won:** the 16 stickers and every garment's OWN colours after the first; not the shared fabrics (TOXIC to CONCRETE, free in the paint shop) and nothing in `OFGONE`.
 **At the machine:** she steps to the left of the tray for a pull, the pile lies a moment and then comes to her; the odds fold to one button after the first pull (a tap opens them).
