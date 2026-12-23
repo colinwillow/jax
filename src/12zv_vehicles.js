@@ -110,7 +110,7 @@ function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 12
       let yrT = I.steer * V.turn * clamp(vf / 6, -1, 1) * (1 - .35 * clamp(Math.abs(vf) / V.top, 0, 1)) + (V._yrA || 0); const arc = V._arcYr !== null && V._arcYr !== undefined; if (arc) yrT = V._arcYr; else if (V._yrCap) yrT = clamp(yrT, -V._yrCap, V._yrCap); V.yr += (yrT - V.yr) * Math.min(1, (arc ? drvBite(V) * Math.max(g, .75) : 7 * g) * h);
       V.rv += -(typeof drvRollA === 'function' ? drvRollA(V.yr * vf) : V.yr * vf) * V.rollTurn * g * 60 * h; V.pv += (vf - (V.vfPrev ?? vf)) / Math.max(h, 1e-4) * V.pitchAcc * g * 60 * h * .05; }
     else { vl *= Math.exp(-V.airGrip * h); V.yr *= Math.exp(-.6 * h); }
-    V.vfPrev = vf; V.vel.x = f.x * vf + r.x * vl; V.vel.z = f.z * vf + r.z * vl; V.yaw += V.yr * h;
+    vf = hlRun(V, vf, I.thr, h, hits, f); V.vfPrev = vf; V.vel.x = f.x * vf + r.x * vl; V.vel.z = f.z * vf + r.z * vl; V.yaw += V.yr * h;
     V.pv = clamp(V.pv, -5, 5); V.rv = clamp(V.rv, -5, 5); V.pitch = ajTilt(V, V.pitch + V.pv * h, 1.35, true); V.roll = ajTilt(V, V.roll + V.rv * h, 1.1);
     const sp = Math.hypot(V.vel.x, V.vel.z); V.speed = vf;
     for (const ax of ['x', 'z']) { const d = V.vel[ax] * h; if (!d) continue; V.pos[ax] += d; let hitW = false; for (const [lx, lz] of V.D.probes) { vehLocal(V, lx, .1, lz, _vhA); if (solidAt(_vhA) && !carInside(_vhA, ax, d)) { hitW = true; V.wallN = (V.wallN || 0) + 1; break; } }
@@ -131,7 +131,7 @@ function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 12
 
 /* (2552) THE ROAD KIT'S WALLS stop the buggy too (12z_roads rdWalls knows only the truck + the bike: it drove through the barriers): its 4 corners, the deepest one pushes; true = a touch */
 function vehRoadWall(V) { if (typeof rdWallPen !== 'function' || typeof RD === 'undefined' || !RD.on) return false; vehFrame(V); const feet = V.pos.y - (V.rest + V.wR - V.mountY); let best = null; const ex = V.track + V.tyreW / 2, ez = V.base + V.wR, bar = RDCB.on; if (bar && rdCarBar(V, ex, ez, feet)) return true;   /* (12z_roads) the barriers: bounce / launch / pop; what is left = the hills' faces */
-  for (const [lx, lz] of [[ex, ez], [-ex, ez], [ex, -ez], [-ex, -ez]]) { vehLocal(V, lx, 0, lz, _vhA); const w = bar ? rdRelPen(_vhA.x, _vhA.z, feet, .05) : rdWallPen(_vhA.x, _vhA.z, feet, .05); if (w && (!best || w.pen > best.pen)) best = w; } if (!best) return false;
+  for (const [lx, lz] of [[ex, ez], [-ex, ez], [ex, -ez], [-ex, -ez], ...(bar ? [[0, ez], [0, -ez]] : [])]) { vehLocal(V, lx, 0, lz, _vhA); const w = bar ? rdRelPen(_vhA.x, _vhA.z, feet, .05, true) : rdWallPen(_vhA.x, _vhA.z, feet, .05); if (w && (!best || w.pen > best.pen)) best = w; } if (!best) return false; if (bar) return hlFace(V, best);
   V.pos.x -= best.nx * best.pen; V.pos.z -= best.nz * best.pen; const vn = V.vel.x * best.nx + V.vel.z * best.nz; if (vn > 0) { V.vel.x -= best.nx * vn * 1.2; V.vel.z -= best.nz * vn * 1.2; V.vel.x *= .94; V.vel.z *= .94; if (vn > 4) { try { sfxSet('imp_metal', Math.min(.7, vn * .05), .75, .9); } catch (e) {} } } return true; }
 // ---- THE JUMP BUTTON: a tap = a HOP, held = BOOST (its meter drains / refills) + THE KICK; AIR CONTROL; STUCK = a righting push
 function vehJumpBtn(V, dt, edge) { const tb = typeof DRVCAM !== 'undefined' && DRVCAM.boost, held = !!keys.Space || tb || (typeof padA !== 'undefined' && !!padA.held);

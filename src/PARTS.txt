@@ -226,6 +226,7 @@
 12zzm_carpad
 12zzm_herocar
 12zzn_carwater
+12zzo_hills
 12zz_sbiso
 12z_alleypuzzle
 12xh_smash
