@@ -173,6 +173,27 @@ The shelter's solid leaves its floor open: she can stand in it. The jet leaves t
 | duct | elbow duct with a face and a spinning hat | 1.5 x 2.9 x 1.7 | steams, blinks, looks after her | burps green, the hat takes off and lands | 3.9k / .8k |
 | line | washing line, very big underpants | 4.7 x 2.7 x .8 | the wash moves in the wind | that piece turns over the line, a sock flies away | 3.9k / 1.4k |
 
+### Family 5: wires, pipes, lamps, neon (`wire`; same picture, row 4)
+`jbox`, `wink`, `pipes`, `bulb` hang on a wall (origin: foot of the wall, back at z 0). `lamp` and `cable` stand free; `cable` runs along x.
+| id | what | size w x h x d (m) | what it does | hit | tris near / far |
+|---|---|---|---|---|---|
+| jbox | junction box, too many cables | 1.9 wide, from .4 to 2.5 m up | sparks now and then, its door swings | the door flies open, sparks | 5.7k / .7k |
+| wink | neon face, ten tubes | 2.3 wide, from 1.4 to 3.9 m up | changes its face, winks at her | one tube bursts for good; it goes on with the rest | 6.0k / .6k |
+| pipes | pipes, a gauge, a wheel | 3.2 x 3.3 x .7 | drips | steam from the hole you made, the wheel spins | 5.1k / .7k |
+| lamp | tired street lamp | 2.0 x 5.2 x 1.5 | turns after her, bends down to look; its light comes along | wags its neck, stutters | 3.5k / 1.0k |
+| cable | cables across a street, shoes on them | 8.4 x 4.8 x .9 | all of it sways | swings, a shoe comes down | 3.6k / .9k |
+| bulb | wall lamp with a frightened bulb | .8 wide, from 2.4 to 3.05 m up | looks after her, trembles | swings, stutters | 1.3k / .2k |
+
+### Family 6: the market (`market`; same picture, row 4)
+| id | what | size w x h x d (m) | what it does | hit | tris near / far |
+|---|---|---|---|---|---|
+| stall | fruit stall under a tarp | 3.6 x 3.05 x 2.2 | the square melons follow her with their faces, bulbs swing | fruit rolls down, the tarp jumps | 7.0k / 2.0k |
+| grill | kettle grill with skewers | 1.7 x 2.3 x 1.2 | glows, smokes | the skewers turn over in the air, fire | 6.1k / 1.6k |
+| crates | four crates of melons and spikes | 2.1 x 2.0 x 1.0 | the melons wake up when she is near | fruit hops out | 4.5k / 1.5k |
+| lantern | heart, star and round lantern on a branch | 2.8 x 3.6 x .9 | they sway and turn | they swing about; broken: they burn | 3.4k / .7k |
+| fishbox | a fish on ice that is not dead | 1.9 x 1.35 x 1.1 | opens an eye and flops when she is near | jumps out, turns over, falls back | 3.2k / .6k |
+| stools | a barrel, a bowl, three stools | 2.6 x 1.35 x 2.3 | | the stools gallop, the soup jumps | 3.5k / 1.0k |
+
 ### Making more (for whoever goes on)
 - A type = `parts`, each modelled round its own pivot with the alley's `naaKit` + the helpers in `core.js` (`K.b` box, `K.t` turned, `K.hose`, `K.decal`, `K.vent`, `K.wheel`). Then `init / tick / hit / broke` move parts with `S.pose(part, dx, dy, dz, rx, ry, rz)`, `S.size`, `S.eject(part, velocity)`. At most 48 parts.
 - Decals: `python3 tools/street/sheet.py sheet<N> <4x4 picture.png> 16 names`. Wear: `images/street/wear.webp`.

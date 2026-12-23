@@ -57,3 +57,11 @@ A crate's shaders are compiled before it falls.
 - While the show runs the world behind it goes on: call the hook when the race or match is over, not in a fight.
 - One sticker (MOSTLY SAFE) carries a small bubble of its neighbour on the sheet.
 - Tried and dropped: a car mirror and a side light as prizes (nothing to look at), the prize next to the crate (too small upright; it now comes near the eye).
+
+## What is left (paused Dec 23; the area is crates + portals)
+Sheets: `images/reference/bigpush/crates_portals/{world_crates,portals}.webp`. All 4 generated pictures of this area are used.
+1. **Supply crate**: the SHAPE is done (`src/lazy/worldcrate.js`: parachute on folding ribs, legs, doors, racks that step out; 57 bones, about 13k triangles, 4 draws while the cloth is out, in the viewer). See it: `images/feedback/bigpush/crates_portals/supply_wip.webp`, or `node tools/drop/view.mjs` with `lib: 'worldcrate', k: 'supply', T: 0 to 4.4`. Nothing in the game loads it yet.
+   Its LIFE is written but has NEVER RUN in the game (it only parses): `tools/drop/wip/12zzzz_worldcrate.js` (fall, land, wait, open for her, give loot, fold, float away; `wcrSpawn`, a sandbox, a showroom row). To go on: move it to `src/`, add it to PARTS.txt + index.html after `12zzzz_drop`, `git apply tools/drop/wip/hooks.patch` (splits `dropBase` out of `dropLib`, adds `?sb=crates`), then test. After that it can take the place of the plain crate in 05o `secDropTick`.
+2. **The other three**, one at a time: wall locker, weapon case that becomes a stand, toolbox that walks away.
+3. **Portals**: an arch out of the ground, a door that turns inside out, a hatch, a car-size gate; infinity rooms behind them (`images/reference/portal`). Nothing built.
+4. **Beams** of the TOOL CASE and VAULT DRUM: thinner than the other two; their `seam(...)` lines in dropkit are too short or point away from the eye.
