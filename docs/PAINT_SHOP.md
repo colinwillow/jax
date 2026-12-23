@@ -45,8 +45,9 @@ The atlas still gives wear, scratches and joints: its light and dark goes over t
 The drawing is the armour's own (`usSkin`, docs/ULTRA_SUIT.md "Paint jobs"); the shop only adds the menu. She stands on the table in the clothes she has on, the suit shut over them; the room and the camera go round her, so her own moves and the light stay right.
 
 - Pieces: PLATES (`main`), LAYER 2 (`second`), SHELLS + STRAPS (`dark`), METAL, LIGHTS (`line`). METAL and LIGHTS take a colour only. MIRROR OFF = her right side apart.
-- Ten sticker places, back included; with STICKERS open the camera comes closer to the place. Tap a plate: its zone, or its place when STICKERS is open.
+- The sticker places are read from `places` in `models/outfits/armour_cyanbase_paint.json`: one that goes there goes from the menu (`PSAH` only holds the order and where the camera stands); with STICKERS open the camera comes closer to the place. Tap a plate: its zone, or its place when STICKERS is open.
 - Left / right are `.L` / `.R` in the shop, ` L` / ` R` in the armour's data: `psArmOut` / `psArmIn` turn one into the other. Saved in `jax.armour.cyanbase`, read by the game at the start.
+- Her head is bare (the game has no hats now). No pickup messages, and no car shadow under a gun or her.
 - Ready-made: `PSALOOK` (8). The shop opens with CYAN's BASE body, the only one that has the suit; `jax.char` is not touched.
 
 ## The menu (`src/12zzw_paintshop.js`)
