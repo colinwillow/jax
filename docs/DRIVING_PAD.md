@@ -1,0 +1,25 @@
+# The gamepad while driving
+
+Colin's layout. The same in the buggy, the rambler, the 4x4, their hover forms and, where it fits, the motorcycle. Code: `src/12zzm_carpad.js`. Switch: VEHICLES > GAMEPAD IN CARS (NEW / OLD).
+
+| Button | On the ground | In the air |
+|---|---|---|
+| Left stick | steer; forward = gas; back = brake, then reverse | tilts the car |
+| RT | gas, analogue | |
+| LT | brake, analogue; held once stopped = reverse. LT + RT = the brake wins | |
+| X (held) | e-brake drift | press X in the air + left stick = flip / roll that way, one per press |
+| A | one press = one hop, however long it is held | a new press, held = jets up |
+| R3 (held) | boost | boost forward |
+| Right stick | camera, both ways; back behind the car 1.2 s after letting go | the same |
+| RB (held) | shoots at the crosshair | the same |
+| LB | tap = quick grenade; hold = aim (the camera sets how far), let go = throw | the same |
+| Y | in and out, one press | out |
+| B | nothing | nothing |
+
+- X held off a ramp makes no flip, and does not brake on landing until it is pressed again.
+- A button already held while getting in does nothing until it is pressed again.
+- Hover forms: R3 pushes forward, A held climbs, a tap of A is a hop, X is the drift.
+- Motorcycle: no air jets and no A-hold; in the air X held + left stick does its flips and rolls.
+- Jet: only Y (in and out) is changed.
+
+How it works: 06 `readPad` reads the pad once. While she rides, 12zzm keeps the buttons and gives the on-foot code a pad with nothing pressed, so on-foot buttons cannot fire from the seat and nothing on foot changes.

@@ -223,6 +223,7 @@
 12zzj_openrambler
 12zzk_realflips
 12zzl_solids
+12zzm_carpad
 12zz_sbiso
 12z_alleypuzzle
 12xh_smash
@@ -244,4 +245,5 @@
 12z_pitjaws
 12z_tramjaws
 12xk_daywarm
+12zk_water
 12zzl_quickbar
