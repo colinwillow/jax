@@ -16,7 +16,8 @@ Dev menu VEHICLES > FUN TRACK (`?sb=funtrack`, the same as `?sb=roads&fun=1`). C
 | under the bridge | four STOMPERS, one half of the road each: they shudder .55 s, then fall |
 | after them | SHORTCUT, the gully: 7 m wide, a jump over water |
 | lake | about 350 m on the water, buoys + gates; cars fold into hover by themselves, the bike too |
-| last straight | JUMP 3, then THE LOOP, then the drift ring |
+| climb, second bend | THE MOUNTAIN LAUNCH: straight on where the road turns back, off a pad, down again 200 m on and two bends higher |
+| last straight | JUMP 3, a LAUNCH PAD over 100 m of water, then THE LOOP, then the drift ring |
 
 - **The loop** is a piece: `ftLoopAdd({ s, r, lane, half })` on any straight. Rails close in on its lane from 60 m out. Every car (hover or wheels) and the bike rides it on the same few lines: speed against gravity, about a sixth of it lost at the end; too slow and it peels off, turns back onto its wheels and drops on the road. The camera stays behind the car in the car's own up.
 - **The rescue**: 13 m under the road, at the bottom, in water off the lake's line, or stuck for 2.6 s. The drone lifts it (up first, then across), sets it down 1.7 s later, moving, and it blinks 1.5 s (`FT.safe(T)`). In front of a jump it goes back to the run-up; the third miss of the same jump in a row, it is carried over.
@@ -47,9 +48,21 @@ Cost upright, 24 spots round the lap: 107 to 172 draws, 127k to 244k triangles; 
 - Gaps of 27 to 33 m: the bike cannot do them without boost.
 - The rescue measured from the lip's height: it fetched cars out of good landings at jump 2.
 
+## Launch pads
+
+`12zzx_launch.js`, the piece in `docs/ROAD_PIECES.md`. Two here: `pad: 1` on jump 3's ramp, and `cut3` (a shortcut that ends in the air: `rise`, `pad: { to, h, T, turn }`).
+
+- It borrows the flight's state (`T._jet` with `lch: 1`), so the camera, the landing and the car's live parts are the flight's. `flyJet(T)` is the real jet only.
+- Held hard over she misses: beside the gap she lands on the grass or in the water, off the mountain she falls and the drone comes. Half a stick still lands.
+- The fold is the hover's own at 1.7x speed. The bike lays its wheels flat. A car already hovering stays so.
+- At the top the whole sound dips to a sixth for a moment (`LPAD.hush`).
+- The plates drop again after .4 s: up any longer, they hid the car from its own camera.
+- The spur has to leave the lap on the straight, before the bank begins, or the lap's outer edge stands over it like a wall.
+- Test: `tools/live/fun_launch.js`.
+
 ## Open
 
-- **Build 3**: lap timer, checkpoints that stop skipping, a corkscrew, waves on the lake, more hazards, then the look (the loop, stompers and gates are plain shapes in our colours).
+- **Next**: lap timer, checkpoints that stop skipping, a corkscrew, waves on the lake, more hazards, then the look (the loop, stompers and gates are plain shapes in our colours).
 - Not tried: a real phone, boost over the jumps, evening and dream, several cars at once, getting out of a car on the loop or the lake, on foot round the loop (she can walk through its ribbon).
 - After the lake the truck and hero car sometimes still hover when they reach jump 3 (they cross it either way).
 - Triangles: the four spots above.

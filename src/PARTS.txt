@@ -275,7 +275,10 @@
 12zzv_flight
 12zzv_flightkit
 12zzv_flightsea
+12zzx_launch
 12zzu_breakaway
 12zzv_breaksuit
 12zzu_cubeworld
 12zzv_cubelife
+12zzw_chiparena
+12zzw_chipfight
