@@ -3,7 +3,7 @@ An EXPERIMENT (Colin: "a test dummy, a version of herself wearing armor, and you
 
 - **Three armoured fighters**: one stands, one walks, one fights back lightly (a nudge, 1 point; none in GOD mode). Under the armour: T-shirt, trousers, shoes, always whole. Chest + hip plates only shift.
 - **Buttons**: RESET, ARMOUR OFF, GORE (OFF by default, saved in `jax.dummy.gore`), GOO: RED / HOT PINK (only with gore on). The same in the perf panel under ENEMIES + HER HEALTH; the armour's numbers and SUIT HEALS are under HERO (docs/BREAKAWAY.md).
-- **The armour** is `12zzv_breaksuit`, run for three targets in turn (`dumDo` puts one of them in `BSU.T`). A plate still over the spot: the hit feeds the armour. Bare: it is hers (`dumHit`). Under fire she stands and takes it; she walks or punches again half a second later. A dummy that has lost a part does not heal.
+- **The armour** is `12zzv_breaksuit`, run for three targets in turn (`dumDo` puts one of them in `BSU.T`). A plate still over the spot: the hit feeds the armour. Bare: it is hers (`dumHit`), and still strips the armour that is left; she only loses health once all of it is off. Under fire she stands and takes it; she walks or punches again half a second later. A dummy that has lost a part does not heal.
 - **GORE OFF**: she is thrown on her back and shatters like every beaten hero.
 - **GORE ON** (`12zzx_dumgore.js`): made the first time it is switched on (about .45 s in the test browser). Over a bare part, about 2 points take off a head, an arm, a lower leg. No head: she drops. No leg: she crawls; one more hit, or 6.5 s, ends it. Rocket or grenade as the last hit: she bursts into 8 pieces.
 

@@ -159,7 +159,8 @@ function bsuTick(dt) { const T = bsuMake(); if (!T) return; const O = BRK.O; T.t
 // ---- SHE IS A TARGET like any robot: for the guns' up / down aim and for the melee lock-on + lunge. BSU.marks = who can be aimed at (the armour dummies give their own list)
 BSU.marks = () => BSU.on && BSU.T && BSU.T.S.M ? [BSU.T] : [];
 const bsuAimY = T => T.pos.y + (T.kd || T.crawl || T.dead ? .3 : 1.12);
-if (BSU.sb) { setTimeout(() => { try { aimRegister(1, 'armour', add => { for (const T of BSU.marks()) add(() => new THREE.Vector3(T.pos.x, bsuAimY(T), T.pos.z), .5, null); }); } catch (e) { console.warn('armour aim', e); } }, 0);
+if (BSU.sb) { /* the memory sweep (08_select heroFree, every 15 s) must not throw her model out while the targets are built from it: now and then none, or two of three, appeared */ heroKeep = (f => function () { const k = f.apply(this, arguments); let c = CHARS_ALL.find(x => x.id === 'cyanbase'); while (c) { k.add(c.id); c = c.clipsFrom && CHARS_ALL.find(x => x.id === c.clipsFrom); } return k; })(heroKeep);
+  setTimeout(() => { try { aimRegister(1, 'armour', add => { for (const T of BSU.marks()) add(() => new THREE.Vector3(T.pos.x, bsuAimY(T), T.pos.z), .5, null); }); } catch (e) { console.warn('armour aim', e); } }, 0);
   let on = false; const as = T => ({ p: T.pos, ref: T, armour: 1 }), inMel = f => function () { const o = on; on = true; try { return f.apply(this, arguments); } finally { on = o; } }; heroBodies = (f => function () { const L = f.apply(this, arguments); if (on) for (const T of BSU.marks()) { T.vel = T.v; L.push(as(T)); } return L; })(heroBodies); melAim = inMel(melAim); melLock = inMel(melLock); meleeGo = inMel(meleeGo); smashGo = inMel(smashGo);
   truckPost = (f => function () { BSUW.f = (BSUW.f || 0) + 1; return f.apply(this, arguments); })(truckPost); }
 
