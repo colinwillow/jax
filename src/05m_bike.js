@@ -705,8 +705,8 @@ function bkCamAimIn(B, dt) { const R = pads.R, on = R.id !== null, gp = !on && t
   return { fire: up || !!input.firing || !!keys.KeyF, wh: down ? ry : 0 }; }
 const bkRay = new THREE.Raycaster(), bkNdc = new THREE.Vector2();
 function bkCamShoot(B, dt, fire) { if (!fire) return; camera.updateMatrixWorld(); bkRay.setFromCamera(bkNdc.set(0, BK.xhH || 0), camera); const o = bkRay.ray.origin.clone(), dir = bkRay.ray.direction.clone(), cos = Math.cos(BK.aimCone * Math.PI / 180);
-  let best = null, bs = -1; try { for (const C of aimCands()) { if (aimGone(C)) continue; const pt = C.pt(), d = _bkD.subVectors(pt, o), L = d.length(); if (L < 2 || L > BK.dbRange + 10) continue; const c = d.dot(dir) / L; if (c < cos || c <= bs) continue;
-      if (!losClearR(o, pt, C.r)) continue; bs = c; best = pt.clone(); } } catch (e) {}
+  let best = null, bs = -1; try { for (const C of aimCands()) { if (aimGone(C)) continue; const pt = C.pt(), d = _bkD.subVectors(pt, o), L = d.length(); if (L < 2 || L > BK.dbRange + 10) continue; const c = d.dot(dir) / L, cs = c - lwAim(C, 0, 0, .006); /* a wasp it is on stays the one */ if (c < cos || cs <= bs) continue;
+      if (!losClearR(o, pt, C.r)) continue; bs = cs; best = pt.clone(); lwHold(C); } } catch (e) {}
   if (!best) { let a0 = 1, hit = 0; const p = _bkD; for (let t = 1; t < 80; t += t < 30 ? .5 : 1.5) { p.copy(o).addScaledVector(dir, t); if (solidAt(p) || p.y <= floorBelow(p.x, p.z, p.y + .5) + .05) { hit = t; break; } a0 = t; }
     if (hit) { let lo = a0, hi = hit; for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; p.copy(o).addScaledVector(dir, m); if (solidAt(p) || p.y <= floorBelow(p.x, p.z, p.y + .5) + .05) hi = m; else lo = m; } hit = hi; }
     best = o.clone().addScaledVector(dir, hit || 40); }   /* (Dec 8, the jet's fix too) no target: the surface the reticle's line meets, not a fixed 40 m -- a wall at 8 m was missed by the muzzle's offset */
@@ -727,12 +727,12 @@ function bkDriveSet(on) { const B = BIKE; on = !!on && B.ride && !!BK.dbOn && !B
   else { HOL.on = true; B.dbTgt = null; } }
 function bkDbKeys(B) { let up = false; try { const g = navigator.getGamepads && navigator.getGamepads(); for (const p of g || []) if (p && p.buttons[12] && p.buttons[12].pressed) up = true; } catch (e) {}
   if (up && !B.gpUp) bkDriveSet(!B.db); B.gpUp = up; }
-function bkPick(B, push) { const from = _bkA.set(B.pos.x, B.pos.y + 1.4, B.pos.z), half = BK.dbCone * Math.PI / 360; let best = null, bs = 1e9;
+function bkPick(B, push) { const from = _bkA.set(B.pos.x, B.pos.y + 1.4, B.pos.z), half = BK.dbCone * Math.PI / 360; let best = null, bs = 1e9, bc = null;
   for (const C of aimCands()) { if (aimGone(C)) continue; const pt = C.pt(), dx = pt.x - from.x, dz = pt.z - from.z, d = Math.hypot(dx, dz); if (d < 1.2 || d > BK.dbRange) continue;
     const a = Math.atan2(dx, dz), off = Math.abs(bkWrap(a - B.yaw)); if (off > half) continue;
-    let sc = d * .6 + off * 6 + (C.tier - 1) * 30; if (push !== null) sc += Math.abs(bkWrap(a - push)) * 14;
-    if (sc >= bs || !losClearR(from, pt, C.r)) continue; bs = sc; best = pt; }
-  return best; }
+    let sc = d * .6 + off * 6 + (C.tier - 1) * 30 + lwAim(C, off, 4, 3); if (push !== null) sc += Math.abs(bkWrap(a - push)) * 14;
+    if (sc >= bs || !losClearR(from, pt, C.r)) continue; bs = sc; best = pt; bc = C; }
+  if (bc) lwHold(bc); return best; }
 function bkDriveBy(B, dt, fire, push) { if ((B.dbPick -= dt) <= 0 || push !== null) { B.dbPick = .1; B.dbTgt = bkPick(B, push); }
   if ((B.dbT -= dt) > 0 || !fire) return; B.dbT = PISTOL.cd;
   const from = muzzleFlash.getWorldPosition(new THREE.Vector3()), dir = B.dbTgt ? B.dbTgt.clone().sub(from) : new THREE.Vector3(Math.sin(B.yaw), 0, Math.cos(B.yaw));

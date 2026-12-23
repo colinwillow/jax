@@ -51,3 +51,5 @@ Every order goes through `swmOrder`: send that call (unit ids, order, place) to 
 - A goal that lies inside a wall's shadow (a ring place behind cover) leaves one walker standing beside it: it waits, it does not hop.
 - The big two-legged walker (05zn) and the drone (05zm) have no brain here: only the hive family does.
 - Outside the sandbox there is no base to guard: DEFEND without a place means its own hive, or where she stood.
+
+The wasps themselves, theirs and the tower's: docs/WASPS.md
