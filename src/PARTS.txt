@@ -302,6 +302,8 @@
 12zzx_dummy
 12zzx_dumgore
 12zzw_paintshop
+12zzx_hivekit
+12zzx_hiveball
 12zzy_cbrpath
 12zzy_cuberace
 12zzz_cbrlook

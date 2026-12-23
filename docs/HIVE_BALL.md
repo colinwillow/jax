@@ -1,0 +1,36 @@
+# THE HIVE BALL -- she throws a ball, it unfolds into her own small hive
+
+Reference: `images/reference/hives_robots/hive_unfold_steps.webp`. Code: `src/12zzx_hivekit.js` (the kit, the model, the fold, the paint) and
+`src/12zzx_hiveball.js` (throw, landing, flyers, damage, online, sandbox). Try it: DEV list > MECHANICS > HIVE BALL (`?sb=hiveball`), or pick HIVE in her throwables.
+
+## What it does (nothing new: docs/HIVES.md)
+- The HIVE of her throwables picker (05zm). It bounces, rolls to a clear spot (off walls), rights itself, builds in 3.15 s.
+- It keeps 3 flyers out. A lost one is made again in 2 to 3.5 s behind its closed lid; endless while the hive stands, never again once it is broken.
+- Flyers use the thrown drone's targets, bolts and damage. Range 22 m from the hive. No target: they circle it.
+- On the board: it goes onto the nearest free hex plate and claims it, with the same refusals and refund as the old hive.
+- 30 hit points. Blasts, bots and other players hurt it. Her own bullets only rock it (they count in the sandbox). At most 3 at a time; the oldest is put away.
+- DEBUG > DEPLOY: `HIVE BALL: ON / OFF` (OFF = the hex pad with builder robots, as before) and its SIZE.
+
+## How it folds (sizes in ball radii; one radius = `HVU.S` = 27 cm)
+No scale, nothing appears: every part is inside the ball at its real size from the first frame.
+- 4 shells, each an armour half + a lid half with a hinge between; 4 legs folded in a V in the seams; a 3-stage tower in the core; 3 flyers standing in bays behind the front, left + right shells.
+- .1 shells open | .56 feet plant one by one | 1.14 it lifts | 1.52 tower stage 1, 2.0 stage 2, 2.3 antennas | 1.9 shells come up as the body's armour | 2.34 lids tip back on their pistons | 2.9 it wakes, lights last.
+- Legs are two-bone IK onto real ground: each foot has its own height, pulled in before a wall or an edge. The body leans half of the slope.
+- Idle: the head turns slowly. Nothing else moves by itself.
+- Broken: the same bones let go, bounce, lie, sink. No separate debris model.
+
+## Paint
+`hvTex(style, foe)` paints one atlas per PLAYER STYLE (colours, print, stickers; 512 on LOW, 1024 else; the last 4 are kept). No style: our pink + lime. An enemy without a style: cyan. An enemy player WITH a style keeps their own.
+
+## Cost
+One SkinnedMesh + one mesh for the lights: 2 draws, plus its shadow. Near ~10,000 triangles, far (from 26 m) ~3,000 and no lights mesh. Measured on LOW in the sandbox (rain and other effects running, so rough): near +6 draws, +13k triangles; far +0 draws, +2.7k. `node tools/hiveball.mjs out cost`.
+
+## Online
+`hv` thrown (with the style) | `hvs` where it settles | `hvx` gone | `hvh` your hive was hit. Someone who joins later is told what stands. The other phones show the hive and its flyers circling; its fights run on the owner's phone only, so they don't see it aim or lose flyers.
+
+## Tools
+`tools/hive/view.mjs` the model alone, seconds. `tools/hiveball.mjs <out> strip,scale,place,net,fight,break,cost` in the game, one boot (~100 s).
+
+## Weak / open
+- Cannot be folded up and taken back. Enemies don't choose it as a target (their stray shots and blasts do hurt it).
+- Ideas, not built: pick it up again with a hold; enemies go for it; flyers bring loot; a second throw on it = a repair or an upgrade.
