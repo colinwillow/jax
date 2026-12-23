@@ -38,7 +38,7 @@
 
 **Switches** (perf panel, VEHICLES/ROADS): CUBE WORLD ON/OFF (reloads; OFF = the plain test), CUBE WORLD CRACK LIGHT, RAIN, LEAVES IN THE AIR, SLACKJAWS.
 
-CUBE EDGE CAMERA SEES MORE (OFF; x1 = a step back + the eye up at the edge: more of the new side, less road).
+CUBE EDGE CAMERA SEES MORE (x1 by default, kept in `jax.cubeover`; OFF = the camera before 2813). `ctWhole` slides the eye back along its own line of sight until the whole car is in the picture.
 
 **Check.** `node tools/cubeworld.mjs <dir>` (`PORT=1`, `TIMES=NIGHT,DAY,EVENING,DREAM`, `V=120:1,172:-1`, `WIDE=1`); laps: `node tools/cubetrack.mjs <dir> sim`.
 
