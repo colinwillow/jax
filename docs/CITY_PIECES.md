@@ -19,3 +19,9 @@ The older blockout in the live city (`12zq_napyard`) is untouched; this is a new
 - Four times come from the street's clock (`TIME.mode`).
 - Tools: `tools/oplive.mjs` (boots once, then rebuilds a place and takes frames in seconds: use this for look rounds), `tools/opshot.mjs` (a clean boot, frames, cost).
 - `JAX.op`: `stand(x, y, z, yaw)`, `cam({cam, at, fov, her})`, `hit(x, y, z)`, `time('DAY')`, `stat()`.
+
+## Buildings you can go inside (kit: `src/inside/kit.js`, doc: `docs/INSIDE.md`)
+
+| Place | Link | File | Footprint | Mouths (middle, width, heading) | Light | To find or do | Cost near the start (phone, upright; whole frame with her) | State |
+|---|---|---|---|---|---|---|---|---|
+| LAST LIFE, THE ARCADE | `?sb=arcade` | `src/inside/arcade.js` | x -9..9, z -1..18.4, 14 m high | doors, not 6 m mouths: front (0, 0) 3.2 m -z; back (0, 18) 2.6 m +z; hole in the roof | green eyes, pink crown, amber kiosk, violet shaft through the roof | play the one machine that works; 15 hearts wake the giant, its mouth opens the way out the back | 45 to 57 draws, 104k to 133k tris | finished, headless only |

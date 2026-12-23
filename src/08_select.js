@@ -893,11 +893,25 @@ function dfeetLock() { const w = DFEET.on ? selDanceW() : 0; if (w < .01 || !mod
 /* the select stage's floor under a point: a ray down onto the stage's own large opaque meshes (its floor / pad), not hers, not a prop; refreshed every
    ~.5 s per foot (the stage holds still); none found: the stage root's height */
 const _sflR = new THREE.Raycaster(), _sflO = new THREE.Vector3(), _sflD = new THREE.Vector3(0, -1, 0), SFLOOR = { cand: null, t: 0, cache: new Map() };
+/* (docs/SPEED.md) the floor ray went through EVERY triangle of the stage's meshes, several times a frame (1.4 MB of garbage a frame on the title). The stage holds still: each mesh keeps the triangles
+   within 1.5 m of her, in world space, until it moves / changes or she steps away; the answer is the same height. What a plain mesh isn't (instances, morphs) still goes to the raycaster. */
+const SFTRI = new WeakMap(), _sftA = new THREE.Vector3(), _sftB = new THREE.Vector3(), _sftC = new THREE.Vector3();
+function sflTris(o, x, z) { const g = o.geometry, P = g.attributes.position, e = o.matrixWorld.elements, V = P.version !== undefined ? P.version : P.data.version; let T = SFTRI.get(o);
+  if (T && T.g === g && T.v === V && T.side === o.material.side && Math.abs(x - T.x) < .5 && Math.abs(z - T.z) < .5) { let i = 0; while (i < 16 && T.m[i] === e[i]) i++; if (i === 16) return T.t; }
+  T = { g, v: V, x, z, side: o.material.side, m: Array.from(e), t: [] }; SFTRI.set(o, T); const I = g.index, d = g.drawRange, n = Math.min(I ? I.count : P.count, d.start + d.count), R = 2, flip = (o.matrixWorld.determinant() < 0) !== (T.side === THREE.BackSide);
+  for (let k = d.start; k + 2 < n; k += 3) { const L = [_sftA, _sftB, _sftC]; for (let j = 0; j < 3; j++) L[j].fromBufferAttribute(P, I ? I.getX(k + j) : k + j).applyMatrix4(o.matrixWorld); const a = _sftA, b = _sftB, c = _sftC;
+    if (Math.min(a.x, b.x, c.x) > x + R || Math.max(a.x, b.x, c.x) < x - R || Math.min(a.z, b.z, c.z) > z + R || Math.max(a.z, b.z, c.z) < z - R) continue;
+    const ny = (b.z - a.z) * (c.x - a.x) - (b.x - a.x) * (c.z - a.z); if (Math.abs(ny) < 1e-12 || (T.side !== THREE.DoubleSide && (flip ? ny > 0 : ny < 0))) continue; T.t.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, ny); } return T.t; }
+function sflDown(L, x, y, z, far) { let best = null; const slow = [];
+  for (const o of L) { if (o.isInstancedMesh || o.isBatchedMesh || o.morphTargetInfluences || !o.layers.test(_sflR.layers)) { slow.push(o); continue; } o.updateWorldMatrix(false, false); const t = sflTris(o, x, z);
+    for (let k = 0; k < t.length; k += 10) { const ax = t[k], az = t[k + 2], bx = t[k + 3], bz = t[k + 5], cx = t[k + 6], cz = t[k + 8], ny = t[k + 9], u = ((bz - z) * (cx - x) - (bx - x) * (cz - z)) / ny, v = ((cz - z) * (ax - x) - (cx - x) * (az - z)) / ny, w = 1 - u - v; if (u < 0 || v < 0 || w < 0) continue;
+      const h = u * t[k + 1] + v * t[k + 4] + w * t[k + 7]; if (h <= y && h >= y - far && (best === null || h > best)) best = h; } }
+  if (slow.length) { const h = _sflR.intersectObjects(slow, false)[0]; if (h && (best === null || h.point.y > best)) best = h.point.y; } return best; }
 function selFloorAt(x, z, y, noSig) { const now = performance.now(); if (!SFLOOR.cand || now - SFLOOR.t > 2000) { SFLOOR.t = now; SFLOOR.cache.clear(); const hers = new Set(); model.traverse(o => hers.add(o)); SFLOOR.cand = [];
     scene.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || hers.has(o) || !o.visible || !o.geometry) return; const m = o.material; if (!m || m.transparent || m.depthWrite === false || Array.isArray(m)) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if (o.geometry.boundingSphere.radius * o.getWorldScale(_sflO).x > .5) SFLOOR.cand.push(o); }); }
-  if (noSig) { _sflR.camera = camera; _sflR.set(_sflO.set(x, y + .3, z), _sflD); _sflR.far = 1.5; let fy = selRoot.getWorldPosition(_sflO).y; try { const h = _sflR.intersectObjects(SFLOOR.cand.filter(o => !o.userData.sigDish), false)[0]; if (h) fy = h.point.y; } catch (e) {} return fy; }   /* (1975) the deck under the sigil's dish (08g) */
+  if (noSig) { _sflR.camera = camera; _sflR.set(_sflO.set(x, y + .3, z), _sflD); _sflR.far = 1.5; let fy = selRoot.getWorldPosition(_sflO).y; try { const h = sflDown(SFLOOR.cand.filter(o => !o.userData.sigDish), x, y + .3, z, 1.5); if (h !== null) fy = h; } catch (e) {} return fy; }   /* (1975) the deck under the sigil's dish (08g) */
   const key = Math.round(x * 50) + ',' + Math.round(z * 50), c = SFLOOR.cache.get(key); if (c && now - c.t < 500) return c.y;
-  _sflR.camera = camera; _sflR.set(_sflO.set(x, y + .3, z), _sflD); _sflR.far = 1.5; let fy = selRoot.getWorldPosition(_sflO).y; try { const h = _sflR.intersectObjects(SFLOOR.cand, false)[0]; if (h) fy = h.point.y; } catch (e) {}
+  _sflR.camera = camera; _sflR.set(_sflO.set(x, y + .3, z), _sflD); _sflR.far = 1.5; let fy = selRoot.getWorldPosition(_sflO).y; try { const h = sflDown(SFLOOR.cand, x, y + .3, z, 1.5); if (h !== null) fy = h; } catch (e) {}
   SFLOOR.cache.set(key, { y: fy, t: now }); if (SFLOOR.cache.size > 64) SFLOOR.cache.clear(); return fy; }
 window.SELG = SELG; // (debug: the last lift per hero)
 
@@ -3161,6 +3175,7 @@ function skinRimAnchor(obj, r, cam) { SKUI.anchor = obj || null; SKUI.cam = obj 
     const d = +g.dataset.d, base = HVSW.want != null && HVSW.busy ? HVSW.want : hvarIdx(L); let i = base; for (let k = 0; k < L.length; k++) { i = (i + d + L.length) % L.length; if (skinOwned(L[i].e)) break; }
     HVSW.want = i; hvarPick(L[i]); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} try { tsfx('rclick'); } catch (er) {} });
   (function loop() { requestAnimationFrame(loop); try { draw(); } catch (e) { if (!SKUI.err) { SKUI.err = 1; console.warn('[skin rim]', e); } } })(); }
+setTimeout(() => { if (window.JAX) window.JAX.selFloor = { at: selFloorAt, S: SFLOOR, down: (x, y, z) => sflDown(SFLOOR.cand, x, y, z, 1.5), ray: (x, y, z) => { _sflR.camera = camera; _sflR.set(_sflO.set(x, y, z), _sflD); _sflR.far = 1.5; const h = _sflR.intersectObjects(SFLOOR.cand, false)[0]; return h ? h.point.y : null; }, her: () => model.getWorldPosition(new THREE.Vector3()).toArray() }; }, 0);
 setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { SKUI, skinRimAnchor }); if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'SKIN UI: ' + (SKUI.mode === 'RIM' ? 'RIM (chevrons on the stage rim + the name etched along it)' : 'BAR (the old boxed bar)'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKUI.mode = SKUI.mode === 'RIM' ? 'BAR' : 'RIM'; try { localStorage.setItem('jax.skinUi', SKUI.mode); } catch (er) {} l(); }); perfRow('TITLE', b); }, 0);
 setTimeout(() => { if (window.JAX) Object.assign(window.JAX, { selShowDbg: i => selShow(i), selRootY: () => selRoot.getWorldPosition(new THREE.Vector3()).y, charsDbg: () => CHARS.map((c, i) => [i, c.id, c.name]) }); }, 0);   /* (2042, debug: the soles check) */
