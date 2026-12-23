@@ -1,0 +1,8 @@
+#!/bin/bash
+# a whole race on the autopilot from the grid, nothing drawn, four steps a frame, then a picture of the card: place, times. bash tools/cuberace/race.sh <card.png> [m/s] [mid.png: also a picture at MID metres (600)]
+ev() { curl -s -m 60 --data-binary "$1" http://localhost:9811/__ev; echo; }; V=${2:-34}
+ev "DBG.dt=1/30; const T=VEH.byId.hero; if(!T.ride){vehOn(T,player);T.board=null;} TIME.mode='${TM:-NIGHT}'; window.__stop=0; if(!window.__race){ const L=window.__race={}; const lr=lookRender; lookRender=function(sc){ if(L.on&&sc===scene) return; return lr.apply(this,arguments); }; const u=update; update=function(dt){ if(L.hold) return; let r; for(let k=0;k<(L.on?4:1);k++){ r=u.apply(this,arguments); if(L.on){ L.t+=1/30; const S=VEH.byId.hero._cb; if(CBH.up||L.t>400){L.on=0;L.done=1;CBR.auto=0;VEH.dbg=null;} else if(L.mid&&S&&S.l>L.mid){L.mid=0;L.on=0;L.hold=1;} } } return r; }; }
+ const L=window.__race; CBR.car=T; JAX.cbr.CBH.st='idle'; cbhAgain(); T.top=Math.max(34,$V+2); T.camSnap=true; Object.assign(L,{t:0,done:0,hold:0,mid:${3:+${MID:-600}}+0,f0:CBR.falls}); CBR.auto=$V; L.on=1; return 1" >/dev/null
+W() { for i in $(seq 1 500); do sleep .2; [ "$(ev "return !!window.__race.$1")" = true ] && break; done; }
+if [ -n "$3" ]; then W hold; sleep .4; curl -s --data-binary "$3" localhost:9811/__shot >/dev/null; ev 'window.__race.on=1; window.__race.hold=0; return 1' >/dev/null; fi
+W done; ev 'const E=CBH.end; return {t:window.__race.t.toFixed(1),falls:CBR.falls-window.__race.f0,E:E&&{p:E.place,L:E.L.map(q=>q.n+" "+q.t.toFixed(1)).join()},st:CBH.st,rival:CBRV.list.map(R=>Math.round(R.l)),l:Math.round(CBR.l),err:CBR.err}'; sleep .8; curl -s --data-binary "$1" localhost:9811/__shot >/dev/null

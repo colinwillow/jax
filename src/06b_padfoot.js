@@ -30,7 +30,7 @@ function gpMelee(g) { const P = player; if (!P.grounded && g.ly > .6 && Math.abs
   if (blade && mwpGo(Math.abs(g.rx) > .4 ? Math.sign(g.rx) : (GP.xSide = -(GP.xSide || -1)))) { GP.mel = 'blade'; return; }
   input.swing = true; input.swingQ = .25; input.swingDir.set(0, 0); input.swingAim.set(g.rx, -g.ry); GP.mel = P.grounded ? 'strike' : 'air'; }
 function gpFoot(g, ride, yTap) {
-  if (ride) { gpFootReset(); LOAD.padHold = false; if (yTap && ride.name === 'mech') ride.exit(); return; }
+  if (ride) { gpFootReset(); LOAD.padHold = false; if (yTap && ride.name === 'mech') ride.exit(); if (typeof lgPad === 'function') lgPad(g); /* (12zzx_lug) X = the walker's claw */ return; }
   if (g.hit(3)) gpIxGo(); gpIxTick(g);
   if (g.hit(2) && !gpEmpX()) gpMelee(g);
   if (g.hit(5)) { if (AR.st) arTap('pad'); else arStart(weapon(), true); }

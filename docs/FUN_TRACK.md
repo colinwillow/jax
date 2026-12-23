@@ -20,7 +20,12 @@ Dev menu VEHICLES > FUN TRACK (`?sb=funtrack`, the same as `?sb=roads&fun=1`). C
 | last straight | JUMP 3, a LAUNCH PAD over 100 m of water, then THE LOOP, then the drift ring |
 
 - **The loop** is a piece: `ftLoopAdd({ s, r, lane, half })` on any straight. Rails close in on its lane from 60 m out. Every car (hover or wheels) and the bike rides it on the same few lines: speed against gravity, about a sixth of it lost at the end; too slow and it peels off, turns back onto its wheels and drops on the road. The camera stays behind the car in the car's own up.
-- **The rescue**: 13 m under the road, at the bottom, in water off the lake's line, or stuck for 2.6 s. THE TELEPORTER (12zzz_teleport): pink blocks run over the car, it is gone, they pour away, the picture is on the road, they close in and the car rolls out of them. .9 s; safe 1.2 s more (`FT.safe(T)`). One instanced draw, no new material. Perf VEHICLES: TRACK RESCUE TAKES. In front of a jump it goes back to the run-up; the third miss of the same jump in a row, it is carried over.
+- **SELF-DESTRUCT (12zzz_selfdestruct, the default since 2951)**. In a race, wheels down off the road for .35 s starts the count: beeps at .1 / 1.55 / 2.65 s (`SD.beeps`, `SD.hz`), red lamps, rattling plates; back on the road stops it. At 3.1 s (`SD.zero`): the car's own breakaway, she flies up, the picture goes with her, the folded car slams down a little behind where she left the road (.66 s), opens, she lands in it (1.62 s), away at 13 m/s (`SD.go` 1.95 s), 1.8 s without damage.
+  - THE SAVE: a fresh boost press (button, flick, Space, pad B / R3; an empty tank is fine) between 2.65 and 3.1 s (`SD.win`): an arc of 1.3 s with a backflip, away at 23 m/s, up to 4 plates lost, 5 chips.
+  - A real fall (flight gap, deep water, the cube's hole) blows at once, in a race or not. Free driving has no count: only a fall out of the world, deep water, or stuck for 4 s. A skipped gate in free driving ends the lap and fetches nobody.
+  - Rivals off the road within 90 m of her blow and fold out again in about 5 s; further off they go back on their rail.
+  - She stays `T.ride` all the time; `T._rs` holds the script (`sd` = the bang, `sv` = the save, `tele` = keep the teleporter: RACE AGAIN, a missed gate in a race). A hidden car is not stepped by its own page, so `update` steps it. Cars without breakaway plates (truck, bike, cube pages) use the teleporter's blocks (`TPD.st` 4 = bang, 5 = crate). Switch: perf VEHICLES, OFF THE TRACK. Debug: `JAX.sd.count() / .blow() / .save()`.
+- **The old helper (the switch)**: 13 m under the road, at the bottom, in water off the lake's line, or stuck for 2.6 s. THE TELEPORTER (12zzz_teleport): pink blocks run over the car, it is gone, they pour away, the picture is on the road, they close in and the car rolls out of them. .9 s; safe 1.2 s more (`FT.safe(T)`). One instanced draw, no new material. Perf VEHICLES: TRACK RESCUE TAKES. In front of a jump it goes back to the run-up; the third miss of the same jump in a row, it is carried over.
 - **Data**: `FTLAP.path` in the plan's units, heights in metres with a shape per piece (s eased, q kicker, d landing). `RD.roads[0].put`, `cut1.put`, `cut2.put` = the power-ups' placement list; `.at`, `.atLoop` = places on it.
 
 - **Colliders**: grenades, their preview, rockets and shots stop on the lap, the shortcuts, the loop's ribbon and the stompers (`rdSolidP` is wrapped; cars, the bike and the camera are left out there, or a car under the loop would hit it). The lake has no floor of its own: things go into the water.
@@ -141,3 +146,10 @@ Cost upright: gate 106 to 116 draws / 184k; mid-flight 92 to 146 / 131 to 192k; 
 - Over 220k triangles in a few spots of the lap with or without the race (upright LOW): the stompers, the flight, the last bends.
 - `_kuro`, `_mammoth`, `_truck`, `_plain`, `_buggy` can not be boarded by hand (12zzv, `vehHold`).
 - The cube page for the headless kit: `page.mjs <root> <port> cuberace`; it never prints READY (it waits for the roads), but answers.
+
+## What is left (the worker who built the race, the flips, the peel out and the self-destruct has stopped; 2951)
+- To judge by hand or ear, never done here: the beeps, the power-down and the save's sound; the save's window (`SD.win`) on a phone's flick and on a pad; how the flight of the picture feels.
+- The motorcycle's self-destruct is written but was never run (new bikes are coming). The cube TRACK page shares the cube race's code and was not run by itself.
+- The truck and the cube pages' cars have no crate model of their own on the track: the truck folds out of pink blocks.
+- Colin has not chosen: 2 laps (about 7 minutes) or 1 as the race's default (`FRC.laps`).
+- Not built, he likes it: a giant sky-squid arm that puts the car back.
