@@ -1,5 +1,5 @@
 // CARS BREAK HERE check: node tools/carbreak.mjs <outdir> <what> [DAY|NIGHT]   what = beam:_kuro (five stages under the cannon; also _mammoth _truck _bike _buggy buggy _plain), mine (her own car, she in it), touch (a thumb on the FIRE button), cost
-// one browser, about a minute after the boot (boot ~75 s). PORT=1 upright (the default), WIDE=1 landscape
+// one browser, about a minute after the boot (boot ~75 s). HERO=rodeo her car; PORT=1 upright (the default), WIDE=1 landscape
 import { createRequire } from 'module'; import { spawn } from 'child_process'; import path from 'path'; import fs from 'fs';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), out = path.resolve(process.argv[2] || '/tmp/cb'), [what, id = '_kuro'] = (process.argv[3] || 'beam').split(':'), time = process.argv[4] || 'DAY'; fs.mkdirSync(out, { recursive: true });
@@ -7,7 +7,7 @@ const port = 9600 + Math.floor(Math.random() * 90), srv = spawn('python3', ['-m'
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), stop = async c => { await browser.close(); srv.kill(); process.exit(c); };
 const dev = { ...devices[process.env.WIDE ? 'iPhone 13 landscape' : 'iPhone 13'], deviceScaleFactor: +(process.env.DPR || 1) }; delete dev.defaultBrowserType; const page = await (await browser.newContext(dev)).newPage(); let dead = 0;
 page.on('pageerror', e => { dead++; console.log('pageerror:', e.message); }); page.on('console', m => { if (/^fry|breakaway/.test(m.text())) console.log('console:', m.text()); });
-await page.addInitScript(() => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); localStorage.setItem('jax.flt', 'OFF'); } catch (e) {} });
+await page.addInitScript(h => { if (h) try { localStorage.setItem('jax.char', h); } catch (e) {} try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); localStorage.setItem('jax.flt', 'OFF'); } catch (e) {} }, process.env.HERO || '');
 await page.goto(`http://localhost:${port}/index.html?sb=cubetrack&go=1&x=${Date.now()}`); const ev = (f, a) => page.evaluate(f, a), wait = ms => page.waitForTimeout(ms);
 let up = false; for (let w = 0; w < 110 && !up; w++) { up = await ev(() => !!(window.JAX && JAX.sess && !JAX.sess.sel() && JAX.WARMUP && !JAX.WARMUP.hold && JAX.fry && JAX.fry.FRY.up && JAX.fry.FRY.gun)).catch(() => false); if (!up) await wait(1000); } if (!up) { console.log('FAIL: did not boot'); await stop(1); }
 await wait(1500); await ev(t => JAX.ct.time(t), time); if (what !== 'touch') await page.addStyleTag({ content: 'body * { visibility: hidden !important; } canvas { visibility: visible !important; }' }); const shot = async (n, w = 0) => { if (w) await wait(w); await page.screenshot({ path: path.join(out, n + '.png') }); };
