@@ -177,7 +177,7 @@ function jxaBuf(b) { const t0 = performance.now(), kind = jxaIs(b), dv = new Dat
 const SNDT = { pre: 0, ms: 0, safe: null, deferred: 0,
   /* (1567: trimmed to ~10 s of play: no Piper kv_ / ann_ fallbacks, break layers, robot hits, launch, reload, heartbeat) the CORE built in the loader: what the first seconds of a match play (an explosion, her hits + steps, impacts, hurt, pickups, the callouts' stingers, UI).
      Every other set (the 500 alternates: reload kits, vehicles, rare guns, A/B sets) builds on its first play: ~0.2 ms, in the same call, never silent. */
-  core: ['xboom', 'boom', 'sw_stone', 'sw_metal', 'sw_rubble', 'sw_flesh', 'bh_stone', 'bh_metal', 'bh_dirt', 'bh_wood', 'bh_rico', 'imp_rock', 'imp_metal', 'imp_wood', 'imp_knock', 'deb_tok', 'hurt_light', 'hurt_heavy', 'hurt_down', 'powerup', 'pu_chime', 'swing', 'whoosh', 'throw', 'slam', 'land', 'body', 'step_stone', 'step_metal', 'step_wood', 'step_grass', 'mv_kiai', 'mv_light', 'ui', 'ready_go', 'fc_clink', 'fc_revolver', 'fc_cock', 'eq_pistol', 'shot', 'pistol_shot', 'loop_footjet', 'loop_jet', 'am', 'pop', 'ping'] };
+  core: ['xboom', 'boom', 'sw_stone', 'sw_metal', 'sw_rubble', 'sw_flesh', 'bh_stone', 'bh_metal', 'bh_dirt', 'bh_wood', 'bh_rico', 'imp_rock', 'imp_metal', 'imp_wood', 'imp_knock', 'deb_tok', 'hurt_light', 'hurt_heavy', 'hurt_down', 'powerup', 'pu_chime', 'swing', 'whoosh', 'throw', 'mk_body', 'mk_metal', 'mk_stone', 'mk_fin', 'slm_thump', 'slm_crack', 'slm_debris', 'land', 'body', 'step_stone', 'step_metal', 'step_wood', 'step_grass', 'mv_kiai', 'mv_light', 'ui', 'ready_go', 'fc_clink', 'fc_revolver', 'fc_cock', 'eq_pistol', 'shot', 'pistol_shot', 'loop_footjet', 'loop_jet', 'am', 'pop', 'ping'] };
 function sndSafe() { if (SNDT.safe === null) { try { SNDT.safe = !!(typeof CRUMB !== 'undefined' && CRUMB.last); } catch (e) { return false; } } return SNDT.safe; }
 function sndDefer() { try { return !!selecting; } catch (e) { return true; } }
 function sndWarm(n) { if (!SND[n] && jxaIs(SNDRAW[n]) && (sndDefer() || /^vop?\//.test(n))) { SNDT.deferred++; return true; } return sndGet(n); } /* (1568) a voice line is never built on ARRIVAL, in play either: only the loader's picks + what plays */
@@ -198,7 +198,7 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'], fc_clink: ['fc_clink'], /* (1059)
   // (build 730) the PISTOL TYPES (sfxGun): layered recorded one-shots, tools/sfx_impacts.py
   ...Object.fromEntries(['plasma', 'plasma_hit', 'laser', 'laser_hit', 'rail', 'rail_hit', 'ray', 'ray_hit'].map(k => ['gn_' + k, [1, 2, 3].map(n => 'gn_' + k + '_' + n)])), gn_rail_charge: ['gn_rail_charge_1'],
   // KORAJIN'S ACTION SOUNDS (build 80, his: "steal the ones from my other game")
-  slam: ['k_slam'], land: ['k_ground_1', 'k_ground_2'], whoosh: ['k_swoosh_1', 'k_swoosh_2', 'k_swoosh_3', 'k_swoosh_4'], mhit: ['k_hit_1', 'k_hit_2', 'k_hit_3'],
+  land: ['k_ground_1', 'k_ground_2'], whoosh: ['k_swoosh_1', 'k_swoosh_2', 'k_swoosh_3', 'k_swoosh_4'], mhit: ['k_hit_1', 'k_hit_2', 'k_hit_3'],
   // (build 106, his: "when you shoot rocks or metal or a robot you need bangs, clangs, tins") IMPACTS by surface -- the CC0 "75 breaking / falling / hit
   // sfx" pack (OpenGameArt) + Korajin's CC0 stone set
   imp_metal: ['imp_metal_hit_01', 'imp_metal_hit_02', 'imp_metal_hit_03', 'imp_metal_hit_04', 'imp_metal_hit_05', 'imp_metal_hit_06'],
@@ -219,7 +219,8 @@ const SNDS = { ui: ['ui_tick_1', 'ui_tick_2'], fc_clink: ['fc_clink'], /* (1059)
   step_wood: ['step_wood_1', 'step_wood_2', 'step_wood_3', 'step_wood_4'], step_metal: ['step_metal_1', 'step_metal_2', 'step_metal_3', 'step_metal_4', 'step_metal_5', 'step_metal_6'],
   crash: ['stone_break_a', 'stone_break_b', 'stone_crack_b'], rumble: ['stone_rumble'], // (build 125) the robot smashing through a wall
   clang: ['metal_clang_01', 'metal_clang_02', 'metal_clang_03'], ping: ['metal_ping_01'], // (build 103, his: "clang and clash when we hit stuff" -- Korajin's metal clang, a LAYER over the hit)
-  boom: ['k_boom'], plasma: ['k_plasma_1', 'k_plasma_2', 'k_plasma_3'], plasmaHit: ['k_plasma_hit'], pop: ['k_pop'], powerup: ['k_powerup'], shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], rifle: ['rifle_shot_1', 'rifle_shot_2', 'rifle_shot_3'], auto: ['auto_shot_1', 'auto_shot_2', 'auto_shot_3'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'],
+  boom: ['k_boom'], en_plasma: ['k_plasma_1', 'k_plasma_2', 'k_plasma_3'], en_plasmaHit: ['k_plasma_hit'], /* ENERGY WEAPONS ONLY: tools/sndcheck.mjs */
+  ...Object.fromEntries([['mk_body', 4], ['mk_metal', 4], ['mk_stone', 4], ['mk_fin', 3], ['slm_thump', 4], ['slm_crack', 4], ['slm_debris', 3], ['slm_splash', 3]].map(([k, n]) => [k, Array.from({ length: n }, (_, i) => `${k}_${i + 1}`)])), /* her kicks / punches + the slam landing (sfxMelHit / sfxSlamLand), CC0 */ pop: ['k_pop'], powerup: ['k_powerup'], shot: ['pistol_shot_1', 'pistol_shot_2', 'pistol_shot_3', 'pistol_shot_4'], rifle: ['rifle_shot_1', 'rifle_shot_2', 'rifle_shot_3'], auto: ['auto_shot_1', 'auto_shot_2', 'auto_shot_3'], stone: ['impact_chip_a', 'impact_chip_b', 'impact_hit_a', 'impact_knock_a'], body: ['impact_thud_a_1', 'impact_thud_a_2'],
   // (build 326, his: "the sword makes a subtle TTING or PING ... it should be CRUSHING through rocks, SMASH; metal a CLANG; rubble, rubble") SWORD IMPACTS
   // BY MATERIAL -- layered designed one-shots (thump + crunch / clang + debris / ring tail), built by tools/sfx_impacts.py from CC0 packs (audio/AUDIO.md)
   sw_stone: ['sw_stone_1', 'sw_stone_2', 'sw_stone_3', 'sw_stone_4', 'sw_stone_5', 'sw_stone_6'], sw_metal: ['sw_metal_1', 'sw_metal_2', 'sw_metal_3', 'sw_metal_4', 'sw_metal_5'],
@@ -310,13 +311,23 @@ SFX.mech = { liftUp: (dur, vol) => mechLift(true, dur, vol), liftDown: (dur, vol
     const g = AC.createGain(), s = AC.createBufferSource(); g.gain.value = 0; g.gain.setTargetAtTime(vol, AC.currentTime, .1); g.connect(OUT()); s.buffer = b; s.loop = true; s.loopStart = .1; s.loopEnd = b.duration - .1; s.connect(g); s.start(0, .1); return (MECH.loop = { s, g }); },
   lever: (vol = .7) => MECH.g.lever ? mechOne('mech_lever', vol) : null,
   servo: (vol = .45) => { if (!MECH.g.servo) return null; let i = Math.floor(Math.random() * 3); if (i === MECH.sv) i = (i + 1) % 3; MECH.sv = i; return mechOne('mech_servo_' + (i + 1), vol, 0, 0, .95 + Math.random() * .1); } };
-/* (2228, Colin: a LASER-BLAST sound "gets chosen for a lot of weird stuff") THE LASER AUDIT: k_slam ('slam': a falling 400 -> 100 Hz sweep that reads as a
-   laser blast) and k_plasma / k_plasma_hit ('plasma' / 'plasmaHit') were the stand-in for heavy thuds, deaths, breaks, pickups, scans and shield bounces.
-   Under LASERFIX NEW each non-weapon use plays a sound that fits (sfxSlamX: a heavy body thud = k_ground + a stone knock, no sweep); the real gun shots,
-   her own SLAM / SMASH attacks and the plasma bomb keep theirs. Perf AUDIO: LASER AUDIT NEW / OLD (jax.laserfix). */
-const LASERFIX = { on: (() => { try { return localStorage.getItem('jax.laserfix') !== 'OLD'; } catch (e) { return true; } })(), n: 0 };
-function sfxSlamX(vol, r0 = .6, r1 = .7, at = null) { if (!LASERFIX.on) return sfxSet('slam', vol, r0, r1, at); LASERFIX.n++; const r = (r0 + r1) / 2;
+/* (2228 + 2734, Colin: a LASER-BLAST sound "gets chosen for a lot of weird stuff"; then her kick + slam: "it doesn't make any sense, it's wrong") THE RULE: a zap / laser / beam, sample or
+   synth, is played by ENERGY WEAPONS and nothing else. The energy sets are named en_* and gn_*; tools/sndcheck.mjs (in tools/check.sh) fails when anyone not on its list plays one.
+   k_slam ('slam') was Korajin's PLASMA CANNON and the stand-in for every heavy thud: it is out of the game. sfxSlamX = a heavy thud for landings, breaks, machines. */
+const LASERFIX = { n: 0 };
+function sfxSlamX(vol, r0 = .6, r1 = .7, at = null) { LASERFIX.n++; const r = (r0 + r1) / 2;
   const a = sfxSet('land', vol * .85, r * 1.1, r * 1.25, at); sfxSet('imp_knock', vol * .45, r * .9, r * 1.05, at); return a; }
+/* HER KICKS + PUNCHES (09 melee, 09b smash, the slackjaws): one meaty blow with a short crunch by what it hits; heavy (a finisher, a kill, a launch) = lower + the weight under it. One per material per 60 ms:
+   a kick through six things is one blow. mat: robot / metal, stone / rubble, wood, anything else = a body. */
+const MELSND = { t: {}, n: 0 };
+function sfxMelHit(mat = 'body', heavy = false, k = 1, at = null) { if (!AC) return false; const s = /robot|metal/.test(mat) ? 'mk_metal' : /stone|rubble|rock|concrete/.test(mat) ? 'mk_stone' : 'mk_body', now = AC.currentTime; if (now - (MELSND.t[s] ?? -1) < .06) return true; MELSND.t[s] = now; MELSND.n++;
+  const lo = heavy ? .82 : .94, ok = sfxSet(s, 1.3 * k * rand(.88, 1), lo, lo + .14, at); if (/wood/.test(mat)) sfxSet('imp_wood', .5 * k, .8, .95, at); if (heavy) sfxSet('mk_fin', 1.05 * k, .92, 1.08, at); return ok; }
+/* THE SLAM LANDING (09 slamImpact), k = 0..1 by the drop: a deep thump, the floor cracking, debris settling after; metal / wood floors ring or crack their own way, water splashes instead; enemies caught = a body blow */
+function slamFloor(p) { try { for (const f of SRF.wet) if (f(p.x, p.z, p.y)) return 'water'; } catch (e) {} let s = '', why = null; try { why = SURFSND.why; s = surfAt(p.x, p.y, p.z) || ''; if (SURFSND.why === 'ground' && puddleAt(p.x, p.z) > PUDDLE.at) s = 'water'; } catch (e) {} finally { try { SURFSND.why = why; } catch (e) {} } return s; }
+function sfxSlamLand(p, k = 0, hits = 0) { if (!AC) return; const f = MELSND.floor = slamFloor(p), lo = 1.04 - k * .24; sfxSet('slm_thump', .95 + k * .45, lo, lo + .1);
+  if (f === 'water') sfxSet('slm_splash', .95 + k * .35, 1 - k * .15, 1.12 - k * .15);
+  else { const c = /metal/.test(f) ? ['imp_metal', .6, .5, .62] : /wood/.test(f) ? ['imp_wood', .8, .6, .75] : /grass|dirt/.test(f) ? ['ld_dirt', .8, .7, .85] : ['slm_crack', .8 + k * .4, 1.02 - k * .16, 1.16 - k * .16]; sfxSet(...c); setTimeout(() => sfxSet('slm_debris', .55 + k * .5, .88, 1.1), 170); }
+  if (hits) sfxMelHit('metal', true, .8); }
 function sfxSparkX(vol) { if (!AC || AC.state !== 'running') return false; LASERFIX.n++; const ac = AC, o = OUT(), t = ac.currentTime + .003; for (let i = 0; i < 3; i++) ballNz(ac, o, t + i * .03 + Math.random() * .02, .02, 'bandpass', 3000 + Math.random() * 2500, 1.4, vol * (1 - i * .25)); return true; }   /* an electrical crackle (a lamp bulb popping) */
 const SNDQ = { q: [], live: 0, max: 3, ok: 0, fail: 0, tries: 3, wait: 2, n: {}, bytes: 0, b: {}, use: {}, ev: 0, refetch: 0, gone: {}, idle: 30, phone: SNDPHONE,
   lite: (() => { try { const v = localStorage.getItem('jax.sfxq'); if (v) return v !== 'FULL'; } catch (e) {} return !!(SNDPHONE || MEMSAFE.low); })(), rate: 22050,

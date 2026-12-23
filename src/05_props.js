@@ -78,7 +78,7 @@ function updateSky(dt) { const Pl = player;
 function padHurt(P, dmg) { if (P.broken) return; P.hp = (P.hp ?? SKYP.hp) - dmg; P.g.position.y -= .06; sfxSet('imp_metal', .5, .9, 1.1);
   if (P.hp > 0) return; P.broken = true; P.g.visible = false; const i = STATIC.indexOf(P.st); if (i >= 0) STATIC.splice(i, 1); const p = P.g.position;
   for (let q = 0; q < 16; q++) spawnDebris(p.x + rand(-1.2, 1.2), p.y, p.z + rand(-1.2, 1.2), rand(-4, 4), rand(1, 6), rand(-4, 4), q % 3 ? 0x3a3646 : 0xd49a2a, rand(.15, .35), rand(2, 4), 12);
-  explode(p.clone(), 1.6, .7, .5, false, LASERFIX.on ? 'crash' : 'plasma', 'plasma'); sfxSet('clang', .7, .7, .85);
+  explode(p.clone(), 1.6, .7, .5, false, 'crash', 'plasma'); sfxSet('clang', .7, .7, .85);
   setTimeout(() => { if (!skyPads.includes(P)) return; P.broken = false; P.hp = SKYP.hp; P.g.visible = true; STATIC.push(P.st); }, SKYP.back * 1000); }
 function padAt(p, pad = .25) { for (const P of skyPads) { if (P.broken || P.blocks) continue; const a = P.st.min, b = P.st.max; if (p.x > a.x - pad && p.x < b.x + pad && p.y > a.y - pad - .4 && p.y < b.y + pad && p.z > a.z - pad && p.z < b.z + pad) return P; } return null; }
 function skyUnload(ch) { for (const P of ch.skies || []) { scene.remove(P.g); if (P.sid) ANCHSID.delete(P.sid); const i = STATIC.indexOf(P.st); if (i >= 0) STATIC.splice(i, 1); const j = skyPads.indexOf(P); if (j >= 0) skyPads.splice(j, 1); } }
@@ -144,7 +144,7 @@ function updateGolems(dtAll) { let dt = dtAll;
       G.cd = GOLEM.cd; G.lunge = .25;
       P.vel.x += dx / (d || 1) * GOLEM.shove; P.vel.z += dz / (d || 1) * GOLEM.shove; P.vel.y = Math.max(P.vel.y, GOLEM.shoveUp); P.grounded = false; P.blastT = .25;
       shk('hurt', .2); sfxThud(); P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 1);
-      if (G.mech) { const hp = P.pos.clone().setY(P.pos.y + .9); for (let q = 0; q < 16; q++) spark(hp, new THREE.Vector3(rand(-4, 4), rand(0, 4), rand(-4, 4)), rand(.3, .5), rand(.3, .6), q < 4 ? q : 12 + (q % 4), facH([1.6, .6, 2]), { drag: 3 }); sfxSet('plasmaHit', .6, 1, 1.2); } // the PLASMA PUNCH
+      if (G.mech) { const hp = P.pos.clone().setY(P.pos.y + .9); for (let q = 0; q < 16; q++) spark(hp, new THREE.Vector3(rand(-4, 4), rand(0, 4), rand(-4, 4)), rand(.3, .5), rand(.3, .6), q < 4 ? q : 12 + (q % 4), facH([1.6, .6, 2]), { drag: 3 }); sfxMelHit('metal', true); } // the PLASMA PUNCH (a fist: a metal thud, not a zap)
     }
     // the waddle: a rock side to side and a bob in step with its speed, a lean into a lunge, a white flash when hit
     const sp = Math.hypot(G.vel.x, G.vel.z), ph = G.t * (4 + sp * 2.2);
@@ -823,7 +823,7 @@ function nadeStep(G, i, dt) {
       const q = G.stuck ? p.clone().addScaledVector(G.stuck.n, .15) /* off the surface it sat on */ : G.Q && GF.kind !== 'flat' ? p.clone().add(_gw.set(0, .2, 0).applyQuaternion(G.Q)) : p.clone().setY(p.y + .2);
       if (typeof paintBlast === 'function' && G.kind !== 'vortex') paintBlast(q, G.kind === 'bomblet' ? 1 : 3); /* (12j) PAINT BOMBS */
       if (G.kind !== 'vortex') netBoom(q, G.kind === 'plasma' ? ORB_KINDS.plasma.R : G.kind === 'cluster' ? ORB_KINDS.cluster.R : G.kind === 'bomblet' ? 1.9 : 3, G.kind === 'bomblet' ? .8 : 1.2, G.kind === 'plasma' ? 'plasma' : G.kind === 'bomblet' ? 'pop' : 'boom'); /* ONLINE (11_net) */
-      if (G.kind === 'plasma') { explode(q, ORB_KINDS.plasma.R, 1.3, 1.7, false, 'plasma'); sfxSet('plasmaHit', .7, .8, .9); plasmaBlast(scene, q); }
+      if (G.kind === 'plasma') { explode(q, ORB_KINDS.plasma.R, 1.3, 1.7, false, 'plasma'); sfxSet('en_plasmaHit', .7, .8, .9); plasmaBlast(scene, q); }
       else if (G.kind === 'cluster') { explode(q, ORB_KINDS.cluster.R, .7, 1); clusterPop(scene, q);
         for (let b = 0; b < 5; b++) { const a = b / 5 * 6.283 + rand(-.3, .3), sp = rand(4.5, 7.5); throwGrenade(G.Q ? q.clone().add(_gw.set(0, .3, 0).applyQuaternion(G.Q)) : q.clone().setY(q.y + .3), new THREE.Vector3(Math.sin(a) * sp, rand(6, 9), Math.cos(a) * sp), 'bomblet', G.Q); } }
       else if (G.kind === 'bomblet') { explode(q, 1.9, .8, 1, false, 'pop'); fireworkStar(scene, q, pickOf(Math.random, STARCOLS)); }

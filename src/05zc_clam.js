@@ -120,7 +120,7 @@ function clamTick(C, dt) { C.t += dt; const P = player, R = C.root;
     if (left <= 0) clamOpen(C); } }
 function clamFire(C) { const P = player, from = clamEyeW(C, new THREE.Vector3()), aim = new THREE.Vector3(P.pos.x, P.pos.y + 1, P.pos.z), dist = aim.distanceTo(from), dir = aim.clone().sub(from).normalize(); from.addScaledVector(dir, .35);
   if (CLAM.shot === 'MISSILE' && typeof mslLaunch === 'function') mslLaunch(from, dir);
-  else if (typeof mshots !== 'undefined') { mshots.push({ p: from.clone(), v: dir.clone().multiplyScalar(MECH2.shot.v), t: 0, by: null }); sfxSet('plasmaHit', .4, 1.3, 1.5); }
+  else if (typeof mshots !== 'undefined') { mshots.push({ p: from.clone(), v: dir.clone().multiplyScalar(MECH2.shot.v), t: 0, by: null }); sfxSet('en_plasmaHit', .4, 1.3, 1.5); }
   C.beam.position.copy(from); C.beam.lookAt(aim); C.beam.scale.z = Math.min(dist, 30); C.beam.visible = true; C.beamT = .14;   /* the BEAM flash */
   for (let q = 0; q < 8; q++) spark(from, new THREE.Vector3(rand(-2, 2), rand(-2, 2), rand(-2, 2)), rand(.2, .35), rand(.25, .4), q % 4, [3, .5, 2.1], { drag: 4 }); }
 function clamHurt(C, n, at, src) { if (C.st !== 'open' && C.st !== 'opening') return false; if (src === 'shot' && clock - C.hitAt < CLAM.gap) return true; C.hitAt = clock; C.src = src; C.srcT = clock;

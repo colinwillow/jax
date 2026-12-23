@@ -190,8 +190,8 @@ function smashHit(m, at, push, hit, cut, hm, kill, Gs) {
     SMK.v.copy(push).multiplyScalar(fin ? .5 : .35).add(_smV.set(0, -.12, 0));
     for (const G of Gs) if (G && G.m) enemyHitFx(G, 3, push, at, false, { blast: true }); /* the mesh FLASH only (09 EHIT) -- the flare is ours */
     if (!smashSheet(smHit(), at, { size: SMSHEET[smHit()].size * (fin ? 1.3 : 1), dir: push })) smashFlare(at, fin ? 1.15 : .88, true);
-    if (!sfxImpact(hm || 'robot', true, 1.1)) sfxClink(); sfxSet('mhit', .85, fin ? .62 : .72, fin ? .7 : .82); sfxSet('body', .7, .7, .85); if (fin) sfxSet('slam', .45, 1.25, 1.4); }
-  else { shk('melee', .16); if (!smashSheet(smHit(), at, { size: SMSHEET[smHit()].size * .7, dir: push })) smashFlare(at, .7, false); sfxImpact(cut >= 3 ? 'stone' : 'rubble', true, .9); haptic(14); }
+    sfxMelHit(hm || 'robot', fin || kill, 1.1); }
+  else { shk('melee', .16); if (!smashSheet(smHit(), at, { size: SMSHEET[smHit()].size * .7, dir: push })) smashFlare(at, .7, false); sfxMelHit('stone', cut >= 3, .9); haptic(14); }
 }
 // THREE WHOOSHES, three shapes: the KICK a heavy low air-cut + a bright tail; the PUNCH short, sharp, high; the FLIP a low whirl on takeoff, a crack at the kick
 // TWO BEATS per attack (his: "there's no noise for the punch, only for the initial launch"): part 0 = the LAUNCH whoosh, part 1 = the STRIKE crack on the
@@ -202,7 +202,7 @@ function smashWhoosh(ix, part) { if (!AC) return;
   else if (ix === 1) { if (part === 0) { sfxSet('whoosh', .6, .85, .95); sfxSet('throw', .4, 1.0, 1.1); } else { sfxSet('throw', .75, 1.35, 1.5); sfxSet('whoosh', .5, 1.6, 1.8); sfxSet('imp_knock', .25, 1.3, 1.5); } }
   else if (part === 0) { sfxSet('whoosh', .55, .62, .7); sfxSet('swing', .35, .6, .66); }
   else { sfxSet('swing', .85, 1.02, 1.12); sfxSet('whoosh', .35, 1.4, 1.5); } }
-function smashCut() { sfxSet('whoosh', .4, 1.75, 1.95); sfxSet('ping', .1, 1.8, 2); }
+function smashCut() { sfxSet('whoosh', .4, 1.75, 1.95); }
 
 // ---- RETRO FX ------------------------------------------------------------------------------------------------------------------------------
 const SMK = { v: new THREE.Vector3() }, _smV = new THREE.Vector3(), _smA = new THREE.Vector3(), _smB = new THREE.Vector3(), _smC = new THREE.Vector3();

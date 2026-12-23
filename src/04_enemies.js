@@ -844,7 +844,7 @@ function updateRobots(dt) {
       // three glowing bolts with trails, a beat apart, each curving after her; they blast where they land
       const ch = clamp(t / .75, 0, 1); R.eye.material.color.setRGB(3 + ch * 8, .4 + ch * 2, .9 + ch * 4);
       if (t < .75 && Math.random() < .7) { const o = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(1, 1.8)); puff(eye.clone().add(o), o.clone().multiplyScalar(-2.4), .4, .12, .02, facE(0xffd0ff), facE(0xff40c0), true, 1, 0); }
-      for (const [k, at] of [[0, .75], [1, .95], [2, 1.15]]) if (t >= at && (R.shots || 0) <= k) { R.shots = k + 1; robotBolt(eye, P.pos.clone().setY(P.pos.y + 1).addScaledVector(P.vel, .35 + k * .1)); sfxSet('plasma', .7, .8, .95); }
+      for (const [k, at] of [[0, .75], [1, .95], [2, 1.15]]) if (t >= at && (R.shots || 0) <= k) { R.shots = k + 1; robotBolt(eye, P.pos.clone().setY(P.pos.y + 1).addScaledVector(P.vel, .35 + k * .1)); sfxSet('en_plasma', .7, .8, .95); }
       if (t > 1.45) { R.act = null; R.shots = 0; R.eye.material.color.setRGB(3, .4, .9); } }
     else if (R.act === 'fist') { // BOTH fists, a beat apart
       if (u > .4 && !R.f1) { R.f1 = 1; robotFistGo(R, armR ? 'R' : 'L', P.pos.clone().addScaledVector(P.vel, .45)); }
@@ -957,7 +957,7 @@ function mechOops(G) { if (!G || !G.alive || G.oops > 0) return; G.oops = 1.1; G
 // HIT: the arm jerks up and lets a STRAY bolt go somewhere it was not aiming
 function mechStray(G) { if (!G.rig || Math.random() > MLIFE.stray || G.wind > 0) return; G.aimHold = .5; G.aimKick = 1;
   setTimeout(() => { if (!G.alive || !G.rig) return; const f = G.rig.armR.localToWorld(new THREE.Vector3(-.05, -.4, .25)), a = rand(0, 6.283);
-    mshots.push({ p: f, v: new THREE.Vector3(Math.sin(a), rand(-.05, .35), Math.cos(a)).normalize().multiplyScalar(MECH2.shot.v), t: 0, by: G }); sfxSet('plasmaHit', .35, 1.4, 1.6); }, 140); }
+    mshots.push({ p: f, v: new THREE.Vector3(Math.sin(a), rand(-.05, .35), Math.cos(a)).normalize().multiplyScalar(MECH2.shot.v), t: 0, by: G }); sfxSet('en_plasmaHit', .35, 1.4, 1.6); }, 140); }
 // UNSTICK: trying to walk, getting nowhere for MLIFE.stuckT s -> a side step for a moment; inside a solid -> out to the nearest clear spot
 function mechUnstick(G, dt, want) { if (golemBlocked(G.pos.x, G.pos.y, G.pos.z)) { const c = golemClearSpot(G.pos.x, G.pos.z); G.pos.x = damp(G.pos.x, c[0], 6, dt); G.pos.z = damp(G.pos.z, c[1], 6, dt); }
   if (want < .3 || G.wind > 0) { G.prT = 0; G.prP = null; return; }
@@ -1047,7 +1047,7 @@ function kasaDie(K, push) {
   K.alive = false; K.G.alive = false; powerBurst(K.root.position.clone().setY(K.root.position.y + 1.4), POWER.per.kasa); const i = golems.indexOf(K.G); if (i >= 0) golems.splice(i, 1);
   const c = K.root.position.clone().setY(K.root.position.y + .55 * KASA.S);
   for (let q = 0; q < 26; q++) puff(c, new THREE.Vector3(rand(-1, 1), rand(-.4, 1.2), rand(-1, 1)).multiplyScalar(rand(3, 8)), rand(.4, .8), .5, 1.6, facE(0xe0fff4), facE(0x20e0a0), true, .95, 2.2);
-  flash.color.setHex(facE(0x40ffc0)); /* (ENEMY CYAN) */ flash.position.copy(c); flash.intensity = 50; shk('misc', .35); if (LASERFIX.on) sfxSet('crash', .6, .7, .85); else sfxSet('plasmaHit', .8, .7, .85); sfxSet('boom', .5, .9, 1.05);
+  flash.color.setHex(facE(0x40ffc0)); /* (ENEMY CYAN) */ flash.position.copy(c); flash.intensity = 50; shk('misc', .35); sfxSet('crash', .6, .7, .85); sfxSet('boom', .5, .9, 1.05);
   // (build 154, his: "the first flying enemy does the same thing -- it needs to blow into pieces"): the BODY (one mesh) is CUT into chunks
   // (its triangles by sector round its axis x top / bottom, once per model -- kasaCuts) and every chunk, rock, ribbon and banner flies off
   // spinning, lands, then sinks / fizzles / dusts like the robot parts; the flames burst into green sparks.
@@ -1105,8 +1105,8 @@ function updateKasas(dt) {
     const hitP = B.p.distanceTo(P.pos.clone().setY(P.pos.y + 1)) < KASA.bolt.r && !P.kd, gnd = B.p.y < groundUnder(B.p.x, B.p.z, B.p.y + .5) + .1;
     if (hitP || gnd || B.t > KASA.bolt.life || B.dead) {
       for (let q = 0; q < 14; q++) puff(B.p, new THREE.Vector3(rand(-3, 3), rand(0, 3), rand(-3, 3)), rand(.3, .5), .35, .05, B.c0 || facE(0xe8fff4), B.c1 || facE(0x20e8a0), true, 1, 2); /* (04d) an octo's wisp is cyan */
-      if (hitP) { const k = B.v.clone().setY(0).normalize(); P.vel.x += k.x * KASA.bolt.push; P.vel.z += k.z * KASA.bolt.push; P.vel.y = Math.max(P.vel.y, 5); P.grounded = false; P.blastT = .35; P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 2); shk('hurt', .3); sfxSet('plasmaHit', .7, .9, 1.1); }
-      else sfxSet('plasmaHit', .35, 1.1, 1.3);
+      if (hitP) { const k = B.v.clone().setY(0).normalize(); P.vel.x += k.x * KASA.bolt.push; P.vel.z += k.z * KASA.bolt.push; P.vel.y = Math.max(P.vel.y, 5); P.grounded = false; P.blastT = .35; P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 2); shk('hurt', .3); sfxSet('en_plasmaHit', .7, .9, 1.1); }
+      else sfxSet('en_plasmaHit', .35, 1.1, 1.3);
       kbolts.splice(i, 1); }
   }
 }
@@ -1413,7 +1413,7 @@ function mechBlowApart(G, push) { // every piece flies off on its own
   for (const o of parts) { const d = o.getWorldPosition(new THREE.Vector3()).sub(c); d.y = Math.max(0, d.y) + .4; d.normalize();
     robotBits.push({ o, v: d.multiplyScalar(rand(3, 8)).add(new THREE.Vector3(push.x * 3, rand(2, 5), push.z * 3)), w: new THREE.Vector3(rand(-9, 9), rand(-7, 7), rand(-9, 9)), t: 0, small: 1 }); }
   for (let q = 0; q < 18; q++) spark(c, new THREE.Vector3(rand(-6, 6), rand(1, 7), rand(-6, 6)), rand(.4, .7), rand(.3, .6), 8 + Math.floor(rand(0, 4)), facE([1.8, .6, 1.4]), { drag: 2, rise: -6 });
-  explode(c, 1.6, .8, .6, false, LASERFIX.on ? 'boom' : 'plasma', 'plasma'); sfxSet('clang', .6, .8, 1); sfxSet('imp_metal', .6, .8, 1);
+  explode(c, 1.6, .8, .6, false, 'boom', 'plasma'); sfxSet('clang', .6, .8, 1); sfxSet('imp_metal', .6, .8, 1);
 }
 function mechThink(G, dt, d, dx, dz) { // the ranged PLASMA BOLT: wind-up (arm up, plasma gathering in the fist), then a straight bolt
   const SH = MECH2.shot;
@@ -1421,7 +1421,7 @@ function mechThink(G, dt, d, dx, dz) { // the ranged PLASMA BOLT: wind-up (arm u
   if (G.wind > 0) { G.wind -= dt; const f = G.rig.armR.localToWorld(new THREE.Vector3(-.05, -.4, .25));
     if (Math.random() < .7) spark(f.clone().add(new THREE.Vector3(rand(-.4, .4), rand(-.4, .4), rand(-.4, .4))), f.clone().sub(new THREE.Vector3()).multiplyScalar(0).add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1))), .3, rand(.2, .35), Math.floor(rand(0, 4)), facE([1.6, .6, 2]), { drag: 4 });
     if (G.wind <= 0 && G._los === false) { G.scd = rand(...SH.cd) * .5; return; } /* (build 659) lost sight during the wind-up: no shot */
-    if (G.wind <= 0) { const aim = drnMechAim(G, f).sub(f).normalize(); /* (1029) a drone it wound up at, else her (12c) */ mshots.push({ p: f, v: aim.multiplyScalar(SH.v), t: 0, by: G }); sfxSet('plasmaHit', .5, 1.3, 1.5); G.scd = rand(...SH.cd); G.aimHold = MARM.hold; G.aimKick = 1; /* the recoil kick + a beat held up (MARM) */ }
+    if (G.wind <= 0) { const aim = drnMechAim(G, f).sub(f).normalize(); /* (1029) a drone it wound up at, else her (12c) */ mshots.push({ p: f, v: aim.multiplyScalar(SH.v), t: 0, by: G }); sfxSet('en_plasmaHit', .5, 1.3, 1.5); G.scd = rand(...SH.cd); G.aimHold = MARM.hold; G.aimKick = 1; /* the recoil kick + a beat held up (MARM) */ }
     return; }
   G.scd -= dt; if (G.scd <= 0 && ((d > SH.min && d < SH.max && G.state === 'chase' && G._los !== false) || drnMechWant(G))) { G.wind = SH.wind; /* (1029) or a DRONE in reach (12c drnMechWant) */ /* (build 659) only with line of sight (05d engAware) */ sfxSet('whoosh', .3, .6, .7); robotSfx('windup', G.pos, { who: 'M' }); }
 }
@@ -1436,7 +1436,7 @@ function updateMechShots(dt) { const P = player;
     const hitP = B.p.distanceTo(_v.copy(P.pos).setY(P.pos.y + .9)) < MECH2.shot.r && !P.kd, gnd = B.p.y < groundUnder(B.p.x, B.p.z, B.p.y + .5) + .05 || !!cellAt(B.p.x, B.p.y, B.p.z) || STATIC.some(S => !S.sky && B.p.x > S.min.x && B.p.x < S.max.x && B.p.y > S.min.y && B.p.y < S.max.y && B.p.z > S.min.z && B.p.z < S.max.z); /* (build 659) a bolt stops on blocks / walls */
     if (hitP || gnd || B.t > MECH2.shot.life || B.dead) {
       for (let q = 0; q < 12; q++) spark(B.p, new THREE.Vector3(rand(-4, 4), rand(0, 4), rand(-4, 4)), rand(.3, .5), rand(.3, .5), 8 + Math.floor(rand(0, 8)), facE([1.6, .6, 2]), { drag: 2.5 });
-      if (hitP) { const k = B.v.clone().setY(0).normalize(); P.vel.x += k.x * MECH2.shot.push; P.vel.z += k.z * MECH2.shot.push; P.vel.y = Math.max(P.vel.y, 4); P.grounded = false; P.blastT = .3; P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 1); shk('hurt', .25); sfxSet('plasmaHit', .7, .9, 1.1); }
+      if (hitP) { const k = B.v.clone().setY(0).normalize(); P.vel.x += k.x * MECH2.shot.push; P.vel.z += k.z * MECH2.shot.push; P.vel.y = Math.max(P.vel.y, 4); P.grounded = false; P.blastT = .3; P.hitT = .55; P.hitN++; P.hitDmg = Math.max(P.hitDmg || 0, 1); shk('hurt', .25); sfxSet('en_plasmaHit', .7, .9, 1.1); }
       mshots.splice(i, 1); } }
 }
 

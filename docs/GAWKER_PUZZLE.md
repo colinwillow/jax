@@ -72,3 +72,9 @@ Good to have later: `put down` (POSE A to standing, 1 to 1.5 s) and `turn` on th
 Deliver as FBX or GLB on a Mixamo skeleton (names `mixamorig...`), 30 fps, one clip a file, no root motion needed. Tell me at what second the load leaves the hands in `throw`.
 
 `gkcSlot('lift', 'file.glb', { from, to })` puts a clip in (a file in `models/anims/reach`, or a path; from / to = the part to use, in seconds). The clip then moves her body; the keys only carry the slackjaw and her hands. It is fitted to the slot's length (lift 1.3 s, throw 1.04 s with the release at .52 s; idle and walk loop at their own speed). Those lengths change with his timing: `GKC.liftT`, `GKC.relT`, `GKC.swT`. Try one live: `JAX.carry.slot('lift', 'Picking_Up_Object.glb')`.
+
+## Who may talk (every speech bubble in the game: `sayGate` in `src/12g_hublife.js`)
+
+- A bubble shows only when she is close (5.5 m; the hologram 3.6), the speaker's head is in the picture, and nothing solid stands between the camera and that head (`sayClear`, every sixth frame, for somebody close only). It fades as she walks off, looks away or goes round a corner. The voice blip asks the same (`saying(id)`).
+- Used by: the little robot at the alley's door, the hub's characters, the hatch's hologram. A new talker calls `sayGate(who, headPoint)` each frame and multiplies his bubble's opacity by it.
+- The door robot never talks from the tunnel or the shop, wherever he or she is.

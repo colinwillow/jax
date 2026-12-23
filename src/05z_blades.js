@@ -62,7 +62,7 @@ const BOOST2 = { refill: (() => { try { return localStorage.getItem('jax.boostre
 /* (1796, Colin: on the jet bike "my rollerblades were flying around aimlessly ... my body was flailing") ON ANY VEHICLE the skates are SUSPENDED, whole: no blade
    physics / pose layers / lift, the units hidden at once (no fold mid-ride), no boost meter / FX / voice; the skates' own state (BLADES.want / CSK.on) is kept, so on
    the dismount they fold back out */
-function skVeh() { return !!((typeof BIKE !== 'undefined' && BIKE.ride) || (typeof JETV !== 'undefined' && JETV.ride)); }
+function skVeh() { return !!((typeof BIKE !== 'undefined' && BIKE.ride) || (typeof JETV !== 'undefined' && JETV.ride) || (typeof TRK !== 'undefined' && TRK.ride) || (typeof VEH !== 'undefined' && VEH.list.some(V => V.ride))); }   /* (Colin: 'when she gets out she's halfway through the ground') + the CARS: the skates ran on under her in the seat -- falling at up to 34 m/s, her body's turn about her hips measured on the SEATED pose -- and what was left of it sank her when she got out */
 function bladesOn() { return !skVeh() && (skArena() ? BLADES.want : (typeof cskFull === 'function' && cskFull())) && (typeof SKFD === 'undefined' || SKFD.k > .6) && typeof player !== 'undefined' && !(typeof bkOn === 'function' && bkOn()); }
 const _zbX = new THREE.Vector3(1, 0, 0), _zbQ2 = new THREE.Quaternion(), _zbM2 = new THREE.Matrix4(), _zbU = new THREE.Vector3(), _zbStk = new THREE.Vector3(), _zbN = new THREE.Vector3(), _zbF = new THREE.Vector3(), _zbR = new THREE.Vector3(), _zbS = new THREE.Vector3(), _zbG = new THREE.Vector3(), _zbQ = new THREE.Quaternion(), _zbY = new THREE.Vector3(0, 1, 0), _zbT = new THREE.Vector3(), _zbW = new THREE.Vector3();
 const zbSm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -198,7 +198,7 @@ function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) 
   P.vel.copy(v); P.grounded = S.gnd; P.air = S.gnd ? 0 : S.air; if (S.gnd) { P.jumps = 0; } else { P.jumpT = (P.jumpT || 0) + dt; }
   bladeCam(P, S, dt, boosting);
   return true; }
-function bladeOff(P) { if (P.sk) { P.vel.copy(P.sk.v); P.sk = null; } if (typeof rideTilt === 'function') rideTilt(null, 1); BOOST2.on = false; P.skCam = 0; P.skFov = 0; }
+function bladeOff(P) { if (P.sk) { P.vel.copy(P.sk.v); P.sk = null; } P.skPiv = 0; if (typeof rideTiltClear === 'function') rideTiltClear(); BOOST2.on = false; P.skCam = 0; P.skFov = 0; }
 // HIS CAMERA: the bearing follow (a critically damped spring on her TRAVEL bearing, horizontal speed, so straight up a wall it holds), the boom + FOV with speed
 function bladeCam(P, S, dt, boosting) { const C = BLADES.cam, v = S.v, hs = Math.hypot(v.x, v.z), sp = v.length();
   S.camIdle = Math.abs(input.turn || 0) > .05 ? 0 : S.camIdle + dt;
