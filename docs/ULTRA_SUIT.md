@@ -1,7 +1,7 @@
 # CYAN'S ULTRA SUIT
 
-Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in. State: build 2805 (no undersuit).
-Pictures: `images/feedback/ultra_suit_4_beside_sheet.jpg` (sheet B, now), `ultra_suit_4_strip.jpg` (the transform), `ultra_suit_4_worn.jpg` (in the game). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
+Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in. State: build 2813 (fourth pass: dark shells inside the pieces, two pinks, slim legs).
+Pictures: `images/feedback/ultra_suit_5_beside_sheet.jpg` (sheet B, now), `ultra_suit_4_strip.jpg` (the transform), `ultra_suit_5_worn.jpg` (in the game), `ultra_suit_5_clothes.jpg` (over tee + jeans, tee + shorts). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
 
 **Find it:** hero CYAN, skin BASE. The shield button in the bottom row (gamepad: quick bar, ARMOUR), or debug menu HERO: ULTRA SUIT / ULTRA SUIT LAMPS (sheet A's round pink lamps) / ULTRA SUIT TUBES 1 or 2 PER SIDE. The last two rebuild the suit and are kept (`jax.usextras`, `jax.ustubes`).
 
@@ -51,17 +51,21 @@ Everything else is her body or her clothes. Clothes lie between the skin and the
 | chest, front | breast, strap (over the shoulder), sternum, rib plate | .5 to 1.2; 1.5; 1.4 to 2.6; 1.4 |
 | chest, side + back | chest strap, rib strap, back strap, back pad | .4 to .8; .7; 2; 2 |
 | belly, small of the back | nothing | |
-| hips | belt, belt back, hip cover, hip skirt, tail cover | 1.7 to 2 (hip cover 1.2 to 1.6, tail cover 1 to 2.4) |
+| hips | belt, belt back; dark shells: hip cover, hip skirt, tail cover; on them: hip plate, hip skirt plate, rear plate, rear plate low, side shield | belt 1.2; shells .5 to 1.1; plates 1.4 to 2.2 |
 | upper arm | shoulder, shoulder tier, shoulder strap, arm band | 1 to 4; 1.2; .5; .5 to 1.3 |
-| forearm | gauntlet, fore light, cuff | .6 to 4; 1; 1.1 to 2.9 |
+| forearm | gauntlet (its wings are the dark shell), fore light, cuff | .5 to 3.4; 1; 1.1 to 2.9 |
 | hand | glove, hand, fingers | .2 to .6 |
-| thigh | hip shield, thigh shield, thigh strap | 1 to 2.8; strap .5 |
-| knee, shin, calf | knee, calf guard, calf vent, greave top, greave | 1.2 to 5.6; .6 to 3 |
-| ankle, foot | boot shaft, ankle spike, ankle cuff, boot, soles, toe | 1.6; 3 |
+| thigh | hip shield, thigh base (dark shell), thigh shield, thigh strap | shell .8 to 1; shield 1.7 to 2.4; strap .5 |
+| knee, shin, calf | knee, calf shell (dark), calf guard, calf vent, greave top, greave | knee .9 to 3.5; shell .5; guard .6 to 2.2; 1 to 1.9 |
+| ankle, foot | boot shaft, ankle spike, ankle cuff, boot, soles, toe | 1; .9; 1.9 to 3 |
 | head | ear, band, crown, nape, crest | |
 **Always worn** (`S.P[0 .. S.nUnit)`, drawn with the suit off too): the back unit, its vertebrae, core and claws, the tubes. Her ankles have no always-worn piece of ours.
 Gone since build 2805: yoke, bib, neck, flank, belly, waist, back rib, loin, hip sleeve, seat sleeve, sleeve, fore sleeve, thigh sleeve, knee pit, shin sleeve, garter, waist plate, thigh hose. New: chest strap, rib strap, shoulder strap, thigh strap, boot shaft.
-`belt`, `belt back` and `tail cover` follow the pelvis alone, or their halves part in a run.
+`belt`, `belt back`, `tail cover`, the rear plates and the side shield follow the pelvis alone, or their halves part in a run.
+
+**Dark inside the pieces, about a third:** a big pink plate lies on a dark shell of its own that covers the same place, closer to her and larger all round (cell `shell`, `dark` or `lip`). The shell does the covering, the pink on it can be small and pointed.
+**Two pinks:** `pink` on top, `pinkD` for second-layer plates; and the material makes every plane that looks down (standing pose) deeper, `vUSN` in `usMat`.
+**While she swings** `usClear` also keeps her elbows and forearms out of her chest; not at other times, or her hands would leave the gun.
 
 ## How it is posed
 Every part is one bone of a small skeleton of its own. The renderer asks that skeleton to update after all her pose layers, and `usPose` then reads her final bones and writes the parts, so a plate never lags. The mesh sits on the scene root, not under her model.
