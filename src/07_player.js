@@ -113,15 +113,20 @@ GFROOT.add(launcher); // (build 235) beside her body, under the gravity field's 
 // run, the bob of an idle, the dip of a roll / get-up). A clip that only DRIFTS (loops, idles, small hits) loses just its straight-line drift
 // and keeps its sway; one that really travels (slide 6.9 m, fall roll 3.1 m, hit-back 1.7 m) is pinned to its first frame. allAxes pins Y too.
 const ROOTM = { sway: .25 };
-function stripRootXZ(clip, allAxes = false) {
+/* HIP TRAVEL (Colin, Dec 23: "she's being held in place by her hips and her feet go out and then come back"): `sway` is METRES, but the Cyans' clips are in centimetres, so every sway over 2.5 mm was pinned: the hips stood
+   still and the feet swung instead (idle2: 18 cm of weight shift gone, the feet slid 17 cm). For the heroes of HIPT.ids a clip's sway is measured in metres (`unit`: its hips' height = 1 m or so), and the hips' path is laid on
+   her own legs' length (retargetClips, cache.legs). Checked by tools/feet/clips.mjs. HERO: HIP TRAVEL: FULL / OLD (loads the page again) */
+const HIPT = { on: (() => { try { return localStorage.getItem('jax.hiptravel') !== 'OLD'; } catch (e) { return true; } })(), ids: /^cyan(b|base|robe|min|3)?$|^cyber$/ }, hipFull = id => HIPT.on && HIPT.ids.test(id || '');
+setTimeout(() => { try { const b = document.createElement('button'); b.textContent = 'HIP TRAVEL (CYANS): ' + (HIPT.on ? 'FULL' : 'OLD (PINNED)'); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.hiptravel', HIPT.on ? 'OLD' : 'FULL'); } catch (e) {} location.reload(); }); perfRow('HERO', b); } catch (e) {} }, 0);
+function stripRootXZ(clip, allAxes = false, full = false) {
   for (const t of clip.tracks) {
     if (!/Hips\.position$/.test(t.name)) continue;
-    const v = t.values, n = v.length / 3;
+    const v = t.values, n = v.length / 3; let unit = 1; if (full) { let h = 0; for (let i = 0; i < n; i++) h = Math.max(h, Math.abs(v[i * 3 + 1])); unit = h > 10 ? 100 : 1; }
     for (const ax of allAxes ? [0, 1, 2] : [0, 2]) {
       const a = v[ax], b = v[(n - 1) * 3 + ax];
       let lo = Infinity, hi = -Infinity;
       for (let i = 0; i < n; i++) { const r = v[i * 3 + ax] - (a + (b - a) * i / Math.max(1, n - 1)); lo = Math.min(lo, r); hi = Math.max(hi, r); }
-      const keep = !allAxes && hi - lo < ROOTM.sway;
+      const keep = !allAxes && hi - lo < ROOTM.sway * unit;
       for (let i = 0; i < n; i++) v[i * 3 + ax] = keep ? v[i * 3 + ax] - (b - a) * i / Math.max(1, n - 1) : a;
     }
   }
@@ -340,7 +345,8 @@ function retargetClips(srcScene, anims, tgtScene, cache) {
     // has a frame -- its model-space rotation -- so A is never left as the identity for a hips whose parents differ
     const pw = (M, sc, o) => { const e = o.parent && M.get(o.parent.name); if (e) return e.w; sc.updateMatrixWorld(true); const qi = sc.getWorldQuaternion(new THREE.Quaternion()).invert(); return o.parent ? qi.multiply(o.parent.getWorldQuaternion(new THREE.Quaternion())) : new THREE.Quaternion(); };
     const A = tp ? vr(t.o.parent.name, tp.w).invert().multiply(pw(S, srcScene, s.o)) : pw(T, tgtScene, t.o).invert().multiply(pw(S, srcScene, s.o)), B = s.w.clone().invert().multiply(vr(n, t.w));
-    map.set(n, { A, B, k: n.endsWith('Hips') ? t.o.position.length() / Math.max(1e-6, s.o.position.length()) : 0 }); } }
+    map.set(n, { A, B, k: n.endsWith('Hips') ? t.o.position.length() / Math.max(1e-6, s.o.position.length()) : 0 });
+    if (cache && cache.legs && n.endsWith('Hips')) { /* (HIP TRAVEL) sideways + forward by the LEGS, from her own rest place; the HEIGHT as before, from the floor (scaled from her rest height she sank 8 cm in every roll and knockdown) */ const leg = (M, sc) => { const g = k => { for (const [q, e] of M) if (q.endsWith(k)) return e.o; return null; }, a = g('LeftUpLeg'), b = g('LeftLeg'), c = g('LeftFoot'); if (!a || !b || !c) return 0; const P = [a, b, c].map(o => o.getWorldPosition(new THREE.Vector3())), w = o => (o.parent || sc).getWorldScale(new THREE.Vector3()).y || 1; return (P[0].distanceTo(P[1]) + P[1].distanceTo(P[2])) / w(M.get(n).o); }, lt = leg(T, tgtScene), ls = leg(S, srcScene); if (lt && ls) { const m = map.get(n), pq = t.o.parent.getWorldQuaternion(new THREE.Quaternion()).invert(); m.kl = lt / ls; m.p0 = s.o.position.clone().applyQuaternion(m.A); m.q0 = t.o.position.clone(); m.up = new THREE.Vector3(0, 1, 0).applyQuaternion(tgtScene.getWorldQuaternion(new THREE.Quaternion())).applyQuaternion(pq).normalize(); } } } }
   const q = new THREE.Quaternion();
   return anims.map(c => { const tracks = [];
     for (const tr of c.tracks) { const i = tr.name.lastIndexOf('.'), bn = tr.name.slice(0, i), prop = tr.name.slice(i + 1), M = map.get(bn); if (!M) continue;
@@ -348,7 +354,7 @@ function retargetClips(srcScene, anims, tgtScene, cache) {
         for (let j = 0; j < v.length; j += 4) { q.fromArray(tr.values, j); q.premultiply(M.A).multiply(M.B).normalize().toArray(v, j); }
         tracks.push(new THREE.QuaternionKeyframeTrack(tr.name, tr.times.slice(), v)); }
       else if (prop === 'position' && M.k) { const v = new Float32Array(tr.values.length), p = new THREE.Vector3(); // the hips' path: into the target parent's frame (A), scaled to its legs
-        for (let j = 0; j < v.length; j += 3) p.fromArray(tr.values, j).applyQuaternion(M.A).multiplyScalar(M.k).toArray(v, j); tracks.push(new THREE.VectorKeyframeTrack(tr.name, tr.times.slice(), v)); } }
+        for (let j = 0; j < v.length; j += 3) { p.fromArray(tr.values, j).applyQuaternion(M.A); if (M.up) { const h = p.dot(M.up) * M.k; p.sub(M.p0).multiplyScalar(M.kl).add(M.q0); p.addScaledVector(M.up, h - p.dot(M.up)); } else p.multiplyScalar(M.k); p.toArray(v, j); } tracks.push(new THREE.VectorKeyframeTrack(tr.name, tr.times.slice(), v)); } }
     return new THREE.AnimationClip(c.name, c.duration, tracks); });
 }
 // (build 894, his: PEACHES' collar piece "rigged weird" -- it hung in the air above + in front of her face while she moved). Measured: 36 verts of her neck
@@ -618,7 +624,7 @@ function danceGunBake(rec, c) { const sc = rec.scene, side = (typeof TGA !== 'un
   rec.gunClr = { side, gun: !!gunL, head: rec.gunHead, before: +(before * 100).toFixed(1), after: +(after * 100).toFixed(1), maxDeg: +Math.max(...deg).toFixed(1), maxFwd: +Math.max(...degF).toFixed(1), radii: R ? R.map(x => +(x * 100).toFixed(1)) : null }; }
 function danceActBuild(rec, D, name, main) {
   const keep = rec.restLocal.map(([b]) => [b.quaternion.clone(), b.position.clone()]); for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } // her REST for the retarget's rest map
-  let c; try { c = retargetClips(D.rig, [D.clip], rec.scene, { lean: rec.def.leanFix || 0 })[0]; } finally { rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); rec.scene.updateMatrixWorld(true); }
+  let c; try { c = retargetClips(D.rig, [D.clip], rec.scene, { lean: rec.def.leanFix || 0, legs: hipFull(rec.def.id) })[0]; } finally { rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); rec.scene.updateMatrixWorld(true); }
   c.tracks = c.tracks.filter(t => !!rec.scene.getObjectByName(t.name.slice(0, t.name.lastIndexOf('.'))));
   if (main) rec.danceRaw = c.clone(); if (name === 'groove' && D.clip.name !== DANCE.name) danceCalm(c, DAMT.k); if (D.headUp != null && DHEAD.on) danceHeadLevel(rec, c, D.headUp); /* (HAVOC) HEAD LEVEL: the take's upward head pitch scaled */ /* CALM DANCES: the select dance's swing scaled about its mean pose */ { const ex = (D.armOut || 0), da = rec.def.danceArm || [0, 0], deg = [da[0] + ex, da[1] + ex]; if (deg[0] || deg[1]) danceArms(rec, c, deg); } /* (MORE DANCES) + the take's own arm-out (DANCES[k].armOut: its hands ride closer to the hips than dance_01's; measured against each hero's own select IDLE, which already reads -2..-8 cm on the hip-gear heroes) */ if (rec.def.danceRelax !== false) danceRelax(rec, c, rec.def.danceRelax || ['Left']); /* (BUNNY; 1345: every hero) the free hand: relaxed fingers + a calm wrist */
   if (name === 'groove' && GUNUP.on) try { danceGunUp(rec, c); } catch (e) { console.warn('dance gun up', e); } /* (Colin on 1769: the gun arm held UP for the select dances) */
@@ -1674,7 +1680,7 @@ function loadChar1(def, srcRec) {
       if (def.headY) { let h = null; gltf.scene.updateMatrixWorld(true); gltf.scene.traverse(o => { if (!h && o.isBone && /Head$/.test(o.name)) h = o; });
         const arm = gltf.scene.children.find(o => !o.isMesh) || gltf.scene.children[0], y = h ? h.getWorldPosition(new THREE.Vector3()).y : 0;
         if (y > 1e-3 && arm) arm.scale.multiplyScalar(def.headY / y); }
-      retargetClips(srcRec.srcScene, [], gltf.scene, gltf.rtCache = { lean: def.leanFix || 0 }); gltf.animations = srcRec.rawAnims; gltf.rtLazy = { src: srcRec.srcScene }; /* (902) the rest map now; each clip is retargeted in its own time slice (clipStep) */
+      retargetClips(srcRec.srcScene, [], gltf.scene, gltf.rtCache = { lean: def.leanFix || 0, legs: hipFull(def.id) }); gltf.animations = srcRec.rawAnims; gltf.rtLazy = { src: srcRec.srcScene }; /* (902) the rest map now; each clip is retargeted in its own time slice (clipStep) */
       { let ao = def.armOut || null; if (!ao && def.armAuto !== false) { let r = null; let vc = 0; gltf.scene.traverse(o => { if (o.isMesh && o.geometry.attributes.position) vc += o.geometry.attributes.position.count; }); const ck = 'jax.aa1.' + def.id + '|' + String(def.file).split('?')[0] + '|' + vc + '|' + (def.leanFix || 0); /* (938) the arm fit is CACHED per model (its file + vertex count): ~a third of a hero's load, a freeze on the title every time a neighbour loaded */
         try { const c = JSON.parse(localStorage.getItem(ck) || 'null'); if (c && c.deg) r = c; } catch (e) {}
         if (!r) { try { const tc = srcRec.rawAnims.filter(c => ARMAUTO.clips.includes(c.name)); r = armAuto(gltf.scene, retargetClips(srcRec.srcScene, tc, gltf.scene, gltf.rtCache)); if (r && r.deg) localStorage.setItem(ck, JSON.stringify(r)); } catch (e) { console.warn('armAuto', e); } } if (r && r.deg && r.tab && r.deg.some(d => d > ARMAUTO.cap)) { r = Object.assign({}, r, { deg: r.deg.slice(), cm: (r.cm || []).slice(), capped: true }); for (let sd = 0; sd < 2; sd++) { if (r.deg[sd] <= ARMAUTO.cap || !r.tab[sd]) continue; let best = null; for (const [th, cm] of r.tab[sd]) if (th <= ARMAUTO.cap && (!best || cm > best[1] + 1e-3)) best = [th, cm]; if (best) { r.deg[sd] = best[0]; r.cm[sd] = best[1]; } } } /* (1385, Colin: Bunny's gun arm "held far out to the side") never more than ARMAUTO.cap of spread: the best clearance at or under it (her robotic forearm took the full 45 deg for 3.6 cm) */
@@ -1794,7 +1800,7 @@ function loadChar1(def, srcRec) {
       let c = gltf.animations.find(a => a.name === name);
       if (!c) { console.warn(def.id, 'missing clip', name); return; }
       if (gltf.rtLazy) { c = retargetClips(gltf.rtLazy.src, [c], gltf.scene, gltf.rtCache)[0]; if (gltf.armOut) armSpread(gltf.scene, [c], gltf.armOut, def.armMin !== false); if (def.armClip && def.armClip[name]) armSpread(gltf.scene, [c], def.armClip[name], def.armClip[name][2] || false); } /* (CYAN 03) armClip { clip: [L, R] deg }: more spread on just those clips, every hanging-arm frame (measured misses) */ // (902) retargeted here, one clip a step
-      const full = stripRootXZ(MIRROR.on && MIRROR.test(name) ? await mirrorClip(gltf.scene, c) : c, name === 'flip' || name === 'float'); // (build 169) katana clips mirrored: the left arm leads
+      const full = stripRootXZ(MIRROR.on && MIRROR.test(name) ? await mirrorClip(gltf.scene, c) : c, name === 'flip' || name === 'float', hipFull(def.id)); // (build 169) katana clips mirrored: the left arm leads
       if (LOOPS.idle.includes(name)) seamBlend(full, BLEND.seamIdle); else if (LOOPS.loop.includes(name) || name.startsWith('run_') || name.startsWith('legs_') || name.startsWith('p_')) seamBlend(full, BLEND.seamLoop);
       if (STRELAX.on && STRELAX.re.test(name) && rec.restLocal && rec.def.stanceRelax !== false) try { danceRelax(rec, full, ['Left'], DRELAX.curl, 0); } catch (e) {} /* (1385) the stance clips' off hand: the relaxed curl, fingers only */
       const half = (keep, tag) => { const h = full.clone(); h.name = name + tag; h.tracks = h.tracks.filter(t => keep(LOWER.test(t.name))); return h; };

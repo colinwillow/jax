@@ -305,7 +305,14 @@ three re-computes every object's matrices at the start of each `render(scene)`; 
 
 A sandbox that floats names itself in `SBISO.list` (src/00_core.js). Then the city under it is not built, streamed, ticked or spawned, and the hub's hand-made pieces leave the
 scene before the loader warms anything (src/12zz_sbiso.js). Switch: perf PERFORMANCE > SANDBOX ALONE (`jax.sbiso`, next load). `JAX.cityState()` says what of the city exists.
-On the list: drive, roads, horde, workshop, clam, holster, reach, door, sigilpad, boombox, nightalley, neonwater, w1cube, w1sphere, w1pads, w1bld, w1core. Everything else stands in the city.
+Colin, Dec 23: "falling through the floor, there's an entire city being built under the sandbox." Fourteen more float alone since then: arena, armlab, cuberace, world1, w1parts, w1props, w1street, cubebase,
+cubepaint, puzzles, voxel, board, ckit, zone=cube (dummy too, once it has its page). `SBISO.city` names those that stand IN the city: they use its streets, its ground or its chunk builder.
+**Every sandbox is in one of the two; `tools/check.sh` fails if not.**
+- Built low but far out (the stadium, World 1's kits): only the hub's own square (220 m each way) is cleared.
+- Off the edge: the street plane (y 0) is still a floor, now one nobody can see. On foot down there she goes back to where she first stood (`sbIsoKeep`, `JAX.sbiso().back`), if the sandbox was not quicker.
+- `jet`, `robot`, `puck`, `rubik`, `cubehive`, `w1tiers`, `beacon` ... are set down in the hub's street itself. To take the city from them they need a pad of their own first. `construct` opens the city from inside
+  its page. `chamber` is the title's set: START leads into the city.
+- World 1 dropped her in the city street, not on its sector: `W1.sky` meant "METRO's sky mode" and also held the star dome. The dome is `W1.dome` now.
 The drive lot and the road kit are now built under the loader (they used to wait until it was gone: the camera was seen in the city, then flying up).
 
 Measured with `node tools/sbprobe.mjs drive,horde,workshop` (headless: counts are real, ms are shares, never the phone's), city OFF <- ON:
@@ -316,3 +323,31 @@ Measured with `node tools/sbprobe.mjs drive,horde,workshop` (headless: counts ar
 | roads | 182 <- 200 | 288 <- 310 | 1121 <- 3364 | 146 <- 471 | 127 <- 150 | 231 <- 290 | not paired |
 | horde | 75 <- 106 | 112 <- 170 | 955 <- 3261 | 260 <- 301 | 115 <- 125 | 215 <- 239 | 11.7 <- 17.8 |
 | workshop | 100 <- 112 | 89 <- 110 | 1133 <- 3441 | 283 <- 307 | 124 <- 130 | 223 <- 237 | 10.1 <- 11.7 |
+
+### What nobody can see: tools/hidden.mjs
+
+`node tools/hidden.mjs arena,city,menu [--v] [--walk] [--iso | --city] [--cpu]`: about 100 s a page, one page at a time. It turns the view once round with an occlusion query on every draw. One line a page:
+
+- **no pixel**: went to the GPU and never showed a pixel in that turn (`empty` = a draw of 0 triangles). It is measured from one spot: a thing behind a wall counts too, so read the names (`--v`) before taking anything out.
+- **below**: its top more than 60 m under her, no pixel. **tex unseen**: on the GPU, used by nothing that showed (pickups and guns waiting for their turn are in there too).
+- **CITY**: what `JAX.cityState()` finds, hives, colliders, and what stands over 150 m away. `--iso` / `--city`: the page as if it were / were not on the list. `--walk`: walk, jump, off the edge, back?
+
+Dec 23, `now <- before` for the sandboxes that joined the list. iPhone 13 upright, LOW, headless software drawing: draws, triangles and MB are what a phone gets too, the ms are this machine's script time (good for comparing two rows, not a phone's frame time).
+
+| page | draws | k tris | texture MB | script ms a frame | things in the world | k tris standing 60 m+ below, never seen (before) |
+|---|---|---|---|---|---|---|
+| arena | 92 <- 108 | 177.3 <- 227.1 | 128 <- 135 | 12.3 <- 14.0 | 1459 <- 2411 | 0 |
+| armlab * | 89 <- 187 | 79 <- 239.8 | 118 <- 137 | 11.7 <- 19.4 | 1301 <- 3571 | 0 |
+| world1 * | 123 <- 212 | 149.4 <- 251.3 | 122 <- 138 | 14.0 <- 23.7 | 1516 <- 3747 | 0 |
+| w1parts | 79 <- 103 | 55.1 <- 129.8 | 117 <- 120 | 10.6 <- 16.2 | 1473 <- 3516 | 398 |
+| w1props | 115 <- 121 | 137.5 <- 169.2 | 114 <- 118 | 10.7 <- 10.8 | 1581 <- 2427 | 0 |
+| w1street | 71 <- 194 | 47.1 <- 186.2 | 119 <- 131 | 9.6 <- 21.0 | 1420 <- 3542 | 0 |
+| cubebase | 86 <- 95 | 149.9 <- 172.9 | 125 <- 128 | 11.3 <- 12.8 | 1396 <- 2467 | 344 |
+| cubepaint | 89 <- 101 | 160.6 <- 184.8 | 124 <- 128 | 10.5 <- 13.0 | 1398 <- 2463 | 344 |
+| puzzles | 117 <- 129 | 99.7 <- 125.5 | 126 <- 131 | 11.4 <- 16.4 | 1538 <- 3102 | 346 |
+| zone=cube | 98 <- 118 | 116.5 <- 157.8 | 131 <- 134 | 12.8 <- 18.6 | 1713 <- 3303 | 488 |
+| voxel | 78 <- 100 | 73.9 <- 128.3 | 119 <- 123 | 12.4 <- 20.9 | 1338 <- 3583 | 393 |
+| board | 71 <- 94 | 207.7 <- 259.3 | 121 <- 136 | 9.8 <- 11.9 | 1254 <- 2255 | 0 |
+| ckit | 92 <- 98 | 74.7 <- 106.4 | 112 <- 115 | 9.5 <- 12.4 | 1423 <- 2269 | 0 |
+
+\* Before, these two started her in the city street by mistake, so their "before" is the street's picture: World 1's star dome took the name of its sky object, and the arm lab was built after she was placed.

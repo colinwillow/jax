@@ -60,5 +60,8 @@ WRECKS on / off, chance (.5), seconds (4), cap (6). Kept in `jax.wrecks`, `jax.w
 - Without the limits, 6 cripples + 11 pieces, before the far versions: +20k. The same 12 robots alive: about +230 draws, +80k triangles.
 - `cityprogs`: no new wreck shader at the first kills.
 
+## Hooks for the armour dummies
+`?sb=dummy` (docs/ARMOUR_DUMMY.md) uses this system for its gore: `wkBake`'s last arguments (slots, slim), `C.rim`, `C.lid`, `K.stump`, `W.skin`, `K.flesh`, `K.land`, `WRKD.deep` / `hl`. Unset for robots.
+
 ## Another enemy
 Cut its model into named parts, list its joints (`k`, parent, child, `piv`, `n` = the way out of the child), hand both to `wkBake`, and add its falls to `wkAct`.
