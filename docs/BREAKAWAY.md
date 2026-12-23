@@ -102,7 +102,7 @@ DAMAGE STEP + / -, RESET, BLOW IT UP, BREAKAWAY DAMAGE on/off, LOOSE PANELS PULL
 The armour is only on the target, not on the player's own suit; no tier 2 plates made. Not in races, city, fighting game or battle mode; no rebuilding by hand; not sent online; MAMMOTH and the plain body have no shield plates of their own yet.
 
 ## CARS BREAK HERE: every car, in any sandbox (`src/12zzv_carbreak.js`)
-On now: `?sb=cubetrack`. **The one line that turns it on:** `carsBreakHere();` (once, at the top level of a part that comes after `12zzv_carbreak`, under the sandbox's own `if`). That alone makes her hero car and the buggy breakable (tried in `?sb=drive` with her car). Options, all optional:
+On now: `?sb=cubetrack`, `?sb=funtrack` (end of the file: standing cars + two RIVALS that set off when she drives, keep near her up to the flight, and come back on the road ahead of her; `FUNF`). **The one line that turns it on:** `carsBreakHere();` (once, at the top level of a part that comes after `12zzv_carbreak`, under the sandbox's own `if`). That alone makes her hero car and the buggy breakable (tried in `?sb=drive` with her car). Options, all optional:
 
 | option | what |
 |---|---|
