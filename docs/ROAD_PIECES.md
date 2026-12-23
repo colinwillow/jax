@@ -73,3 +73,12 @@ Perf VEHICLES/ROADS: **TRACK SIZE** (next load; `?rds=1|2|3` for a test). One tr
 - Stay in metres at every size: kerbs, walls, props, heights, the jumps' lips and gaps (their channels shrink in the plan).
 - Go with the size: camber radius, rim-wall and paint thresholds, the overpass's deck + ramps, the side road, tree / rock / shrub counts (area).
 - Drawing: the roadside, neon and ground are cut into squares (they were one mesh each, drawn whole, the roadside again in the mirror); road tiles past `RD.ribD` (110 m) use a flat 5-strip cross-section (`rdRibLod`).
+
+## Handover (Dec 23): who built what here, and where it is written down
+
+- **Race track** (`12z_roads`, `12zr_trackassets`): this file. Sizes: `RDSZ`, perf TRACK SIZE. Waiting for Colin: which size he keeps. The last long straight before the drift ring is the one that may bore (375 m at BIGGER).
+- **Fun track**: `docs/FUN_TRACK.md`. It reuses this kit through four hooks that do nothing elsewhere: `rdSize`, `rdLayout`, `RD.carve`, `RD.after`.
+- **City streets** (`12z_street` and on), **tram** (`docs/TRAM.md`), **water** (`docs/WATER.md`), **the city's plan** (`docs/CITY_GROWS.md`).
+- Kit facts that bite: a point's flags hold from it to the NEXT point; `GP` = no road there; `BR` = a deck (no ground pulled up); `RD.G` children are cut into squares, so nothing may look for "the" road mesh; the mirror draws layer 9 again; road tiles past `RD.ribD` are a flat copy named 'far road'.
+- Measure upright (390 x 844): the landscape default reads differently. The puddle mirror makes readings swing by about 25 draws / 9k triangles.
+- Waiting for Colin from before: the road outside the mart at night (bright or darker), the Nap Yard as the next space, the old city below, the two new city loops.
