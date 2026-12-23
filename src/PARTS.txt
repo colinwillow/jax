@@ -342,6 +342,7 @@
 12zzzd_menus
 12zzze_room
 12zzz_street
+12zzz_decals
 12zzzd_carparts
 12zzzd_garageroom
 12zzze_garage
