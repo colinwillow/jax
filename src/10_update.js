@@ -1640,7 +1640,7 @@ const SANDBOXES = [
   { q: 'sb=stairalley', name: 'THE STAIR ALLEY', d: 'city piece: a crooked lane climbing three levels under a neon eye that watches her. SHOOT THE EYE (docs/CITY_PIECES.md)' },
   { q: 'sb=nightalley', name: 'NIGHT ALLEY', d: 'a dark, drizzly alley at night: street lamps you can SHOOT OUT, mist cones, rain only in the light, wet streak reflections, puddles, neon signs; perf MISC: RELIGHT LAMPS' },
   { q: 'sb=arcade', name: 'LAST LIFE, THE ARCADE', d: 'a building you can go inside: two floors of dying machines round a sleeping giant. One machine still works: PLAY it, catch 15 hearts' },
-  { q: 'sb=laundry', name: 'LOST SOCK, THE LAUNDROMAT', d: '(IN WORK) a building you can go inside: rows of round doors. OPEN the giant machine and go through its drum. And someone on the bench is missing a head' },
+  { q: 'sb=laundry', name: 'LOST SOCK, THE LAUNDROMAT', d: 'a building you can go inside: rows of round doors. OPEN the giant machine and go through its drum. And someone on the bench is missing a head' },
   { q: 'sb=mart', name: 'THE MART', d: 'the shop behind the alley door: a walk-through blockout with its light in (fridge wall, counter, wet checker floor, the street behind the glass); perf MISC: MART BEHIND THE ALLEY DOOR' },
   { q: 'sb=neonwater', name: 'NEON WATER', d: 'the future ocean: a neon-grid sea (waves in the shader), rings where you land / skate / shoot, blasts push a big ring + a glitch; perf MISC: WATER STYLE neon grid / real / mix' },
   { q: 'sb=jet', name: 'JET', d: 'the hover craft parked right in front of her: hold to get on; left stick = fly + turn, right thumb held = up (let go = sink), its x = strafe, push it up = guns; EXIT button to get off' },

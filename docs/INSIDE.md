@@ -29,3 +29,12 @@ A hall of dying machines round one giant sleeping cabinet. One machine still wor
 Ways out: front door, mouth (once awake), hole in the roof (balcony + double jump, or jetpack). Breaks: stools, crates, screens. Also: a dance floor that plays notes.
 Cost, phone, whole frame with her: 45 to 57 draws, 104k to 133k triangles; the building itself about 43k.
 Weak: the carpet's wet spots mirror less than in the picture; far cabinets repeat.
+
+### LOST SOCK, the laundromat (`?sb=laundry`)
+Picture: `images/reference/bigpush/inside/laundry.webp`; painted sheets: `laundry_sheet.webp`, `laundry_pile.webp`; frames: `images/feedback/bigpush/inside/laundry.jpg`. 12 m wide, 20 m deep, 9 m high outside; the whole front is one washing machine.
+- 24 washers in two rows on both sides, two painted whirls of washing that turn; some dead, some leaking foam. Hit one: the glass cracks, bursts, the water runs out, socks fly.
+- OPEN the giant machine at the end: the drum slows, the water drains, the round door swings. Walk through the turning drum (floor .41 m) into the room of all lost socks: a mountain to climb (1.86 m), its king asleep on top. Come near and it sits up and throws socks; hit it and the crown flies off.
+- THE THING TO DO: the robot on the bench has no head. The head goes round in the washer behind it. Break that window, run into the head to kick it home: within 1.9 m of the bench it hops back on (6 volts, a nod). A head that gets lost comes out of the washer again.
+- Ways out: the front door, the back door behind the mountain (4.4, 20), the roof hole over the mountain (x -1.6..1.6, z 16.2..19.2).
+- Camera: the giant's open door has a solid box a bit larger than itself, or the camera ends up behind it.
+- 45-57 draws, 125k-157k triangles, one 2048 x 1024 sheet + the shared surfaces.
