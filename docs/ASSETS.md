@@ -9,7 +9,7 @@ asMany('id', [[x, y, z, turn, size], ...]);           // many of one kind, insta
 const B = asMake('press'); scene.add(B.root); B.tick(dt); B.play('BANG'); B.hit(null, dir); B.dispose();   // on its own (a showroom, a menu)
 ```
 
-`o.hp`, `o.tough: true` (never breaks), `o.back: seconds` (comes back after it broke). In the console: `JAX.assets.place('press', x, y, z, 0)`, `JAX.assets.ids()`.
+`o.hp`, `o.tough: true` (never breaks), `o.back: seconds` (comes back after it broke). Showroom: `?sb=showroom&piece=as-crusher` (every id with `as-` in front). In the console: `JAX.assets.place('press', x, y, z, 0)`, `JAX.assets.ids()`.
 
 ## 1. BIG WORKING MACHINES (`src/13b_works.js`)
 Sizes: width x height x depth, metres. Triangles near / far (far = no ink, no small parts).
@@ -29,5 +29,5 @@ Picture they are built from: `images/reference/bigpush/assets/machines.webp`. Co
 ## Making a new one
 `asDef('id', {...})` with `build(M)`: `M.b(name, parent, [x, y, z])` = a moving part, `M.k(part, k => k.box(...))` = its shape in its own space. See the head of 13a. Then:
 - `node tools/assets/studio.mjs <outdir> <id,id|all> [t=1,2 yaw=.5 night=1 far=1 move=NAME parts=1]`: beside a 1.7 m figure, in seconds.
-- `node tools/assets/game.mjs <outdir> scale,four,hit,use,ride,cost,many,show <family|ids>`: in the real game as an iPhone on LOW, one boot.
+- `node tools/assets/game.mjs <outdir> scale,four,hit,use,ride,cost,many <family|ids>`: in the real game as an iPhone on LOW, one boot.
 - `python3 tools/assets/atlas.py` paints the sheet again; its cell table goes in `ASA`.

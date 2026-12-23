@@ -70,6 +70,18 @@ Cost: see below.
 - On screen: one line in the gap between the health frame and the map, in place of the sandbox title. `FT.lap = { t, last, best, cp, cps }`.
 - Switch: VEHICLES > LAP TIMER + CHECKPOINTS; next to it, forget the best laps. Test: `tools/live/fun_timer.js`.
 
+## THE RACE (12zzz_funrace)
+
+- START: six boxes are painted before the line. She stops in the PINK one (2nd row back, left): the lamps over the line + a big 3 2 1 GO. Gas held during the count = a peel out, let go by itself at GO. Driving past without stopping = a free lap as before.
+- The grid is `FRCG`: sample, metres to the right, lane, the gap each one likes to keep to her, how fast it is. It is also where `carsBreakHere`'s cars stand (12zzv).
+- PLACES: her lap = the lap timer's checkpoints, so nothing can be skipped. Rivals: `C.rc.s`, samples since the line.
+- RIVALS: real cars near her (12zzv's pilot, bumps, shots); on a rail along the road (`frcRail`) over the jumps, the flight, the lake, past the stompers + the loop, further than 95 m, or when stuck. On the rail they steer round her, never through.
+- PACE: `frcProfile` (a good lap) x each car's own x a soft hand (`frcWant`: -18 % to +13 %, up to +25 % for one far behind). The last 700 m it only holds them back, so a lead there stays hers.
+- BLOWN UP: a crate brings it back where it blew, about 8 s, about 60-200 m lost. In a race bumps alone can not blow HER car up.
+- FINISH: the card. RACE AGAIN (tap, hold A, Enter), or the arrow by her place in mid race.
+- Perf VEHICLES: THE RACE, RACE LAPS (2), RACE RIVALS' PACE. Debug `JAX.race`. Whole race by autopilot: `tools/live/fun_race.js`.
+- Measured (4x4, one autopilot): 34 m/s = 1st or 2nd by under a second, 24 m/s = 6th by 12 s. Upright LOW, a frame every 4 s of a lap, race off / on: mean 120 / 133 draws, 174k / 184k triangles; worst 162 / 177 draws, 250k / 237k. The track alone is over 220k in five spots.
+
 ## Cost
 
 Upright (390x844), LOW, limit 160 draws / 220k triangles. 104 spots round the lap and the mountain run-up: worst 159 draws, 216k. Frames: `images/feedback/funtrack/b6_budget.jpg`.
