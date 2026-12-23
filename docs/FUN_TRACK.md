@@ -49,10 +49,28 @@ Cost upright, 24 spots round the lap: 107 to 172 draws, 127k to 244k triangles; 
 
 ## Open
 
-- **Build 2**: the GLIDE at jump 2 (a big launch, gates in the air, the existing air controls, a wide catch road), lap timer, checkpoints that stop skipping, a corkscrew, waves on the lake, more hazards, then the look (the loop, stompers and gates are plain shapes in our colours).
+- **Build 2**: THE RINGS at jump 2 (below), lap timer, checkpoints that stop skipping, a corkscrew, waves on the lake, more hazards, then the look (the loop, stompers and gates are plain shapes in our colours).
 - Not tried: a real phone, boost over the jumps, evening and dream, several cars at once, getting out of a car on the loop or the lake, on foot round the loop (she can walk through its ribbon).
 - After the lake the truck and hero car sometimes still hover when they reach jump 3 (they cross it either way).
 - Triangles: the four spots above.
+
+## Next, build 2: THE RINGS (Colin's idea, nothing built)
+
+Colin: "I like the idea of going through rings; maybe the rings turn you into a jet", like the old N64 racer with cars, hovercraft and planes on one course.
+
+The GLIDE at jump 2 becomes: a big chunky mechanical RING GATE at the lip; driving through it, the car folds out wings and a jet; she flies a line of rings in the air (each one a push + chips); the last ring folds her back to wheels on the catch road. No button, no menu, every car and the bike. Miss it = the rescue drone. (Chunky machines, not flat glowing circles: the house rule.)
+
+Where it hooks in, all in `src/12zzt_funtrack.js` unless said:
+
+- **The place**: jump 2 = `FT.jumps[1]` (a = ramp starts, lip, land, end: samples of `RD.roads[0]`, 3 m each; today lip 779, land 788). Plan items `['L', 1846, 89 ...]` to `['L', 2016, 88 ...]` in `FTLAP.path`. Now it is 27 m of gap and about 1.7 s in the air: too short for a line of rings. The next bend starts right after the landing, so a longer flight needs the plan changed there (move the `land` item on, or let the flight cut across the big right-hand bend: it ends lower, on the straight at plan y 447, which would be the wide catch road). `RD.carve` opens the ground under whatever the gap becomes.
+- **The ride**: do it like the loop, not with the car's own physics. A state on the car (`T._lp` for the loop, `T._rs` for the drone) is checked first in `ftRun`, which every car and the bike pass through; add `T._jt` there: its own tick moves the car (`ftSet` writes place, speed, yaw, pitch for all kinds), the stick steers up / down / sideways round the line of rings, the end hands back speed as the loop does. `ftLoopIn` shows how entering is seen (which side of a plane she was on last frame, how far off the middle).
+- **The folding**: `hvToggle` in `12zzb_hover.js` is the pattern (wheels swing, panels open, .8 s; `HVFOLD` holds one fold per car, `12zzn_carwater.js` calls it by itself at the lake). `12zzg_airjets.js` has the air jets + flames; `12zzm_herocar.js` the hero cars that unfold. The bike has no fold there: its wheels tip flat (`cwBike`). If she arrives still hovering from somewhere, put the wheels back first.
+- **The camera**: `ftCam` already follows a car in the car's own up and eases in + out; let it run for `T._jt` too.
+- **The drone**: `ftWatch` is not asked while a state runs, so the ring ride has to say itself when she is lost: call `ftRescue(T, 'fell')`. `ftGood` sends her back to the ramp's run-up, and after the third miss past the jump's `end`.
+- **The rings' push + chips**: `road.put` takes chips in the air (`y`, `y1`), read once the road is built; `docs/TRACK_POWERUPS.md`. The push is the ride's own speed.
+- **Grenades + shots**: wrap the gate + rings into `rdSolidP` beside the loop (Colin's rule: everything on the road stops them).
+- **Prove it**: `tools/live/fun_lap.js` drives the lap; it needs a target line for the air. A slow car (17 m/s) and the bike (24 m/s) must manage it too.
+- Rings could stand elsewhere later (into the lake, out of the loop): keep the gate a piece with a place and a "turns you into", like `ftLoopAdd`.
 
 ## Tests
 
