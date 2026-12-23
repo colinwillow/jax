@@ -382,7 +382,7 @@ function update(dt) {
 
   // drive the model
   gravPoseIn(); // (build 240) off the flat world: her body is posed in her own frame (00b)
-  root.position.copy(P.pos); root.position.y += P.stepDy || 0; /* (07f STEP GLIDE) */ try { root.position.y += surfLift(P, dt); } catch (e) {} if (P.sk || (typeof cskOn === 'function' && cskOn())) root.position.y += (BLADES.lift + (typeof skLift === 'function' ? skLift() : 0)) * Math.min(1, (typeof SKFD !== 'undefined' ? SKFD.k : 1)); /* (05z WHEEL CONTACT) + her own learned correction */ try { root.position.y += usLift(); } catch (e) {} /* (12zzs) the suit's boots */ /* (05z) on blades: her soles ride the skates' height (her root sits inside the tilt: on a wall this lifts off the wall) */ /* (05, 1403) her feet on the drawn sidewalk (no collider under it) */
+  root.position.copy(P.pos); root.position.y += P.stepDy || 0; /* (07f STEP GLIDE) */ try { root.position.y += surfLift(P, dt); } catch (e) {} if (P.sk || (typeof cskOn === 'function' && cskOn())) root.position.y += (BLADES.lift + (typeof skLift === 'function' ? skLift() : 0)) * Math.min(1, (typeof SKFD !== 'undefined' ? SKFD.k : 1)); /* (05z WHEEL CONTACT) + her own learned correction */ try { root.position.y += Math.max(usLift(), typeof ofLift === "function" ? ofLift() : 0); } catch (e) {} /* (12zzs) the suit's boots */ /* (05z) on blades: her soles ride the skates' height (her root sits inside the tilt: on a wall this lifts off the wall) */ /* (05, 1403) her feet on the drawn sidewalk (no collider under it) */
   if (!(P.kd && P.kd.ph === 'fly')) brIdle(); else if (brTick(P, dt)) { /* (1133) BLAST RECOVER: mashed out of the launch -- the flip takes over */ }
   if (P.kd) {
     const K = P.kd; K.t += dt;
@@ -1624,6 +1624,7 @@ lookSet(LOOK.mode);
    SANDBOXES: one row per test level. A new sandbox = one row here (id = its ?sb= / query, name, one line of what it is). */
 const SANDBOXES = [
   { q: 'sb=neon01', name: 'NEON DISTRICT', d: 'World 1 remix · Clear the crossing, jump the pink rooftops and power the gravity launchers.' },
+  { q: 'sb=dressup', name: 'DRESSING ROOM', d: 'dress CYAN (her BASE body): arrows beside her change each piece, colours + stickers below, RANDOM, ARMOUR closes over the outfit; the look is saved and worn in the game' },
   { q: 'sb=nightalley', name: 'NIGHT ALLEY', d: 'a dark, drizzly alley at night: street lamps you can SHOOT OUT, mist cones, rain only in the light, wet streak reflections, puddles, neon signs; perf MISC: RELIGHT LAMPS' },
   { q: 'sb=mart', name: 'THE MART', d: 'the shop behind the alley door: a walk-through blockout with its light in (fridge wall, counter, wet checker floor, the street behind the glass); perf MISC: MART BEHIND THE ALLEY DOOR' },
   { q: 'sb=neonwater', name: 'NEON WATER', d: 'the future ocean: a neon-grid sea (waves in the shader), rings where you land / skate / shoot, blasts push a big ring + a glitch; perf MISC: WATER STYLE neon grid / real / mix' },
@@ -1692,7 +1693,7 @@ const SANDBOXES = [
 // table. (2393) Every sandbox boots STRAIGHT IN from its bare URL / a reload (08 autoGo); a row opts out with direct: false (title: 1 rows stay on the title).
 // A new sandbox MUST get a row here: tools/check.sh fails when a SANDBOXES q has no SBF row (or SBF names a folder SBFOLDERS lacks).
 const SBFOLDERS = [['WORLD 1', 'the World 1 sector and its pieces + kits'], ['CITY', 'city builds, districts, underground'], ['MODES', 'game modes + the home hall'],
-  ['ENEMIES', 'one enemy or base, alone'], ['VEHICLES', 'ride + fly'], ['NATURE & LOOK', 'nature, water, the start-screen set'], ['MECHANICS', 'one move or mechanic on a clean pad, tools'],
+  ['CHARACTERS', 'dress a hero, look at a hero'], ['ENEMIES', 'one enemy or base, alone'], ['VEHICLES', 'ride + fly'], ['NATURE & LOOK', 'nature, water, the start-screen set'], ['MECHANICS', 'one move or mechanic on a clean pad, tools'],
   ['ARCHIVE', 'old prototypes and tests']];
 const SBF = {
   'sb=world1': ['WORLD 1', 'the whole Sector 01 blockout: drop in, first street, first spider fight'],
@@ -1722,6 +1723,7 @@ const SBF = {
   'sb=board': ['MODES', 'a seeded board landscape: nature vs machine plates'],
   'sb=beacon': ['MODES', 'clear the bases, take the crystal, arm the beacon'],
   'sb=construct': ['MODES', 'the white home hall: hub tower, ring, portal arches'],
+  'sb=dressup': ['CHARACTERS', 'the dressing room: try clothes on CYAN, her armour closes over them'],
   'sb=hive': ['ENEMIES', 'a wasp base: generators, core, lid'],
   'sb=cubehive': ['ENEMIES', 'the centipede\'s floating cube hive'],
   'sb=clam': ['ENEMIES', 'the turret clam: shoot the eye, it shuts into a step'],
