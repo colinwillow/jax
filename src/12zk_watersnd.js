@@ -12,7 +12,7 @@
 //   HER        a step in water over WSN.wade m deep = a leg wading (water_step) instead of the puddle step.
 //   AFTER      what comes out wet drips for a couple of seconds (WTRX.drip), only once it stands still and never while she drives or rides (Colin: nothing that drips while driving).
 const WSN = { sets: { water_big: 3, water_step: 3 }, car: (() => { try { const v = localStorage.getItem('jax.wcar2'); return 'dbac'.includes(v || '-') ? v : 'd'; } catch (e) { return 'd'; } })(), carGot: {}, got: false, on: (() => { try { return localStorage.getItem('jax.watersnd') !== 'OFF'; } catch (e) { return true; } })(), wade: .16, in: [], was: 0, lastIn: 0, hush: 0, wet: new Map(), bike: .55, n: { car: 0, big: 0, small: 0, step: 0, drip: 0, stop: 0 } };
-SNDS.water_drip = ['rn_drop_1', 'rn_drop_2', 'rn_drop_4', 'rn_plop_1', 'rn_plop_3'];   /* the rain's own recorded drops */
+SNDS.water_drip = ['rn_drop_1', 'rn_drop_2', 'rn_drop_3'];   /* (the TINK) the round ones only: rn_drop_4, rn_plop_1 + 3 are bright (2-3 kHz) and dripped off every parked wet car */   /* the rain's own recorded drops */
 for (const k in WSN.sets) SNDS[k] = WSN.sets[k] > 1 ? Array.from({ length: WSN.sets[k] }, (_, i) => `${k}_${i + 1}`) : [k];
 for (const v of 'abcd') { for (const k of ['run', 'lap']) SNDS[`wcar_${v}_${k}`] = [`wcar_${v === 'd' && k === 'lap' ? 'b' : v}_${k}`]; SNDS[`wcar_${v}_in`] = [1, 2, 3].map(i => `wcar_${v}_in_${i}`); }
 function wsnCar(v) { if (WSN.carGot[v]) return; WSN.carGot[v] = true; for (const k of ['run', 'lap', 'in']) for (const n of SNDS[`wcar_${v}_${k}`]) if (!SND[n] && !SNDRAW[n]) sndFetch(n).then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) SNDRAW[n] = b; }).catch(() => {}); }   /* only the picked one */
