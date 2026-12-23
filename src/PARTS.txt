@@ -306,6 +306,7 @@
 12zzx_hivekit
 12zzx_hivetower
 12zzx_hivewalker
+12zzx_hivebuilder
 12zzx_hiveball
 12zzx_swarm
 12zzx_swarmground
