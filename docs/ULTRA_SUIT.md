@@ -69,7 +69,7 @@ A limb plate follows one bone. A body plate follows the mean of the bones that m
 The boots are built level, for her standing foot, then turned back into the bind pose by `heel`. `usLift()` is added to her root AND to the floor the idle foot plant uses (07b `plantTick`), or the plant puts her bare skin on the floor and the soles under it.
 The mesh is on her sharp layer (`hiRoots`, 10) and writes her x-ray stencil. Without that it draws at the world's lower resolution, and the x-ray ghost of her far leg flashes over it for one frame every half second.
 
-## The suit-up pose (`src/12zzt_suitup.js`, build POSENO)
+## The suit-up pose (`src/12zzt_suitup.js`, build 2809)
 Colin: like Wolverine shooting out his claws. Both fists rise (.5 s), a beat, then both arms snap down and out at .74 s; blended out by 1.25 s. Off = a shrug that throws the plates open, .95 s. Switch: perf HERO: SUIT-UP POSE (`jax.suitpose`); off = the suit's own 2.6 s / 1.6 s.
 - **The suit follows the arms.** `uspSec` is the suit's clock while the pose runs: a table in `USP.put` / `USP.off` from seconds to `US.sec`. Chest, shoulders and forearms (`US.sec` .85 to 1.68) all shut in the .14 s of the snap; the legs and helmet run on after it. No plate row changed.
 - **The clip** is one name, `USP.key` (file `models/characters/dance_suitup.json`, Mixamo Mutant Flexing Muscles). For another take, change the key and the moments in `clip`.
