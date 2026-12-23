@@ -71,4 +71,9 @@ for k in range(8): a = k * math.tau / 8 + .39; d.line([(x + q * (.5 + math.cos(a
 c = Cell((0, 384, 128, 64), DK, DD); c.poly([(0, 0), (1, 0), (1, .16), (0, .16)], DL, 0).line([(0, .18), (1, .18)], 1.6)
 for i in range(7): u = i / 7 + .02; c.poly([(u, 1), (u + .015, .5), (u + .045, .5), (u + .06, 1)], INK, 0).line([(u + .062, .3), (u + .062, 1)], .9, DL)
 for i, f in enumerate((PK, PD, DK, DD, CY, CL, INK, BN, PL, (120, 114, 136))): d.rectangle([(128 + i * 12) * S, 392 * S, (128 + i * 12 + 11) * S, 440 * S], fill=f)
+# the second layer: a deeper pink plate, a dark plate with a pink lip, the same with a cyan hairline
+def small(c, a, b, hi, lo): return Cell(c, a, b).rim(hi, lo, .07)
+small((0, 448, 64, 64), P2, (160, 26, 110), PK, (112, 14, 80)).wear(9, (255, 150, 200)).line([(.12, .72), (.4, .72), (.48, .8), (.88, .8)], 1.2)
+small((64, 448, 64, 64), DK, DD, PK, PD).line([(.12, .3), (.88, .3)], 1.2).line([(.12, .33), (.88, .33)], .8, DL).wear(6, PL)
+small((128, 448, 128, 64), DK, DD, DL, INK).line([(.1, .24), (.9, .24)], 1.2).line([(.1, .82), (.9, .82)], 1.2).line([(.5, .24), (.5, .82)], 1.2).bar(.12, .5, .4, .56, CY, 1.2).bar(.6, .5, .88, .56, CY, 1.2)
 im.resize((1024, 1024), Image.LANCZOS).save('textures/characters/ultrasuit_cyan.webp', quality=90)
