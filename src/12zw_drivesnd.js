@@ -24,7 +24,7 @@ function dsnVehicles() { const L = []; try { if (typeof VEH !== 'undefined' && V
 function dsnIdOf(V) { try { if (typeof TRK !== 'undefined' && V === TRK) return 'truck'; } catch (e) {} return V.id || 'buggy'; }
 function dsnThr(V) { if (typeof V._thr === 'number') return V._thr; try { return V.ride && typeof input !== 'undefined' ? clamp(input.move.y, -1, 1) : 0; } catch (e) { return 0; } }
 function dsnGrounded(V) { if (V.wheels && V.wheels.length && 'hit' in V.wheels[0]) return V.wheels.some(w => w.hit); return !((V.air || 0) > .05); }
-function dsnSurf(V) { let s = null; try { s = typeof drvSurf === 'function' ? drvSurf(V.pos.x, V.pos.z) : null; } catch (e) {} if (s === 'out') s = 'dirt';
+function dsnSurf(V) { if (V.demo) return null; let s = null; try { s = typeof drvSurf === 'function' ? drvSurf(V.pos.x, V.pos.z) : null; } catch (e) {} if (s === 'out') s = 'dirt';
   if (!s) { try { if (typeof surfAt === 'function') { const why = typeof SURFSND !== 'undefined' ? SURFSND.why : null; const f = surfAt(V.pos.x, V.pos.y - .3, V.pos.z); if (typeof SURFSND !== 'undefined') SURFSND.why = why; if (f === 'grass') s = 'grass'; } } catch (e) {} } return s; }
 function dsnBuild(V) { const ac = AC, o = OUT(), id = dsnIdOf(V); if (!ac || ac.state !== 'running') return null;
   const loop = (nm, out, rate = 1) => { const b = sndGet(nm); if (!b || b.duration < .3) return null; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; s.loopStart = .1; s.loopEnd = b.duration - .1; s.playbackRate.value = rate; g.gain.value = 0; s.connect(g); g.connect(out); s.start(0, .1 + Math.random() * Math.max(0, b.duration - .3)); return { s, g }; };
@@ -32,20 +32,20 @@ function dsnBuild(V) { const ac = AC, o = OUT(), id = dsnIdOf(V); if (!ac || ac.
   const cv = new Float32Array(513); for (let i = 0; i < 513; i++) { const x = i / 256 - 1, k = 1 + 5 * vo.grit; cv[i] = Math.tanh(x * k + .12 * vo.grit) / Math.tanh(k + .12 * vo.grit) * .8; } sh.curve = cv;   /* the car's own rasp */
   pk.type = 'peaking'; pk.frequency.value = vo.hz; pk.gain.value = vo.pk; pk.Q.value = vo.q; lp.type = 'lowpass'; lp.frequency.value = 1200; lp.Q.value = .5; sh.connect(pk); pk.connect(lp); lp.connect(out);
   const jl = ac.createBiquadFilter(); jl.type = 'lowpass'; jl.frequency.value = 700; jl.Q.value = .4; jl.connect(out);
-  const n = { id, V, vo, lp, jl, out, more: () => { if (!n.idle) n.idle = loop('drv2_idle', sh); if (!n.rev) n.rev = loop('drv2_rev', sh); if (!n.jet) n.jet = loop('drv2_jet', jl); if (!n.grit) n.grit = loop('sk_scrape', o); }, rpm: .15, gear: 0, shT: 0, load: .4, jk: 0, pv: 0 }; n.more();
+  const n = { id, V, vo, lp, jl, out, more: () => { if (typeof sshEngOf !== 'function' || sshEngOf(id) === 'classic') { if (!n.idle) n.idle = loop('drv2_idle', sh); if (!n.rev) n.rev = loop('drv2_rev', sh); }   /* (12zwb) another engine chosen: today's loops are not even built */ if (!n.jet) n.jet = loop('drv2_jet', jl); if (!n.grit) n.grit = loop('sk_scrape', o); }, rpm: .15, gear: 0, shT: 0, load: .4, jk: 0, pv: 0 }; n.more();
   const nb = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const ns = ac.createBufferSource(); ns.buffer = nb; ns.loop = true; ns.start(); n.ns = ns;
   const mk = (type, f, q) => { const bf = ac.createBiquadFilter(), g = ac.createGain(); bf.type = type; bf.frequency.value = f; bf.Q.value = q; g.gain.value = 0; ns.connect(bf); bf.connect(g); g.connect(o); return { bf, g }; };
   n.sq = mk('bandpass', 1150, 7); n.sq2 = mk('bandpass', 2300, 9); n.grass = mk('highpass', 2800, .7); n.spray = mk('highpass', 4200, .6);
-  DSND.stats.built++; try { if (DSND.g.eng) sfxSet('drv_start', .55 * DSND.vol, .97, 1.03); } catch (e) {} return n; }
-function dsnStop(n, t, fade = .3) { if (!n) return; for (const k of ['idle', 'rev', 'grit', 'sq', 'sq2', 'grass', 'spray', 'jet']) { const x = n[k]; if (!x) continue; try { x.g.gain.setTargetAtTime(0, t, fade / 3); } catch (e) {} }
-  for (const s of [n.idle && n.idle.s, n.rev && n.rev.s, n.grit && n.grit.s, n.jet && n.jet.s, n.ns]) if (s) try { s.stop(t + fade + .2); } catch (e) {} }
+  DSND.stats.built++; try { if (DSND.g.eng && !(typeof sshSoft === 'function' && sshSoft(id))) sfxSet('drv_start', .55 * DSND.vol, .97, 1.03); } catch (e) {} return n; }
+function dsnStop(n, t, fade = .3) { if (!n) return; for (const k of ['idle', 'rev', 'grit', 'sq', 'sq2', 'grass', 'spray', 'jet', 'oLo', 'oHi', 'oNz']) { const x = n[k]; if (!x) continue; try { x.g.gain.setTargetAtTime(0, t, fade / 3); } catch (e) {} }
+  for (const s of [n.idle && n.idle.s, n.rev && n.rev.s, n.grit && n.grit.s, n.jet && n.jet.s, n.oLo && n.oLo.s, n.oHi && n.oHi.s, n.ns]) if (s) try { s.stop(t + fade + .2); } catch (e) {} }
 function dsnSet(p, v, t, tc = .05) { try { p.setTargetAtTime(v, t, tc); } catch (e) {} }
-function dsnTick(dt) { if (!AC || AC.state !== 'running' || selecting) { if (DSND.n && AC) { dsnStop(DSND.n, AC.currentTime); DSND.n = null; } return; }
-  const L = dsnVehicles(), ride = L.find(V => V.ride) || null, t = AC.currentTime;
+function dsnTick(dt, own = false) { if (DSND.demo && !own) return;   /* (12zwb: the SOUND SHOP drives a car that is not there) */ if (!AC || AC.state !== 'running' || (selecting && !DSND.demo)) { if (DSND.n && AC) { dsnStop(DSND.n, AC.currentTime); DSND.n = null; } return; }
+  const L = dsnVehicles(), ride = DSND.demo || L.find(V => V.ride) || null, t = AC.currentTime;
   if (ride && (!DSND.n || DSND.n.V !== ride)) { if (DSND.n) dsnStop(DSND.n, t); DSND.n = dsnBuild(ride); }
-  if (!ride && DSND.n) { if (!DSND.offT) { DSND.offT = performance.now(); try { if (DSND.g.eng) sfxSet('drv_off', .45 * DSND.vol, .97, 1.03); } catch (e) {} }
-    if (performance.now() - DSND.offT > 1500) { dsnStop(DSND.n, t, .6); DSND.n = null; DSND.offT = 0; } else { const n = DSND.n; for (const k of ['idle', 'rev']) if (n[k]) dsnSet(n[k].g.gain, 0, t, .25); for (const k of ['grit', 'sq', 'sq2', 'grass', 'spray', 'jet']) if (n[k]) dsnSet(n[k].g.gain, 0, t, .05); } }
+  if (!ride && DSND.n) { if (!DSND.offT) { DSND.offT = performance.now(); try { if (DSND.g.eng && !(typeof sshSoft === 'function' && sshSoft(DSND.n.id))) sfxSet('drv_off', .45 * DSND.vol, .97, 1.03); } catch (e) {} }
+    if (performance.now() - DSND.offT > 1500) { dsnStop(DSND.n, t, .6); DSND.n = null; DSND.offT = 0; } else { const n = DSND.n; for (const k of ['idle', 'rev', 'oLo', 'oHi']) if (n[k]) dsnSet(n[k].g.gain, 0, t, .25); if (n.oNz) dsnSet(n.oNz.g.gain, 0, t, .1); for (const k of ['grit', 'sq', 'sq2', 'grass', 'spray', 'jet']) if (n[k]) dsnSet(n[k].g.gain, 0, t, .05); } }
   if (ride) DSND.offT = 0;
   const n = DSND.n, Vv = DSND.vol;
   if (n && ride) { const V = ride, sp = Math.hypot(V.vel.x, V.vel.z), top = V.top || (V.D && V.D.top) || 30, k = Math.min(1.3, sp / top), thr = Math.abs(dsnThr(V)), gnd = dsnGrounded(V), boost = !!V.boosting || !!(V._aj && V._aj.snd);   /* + 12zzg the air jets */
@@ -55,8 +55,9 @@ function dsnTick(dt) { if (!AC || AC.state !== 'running' || selecting) { if (DSN
     let want = n.gear ? .46 + .46 * f : .14 + .74 * f + .22 * gas * (1 - f); want += boost ? .16 : 0; want -= (1 - gas) * .07; if (!gnd) want = gas > .2 ? 1.12 : .5;   /* in the air the wheels spin free */ if (n.shT > 0) want -= .16;
     n.rpm += (Math.max(.13, Math.min(1.25, want)) - n.rpm) * (1 - Math.exp(-dt * (want > n.rpm ? (gnd ? 7 : 13) : 5))); n.load += (gas - n.load) * (1 - Math.exp(-dt * 9)); const rp = n.rpm, shift = n.shT > 0 ? .5 : 1, jit = 1 + .012 * Math.sin(t * 31) * (1 - rp) + .02 * (Math.random() - .5) * (1 - n.load);
     const duck = 1 - .6 * n.jk;   /* the jet on top, the engine under it */
-    if (n.idle) { dsnSet(n.idle.s.playbackRate, n.vo.base * (.8 + .75 * rp) * jit, t, .04); dsnSet(n.idle.g.gain, E * .9 * duck * Math.max(0, 1 - Math.max(0, rp - .16) * 1.9), t, .07); }
-    if (n.rev) { dsnSet(n.rev.s.playbackRate, n.vo.base * (.5 + .82 * rp) * jit, t, .04); dsnSet(n.rev.g.gain, E * Math.min(1, Math.max(0, rp - .12) * 2.2) * (.62 + .38 * n.load) * duck * shift * (gnd ? .86 : 1.05), t, n.shT > 0 ? .02 : .06); }
+    const En = typeof sshEngTick === 'function' && sshEngTick(n, { E: E / n.vo.vol, rp, gas, sp, dt, t, duck, gnd, boost, f }) ? 0 : E;   /* (12zwb) the engine he picked for this car, instead of today's */
+    if (n.idle) { dsnSet(n.idle.s.playbackRate, n.vo.base * (.8 + .75 * rp) * jit, t, .04); dsnSet(n.idle.g.gain, En * .9 * duck * Math.max(0, 1 - Math.max(0, rp - .16) * 1.9), t, .07); }
+    if (n.rev) { dsnSet(n.rev.s.playbackRate, n.vo.base * (.5 + .82 * rp) * jit, t, .04); dsnSet(n.rev.g.gain, En * Math.min(1, Math.max(0, rp - .12) * 2.2) * (.62 + .38 * n.load) * duck * shift * (gnd ? .86 : 1.05), t, n.shT > 0 ? .02 : .06); }
     dsnSet(n.lp.frequency, 900 + (n.vo.top - 900) * Math.min(1, .25 * rp + .75 * n.load * Math.min(1, rp + .25)), t, .06);   /* on the gas it opens, off it it closes down */
     if (boost && !n.was && DSND.g.eng) { DSND.stats.boosts = (DSND.stats.boosts || 0) + 1; sfxSet('drv_ignite', .7 * Vv, .96, 1.05); } n.was = boost;
     const hov = V.hv && V.hv.live ? V.hv.u * .3 : 0;   /* afloat: the jet's low hum all the time */ n.jk += ((boost ? 1 : hov) - n.jk) * (1 - Math.exp(-dt * (boost ? 7 : 2.6))); if (n.jet) { dsnSet(n.jet.g.gain, E / n.vo.vol * 3 * n.jk * n.jk, t, .04); dsnSet(n.jet.s.playbackRate, .72 + .42 * n.jk + .1 * Math.min(1, k), t, .06); } dsnSet(n.jl.frequency, 380 + 4600 * Math.pow(n.jk, 1.5), t, .05);   /* the JET: it opens + climbs in ~.3 s, closes + sinks over ~.8 */
@@ -66,7 +67,7 @@ function dsnTick(dt) { if (!AC || AC.state !== 'running' || selecting) { if (DSN
     const dirt = gnd && s === 'dirt' ? Math.min(1, sp / 15) * .7 + Math.min(.4, slip / 12) : 0; if (n.grit) { dsnSet(n.grit.g.gain, T * .5 * dirt, t, .06); dsnSet(n.grit.s.playbackRate, .7 + .5 * Math.min(1, sp / 20), t, .08); }
     const grass = gnd && s === 'grass' ? Math.min(1, sp / 14) : 0; dsnSet(n.grass.g.gain, T * grass * (.025 + .035 * Math.random()), t, .02);
     const wet = Math.max(s === 'wet' ? Math.min(1, sp / 18) : 0, V.hv && V.hv.live ? (V.hv.wt || 0) * (.3 + .7 * Math.min(1, sp / 18)) : 0);   /* + the hiss under a car on the water */ dsnSet(n.spray.g.gain, T * .07 * wet, t, .08); }
-  if (DSND.g.susp) for (const V of L) dsnSusp(V, dt); }
+  if (DSND.g.susp && !DSND.demo) for (const V of L) dsnSusp(V, dt); }
 function dsnSusp(V, dt) { const S = DSND.st.get(V) || { vy: 0, gnd: true, sp: 0, kT: 0, wT: -9 }; DSND.st.set(V, S); const near = V.ride || (typeof player !== 'undefined' && V.pos.distanceTo(player.pos) < 30);
   const vy = V.vel.y, sp = Math.hypot(V.vel.x, V.vel.z), gnd = dsnGrounded(V), now = performance.now(), at = V.pos, Vv = DSND.vol;
   if (near) {

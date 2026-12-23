@@ -209,6 +209,7 @@
 12zi_furniture
 12zv_vehicles
 12zw_drivesnd
+12zwb_soundshop
 12zx_cartricks
 12zy_rambler
 12zz_carbody
@@ -268,11 +269,13 @@
 12zzs_balloons
 12zzr_paints
 12zzr_carpaint
+12zzr_gunpaint
 12zzs_ultrasuit
 12zzs_ultrafit
 12zzt_suitup
 12zzs_outfit
 12zzs_ofpaint
+12zzs_ultraunder
 12zzs_dressup
 12zzt_funtrack
 12zzv_flight

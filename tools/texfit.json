@@ -2,12 +2,17 @@
   "_doc": "TEXFIT (tools/texfit.mjs): the largest side, in px, a texture may ship at. First matching rule wins (regex on the repo path). 0 = keep as uploaded. Colin uploads 2K; these size it by how big the thing is on screen in normal play. Override a file by adding a rule ABOVE the general ones.",
   "rules": [
     [
+      "^textures/chipfight/prize_",
+      0,
+      "slot machine prize cards: a page picture (8 frames of 240 px), never on the GPU"
+    ],
+    [
       "^textures/outfits/prints\\.webp$",
       2048,
       "8 prints a row: 256 px each"
     ],
     [
-      "^textures/characters/armour_cyanbase\\.webp$",
+      "^textures/characters/armour_cyanbase(_ink)?\\.webp$",
       2048
     ],
     [

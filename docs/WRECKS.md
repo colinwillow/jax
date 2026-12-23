@@ -32,6 +32,12 @@ They still die in one hit. About 40 % flip on their backs or spin in a tight cir
 - **Low model** (`wkSlim`, at load): each part is thinned to `WRK.slim` of its triangles as far as its paint seams allow; open rims are kept.
 - The "little walker" of the design is the spider (05j calls it that); the two-legged one is the mech.
 
+## Phone limits + far versions (build 4)
+- **On LOW: 3 cripples and 6 loose pieces at once** (`WRK.lim`, perf ENEMIES: WRECKS: PHONE LIMITS; elsewhere 6 and 30). The oldest pieces of finished robots shrink away in .18 s, bodies last; for that moment there can be up to 4 more. On LOW a robot also comes apart into whole limbs, and the goo has 40 places instead of 96.
+- **Far versions**: beyond 15 m (`WRK.far`) each part uses a second, much thinner version. `wkIndex` rewrites a kind's triangle list only when a piece breaks off, vanishes or crosses that line, so hidden parts and unbroken stumps cost nothing either. Still one draw per kind.
+- **Goo**: about 60 triangles a splat, domed, inked, with a wet highlight; it darkens from the rim as it dries (from 1.5 s) and is gone after about 7 s.
+- **Bellies**: the spider's underside is painted black and looked like a hole: a wreck gets dark plates + glowing wires there (`wkpBelly`). The horde's crawlers got a domed belly with plates, leg sockets and a glowing slot, in their own shader (12z_horde), no extra triangles.
+
 ## Rules it keeps
 - **The kill is the kill.** On the last hit everything the game does for a dead enemy runs as always (score, drops, doors, spawns, encounters) and it leaves `golems`. Only its body goes on. No other system knows wrecks exist, so they cannot hold a door shut or block a wave.
 - A limb hit earlier is remembered, so shots at one leg take that leg.
@@ -47,11 +53,11 @@ They still die in one hit. About 40 % flip on their backs or spin in a tight cir
 WRECKS on / off, chance (.5), seconds (4), cap (6). Kept in `jax.wrecks`, `jax.wrk.chance`, `jax.wrk.sec`, `jax.wrk.cap`. Default ON everywhere (build 2).
 
 ## Checking it
-`node tools/wreck.mjs <outprefix> <modes> [DAY|EVENING|NIGHT|DREAM]`, modes in one list: `strip:knL:crawl` (one robot from the shot to the finish), `kinds`, `hits` (real bullets at each part), `ends` (every way to finish one), `mix` (share of real kills that leave a cripple), `cap`, `cost`, `spider:h1:drag` (h = whole leg, k = from the knee; drag, circle, stilt, flip), `shoot` (real bullets at spiders), `horde`, `look` / `look:night` (portrait before + after: leg, head, arm, walker), `goo`, `city` (the normal game), `cityprogs` (shader programs before and after the first kills: 2 and 2; the `cost` / `city` counter renders to the canvas and so makes 2 more by itself). In the console: `JAX.wreck`.
+`node tools/wreck.mjs <outprefix> <modes> [DAY|EVENING|NIGHT|DREAM]`, modes in one list: `strip:knL:crawl` (one robot from the shot to the finish), `kinds`, `hits` (real bullets at each part), `ends` (every way to finish one), `mix` (share of real kills that leave a cripple), `cap`, `cost`, `spider:h1:drag` (h = whole leg, k = from the knee; drag, circle, stilt, flip), `shoot` (real bullets at spiders), `horde`, `look` / `look:night` (portrait before + after: leg, head, arm, walker), `goo`, `belly`, `play:day` / `play:night` (portrait strip from play distance), `city` (the normal game), `cityprogs` (shader programs before and after the first kills: 2 and 2; the `cost` / `city` counter renders to the canvas and so makes 2 more by itself). In the console: `JAX.wreck`.
 
 ## Cost (headless, LOW, Dec 23)
-- Normal city, 6 cripples + 11 pieces, the same frame with and without them: +3 draws, +20k triangles (was +33k before the low model), .8 ms of game code per tick on the slow test machine.
-- 2.9k triangles per wreck of either kind (stumps included; the bodies went 3.8k -> 1.9k and 4.5k -> 1.9k). The same 12 robots alive: about +230 draws, +77k triangles.
+- Normal city at the LOW limits (3 cripples, 6 pieces, 17 splats), the same frame with and without them: +3 draws, +8.7k triangles, .3 ms of game code per tick on the slow test machine. The same with every piece beyond 15 m: +5.1k.
+- Without the limits, 6 cripples + 11 pieces, before the far versions: +20k. The same 12 robots alive: about +230 draws, +80k triangles.
 - `cityprogs`: no new wreck shader at the first kills.
 
 ## Another enemy

@@ -1628,6 +1628,7 @@ lookSet(LOOK.mode);
    SANDBOXES: one row per test level. A new sandbox = one row here (id = its ?sb= / query, name, one line of what it is). */
 const SANDBOXES = [
   { q: 'sb=neon01', name: 'NEON DISTRICT', d: 'World 1 remix · Clear the crossing, jump the pink rooftops and power the gravity launchers.' },
+  { q: 'sb=sounds', name: 'SOUND SHOP', d: 'pick the pistol shot + the car engine: tap = hear it, USE THIS = saved for the whole game (the engine per car)' },
   { q: 'sb=paintshop', name: 'PAINT SHOP', d: 'a garage bay: paint the hero cars. Ready-made LOOKS, two colours, prints, 96 stickers, or tap any single PIECE; MIRROR off = a lopsided one; the look is saved and driven everywhere' },
   { q: 'sb=dressup', name: 'DRESSING ROOM', d: 'dress CYAN (her BASE body): arrows beside her change each piece, colours + stickers below, RANDOM, ARMOUR closes over the outfit; the look is saved and worn in the game' },
   { q: 'sb=nightalley', name: 'NIGHT ALLEY', d: 'a dark, drizzly alley at night: street lamps you can SHOOT OUT, mist cones, rain only in the light, wet streak reflections, puddles, neon signs; perf MISC: RELIGHT LAMPS' },
@@ -1730,6 +1731,7 @@ const SBF = {
   'sb=board': ['MODES', 'a seeded board landscape: nature vs machine plates'],
   'sb=beacon': ['MODES', 'clear the bases, take the crystal, arm the beacon'],
   'sb=construct': ['MODES', 'the white home hall: hub tower, ring, portal arches'],
+  'sb=sounds': ['MECHANICS', 'the sound shop: hear and pick the pistol shot + each car\'s engine'],
   'sb=paintshop': ['VEHICLES', 'the paint shop: colours, prints + stickers for the hero cars, piece by piece if you like'],
   'sb=dressup': ['CHARACTERS', 'the dressing room: try clothes on CYAN, her armour closes over them'],
   'sb=hive': ['ENEMIES', 'a wasp base: generators, core, lid'],
@@ -2000,6 +2002,11 @@ function enemyHide() { for (const G of golems) if (G.m && G.m.visible) G.m.visib
     ['BOMBER PING', () => FLYPING.on, v => FLYPING.on = v, 'jax.flyping', ['RARE', 'OLD'], () => 'per bomber ' + FLYPING.per + ' s, all ' + FLYPING.gap + ' s; played ' + FLYPING.n + ', cut ' + FLYPING.cut]];
   for (const [nm, get, set, key, L, info] of R) { const b = document.createElement('button'), lb = () => b.textContent = nm + ': ' + (get() ? L[0] + ' (' + info() + ')' : L[1]); lb(); setInterval(lb, 2000);
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(!get()); try { localStorage.setItem(key, get() ? L[0] : L[1]); } catch (er) {} lb(); }); perfRow('AUDIO', b); } }
+// METAL TINK (06 TINK): the metal_ping sample, OFF = a soft knock instead. WHAT WAS THAT NOISE: the last sounds by name, frozen by a tap (tap again = live).
+{ const b = document.createElement('button'), lb = () => b.textContent = 'METAL TINK: ' + (TINK.on ? 'ON (old)' : 'OFF (soft knock)'); lb();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); TINK.on = !TINK.on; try { localStorage.setItem('jax.tink', TINK.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('AUDIO', b);
+  let hold = false; const w = document.createElement('button'), lw = () => { if (!hold) w.textContent = 'WHAT WAS THAT NOISE: ' + (TINK.log.slice().reverse().map(x => x[1] + ' ' + ((performance.now() - x[0]) / 1000).toFixed(0) + 's').join(', ') || 'nothing yet'); }; lw(); setInterval(lw, 1000);
+  w.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); hold = !hold; lw(); }); perfRow('AUDIO', w); }
 // MECHANICAL KIT (06 MECH / SFX.mech): a switch per cue group (a tap previews it), THUNDER ON ARRIVAL (06 THUNA), LOCKED SOUNDS (06 LATEQ).
 { const PV = { lift: () => { SFX.mech.liftUp(); setTimeout(() => SFX.mech.liftDown(), 3000); }, conv: () => { SFX.mech.convStart(); setTimeout(() => SFX.mech.convLoop(true), 1500); setTimeout(() => SFX.mech.convStop(), 4500); }, lever: () => SFX.mech.lever(), servo: () => { SFX.mech.servo(); setTimeout(() => SFX.mech.servo(), 800); setTimeout(() => SFX.mech.servo(), 1600); } },
     NM = { lift: 'LIFT', conv: 'CONVEYOR', lever: 'LEVER', servo: 'SERVO' };
@@ -2344,7 +2351,7 @@ function nfSweep() { scene.traverse(o => { if (!o.isMesh || o.userData.nfChk || 
 const MUSIC = { list: ['audio/music/chopped_classical_funk.mp3'], i: 0, on: true, vol: .45, el: null, g: null, started: false };
 { try { const s = localStorage.getItem('jax.music'); if (s) MUSIC.on = s === '1'; const v = localStorage.getItem('jax.musicv'); if (v != null) MUSIC.vol = +v; } catch (e) {} }
 function musicLoad(i) { const m = MUSIC; m.i = (i + m.list.length) % m.list.length; m.el.src = m.list[m.i] + '?v=' + BUILD; m.el.load(); }
-function musicStart() { const m = MUSIC; if (!m.on) return; const ac = audio(); if (!ac) return;
+function musicStart() { const m = MUSIC; if (!m.on) return; const ac = audio(); if (!ac) return; if (typeof BOOTQ !== 'undefined' && BOOTQ.on) return; /* unlocked, but START has not been pressed yet */
   if (!m.el) { m.el = new Audio(); m.el.preload = 'auto'; m.el.playsInline = true; m.el.setAttribute('playsinline', '');
     m.el.addEventListener('ended', () => { musicLoad(m.i + 1); m.el.play().catch(() => {}); });
     try { m.g = ac.createGain(); m.g.gain.value = m.vol; ac.createMediaElementSource(m.el).connect(m.g); m.recG = ac.createGain(); m.recG.gain.value = REC.on ? 0 : 1; m.g.connect(m.recG); m.recG.connect(ac.destination); /* (2026) RECORD MODE: its own gain after every duck / fade */ } catch (e) { m.g = null; m.recG = null; m.el.volume = m.vol; } REC.apply();

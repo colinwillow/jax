@@ -358,7 +358,7 @@ function armFxInit() { if (AFX.beam) return;
 /* a tool burns this frame: from (tool tip) to (contact), the surface normal n (default: back toward the tool); beam = draw the beam (else only the contact) */
 function armFxBurn(from, to, beam, floor, n, faint = false) { armFxInit(); AFX.on = 1; AFX.beamOn = beam; AFX.faint = faint; AFX.a.copy(from); AFX.b.copy(to); AFX.floor = floor; if (n) AFX.n.copy(n); else AFX.n.copy(from).sub(to).normalize(); }
 function armFxTick(dt) { if (!AFX.beam) return; AFX.t += dt; const was = AFX.k; const want = AFX.on ? 1 : 0;
-  if (want > AFX.k) { AFX.k = Math.min(1, AFX.k + dt * 30); if (was === 0) { AFX.flash = .07; try { if (RARM.sfx && typeof sfxSet === 'function') sfxSet('ping', .12, 1.6, 1.8); } catch (e) {} } } else AFX.k = Math.max(0, AFX.k - dt * 4.5);
+  if (want > AFX.k) { AFX.k = Math.min(1, AFX.k + dt * 30); if (was === 0) { AFX.flash = .07; /* (no ping on contact: that was the TINK on the start screen) */ } } else AFX.k = Math.max(0, AFX.k - dt * 4.5);
   AFX.flash = Math.max(0, (AFX.flash || 0) - dt); const K = AFX.k * (1 + AFX.flash * 9), live = AFX.k > .01; AFX.on = 0;
   const bm = AFX.beam, dm = AFX.dot; bm.visible = live && AFX.beamOn; dm.visible = live;
   if (live) { const L = AFX.a.distanceTo(AFX.b), j = .0015 * Math.sin(AFX.t * 83); _aT.copy(AFX.b).sub(AFX.a).normalize(); bm.position.copy(AFX.a); bm.quaternion.setFromUnitVectors(_aY, _aT); const R = AFX.faint ? .007 : .022; bm.scale.set(R + j * (AFX.faint ? .3 : 1), L, R + j * (AFX.faint ? .3 : 1));

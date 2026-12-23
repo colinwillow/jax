@@ -24,7 +24,7 @@ function hzBody(type) { const parts = [], put = (geo, part, col, glow = 0) => { 
   const shell = new THREE.Color(0x56607a), under = new THREE.Color(0x262a36), cy = new THREE.Color(.18, .75, 1.0), T = (g, x, y, z, sx = 1, sy = 1, sz = 1) => g.scale(sx, sy, sz).translate(x, y, z);
   if (type === 0) { /* the CRAWLER: a domed shell, a head with two eyes, six legs (parts 1..6, by side + row) */
     put(T(new THREE.SphereGeometry(.42, 10, 6, 0, Math.PI * 2, 0, Math.PI * .55), 0, .22, 0, 1, .7, 1.25), 0, shell);
-    put(T(new THREE.CylinderGeometry(.4, .42, .08, 10), 0, .2, 0, 1, 1, 1.25), 0, under);
+    { const g = new THREE.CylinderGeometry(.4, .42, .08, 10), q = g.attributes.position; for (let i = 0; i < q.count; i++) if (q.getY(i) < 0 && Math.hypot(q.getX(i), q.getZ(i)) < .01) q.setY(i, -.15); /* a belly, not a flat lid */ put(T(g, 0, .2, 0, 1, 1, 1.25), 0, under); }
     put(T(new THREE.BoxGeometry(.14, .04, .95), 0, .5, 0), 0, cy, 1.6); put(T(new THREE.BoxGeometry(.9, .03, .06), 0, .42, -.2), 0, cy, 1.3);                                                     /* the cyan back stripe */
     put(T(new THREE.SphereGeometry(.2, 8, 5), 0, .26, .52, 1.1, .8, 1), 0, shell);
     for (const sx of [-1, 1]) put(T(new THREE.SphereGeometry(.05, 5, 4), sx * .09, .32, .68), 0, cy, 2.2);               /* eyes */
@@ -37,7 +37,7 @@ function hzBody(type) { const parts = [], put = (geo, part, col, glow = 0) => { 
   const g = mergeGeometries(parts, false); g.computeVertexNormals(); return g; }
 function hzMat(type) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .4 });
   m.onBeforeCompile = sh => { sh.uniforms.uHT = HD.uT;
-    sh.vertexShader = `attribute float aP; attribute float aG; attribute vec4 aH; uniform float uHT; varying float vHG; varying float vHF;
+    sh.vertexShader = `attribute float aP; attribute float aG; attribute vec4 aH; uniform float uHT; varying float vHG; varying float vHF; varying vec4 vHB;
       vec3 hRX(vec3 p, vec3 o, float a) { p -= o; float c = cos(a), s = sin(a); return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c) + o; }
       vec3 hRZ(vec3 p, vec3 o, float a) { p -= o; float c = cos(a), s = sin(a); return vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z) + o; }
       vec3 hPose(vec3 p, bool isN) { float t = uHT * 1. + aH.x * 31., mv = aH.y, rear = aH.z; vec3 o = vec3(0.);
@@ -49,9 +49,12 @@ function hzMat(type) { const m = new THREE.MeshStandardMaterial({ vertexColors: 
           p = hRX(p, o, rear * .6 + sin(t * 2.3) * .08);   /* nose down on the swoop */
           if (!isN) p.y += sin(t * 3.1) * .06;`}
         return p; }
-` + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n objectNormal = hPose(objectNormal, true);').replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = hPose(transformed, false); vHG = aG; vHF = aH.w;');
-    sh.fragmentShader = 'varying float vHG; varying float vHF;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vColor.rgb * (vHG * 1.25 + .12) + vec3(2.2, 2.4, 2.6) * vHF;   /* the cyan accent + a faint self-light: they read at night */'); };
-  m.customProgramCacheKey = () => 'hd' + type; return m; }
+` + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n objectNormal = hPose(objectNormal, true);').replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed = hPose(transformed, false); vHG = aG; vHF = aH.w; vHB = vec4(position.xz, aP < .5 && normal.y < -.3 && position.y < .17 ? 1. : 0., aH.x >= 1. ? .55 + .45 * sin(uHT * 31. + aH.x * 9.) * sin(uHT * 7.) : 1.);');
+    sh.fragmentShader = 'varying float vHG; varying float vHF; varying vec4 vHB;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+${type ? '' : `if (vHB.z > .5) { /* the belly (seen when one lies on its back): plates, leg sockets, a glowing slot down the middle */ vec2 b = vHB.xy; float rib = step(.12, abs(fract(b.y * 5.5) - .5)), rim = step(.8, length(b * vec2(1., .8)) / .42), row = fract(b.y / .32 + .5) - .5, sock = step(length(vec2(abs(b.x) - .27, row * .32)), .055) * step(abs(b.y), .44), slot = step(abs(b.x), .035 + .02 * rib) * step(abs(b.y), .36);
+   diffuseColor.rgb = mix(vec3(.012, .014, .025), mix(vec3(.1, .115, .16), vec3(.045, .05, .08), rim), rib); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.008), sock); totalEmissiveRadiance += diffuseColor.rgb * .5 + (slot * vec3(.12, 1.1, 1.5) + sock * vec3(.9, .28, .03)) * vHB.w; }`}
+ totalEmissiveRadiance += vColor.rgb * (vHG * 1.25 + .12) + vec3(2.2, 2.4, 2.6) * vHF;   /* the cyan accent + a faint self-light: they read at night */`); };
+  m.customProgramCacheKey = () => 'hd2' + type; return m; }
 function hzMesh(type) { if (HD.mesh[type]) return HD.mesh[type]; const g = hzBody(type), a = new THREE.InstancedBufferAttribute(new Float32Array(HD.cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aH', a);
   const m = new THREE.InstancedMesh(g, hzMat(type), HD.cap); m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.name = 'horde ' + (type ? 'flyers' : 'crawlers'); scene.add(m); return HD.mesh[type] = m; }
 /* ---- the pool */

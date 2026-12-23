@@ -87,7 +87,7 @@ Every hero car has a mount behind the cage (`hcMount`: a flat plate on a bar, fo
 
 ## CYAN's car (`hcCyan`)
 - Off the sheet's side view: wheelbase : tyre 2.8, length : height 2.2; the cab far forward, the body lifted. Art: `python3 tools/herocar_sheet.py cyan`.
-- THE SCARF (`live: 'scarf'`, `hcCloth`, numbers in `HCCL`): points in the world tied to the cage at `at`; the air drags them, so it streams with speed, whips up in a jump and lies over the mount when parked. `cl` in the hero's row = what it lies on (cage, mount, boot).
+- THE FLAG (still `live: 'scarf'`, `hcCloth`, numbers in `HCCL`; Colin: not a scarf on the cage, a flag on a long buggy antenna at the back): tied along the top of the tall whip (`at` = its tip, `down` = the hoist), almost no gravity (`g`) + a light breeze (`wind`), so it floats when parked and streams with speed. `cl` = what it must not pass through.
 - A door plate needs 10 columns (`plate(..., 10, 5)`): the show cuts it in three and wants a middle one.
 - The scarf also goes along with `HCCL.carry` of the car's own up + down (else it stands up like a flag in a jump). `geo.ex` = how far apart the bumper parts sit, `geo.coil` = coil size: both so the pink coils show from the front.
 - The hover nozzles are hidden while the wheels are down (`HCSH.hv`): 9 draws driving.
