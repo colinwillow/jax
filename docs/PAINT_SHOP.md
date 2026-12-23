@@ -11,6 +11,9 @@ Play it: `?sb=paintshop` (dev list, folder VEHICLES).
     STICKER = { id: 'skulls.3' (sheet . 0..15), at: 'door' or 'door.L', k: size, r: quarter turns }
 
 - `PAINTS` = 24 prints (`textures/paints/<id>.webp`, 512 px, tile). `STICKERS` = 6 sheets of 16 (`textures/stickers/<sheet>.webp`). `PAINTCOL` = 16 colours. `thumbs.webp` in both folders = the menu's little pictures.
+- **PLAYER STYLE** = one record per player, for anything of theirs with no look of its own (robots, hives, turrets, vehicles): `{ a: main colour, b: second colour, p: print or x_ shape, t: 1 = print in their colours, st: [1..3 sticker ids] }`, saved in `jax.paint.me`.
+  `styPack` / `styRead` = a string for the net (90 characters at most, checked on reading). `styLook(style, places, teamColour)` = a LOOK for one item: its own sticker places, best first; a team colour takes the main colour and draws the print in it.
+  Use: `itemLook || styLook(owner's style, places, team)`. FORMAT ONLY so far: no menu sets it, the net does not send it, no item reads it.
 - `pntClean(look)` drops everything that is not a known id or a colour: use it on anything from disk or the net.
 - A look is only ids and colours, about 200 bytes: ready to be a drop, a shop item, or sent to other players.
 - The pictures are made by `tools/paintshop/make.py paints stickers cars thumbs` out of `images/reference/clothes/`.
