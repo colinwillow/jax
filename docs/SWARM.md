@@ -1,0 +1,38 @@
+# THE SWARM: the thrown robots' brains, the battleground
+
+`src/12zzx_swarm.js` (brains, orders, bolts) and `src/12zzx_swarmground.js` (the sandbox). Try it: DEV list > MECHANICS > ROBOT BATTLEGROUND (`?sb=swarm`, floats alone).
+The bodies stay where they were: 12zzx_hiveball asks `swmBird`, 12zzx_hivewalker asks `swmWalk` / `swmStep`, once a frame. No answer = they do what they always did.
+
+## Who has a brain
+A UNIT is a little walker, or one flyer PLACE of a hive (3) or a wasp tower (4). Outside the sandbox a unit without an order behaves exactly as before.
+A flyer rebuilt in a place keeps that place's order. DEBUG > DEPLOY > SWARM ORDERS turns all brains off.
+
+## The orders (`swmOrder(units, 'attack' | 'defend' | 'follow', { at, tg })`, `swmAll(order)`)
+- ATTACK: they wait at the rally place until three are there (or 10 s), then go out as a squad; the front ones slow down for the last. At their range (walker 5.8 m, flyer 3.9 m) they
+  circle: walkers on an arc, flyers all round. Up to 4 share a target, then the next one is chosen; hurt targets first.
+- DEFEND: a loose ring round `at`, else the base, else its own hive. Meets what comes within 15 / 18 m of the PLACE and never goes farther than 10 / 13 m from it.
+- FOLLOW: with her, shoots what comes within 13 m, never farther than 7 m from her.
+- In all three, under 36 % = RETREAT: faster, smoke behind it, flyers low and weaving; to the nearest hive or base, 3.3 s of repair with sparks, then back to its order.
+- `at` = a place to hold, `tg` = one enemy first (an aim candidate).
+Finding the way: feelers to each side (`swmSteer`), no route planning; stuck, or its goal is up on something = a hop on its jet. `SWMK` has every number.
+
+## The battleground
+Her base at z -32, theirs at +32; ridge in the middle (1 m), ledge on one side (2.2 m, a ramp), cover, two lane walls. Buttons: RESET (dummies, both bases, their hive, all robots
+whole, the start squad of 4 walkers + hive + wasp tower), DUMMIES: STAND / MOVE / FIGHT BACK, HOW MANY 4 / 8 / 12, AUTO RESET (dummies 2-5 s, bases 10 s, their hive 9 s, a lost robot
+every 5 s; off = what is gone stays gone until RESET). Her throwables are refilled. In FIGHT BACK the dummies hunt the nearest robot, then walk on her base; their flyers raid too.
+The dummies are instanced (5 draws for all); a beaten one is the same parts flying apart. The base has 160, theirs 90; a base that is down repairs nobody.
+
+## Cost (LOW, upright, 4 walkers + 7 flyers + 3 enemy flyers + 8 dummies)
+At most 84 draws, 157k triangles (budget 160 / 220k). Brains about 0.1 ms a frame, brains + bodies + dummies about 0.55 ms, on the test computer's processor; not measured on a phone.
+
+## Online (not built)
+Every order goes through `swmOrder`: send that call (unit ids, order, place) to the owner's phone. Brains run only on the owner's phone; others see walkers through the messages that exist
+(docs/HIVE_BALL.md), but not flyers' fights or bolts: those need one more message.
+
+## Tools
+`node tools/swarm.mjs <out> sim,fightback,defend,follow,cycle,dummy,base,wide,look,cost` (one boot, about 70 s, then 5-70 s each).
+
+## Weak / open
+- No route planning: a deep pocket can hold a walker until it hops. Getting up the ledge can take a few hops.
+- The big two-legged walker (05zn) and the drone (05zm) have no brain here: only the hive family does.
+- Outside the sandbox there is no base to guard: DEFEND without a place means its own hive, or where she stood.
