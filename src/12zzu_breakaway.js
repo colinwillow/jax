@@ -146,6 +146,12 @@ function brkBlast(p, R, power, dmg = 15, C = BRK.car) { if (!C || C.st.blown) re
 /* a knock on one spot (a ram, a wall, a slam) */
 function brkBash(C, loc, r, dmg, dir) { if (C.st.blown) return; BRK.n.hits++; for (const g of C.L) { if (brkSt(C, g) === 3) continue; const d = Math.hypot(...loc.map((x, i) => Math.max(0, g.a[i] - x, x - g.b[i]))), f = 1 - d / r; if (f > 0) brkHurt(C, g, dmg * f, dir, .7 + dmg * .05, f < .6, 1); } brkCore(C, dmg * .25); }
 
+// ---- CYAN'S FLAG (12zzm hcCloth) is tied to the top of the antenna: it leans with a crooked one and goes when that is off. Whole car: nothing changes
+hcCloth = (f => function (V, A, D, dt) { const S = HC.S, C = S && S.brk; if (!C) return f.apply(this, arguments); const p = S.ant || (S.ant = S.parts.find(q => q.name === 'antenna')), g = p && C.L.find(q => q.parts.includes(p)); if (!g) return f.apply(this, arguments); const st = C.st.p[g.key][0], P = S.g.attributes.position.array;
+  if (C.st.blown || st === 3) { HC.cloth.on = false; const Q = HC.live.geometry.attributes.position.array; for (let i = A.cloth * 3; i < Q.length; i += 3) { Q[i] = D.at[0]; Q[i + 1] = D.at[1]; Q[i + 2] = D.at[2]; } return; }
+  if (S.antI === undefined) { let y = -1e9; const r = S.R[p.i]; for (let i = r[0]; i < r[1]; i++) if (S.P0[i * 3 + 1] > y) { y = S.P0[i * 3 + 1]; S.antI = i * 3; } } const i = S.antI; if (HC.sec < S.end) return f.apply(this, arguments);
+  if (!st && !g.k) { S.ant0 = [P[i], P[i + 1], P[i + 2]]; return f.apply(this, arguments); } const o = S.ant0; if (!o) return f.apply(this, arguments); return f.call(this, V, A, { ...D, at: [D.at[0] + P[i] - o[0], D.at[1] + P[i + 1] - o[1], D.at[2] + P[i + 2] - o[2]] }, dt); })(hcCloth);
+
 // ---- IT BLOWS UP
 /* the picture + the noise of it; real = only the car's own parts fly, no small cubes (12zzv_carbreak) */
 function brkBoomFx(at, fl, real) {

@@ -16,6 +16,7 @@ Colin, Dec 23 2026: the hero cars have real separate parts, so the same parts ca
 - **A piece** = the parts that leave together (`brkPieces`: a door = 6 plates + hinges, `cage` = both hoops, rails, stays). `BRKT` holds per kind: hp (crooked / hanging / off, a pistol shot = 1), hinge point, turn axis, angles, twist, shove, weight.
 - **On the car** a piece stays in the car's one mesh; only its matrix changes (`brkPose`, uploads only the changed points). **Off the car** it is drawn by one second mesh in the world with the same points, paint and shader. Each piece exists once, so that is also the cap (54-56 + 4 wheels) and nothing is made or freed while playing.
 - **Hits**: bullets test each piece's box and fly on through the gaps; rockets and grenades meet the car itself; blasts hurt by distance and spare what stands behind a plate (x .12); kicks, slams, rams (by closing speed) and walls work too. `core` (60) is the car's own life: a rocket or grenade takes up to about 10, a panel passes on 22 % of a bullet.
+- CYAN's flag is tied to the antenna's top: it leans with a crooked one and is hidden once that is off (wrap of `hcCloth`).
 - Steering pull: `brkPull`, up to 13 % of the lock, at speed.
 
 ## Costs (CYAN's car, no shadow pass)
