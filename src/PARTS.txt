@@ -265,4 +265,5 @@
 12zzs_trackhives
 12zzs_ultrasuit
 12zzt_funtrack
+12zzv_flight
 12zzu_breakaway
