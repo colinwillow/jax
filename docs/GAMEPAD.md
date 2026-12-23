@@ -18,6 +18,7 @@ One table for every button. The same list is in the game: pause menu > CONTROLS,
 | **R3** | tap = slide, held = the rocket jump's charge; in the air = aim forward / down / up; down the scope = zoom |
 | **D-pad** | the quick bar (below) |
 | **D-pad DOWN, held** (LEFT with the bar at the left edge) | on foot beside a car, with the bar tucked: put the car away in its crate (`12zzs_carcrate`) |
+| **D-pad DOWN, held** (LEFT with the bar at the left edge) | on foot, the bar tucked, NO car beside her, and she owns thrown robots: the command view (`12zzx_swarmcmd`). In it: D-pad = step through the robots, A pick, LB all / none, X attack, Y defend, RB follow, RT send to the pin (or the enemy at it), left stick moves the view, right stick up / down zooms, B leave |
 | **SELECT** / **START** | big map / pause |
 
 ## On the blades
@@ -65,7 +66,7 @@ RB shoot, LB grenade, Y in / out, R3 boost. In the mech, a Y tap gets out.
 - Every interaction in the game is a hold with its own clock. A Y tap finds the one in reach (`gpIxFind`), fills its clock and presses `LOAD.padHold` until it goes off, so touch and keyboard are unchanged.
   **A new thing to interact with needs a row in `gpIxFind`**, or a Y tap will not see it.
 - Prompts show the key with `gpIxKey()` / `gpIxHint()`. Never write a letter into a prompt.
-- Test: `node tools/padfoot.mjs`.
+- Test: `node tools/padfoot.mjs`. Shooting on the run, and the skates' jetpack / shots out of a flip: docs/FACE_THE_SHOT.md.
 
 ## In the menus, the wardrobe and the paint shop (Dec 23)
 - Everywhere: D-pad / left stick moves the acid-green highlight, A = press, B = back one level, right stick scrolls.

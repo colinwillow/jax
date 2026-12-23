@@ -1,6 +1,6 @@
-# THE SWARM: the thrown robots' brains, the battleground
+# THE SWARM: the thrown robots' brains, their orders, the battleground
 
-`src/12zzx_swarm.js` (brains, orders, bolts) and `src/12zzx_swarmground.js` (the sandbox). Try it: DEV list > MECHANICS > ROBOT BATTLEGROUND (`?sb=swarm`, floats alone).
+`src/12zzx_swarm.js` (brains, bolts), `src/12zzx_swarmcmd.js` (giving orders, the marks), `src/12zzx_swarmground.js` (the sandbox). Try it: DEV list > MECHANICS > ROBOT BATTLEGROUND (`?sb=swarm`, floats alone).
 The bodies stay where they were: 12zzx_hiveball asks `swmBird`, 12zzx_hivewalker asks `swmWalk` / `swmStep`, once a frame. No answer = they do what they always did.
 
 ## Who has a brain
@@ -16,6 +16,15 @@ A flyer rebuilt in a place keeps that place's order. DEBUG > DEPLOY > SWARM ORDE
 - `at` = a place to hold, `tg` = one enemy first (an aim candidate).
 Finding the way: feelers to each side (`swmSteer`), no route planning; stuck, or its goal is up on something = a hop on its jet. `SWMK` has every number.
 
+## Giving orders (`JAX.swarmcmd`)
+- THE BUTTON shows only while she owns thrown robots (its number = how many are out). Tap = ATTACK / DEFEND / FOLLOW for all. Hold it, or tap it again = THE COMMAND VIEW. The HUD solver places it.
+- THE COMMAND VIEW: the world at 14 % speed (not online), the camera up behind the squad. Tap robots (34 px round a finger) or draw a loop, then an order; or a spot (they hold it), or
+  an enemy (they go for that one first). Two fingers move and zoom. No robot picked = the order is for all; a spot or an enemy needs a pick. DONE = out. Riding: the menu works, the view does not.
+- THE PAD: docs/GAMEPAD.md (D-pad DOWN held).
+- THE MARKS: a plate over each ordered robot, in the scene: orange blade = attack, yellow shield = defend, lime heart = follow. One draw a kind; bigger in the command view. Picked = a cage
+  of corners. A pin shows where they were sent.
+- After an "all" order new robots get that order too, until none are left. A flyer rebuilt in a place keeps that place's order; a rebuilt walker takes the order of the last one lost.
+
 ## The battleground
 Her base at z -32, theirs at +32; ridge in the middle (1 m), ledge on one side (2.2 m, a ramp), cover, two lane walls. Buttons: RESET (dummies, both bases, their hive, all robots
 whole, the start squad of 4 walkers + hive + wasp tower), DUMMIES: STAND / MOVE / FIGHT BACK, HOW MANY 4 / 8 / 12, AUTO RESET (dummies 2-5 s, bases 10 s, their hive 9 s, a lost robot
@@ -23,16 +32,19 @@ every 5 s; off = what is gone stays gone until RESET). Her throwables are refill
 The dummies are instanced (5 draws for all); a beaten one is the same parts flying apart. The base has 160, theirs 90; a base that is down repairs nobody.
 
 ## Cost (LOW, upright, 4 walkers + 7 flyers + 3 enemy flyers + 8 dummies)
-At most 84 draws, 157k triangles (budget 160 / 220k). Brains about 0.1 ms a frame, brains + bodies + dummies about 0.55 ms, on the test computer's processor; not measured on a phone.
+At most 90 draws, 159k triangles in play, 92 / 166k in the command view with all picked (budget 160 / 220k). Brains about 0.1 ms a frame, brains + bodies + dummies about 0.55 ms, on the test computer's processor; not measured on a phone.
 
 ## Online (not built)
 Every order goes through `swmOrder`: send that call (unit ids, order, place) to the owner's phone. Brains run only on the owner's phone; others see walkers through the messages that exist
 (docs/HIVE_BALL.md), but not flyers' fights or bolts: those need one more message.
 
 ## Tools
-`node tools/swarm.mjs <out> sim,fightback,defend,follow,cycle,dummy,base,wide,look,cost` (one boot, about 70 s, then 5-70 s each).
+`node tools/swarm.mjs <out> sim,fightback,defend,follow,cycle,dummy,base,wide,look,cost,orders,marks,pad` (one boot, about 70 s, then 5-70 s each).
 
 ## Weak / open
+- The builder robot (12zzx_hivebuilder) takes no orders: it has its own work.
+- The marks are fixed to the robot, so from its side they are thin.
+- The pad was tested with a faked pad only; the view's slow motion touches the whole world, her too.
 - No route planning: a deep pocket can hold a walker until it hops. Getting up the ledge can take a few hops.
 - The big two-legged walker (05zn) and the drone (05zm) have no brain here: only the hive family does.
 - Outside the sandbox there is no base to guard: DEFEND without a place means its own hive, or where she stood.
