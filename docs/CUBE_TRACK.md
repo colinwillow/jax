@@ -32,7 +32,7 @@ Page: `?sb=cubetrack` (dev menu, VEHICLES). Code: `src/12zzt_cubetrack.js` only.
 - Scratch vars are named `_cub*` (`_ct*` belongs to another part).
 
 ## Open
-- The rescue drone is ready, not used here yet: `carRescue(T, { spot: () => ({ pos, yaw }), dark, onDone })` (12zzt_funtrack, build 2793; `FT.safe(T)` while it runs). To do: call it from `ctBack`, which is still a plain put-back with a blink. Its target is read once, so put the strip back to the first lap first.
+- After a fall the shared teleporter (12zzz_teleport, `carRescue`) builds the car at the last checkpoint; an empty car is simply put back.
 - The hole's black middle stays just under the picture on the windows in landscape; its swirl shows.
 - Tests: `node tools/roadthrow.mjs cubetrack`, `node tools/cubetrack.mjs <out> loose`.
 - Driving is on the OUTSIDE of the cube: the other sides' road is seen below through the cube, never overhead.

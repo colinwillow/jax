@@ -48,8 +48,171 @@ asWire('gate', on => { ... }); asSig('gate'); asSig('gate', true);   // your own
 
 Lever, button, turntable, plate and door never break; the valve, fuse box and gear wall do (`tough: true` stops that). Contact sheet: `images/feedback/bigpush/assets/puzzle.webp`.
 
+## 3. MOVEMENT TOYS (`src/13d_toys.js`)
+Ways for a level to move her. None of them can be destroyed (a route must not vanish); all shake and spark when hit. `on: 'wire'` makes the zipline and the cannon wait for a signal.
+```js
+asPlace('spring', x, y, z, turn, { high: 9 });                       // throws her 9 m up; push: [x, z] adds a sideways throw
+asPlace('fan', x, y, z, turn, { high: 7, tilt: .3 });                // holds her about 7 m up; tilt blows her forward
+asPlace('zipline', x, y, z, turn, { to: { x, y, z } });              // world foot of the far post
+asPlace('cannon', x, y, z, turn, { to: { x, y, z }, apex: 8 });      // where she lands, how high she flies
+asPlace('rails', x, y, z, turn); asPlace('railup', x, y, z, turn);   // she grinds them like every other rail
+```
+| id | size | tris | what it does |
+|---|---|---|---|
+| `spring` | 2.4 across, 1.65 high | 2.4k / 1k | the pad squashes under her, the coil throws. Default 6 m |
+| `fan` | 3.3 across, 1.9 high | 5.2k / 2.2k | lifts her while she is over it; USE stops and starts it |
+| `zipline` | posts 4.8 and 3.6 high | 3.5k / 1.5k | USE at the foot: she hangs from the bar with both hands and drops off before the far post; jump lets go. The bar comes back |
+| `hook` | 4.2 x 5.3 | 4.4k / 1.9k | USE grabs the hook, she swings; jump throws her the way she is going |
+| `cannon` | 3.1 x 3.9 x 4.4 | 5.5k / 2.3k | USE: she climbs in, it winds up and fires her to `to` |
+| `rails`, `railup` | 12 m S, 10 m climb to 3 m | 3.4k, 2.3k / 1.7k, 1.2k | grind rails on hazard posts |
+
+Holding her is one system, `ASH` (`asGrab`, `asLet`, `asHung`): it moves her and puts her hands on a point; use it for your own rides. Contact sheet: `images/feedback/bigpush/assets/toys.webp`.
+
+## 4. STRANGE PLANTS (`src/13e_plants.js`)
+All of them sway in one wind, bend away from her and whip when hit. One with `asPlace`, a bed of them with `asMany` (one skeleton per kind, the same picture, cheaper):
+```js
+asPlace('snapper', x, y, z, turn);
+asMany('bush', [[x, y, z, turn, scale], ...]);     // scale 0.6 to 1.4 looks right
+```
+| id | size | tris | what it does |
+|---|---|---|---|
+| `bush`, `bushpink` | 2.2 across, 1.75 high | 1.6k / 1.2k | dark leaves with a lit cyan or pink edge; rustles |
+| `tubevine` | 1.7 across, 4.4 high | 2.6k / 1.1k | a hose grown up an old post, four flowers; solid post |
+| `lampshroom` | 2.9 across, 2.9 high | 2.9k / 1.6k | four lamps with metal rims; duck and flicker when touched |
+| `pottree` | 3.4 across, 3.7 high | 4k / 2.3k | roots have split the pot; drops leaves when shaken |
+| `snapper` | 1.9 across, 3 high | 2k / .9k | turns to her, snaps when she is nearer than 1.9 m: a shove, no harm |
+| `reeds` | 1 across, 1.45 high | 1.3k / .6k | pipes with lit tips, the filler |
+
+Fourteen close together add 14k (reeds) to 48k (pot trees) triangles on LOW with their shadows: use the big ones in twos and threes. Contact sheet: `images/feedback/bigpush/assets/plants.webp`.
+
+## 5. GIANT JUNK (`src/13f_junk.js`)
+Things far too big for her, lying about. The first four break (110 to 160 strength; `tough: true` stops that), the phone does not.
+
+| id | size | tris | what it does |
+|---|---|---|---|
+| `dollhead` | 6.2 x 4.8 x 5.4 | 8.4k / 2.5k | one eye is gone, the other follows her and blinks; a hit startles it |
+| `burger` | 7.6 x 4.6 x 4.6 | 5.3k / 2.1k | fallen off its foot, thumb still up; the bun claps, the glasses slide down |
+| `robothand` | 5.8 x 5 x 9, palm 1.4 up | 7.5k / 2.6k | she can stand in the palm: the fingers close a little; twitches when hit |
+| `rockettank` | 10.4 x 5.8 x 4.2 | 5k / 1.9k | leaks where it was shot (four holes, 5 s each); USE opens the tap |
+| `bigphone` | 3.5 x 9.4, .95 up | 5.3k / 1.1k | a road of 12 keys that sink and beep under her; `dial: (key, count, A) => ...`, `sig` says yes after 12 |
+
+Contact sheet: `images/feedback/bigpush/assets/junk.webp`.
+
+## 6. LANDMARKS (`src/13g_landmarks.js`)
+Eleven to fourteen metres, each a shape to steer by. They answer when hit and never break; their far version keeps the outline.
+
+| id | size | tris | what it does |
+|---|---|---|---|
+| `bigfork` | 5.4 wide, 12.4 high | 7.3k / 3.3k | noodles sway; a hit makes it ring like a tuning fork |
+| `washtower` | 5.2 wide, 12.6 high | 7.9k / 3.3k | five machines, all turning; a hit starts the spin cycle and the suds |
+| `totem` | 7 wide, 13.2 high | 6.7k / 2.7k | the cones pump to a beat, the horns look about; louder when hit |
+| `lighttree` | 9.6 wide, 13.2 high | 9.2k / 5k | ten traffic lights; `on: 'wire'` = red until the wire says yes, then green |
+| `rabbit` | 5.4 wide, 14.2 high | 6.2k / 2.1k | the head follows her with a creak; a hit spins it round |
+
+Contact sheet: `images/feedback/bigpush/assets/landmarks.webp` (last row: the far versions).
+
+## 7. HAZARDS (`src/13h_hazards.js`)
+Each warns before it hurts and has one red lamp. A shot jams it for 4 s (lamp out, sparks, harmless), more shots break it. They hurt only her, not enemies.
+```js
+asPlace('flamevent', x, y, z, turn, { time: 4, off: .5 });   // time = the length of its round in s, off = where in it it starts (0..1): two vents with 0 and .5 take turns
+asPlace('zapgate', x, y, z, turn, { on: 'power' });          // runs only while the wire says yes; add not: true for the other way round
+asPlace('sawtrack', x, y, z, turn, { dmg: 0 });              // only throws her. dmg 2 of her 10 is the default; jam: s
+```
+| id | size | tris | what it does |
+|---|---|---|---|
+| `wreckball` | 4.2 wide, 5.6 high | 4.2k / 2k | the ball swings along z, `time` 3.4 there and back; throws her far |
+| `sawtrack` | 7 m along x, blade 1.3 high | 2.8k / 1.3k | runs to and fro; jump it. `time` 3.6 |
+| `flamevent` | 1.8 across, flame 3.6 | 1.9k / 1k | hiss and a small flame .9 s, then fire 1.3 s. `tilt: 1.57` = out of a wall along +z |
+| `zapgate` | 4.4 wide, 3.3 high, gap 2.9 | 4.5k / 2.1k | sparks .7 s, then bolts 1.7 s |
+| `spikeplate` | 2.5 square | 1.4k / .7k | clicks under her, .45 s later the spikes; `time: s` = also by itself |
+| `fistbox` | 1.9 x 2.1 x 1.7 | 3.7k / 1.6k | the lid rattles .6 s, then a glove 3.4 m along +z. `see: true` = also when she stands in front |
+
+Contact sheet: `images/feedback/bigpush/assets/hazards.webp`.
+
 ## Making a new one
 `asDef('id', {...})` with `build(M)`: `M.b(name, parent, [x, y, z])` = a moving part, `M.k(part, k => k.box(...))` = its shape in its own space. See the head of 13a. Then:
 - `node tools/assets/studio.mjs <outdir> <id,id|all> [t=1,2 yaw=.5 night=1 far=1 move=NAME parts=1]`: beside a 1.7 m figure, in seconds.
 - `node tools/assets/game.mjs <outdir> scale,four,hit,use,ride,cost,many <family|ids>`: in the real game as an iPhone on LOW, one boot.
 - `python3 tools/assets/atlas.py` paints the sheet again; its cell table goes in `ASA`.
+
+---
+# STREETS + SHOPS (`src/12zzz_street.js` the door, `src/street/*.js` the things)
+One line places one: `STREET.put('sludge', x, y, z, turn, { s: size, seed })`. Origin: the middle of its foot; the front looks along +z at turn 0. It loads its family by itself (nothing at boot), is solid, moves, reacts to her, is hit and breaks. Returns a handle: `h.remove()`, `h.S` (the thing), `await h.ready`.
+- **Its light:** lit parts light the things of these families. A place's own lamps: `STREET.lights.push({ p: [x, y, z], c: [r, g, b], r: metres })` (the 8 nearest count). It follows the game's TIME.
+- **Load early:** `await STREET.load('food')` while your place loads, so nothing pops in and nothing compiles in play.
+- **Seeds:** another seed = other splashes, other timing.
+- **Cost:** one draw per KIND in view (near and far apart), however many stand there, plus one draw for all the shade under them. One shader program for all families. Near under about 9.5 m.
+
+### Family 1: vending + food carts (`food`; picture `images/reference/bigpush/street/01_vending_carts.webp`)
+| id | what | size w x h x d (m) | what it does | hit | tris near / far |
+|---|---|---|---|---|---|
+| sludge | can machine, a giant can on the roof | 1.3 x 2.6 x 1.0 | lights stutter | a can falls behind the glass, the slot spits it; blast: three | 7.2k / 2.0k |
+| noodl | bored soup robot, noodles in its belly | 1.5 x 2.8 x 1.2 | turns its head after her, blinks, steams | eyes wide, arms up, shoots a cup of soup | 10.6k / 3.1k |
+| eyecandy | a ball of eyeballs on one leg | .8 x 1.95 x .8 | every eye follows her | crank turns, an eye bounces out | 8.7k / 2.1k |
+| hotdog | a cart that is a hot dog | 2.3 x 2.55 x 1.5 | lamp swings, grill steams | the umbrella claps shut + opens, sausages jump | 9.5k / 3.1k |
+| fries | deep fry cart, a cup of giant fries | 1.9 x 2.9 x 1.1 | basket bobs, oil spits | fries jump out; broken: fire | 8.3k / 3.3k |
+| egg | coffee machine that would rather sleep | 1.5 x 1.95 x 1.4 | lids lift when she comes near, its nose drips | wide awake, squirts, the cups fall over | 7.4k / 2.3k |
+| claw | claw machine full of plush burgers | 1.3 x 2.35 x 1.2 | the claw picks one up and always drops it | a burger comes out after all | 9.7k / 2.3k |
+
+All break (9 to 16 hits; a blast takes 9) into the very parts you saw; the parts lie about 12 s and shrink away.
+
+### Family 2: street furniture (`kerb`; picture `images/reference/bigpush/street/02_street_shops.webp`, rows 1 + 2)
+| id | what | size w x h x d (m) | what it does | hit | tris near / far |
+|---|---|---|---|---|---|
+| shelter | bus shelter; the board says LATE | 4.3 x 3.05 x 1.75 | the sleepy bus sign swings, the poster is lit | the board turns over: NOPE; the panes fall out one by one | 5.1k / 1.7k |
+| booth | phone booth, a handset as big as she is on the roof | 1.25 x 3.3 x 1.2 | rings when she comes near | the handset jumps, the door swings, coins | 6.0k / 1.8k |
+| bin | a hungry bin with eyes | 1.1 x 1.5 x .95 | opens when she comes near, then SNAPS; looks at her | chokes on tins, fish bones, paper | 6.8k / 2.7k |
+| mail | post box in four boots | .9 x 1.6 x .8 | flag goes up when she is near | stamps its feet, spits letters | 1.8k / .7k |
+| hydrant | small angry hydrant | 1.0 x 1.2 x .7 | drips, glares after her | 2nd hit: a cap flies, a water jet for 6 s; broken: a fountain for 9 s | 5.2k / 1.6k |
+| meter | two-headed parking meter | .95 x 1.8 x .5 | bored, looks after her | heads spin, coins, red flags pop up | 6.5k / 1.4k |
+| bench | four skateboards on a pipe frame | 2.15 x 1.05 x .85 | | a board does a kickflip | 5.0k / 1.9k |
+
+The shelter's solid leaves its floor open: she can stand in it. The jet leaves the hydrant on its right (+x).
+
+### Family 3: shop fronts (`shop`; same picture, row 2)
+**One origin for all: the FOOT OF THE WALL**, back at z 0, a bay 6 m wide. Stack them by calling several with the same x, y, z, turn: `shutter` + `awning` + `teeth` is a dentist who is closed. They need a wall behind them.
+| id | what | size w x h x d (m) | what it does | hit | tris near / far |
+|---|---|---|---|---|---|
+| shutter | roller shutter, half open and crooked | 6 x 3.6 x .75 | somebody looks out from under it; it slams when she comes near | flies up: you see who lives there; slams again | 3.8k / .9k |
+| heads | window with three robot heads for sale | 6 x 3.6 x .9 | all three follow her and mutter | heads jump and spin, panes fall out | 5.6k / 2.0k |
+| slide | sliding door, a REAL opening (2.1 x 2.6 m) | 3.7 x 3.5 x .7 | an eye on a stalk sees her at 2.9 m and lets her in (its solid goes away) | leaves shudder, jams for half a second | 3.5k / .8k |
+| awning | eight sagging cloths, one torn | 5.8 wide, from 2.4 to 3.35 m up, 1.6 out | cloth waves; she can land on it | a wave runs along from where it was hit | 3.3k / .9k |
+| teeth | dentist sign with false teeth | 4.3 wide, from 3.55 to 5 m up | the teeth chatter | bites, a tooth flies | 3.9k / .9k |
+| sock | sock shop sign, a sock as long as she is | 4 wide, from 2.9 to 4.8 m up | sways, turns | the sock kicks | 3.3k / 1.0k |
+| puffer | a lamp that is a blowfish | 1.5 wide, hangs 2.5 to 3.5 m up, 1.6 out | breathes, looks after her | blows itself up, spins, spits water | 3.6k / .9k |
+
+### Family 4: roof things (`roof`; same picture, row 3)
+| id | what | size w x h x d (m) | what it does | hit | tris near / far |
+|---|---|---|---|---|---|
+| tank | wooden water tank on crooked legs | 3.0 x 5.3 x 3.0 | the tap drips | water runs out of the very hole you made (three at once, 5 s); broken: a flood | 4.1k / 1.6k |
+| ac | air conditioner, one fan is ill | 2.3 x 1.55 x 1.0 | fans turn, one stalls | stops, coughs smoke, runs backwards; a grille flies | 3.4k / 1.1k |
+| dish | satellite dish | 2.3 x 2.9 x 2.0 | turns after her within 14 m, else searches | spins round, hangs its head 2.6 s | 2.5k / .7k |
+| aerial | aerials and a pigeon | 1.9 x 4.1 x 1.9 | the pigeon flies a round when she comes near and sits down again | the mast whips, the pigeon flies | 3.6k / .7k |
+| duct | elbow duct with a face and a spinning hat | 1.5 x 2.9 x 1.7 | steams, blinks, looks after her | burps green, the hat takes off and lands | 3.9k / .8k |
+| line | washing line, very big underpants | 4.7 x 2.7 x .8 | the wash moves in the wind | that piece turns over the line, a sock flies away | 3.9k / 1.4k |
+
+### Family 5: wires, pipes, lamps, neon (`wire`; same picture, row 4)
+`jbox`, `wink`, `pipes`, `bulb` hang on a wall (origin: foot of the wall, back at z 0). `lamp` and `cable` stand free; `cable` runs along x.
+| id | what | size w x h x d (m) | what it does | hit | tris near / far |
+|---|---|---|---|---|---|
+| jbox | junction box, too many cables | 1.9 wide, from .4 to 2.5 m up | sparks now and then, its door swings | the door flies open, sparks | 5.7k / .7k |
+| wink | neon face, ten tubes | 2.3 wide, from 1.4 to 3.9 m up | changes its face, winks at her | one tube bursts for good; it goes on with the rest | 6.0k / .6k |
+| pipes | pipes, a gauge, a wheel | 3.2 x 3.3 x .7 | drips | steam from the hole you made, the wheel spins | 5.1k / .7k |
+| lamp | tired street lamp | 2.0 x 5.2 x 1.5 | turns after her, bends down to look; its light comes along | wags its neck, stutters | 3.5k / 1.0k |
+| cable | cables across a street, shoes on them | 8.4 x 4.8 x .9 | all of it sways | swings, a shoe comes down | 3.6k / .9k |
+| bulb | wall lamp with a frightened bulb | .8 wide, from 2.4 to 3.05 m up | looks after her, trembles | swings, stutters | 1.3k / .2k |
+
+### Family 6: the market (`market`; same picture, row 4)
+| id | what | size w x h x d (m) | what it does | hit | tris near / far |
+|---|---|---|---|---|---|
+| stall | fruit stall under a tarp | 3.6 x 3.05 x 2.2 | the square melons follow her with their faces, bulbs swing | fruit rolls down, the tarp jumps | 7.0k / 2.0k |
+| grill | kettle grill with skewers | 1.7 x 2.3 x 1.2 | glows, smokes | the skewers turn over in the air, fire | 6.1k / 1.6k |
+| crates | four crates of melons and spikes | 2.1 x 2.0 x 1.0 | the melons wake up when she is near | fruit hops out | 4.5k / 1.5k |
+| lantern | heart, star and round lantern on a branch | 2.8 x 3.6 x .9 | they sway and turn | they swing about; broken: they burn | 3.4k / .7k |
+| fishbox | a fish on ice that is not dead | 1.9 x 1.35 x 1.1 | opens an eye and flops when she is near | jumps out, turns over, falls back | 3.2k / .6k |
+| stools | a barrel, a bowl, three stools | 2.6 x 1.35 x 2.3 | | the stools gallop, the soup jumps | 3.5k / 1.0k |
+
+### Making more (for whoever goes on)
+- A type = `parts`, each modelled round its own pivot with the alley's `naaKit` + the helpers in `core.js` (`K.b` box, `K.t` turned, `K.hose`, `K.decal`, `K.vent`, `K.wheel`). Then `init / tick / hit / broke` move parts with `S.pose(part, dx, dy, dz, rx, ry, rz)`, `S.size`, `S.eject(part, velocity)`. At most 48 parts.
+- Decals: `python3 tools/street/sheet.py sheet<N> <4x4 picture.png> 16 names`. Wear: `images/street/wear.webp`.
+- See it without the game (3 s): `node tools/street/shots.mjs <family> <outdir> line,each,far,hit,break,times`. In the game: `node tools/street/ingame.mjs <outdir> <ids>`.

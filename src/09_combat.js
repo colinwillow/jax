@@ -1378,7 +1378,7 @@ function gunLights(dt) {
   }
 }
 function longGunUpdate() { // in the right hand (as he aligned it) while a rifle is the weapon and the hand is free, else away
-  const P = player, wr = handBone(), w = weapon(), on = isLong() && wr && !(typeof uspGun === 'function' && uspGun()) && !pick.visible && !(P.throwT < THROW.end) && !QN.held && !(P.swapT < SWAP.half);
+  const P = player, wr = handBone(), w = weapon(), on = isLong() && wr && !(typeof uspGun === 'function' && uspGun()) && !pick.visible && !(P.throwT < THROW.end) && !QN.held && (!(P.swapT < SWAP.half) || unfAway()) /* (12qc) it folds shut in her hand first */;
   if (on && longGun.parent !== wr) wr.add(longGun);
   longGun.visible = !!on; for (const n in LONG) LONG[n].obj.visible = on && n === w;
   longGun.position.set(0, 0, 0); longGun.quaternion.identity(); if (on && typeof geJoint === 'function') geJoint(longGun, LONG[w] && LONG[w].bar); /* (09i GRIP EDITOR) the long gun nudged on its joint */

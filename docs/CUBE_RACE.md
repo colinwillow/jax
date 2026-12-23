@@ -14,7 +14,7 @@ T1 sweep, S2 hairpins, E3 bowl, B4 esses, W5 spiral, T6 flyover, E7 balcony, N8 
 - **An edge** is a quarter turn of 10 m radius whose neutral line is the road's own height there, so no road is stretched on any layer.
 - **The drawing** (`CBR.g`) is the real cube, laid each frame so the face she is on lies flat under her. Its own meshes say `CTFLAT`. Everything loose (cars, chips, bullets, her) is bent over the edges at the end of every vertex shader (`cbrGlsl`).
 - **The ground** is asked by place + height in the plan of the face (`cbrRoad`): every road of that face is solid there for cars, bullets, grenades. `node tools/roadthrow.mjs cuberace`.
-- **Where a car is on the lap** (`cbrTrack`, `T._cb`) is followed from its own last place only. A road above or below never takes it over: on another layer = into the hole, the drone, the last checkpoint.
+- **Where a car is on the lap** (`cbrTrack`, `T._cb`) is followed from its own last place only. A road above or below never takes it over: on another layer = into the hole, the teleporter, the last checkpoint.
 - **An edge throws** (`cbrThrow`): a crest gives .4 s of air at 24 m/s, .8 at 33, 1.3 to 1.7 at a full boost; a kicker .8, 1.3, 1.6. In the air she is helped to the middle of the road and the nose is held on her flight (else the boost pushes her into the ground).
 - **The shortcut** (`CBRS`, `cbrBranch`): its own ribbon in visit 2, left off the first straight, a kicker over the middle leg. 170 m shorter. The boost always carries her across, flat out without it never does. Its samples stand after the lap's (index `CBR.n` on, l = `CBR.BL` + metres); `S.br` = she is on it.
 - **The rails** (`cbrRail`, `CBR.WL`): outside of every bend, both sides of tight ones and of every landing, short gaps closed; about a quarter of the lap's sides is open, always on straight or gentle road. They hold and turn her along the road. (The road kit's own rails fling a car over them when hit hard: not used here.) On the lap `WL` 1 = her left, 2 = her right, 4 / 8 = open to the shortcut's ribbon.
@@ -34,3 +34,26 @@ Perf panel, VEHICLES/ROADS, all `CUBE RACE ...`: air time, float, help, the came
 - Pictures: `node tools/live/page.mjs <repo> 9811 cuberace`, then `bash tools/cuberace/live.sh <outdir> <speed> <l1,l2,...>`. l = metres of the lap (visits start at 0 212 617 1032 1254 1709 1959 2226 2426 2999 3295 3557).
 - **Is falling fair?** Let the autopilot wander 5 m and pull the wheel the wrong way for .4 s every 4 s: 0 to 3 falls a lap, all off the open straights (12 before the rails); .25 s: none.
 - **Trap:** the steering eases by `performance.now()`. A test that steps the game faster than real time makes the autopilot swerve off: move the clock with the steps.
+
+## The world: six faces, six places
+
+The design sheet: `images/reference/bigpush/cuberace/six_faces.webp`. Old / before / after: `images/feedback/bigpush/cuberace/`. The road's line, rails, edges and physics are the old ones: only what is drawn is new.
+
+**What the old cube had and the big one lacked** (the target): the place comes right up to the kerb on both sides; the next world stands over the crest; layered cliffs and arches; a worn wet road with reflections; glowing cracks; its own light and sky. The big one had stars, a grid and the same violet on all six sides.
+
+| Face | Place, light | Ahead of a straight | What moves |
+|---|---|---|---|
+| T | rainy city, hot pink | the spire with its screens | trams on a high beam |
+| S | red-leaf country, crimson | the cliff with the fall | the water wheel |
+| E | broken sea, cyan | the lighthouse in the bowl | its lamp, the stern in the swell, lightning |
+| B | the sump, acid green | the figure eight over acid | the pumpjack |
+| W | the quarry, amber | the excavator on the last bench | its wheel and boom |
+| N | the listeners, pale lilac | the great dish | three slewing dishes |
+
+- `src/12zzzz_cbrworld.js`: the ground (the cube world's builders and shaders with this cube's bend and a face's own colours), the road's finish, piers' ground, light, what is drawn. **The land is cut away exactly where the road has no rail** (`CBR.WL`), so what looks like a drop is one.
+- `src/12zzzz_cbrplaces.js`: `CBW.P` a place's colours + ground, `CBW.place` its things, `CBW.dress` a road's piers, lamps, bend signs, gantries, boulders, `CBW.gate` the gate over an edge: it belongs to the place she is coming to.
+- `src/12zzzz_cbrsky.js`: the sky (its colours go by which way is up in the cube, so six skies melt into each other; low over a crest it has the next place's light), the shattered worlds, the heart in the middle, the fall through the nearest gap.
+- Switch: perf panel, VEHICLES/ROADS, CUBE RACE WORLD (reloads).
+- Tools, all on one open page (`node tools/live/page.mjs <repo> 9811 cuberace`): `tools/cuberace/hot.mjs` sends the three files in without a reload (2 s), `shots.sh` stills from the driver's eye, `tour.sh` a free camera on a face, `fall.sh` a fall in stills, `cost.sh` draws + triangles round the lap, `lap.sh` the autopilot's lap.
+- Trap: a shader that does not compile draws nothing and says nothing (error checks are off in the game). `hot.mjs` turns them on.
+
