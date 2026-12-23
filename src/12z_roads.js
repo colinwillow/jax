@@ -163,6 +163,7 @@ function rdTerrain() { const M = 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -
      by the road below) the ground slopes smoothly between them instead of stepping where the nearest road changes */
   for (let it = 0; it < 90; it++) for (let k = 1; k < nz - 1; k++) for (let j = 1, id = k * nx + 1; j < nx - 1; j++, id++) { if (FX[id]) continue; const avg = (Hh[id - 1] + Hh[id + 1] + Hh[id - nx] + Hh[id + nx]) * .25; Hh[id] += 1.7 * (avg - Hh[id]); }
   if (RD.meet) { const t0 = performance.now(); rdMeet(Hh, { x0, z0, nx, nz, gs }); RD.meetMs = Math.round(performance.now() - t0); }
+  if (RD.after) RD.after(Hh, { x0, z0, nx, nz, gs });   /* (12zzt) */
   { const cs = new THREE.Color(C.sand); for (let id = 0; id < N; id++) { const f = Math.max(0, Math.min(1, (O.y - 1.05 - Hh[id]) / .4), rdLapBeach(x0 + (id % nx) * gs, z0 + Math.floor(id / nx) * gs));   /* SAND: a wide pale beach round the ponds + channels (his sandy rims), and down to the sea */ if (f > 0) { col[id * 3] += (cs.r - col[id * 3]) * f; col[id * 3 + 1] += (cs.g - col[id * 3 + 1]) * f; col[id * 3 + 2] += (cs.b - col[id * 3 + 2]) * f; } } }
   const pos = new Float32Array(N * 3); for (let k = 0; k < nz; k++) for (let j = 0; j < nx; j++) { const id = k * nx + j; pos[id * 3] = x0 + j * gs; pos[id * 3 + 1] = Hh[id]; pos[id * 3 + 2] = z0 + k * gs; }
   const idx = new Uint32Array((nx - 1) * (nz - 1) * 6); let q = 0;
