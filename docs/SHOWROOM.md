@@ -38,3 +38,22 @@ TURNTABLE plays piece after piece by itself; CLEAN takes the buttons away (a tap
 ## The verdicts
 Looked at upright at phone size, in the game's own DREAM light, frame by frame. GREAT = a stranger would stop and look. GOOD = fits the game. NOT YET = says why.
 
+| piece (id) | verdict | why |
+|---|---|---|
+| HIVE BALL (hiveball) | GREAT | a readable shape with a real unfold: legs, petals, the mast rises out of it |
+| WASP TOWER (wasptower) | GOOD | strong silhouette; folded and open look alike from the front |
+| LITTLE WALKER (littlewalker) | GREAT | a crate that turns out to have a face; the fold is clear in six frames |
+| BUILDER (builderbot) | GOOD | nice hands and tracks; small and busy, the face is lost at phone size |
+| CYAN'S CAR (car_cyan) | GREAT | a 5 m car out of a 60 cm crate, every step is a part that moves |
+| KURO'S CAR (car_kuro) | GOOD | same fold; black on a dark floor, the shape goes under in DREAM and NIGHT |
+| MAMMOTH (car_mammoth) | not looked at yet | |
+| BUGGY (buggy) | NOT YET | plain boxes and tubes beside the hero cars: no painted wear, no ink on the body; 27 draws |
+| RAMBLER (rambler) | GOOD | painted and dented, has character; folds by panels that shrink at the crate's mouth |
+| 4x4 (truck) | not looked at yet | runs, 20 draws |
+| THE TRAM (tram) | GREAT | rust, neon and torn seats: it has a history. 3 draws |
+| CYAN'S ARMOUR (armour_cyan) | not looked at yet | a new transform landed in build 2906 |
+| SUPER CANNON (gun_mega) | GOOD | good length and layers; too dark to read its open parts |
+| PISTOL, FLAMETHROWER, MACHINE GUN | GOOD | clear outlines; dark metal on a dark room, the pink is all one sees |
+| the other nine guns | not looked at yet | |
+| MECH (mech) | NOT YET | soft lumps with no ink or paint next to our kit; its limbs coming off are the best part |
+| SPIDER WALKER (spider) | GOOD | clear shape, limps on five legs; the skin is soft. 19 draws for one |
