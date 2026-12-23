@@ -243,7 +243,7 @@ function update(dt) {
   const holdRaw = !P.grounded && JET.fuel <= 0 && (hoverHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padHoverHeld() && P.air > .3)); bootRepress(P, holdRaw); /* (build 626) a new hold after the boots died out (07b) */ P.skJet = !!P.sk && !P.grounded && (skJetHeldNow() || (keys.Space && P.air > .3) || (TPS.pad && padHoverHeld() && P.air > .3)); /* (1635, Colin: 'on rollerblades the jet feet work like Rocket League') ON SKATES the jet-feet hold = the BOOST (05z), not the hover */
   const holdJ = holdRaw && !P.bjSpent /* (build 607) SUBTLE boots die out (07b bootTick) */; /* (build 583) the hover catches after HCATCH.delay, not JETHOLD (06) */
   const vyIn = P.vel.y; /* (869) JET CATCH: her vy after gravity, before the boots / hover / jetpack touch it */
-  { const want = !P.sk && !P.grounded && !P.kd && !JET.on && (input.firing || P.fireCd > -.3 || airNadeHang() /* (build 715) the held AIR BOMB: the shooting hang on her jet feet (09) */ || (input.aiming && !TPS.on) || (ADS.on && GP.conn && isGun()) /* (Colin, Dec 16) pad LT aim in the air = her jet feet, like RT */ || (!!P.mel && !P.mel.dive && !(P.mel.vyAim < 0)) || holdJ) /* (ONE MELEE AIM) a strike DIVING onto a target below is not held up */ /* (build 187, his: "the glide happened even when I wasn't shooting, just holding a weapon" -- P.holdUp is true whenever the RPG rides the shoulder) */ && (P.hoverB ?? HOVER.budget) > 0;
+  { const want = !P.sk && !P.grounded && !P.kd && !JET.on && (input.firing || P.fireCd > -.3 || airNadeHang() /* (build 715) the held AIR BOMB: the shooting hang on her jet feet (09) */ || (input.aiming && !TPS.on) || (ADS.on && GP.conn && isGun()) /* (Colin, Dec 16) pad LT aim in the air = her jet feet, like RT */ || (!!P.mel && !P.mel.dive && !P.mel.hj /* (12qf) the hammer's jump: her rise is hers */ && !(P.mel.vyAim < 0)) || holdJ) /* (ONE MELEE AIM) a strike DIVING onto a target below is not held up */ /* (build 187, his: "the glide happened even when I wasn't shooting, just holding a weapon" -- P.holdUp is true whenever the RPG rides the shoulder) */ && (P.hoverB ?? HOVER.budget) > 0;
     if (P.grounded) P.hoverB = HOVER.budget; else if (want) P.hoverB = (P.hoverB ?? HOVER.budget) - dt;
     P.hoverK = damp(P.hoverK || 0, want ? 1 : 0, 9, dt);
     if (want && !P.hoverOn && P.vel.y < -1) { jcStart(P); P.bootKick = .25; if (holdJ) sfxSet('whoosh', .3, 1.6, 1.85); } /* (869) no snap to -.5 any more: JET CATCH brakes the fall (below) */ /* (build 583) + the catch's jet kick */ // the boots CATCH her: the fall stops, then the slow sink
@@ -1636,6 +1636,7 @@ const SANDBOXES = [
   { q: 'sb=garage', name: 'THE GARAGE', d: 'her workshop, one room with five stations: OUTFIT, ARMOUR, GUNS, CAR, ROBOTS. The camera glides from one to the next; what you change is saved and worn in the game' },
   { q: 'sb=dressup', name: 'DRESSING ROOM', d: 'dress CYAN (her BASE body): arrows beside her change each piece, colours + stickers below, RANDOM, ARMOUR closes over the outfit; the look is saved and worn in the game' },
   { q: 'sb=napyard', name: 'THE NAP YARD', d: 'city piece: a court of stacked sleeping pods round a king asleep in a chair on spider legs. SHOOT the clocks of his crown (docs/CITY_PIECES.md)' },
+  { q: 'sb=carwash', name: 'THE CAR WASH', d: 'city piece: a drive-through under a flyover. GET IN the dirty car, drive in: clean the first time, another paint every time after (docs/CITY_PIECES.md)' },
   { q: 'sb=nightalley', name: 'NIGHT ALLEY', d: 'a dark, drizzly alley at night: street lamps you can SHOOT OUT, mist cones, rain only in the light, wet streak reflections, puddles, neon signs; perf MISC: RELIGHT LAMPS' },
   { q: 'sb=arcade', name: 'LAST LIFE, THE ARCADE', d: 'a building you can go inside: two floors of dying machines round a sleeping giant. One machine still works: PLAY it, catch 15 hearts' },
   { q: 'sb=mart', name: 'THE MART', d: 'the shop behind the alley door: a walk-through blockout with its light in (fridge wall, counter, wet checker floor, the street behind the glass); perf MISC: MART BEHIND THE ALLEY DOOR' },
@@ -1773,6 +1774,7 @@ const SBF = {
   'sb=mart': ['NATURE & LOOK', 'the shop behind the alley door (blockout)'],
   'sb=neonwater': ['NATURE & LOOK', 'the neon-grid future ocean'],
   'sb=napyard': ['CITY', 'city piece: stacked pods, a king asleep in a walking chair'],
+  'sb=carwash': ['CITY', 'city piece: drive in, come out clean or in another paint'],
   'sb=nightalley': ['NATURE & LOOK', 'a dark drizzly alley: shoot-out lamps, wet streaks'],
   'sb=chamber': ['NATURE & LOOK', 'the start-screen assembly chamber set'],
   'sb=sigilpad': ['MECHANICS', 'the turning sigil platform: land, it dips + expands'],
