@@ -15,6 +15,7 @@ import { cbox, kitMats, kitBuild, kitTick, irisHatch } from './kit.js?v=64';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=612';
 if (/[?&]sb=funtrack\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=funtrack', 'sb=roads&fun=1') + location.hash); } catch (e) {}   /* (12zzt) the FUN TRACK is the road kit's page with its own data */
+if (/[?&]sb=twoside\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=twoside', 'sb=roads&two=1') + location.hash); } catch (e) {}   /* (12zzzzz) the TWO-SIDED ARENA too */
 /* (2295, Colin: option C) FIXED PATCH ORDER: the material patches (look, hit flash, enemy hit, spot, facade, GI, glow, wet, warp, accents ...) each wrap
    onBeforeCompile + customProgramCacheKey (prev.call / pk + '|tag'), so a material's shader + program key were the ORDER its sweeps happened to reach it --
    the same gun got 'klook|hit|fac|gi' one load and 'klook|fac|gi|hit' the next: a second program, compiled the first time play drew it. Here both become
