@@ -1,0 +1,38 @@
+# The two boards: hoverboard and skateboard
+
+(Not `docs/BOARD.md`: that is a playing board.) A third way to ride, next to the skates. Colin: "a fold-out hover board that just folds out, you jump on it, and then it folds away when you get off, or a skateboard, same thing, a futuristic skateboard that actually rolls."
+
+Design sheet: `images/reference/bigpush/boards/boards.webp`. See each alone: `?sb=showroom&piece=board-hover`, `?sb=showroom&piece=board-skate`.
+
+## Choosing
+- Touch: the blades button works as before. HELD (.4 s) it opens BLADES / HOVER / SKATE.
+- Gamepad: on the quick bar's blades tile, UP as before; UP HELD opens the same three, LEFT / RIGHT picks and puts it on.
+- Debug panel, PLAYER & MOVES: RIDE, BOARD WORN FOLDED ON HER BACK, BOARD: LEAN IN A TURN, HOVERBOARD: PULL.
+- Kept in `jax.ride` (`skates` by default, so nothing changes for anyone who never picks a board).
+
+## Riding (the skates' physics, other numbers)
+| | |
+|---|---|
+| Skateboard | slower, bigger pushes, wider carve, a small pull of its own; above 15 m/s she only tucks |
+| Hoverboard | no pushes: it pulls while the stick is held, the loosest carve, springy, banks with her |
+| Brake | a powerslide: the board across her travel, her weight behind it |
+| Jump | an ollie off the tail; the double jump is the skates' |
+| Left flick, left / right | the board flips under her (on the ground: with a hop), the dodge's push that way |
+| Left flick, up / down | the skates' front / back flip, with a grab |
+| Rail | along it = on the trucks; come at it across (over 24 degrees) = a boardslide |
+| Shooting | she faces the shot, the board goes on along her travel, whichever end suits |
+
+## The code
+- `src/05zv_boardkit.js`: the things. One skinned mesh a board (1 draw, 4.2k / 4.5k triangles, one picture), a bone per moving part, each built round its own hinge. `brdPose(S, M, q)` sets all of it from one matrix and `q.k` (0 folded, 1 open). True size all the way: no part is scaled or faded. Her paint, print and stickers are laid under the ink of `textures/boards/plates.webp` (`styMine()` if she has a style, else `BDLOOK` by hero).
+- `src/05zw_boards.js`: the riding. `rideSet(kind)` swaps the numbers in `BLADES` and puts the old ones back. Every hook wraps a function of the skates and hands straight on while no board is chosen.
+- `brdStand(dt)` runs right after the clips (in `grIK`'s place), so the aim layers go over a body that already stands right: hips over the deck, lean from the real change of speed, both soles solved onto the deck, knees take the rest. The clips (`dance_bd_idle`, `dance_bd_push`, out of Colin's library) only give her arms, back and head.
+- On a slope or a pipe `brdFit` turns the deck onto the surface's own normal (her body's tilt is a few degrees late) and seats both trucks on it. 07f's stair easing is taken out there: it pushed her up to .6 m into a pipe. The skates run through the same easing, so they most likely sink too (read in the code, not measured).
+- The pushing foot follows the skates' own push clock (`S.pushT`), so the foot is down when the speed comes.
+
+## Check
+`node tools/boards.mjs [--kind=skate|hover] [--char=<id>|all] [--only=push,carve,...] [--shots --out=dir] [--day=NIGHT]`, and `--sb=skatepark --only=park` for a quarter pipe: sole to deck, wheels to ground, lean, off-the-shot angle, rails, the chooser. Boot about 80 s, then a few seconds a scene. All 18 heroes: soles within .4 cm, wheels within .2 cm.
+
+## Not done
+- Skate pieces for the park (kicker, pipe, broken escalator). A trick score.
+- Other players online see a board rider on skates.
+- Grabs are one grab. The boots of the ultra suit are not measured on a board.
