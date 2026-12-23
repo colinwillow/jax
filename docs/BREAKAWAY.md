@@ -16,6 +16,7 @@ Colin, Dec 23 2026: the hero cars have real separate parts, so the same parts ca
 - **A piece** = the parts that leave together (`brkPieces`: a door = 6 plates + hinges, `cage` = both hoops, rails, stays). `BRKT` holds per kind: hp (crooked / hanging / off, a pistol shot = 1), hinge point, turn axis, angles, twist, shove, weight.
 - **On the car** a piece stays in the car's one mesh; only its matrix changes (`brkPose`, uploads only the changed points). **Off the car** it is drawn by one second mesh in the world with the same points, paint and shader. Each piece exists once, so that is also the cap (54-56 + 4 wheels) and nothing is made or freed while playing.
 - **Hits**: bullets test each piece's box and fly on through the gaps; rockets and grenades meet the car itself; blasts hurt by distance and spare what stands behind a plate (x .12); kicks, slams, rams (by closing speed) and walls work too. `core` (60) is the car's own life: a rocket or grenade takes up to about 10, a panel passes on 22 % of a bullet.
+- CYAN's flag is tied to the antenna's top: it leans with a crooked one and is hidden once that is off (wrap of `hcCloth`).
 - Steering pull: `brkPull`, up to 13 % of the lock, at speed.
 
 ## Costs (CYAN's car, no shadow pass)
@@ -99,3 +100,24 @@ DAMAGE STEP + / -, RESET, BLOW IT UP, BREAKAWAY DAMAGE on/off, LOOSE PANELS PULL
 
 ## Open
 The armour is only on the target, not on the player's own suit; no tier 2 plates made. Not in races, city, fighting game or battle mode; no rebuilding by hand; not sent online; MAMMOTH and the plain body have no shield plates of their own yet.
+
+## CARS BREAK HERE: every car, in any sandbox (`src/12zzv_carbreak.js`)
+On now: `?sb=cubetrack`. **The one line that turns it on:** `carsBreakHere();` (once, at the top level of a part that comes after `12zzv_carbreak`, under the sandbox's own `if`). That alone makes her hero car and the buggy breakable (tried in `?sb=drive` with her car). Options, all optional:
+
+| option | what |
+|---|---|
+| `cars: [{ kind, at: () => ({ p, yaw }), speed, lane, not }]` | empty cars; `kind` = `kuro cyan mammoth plain truck bike buggy`; `p` on the ground; with `speed` it drives; `not()` true = leave it out |
+| `pilot(V, speed, lane)` -> `[x, y]` | the sandbox's autopilot as a stick; needed for cars with `speed` |
+| `cannon: true` | she starts with the SUPER CANNON (it refills by itself as in her loadout) |
+| `ready()` | the ground is there |
+| `beside()` -> `{ p, yaw }` or null | where her own car comes back; default 3.6 m to her side |
+| `home(p, yaw)`, `period()`, `side(p)`, `mine(V)` | the buggy's place now; a road that repeats every so many m of z; metres left of the middle (she is thrown the other way); told when her car is back |
+| `floor()`, `pull(p, v, dt)` (2 = gone), `bar(x, z, y)` | the edge: below the floor `pull` has it; `bar` = the wall there (`rdBarAt`) |
+
+- **Hero cars** use their real panels, each its own buffer. **Buggy, truck, motorcycle** are taken apart into their own boxes and tubes (`frySolids`), long ones cut across, and named by place (`fryRules`). The motorcycle is one skin, so it only comes apart into seven lumps.
+- **Heat**: four bytes per point (`aFry`: burnt, hot, lit) written where the beam passes and read by the paint's shader. No extra draw. Pieces on the road keep their own copy.
+- **Stages** by `core` / 60: .14 scorched + crooked, .38 smoke + hanging panels that drag sparks, .68 big pieces off + the engine cuts out, 1 a .55 s fizz, then `fryBlow`. About 1.75 s of beam. On touch the beam leans up to 13 degrees onto the car she faces.
+- **Back** after 4 s: a folded crate (or a flat pile of plates) drops in, knocks its own wreck aside, unfolds. Never a scale-up. If she was in it, it comes back beside her once she stands on the road.
+- **Caps**: a piece exists once per car, 150 lying about in all; asleep they cost nothing; a parked car nobody touches runs no springs.
+- **Perf panel, VEHICLES**: CARS BREAK HERE ON / OFF, SECONDS UNDER THE BEAM, BACK AFTER, PIECES STAY. Debug: `JAX.fry` (`list() blow(i) hurt(i, 0..1) back(i)`). Check: `node tools/carbreak.mjs <outdir> beam:_kuro|mine:hero|touch|cost [DAY|NIGHT]`.
+- **Limits**: the empty cars cannot be driven (the buggy can). The cannon does not fire from a seat: the cars' gun layout has the pistol only.

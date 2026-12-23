@@ -133,6 +133,8 @@ Arrows beside her at the height of each piece; the panel changes the piece last 
 - `cd tools && node outfits/fitcheck.mjs` (3 s): ease per zone from the front and the side, waist narrower than chest and hips, no belly line past the chest, no trouser leg bowing out. Fails with exit 1. Limits: `LIM`, `LEG`. Run it after every `make.mjs`.
 - `OLD=<another checkout> node tools/outfits/sheet.mjs out.png`: every garment front + side with her outline over it, old beside new.
 - `node tools/outfits/poke.mjs [another checkout]`: skin or an under layer through the cloth over nine moments of moves, in triangles. It also counts what turns at a hem, so compare two checkouts; it is not zero.
+- **Layers in order:** a jacket is drawn as if 1.5 cm nearer, a top .5 cm (`aSway` below 0, uniform `ofLay`), so two flat triangles that cross at a hem never show. Off while the armour is on, or a jacket looks through a plate.
+- Skirts are evened out over 7 cm of height (`roll`) and widen only below the hip (`flare`), or there is a corner at her hip. Pockets on an open jacket start past the opening's angle at the WAIST (46 deg), not at the chest, or they stick out over the edge.
 - The clothes of the OLD feet (`cyanbase_old*`) still have the old barrel cut.
 
 ## What failed
@@ -152,3 +154,6 @@ Arrows beside her at the height of each piece; the panel changes the piece last 
 - Trims by the distance to the cut's plane: they jumped at the armpit.
 - The skirt lifted by the thighs only: in a slide the seat came through it.
 - `glowPatch` on the clothes: hot pink glowed. Left out on purpose.
+
+## The wardrobe's panel (Dec 23)
+One panel (right; upright: under her): a row per slot with its piece between two arrows, the tabs, what the lit slot can have, RANDOM / ARMOUR / her move, then the rooms and DONE. It is opened by CUSTOMIZE on the character select. See MENU_FLOW.md; frames come from `08l_neonbtn.js`. A new slot = one row in `DRSROW`; the panel follows.
