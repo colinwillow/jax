@@ -9,15 +9,18 @@ Colin's layout. The same in the buggy, the rambler, the 4x4, their hover forms a
 | LT | brake, analogue; held once stopped = reverse. LT + RT = the brake wins | |
 | X (held) | e-brake drift | press X in the air + left stick = flip / roll that way, one per press |
 | A | one press = one hop, however long it is held | a new press, held = jets up |
-| R3 (held) | boost | boost forward |
+| B or R3 (held) | boost (both = one boost) | boost forward |
+| D-pad up / down | hover / back to wheels | the same |
 | Right stick | camera, both ways; back behind the car 1.2 s after letting go | the same |
 | RB (held) | shoots at the crosshair | the same |
 | LB | tap = quick grenade; hold = aim (the camera sets how far), let go = throw | the same |
 | Y | in and out, one press | out |
-| B | nothing | nothing |
 
 - X held off a ramp makes no flip, and does not brake on landing until it is pressed again.
-- A button already held while getting in does nothing until it is pressed again.
+- A button already held while getting in, or still held when she gets out, does nothing until it is pressed again.
+- D-pad up / down works in the buggy and the rambler; the 4x4 has no hover form yet, so it does nothing there. The bike has none either: its D-pad keeps the drive-by.
+- In a car D-pad up no longer toggles the goggles.
+- Y takes the nearest ride; a gun or a door in reach goes first.
 - Hover forms: R3 pushes forward, A held climbs, a tap of A is a hop, X is the drift.
 - Motorcycle: no air jets and no A-hold; in the air X held + left stick does its flips and rolls.
 - Jet: only Y (in and out) is changed.

@@ -2062,7 +2062,7 @@ setTimeout(() => {
   /* gamepad: hold d-pad UP = the picker, LEFT / RIGHT choose, let go = load; weapon swaps held off while it is open */
   if (typeof swapTo === 'function') swapTo = (f => function () { if (TPK.pad.open || TPK.open) return; return f.apply(this, arguments); })(swapTo);
   const padLoop = () => { try { const pads = navigator.getGamepads ? navigator.getGamepads() : []; let g = null; for (const p of pads) if (p && p.connected) { g = p; break; }
-      if (g && !qbOwns()) { const bt = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)), Q = TPK.pad, up = bt(12), now = performance.now();
+      if (g && !qbOwns() && !(CPAD.on && cpRiding() === 'car' && !TPK.pad.open) /* in a car D-pad UP is HOVER (12zzm) */) { const bt = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)), Q = TPK.pad, up = bt(12), now = performance.now();
         if (up && !Q.prev[12]) Q.t0 = now; if (up && !Q.open && Q.t0 && now - Q.t0 > TPK.hold * 1000 && !(typeof selecting !== 'undefined' && selecting)) { tpkOpen(); Q.open = true; const K = tpkKinds(); Q.i = Math.max(0, K.indexOf(THR.cur)); tpkPadHi(); }
         if (Q.open) { for (const [b, d] of [[14, -1], [15, 1]]) if (bt(b) && !Q.prev[b]) { Q.i = (Q.i + d + TPK.chips.length) % TPK.chips.length; tpkPadHi(); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} } const ax = g.axes[0] || 0; if (Math.abs(ax) > .6 && !Q.ax) { Q.ax = 1; Q.i = (Q.i + (ax > 0 ? 1 : -1) + TPK.chips.length) % TPK.chips.length; tpkPadHi(); } else if (Math.abs(ax) < .3) Q.ax = 0;
           if (!up) { Q.open = false; const c = TPK.chips[Q.i]; if (c) tpkPick(c.dataset.k, c); else tpkClose(); } }
