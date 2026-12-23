@@ -260,3 +260,5 @@
 12zk_watersnd
 12zzt_cubetrack
 12zzz_modes
+12zzs_powerups
+12zzs_ultrasuit
