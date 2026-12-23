@@ -214,4 +214,26 @@ A brick in her fist that opens into a hammer with each swing (right stick swipe)
 - Paint + stickers: slot `hammer` in GUN SKINS (12zzr). Debug: `JAX.hammer = { HMR, MWPN, pick }`, `HMR.force` holds a fold.
 - **Tried and dropped**: folding the pistol and uzi upward (the front floated off its hinge; they fold sideways).
 - **Open**: rocket launcher and heat-seekers still fold into big blocks; the hammer borrows the saber's timing, so its weight comes from sound, push and lighting, not a slower clip; bots and other players do not show it; the hammer in versus was not tried; no real phone yet.
-- **Next, one at a time**: a slow slug gun that kicks her backwards (hook `lootShot`, 05g), saw disc, glue gun, grapple claw, net launcher, then the three trick grenades.
+- **Next**: the list in 3j.
+
+## 3j. HANDOVER: the guns still to make, and how to add one (nothing below is built)
+
+The order, after `docs/HERO_KITS.md` (a hero's main weapon is an ordinary pickup, anybody can use it). One at a time, a design sheet first.
+
+1. **TWO UZIS** (a wall of small bullets, no good far away; Colin named it himself): a second hand for THE HORNET. The dual pistols already show the way: `ARZ.L`, `pistolL`, weapon `dual`.
+2. **Rivet gun**: fast, short, loud; rivets stay in what they hit, after eight the plate falls off.
+3. **Lever rifle**: one heavy shot, then the lever; on the beat the next one hits harder.
+4. **Drum launcher**: six round weights, an arc, one or two bounces, then the blast.
+5. **Harpoon gun**: a spear on a cable that sticks and pulls. It does the job of the **grapple claw** from the first list: build one, not both.
+6. **Throwing discs**: out, off a wall, back to the hand. The same for the **saw disc**.
+7. **Crossbow**: draws itself with a winch; a long pull goes through three robots.
+8. From the first list, not in the hero list: THE KICKER (`slug`: a slow fat slug, the kick throws HER back and lifts her in the air; own file `src/12qg_kicker.js`, which tools/guns/view.mjs already loads if it exists), the glue gun, the net launcher.
+9. Grenades: sticky, bouncing, one that unfolds into a small wall.
+
+Watch: Grim's super in HERO_KITS is also a hammer with an engine in its head. THE BRICK (3i) is close to it: decide whether his grows out of this model or looks clearly different. The supers belong to another worker.
+
+- **Art**: a recipe `ARZ.D[name] = q => {...}` in the kit's gun space (+z muzzle, +y up, +x her left, the fist at the origin, the left palm at z .205 to .22), its `UNS[name]`, and its row in `GSH.rows` (12qe).
+- **Shot**: wrap `lootShot(w, U, GN)` (05g), the way `sgShot` does.
+- **Where a gun is registered**: `WEAPONS` + `isLong`, `EQSND` / `RLSND` (06_audio_input); `GUNS`, `GACC.g` (09_combat); `ARZ.L3`, `ARZ.lh`, `ARZ.icon` (12qb; `tools/guns/icon.py` traces the icon); the accuracy table's cap / length (09h); `LOOT.col` + its band (05g); `GB.gunName` (05k); the `#wswap` slot in index.html; the budget table (12t); `GNP.N` (12zzr) for paint.
+- **Parts**: a new file goes in BOTH `src/PARTS.txt` and the `PARTS` line of index.html, after `12qd_newguns` and before `12qe_gunshow`. That line conflicts at nearly every merge: `python3 tools/assets/mergeparts.py`.
+- **Not checked for the rebuilt guns**: reloading with the new magazines, bots and drops holding them, the title-screen copies, desktop and pad, a real phone.
