@@ -308,6 +308,7 @@
 12zzx_hiveball
 12zzx_swarm
 12zzx_swarmground
+12zzx_swarmcmd
 12zzy_cbrpath
 12zzy_cuberace
 12zzz_cbrlook

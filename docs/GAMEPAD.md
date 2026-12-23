@@ -18,6 +18,7 @@ One table for every button. The same list is in the game: pause menu > CONTROLS,
 | **R3** | tap = slide, held = the rocket jump's charge; in the air = aim forward / down / up; down the scope = zoom |
 | **D-pad** | the quick bar (below) |
 | **D-pad DOWN, held** (LEFT with the bar at the left edge) | on foot beside a car, with the bar tucked: put the car away in its crate (`12zzs_carcrate`) |
+| **D-pad DOWN, held** (LEFT with the bar at the left edge) | on foot, the bar tucked, NO car beside her, and she owns thrown robots: the command view (`12zzx_swarmcmd`). In it: D-pad = step through the robots, A pick, LB all / none, X attack, Y defend, RB follow, RT send to the pin (or the enemy at it), left stick moves the view, right stick up / down zooms, B leave |
 | **SELECT** / **START** | big map / pause |
 
 ## On the blades
