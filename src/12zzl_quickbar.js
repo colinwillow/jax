@@ -22,6 +22,7 @@ function qbList() { const L = []; let e;
   if ((e = qbSeen('vcbbtn'))) L.push(['bike', 'BIKE', qbSvg(e), 'READY', false, '']);
   if ((e = qbSeen('thrpick'))) { const k = TPK_K[THR.cur] ? THR.cur : 'nade'; L.push(['thr', TPK_K[k].n, tpkSvg(k, 24), tpkFmt(tpkCount(k)), k !== 'nade', 'CHOOSE']); }
   if ((e = qbSeen('skbtn'))) { const on = e.classList.contains('on'); L.push(['sk', 'BLADES', qbSvg(e), on ? 'ON' : 'OFF', on, on ? 'TAKE OFF' : 'PUT ON']); }
+  if ((e = qbSeen('suitbtn'))) L.push(['suit', 'ARMOUR', qbSvg(e), US.on ? 'ON' : 'OFF', US.on, US.on ? 'FOLD AWAY' : 'PUT ON']);
   return L; }
 function qbMake() { const st = document.createElement('style'); st.textContent = HUDL.ids.map(id => 'body.qbon #' + id).join(', ') + ' { visibility: hidden !important; pointer-events: none !important; }'
   + ' #qbar { --u: calc(var(--dk, 1) * var(--fit, 1)); position: fixed; z-index: 6; display: none; pointer-events: none; gap: calc(4px * var(--u)); transition: transform .16s ease-out, opacity .16s ease-out; font-family: system-ui, sans-serif; } body.qbon #qbar { display: flex; } body.selecting #qbar, body.film #qbar { display: none !important; }'
@@ -56,7 +57,7 @@ function qbStep(d) { const S = QB.L.filter(q => q[0] !== 'bike'); if (!S.length)
 function qbKind(d) { const K = tpkKinds(), n = K.length; let i = Math.max(0, K.indexOf(QB.k)); for (let s = 0; s < n; s++) { i = (i + d + n) % n; if (tpkCount(K[i]) > 0) break; } if (K[i] === QB.k) { try { sfxSet('ui', .35, .6, .65); } catch (e) {} return; }
   QB.k = K[i]; qbDraw(); tpkPick(QB.k, QB.el.querySelector('.c.hi')); }
 function qbGo() { if (QB.cur === 'thr') { QB.k = TPK_K[THR.cur] ? THR.cur : 'nade'; QB.st = 'sub'; try { sfxSet('ui', .5, 1.3, 1.4); } catch (e) {} }
-  else if (QB.cur === 'bot') hbTap(); else if (QB.cur === 'gog') gogSet(!GOG.on); else if (QB.cur === 'sk') { const b = document.getElementById('skbtn'); if (b) b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: false, cancelable: true })); } QB.lt = 0; }
+  else if (QB.cur === 'bot') hbTap(); else if (QB.cur === 'gog') gogSet(!GOG.on); else if (QB.cur === 'suit') usSet(!US.on); else if (QB.cur === 'sk') { const b = document.getElementById('skbtn'); if (b) b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: false, cancelable: true })); } QB.lt = 0; }
 /* (06 readInput, once a frame while a pad is in use) */
 function qbPad(g, ride) { if (!QB.on) return; const now = performance.now(); QB.own = !ride && !(typeof CBX !== 'undefined' && CBX.on) && !(typeof DEP !== 'undefined' && DEP.pad);
   if (!QB.own) { if (QB.st !== 'tuck') QB.st = 'tuck'; qbShow(now); return; }
