@@ -1,6 +1,6 @@
 # CYAN'S ULTRA SUIT
 
-**Now (build 2765): the body under it.** `cyanbase` ("BASE", a skin of Cyan). Colin's `models/cyan_bare.glb` stays untouched; `tools/cyanbase/rig.mjs` makes `models/characters/cyan_base_game.glb`:
+**Now (build 2767): the body under it.** `cyanbase` ("BASE", a skin of Cyan). Colin's `models/cyan_bare.glb` stays untouched; `tools/cyanbase/rig.mjs` makes `models/characters/cyan_base_game.glb`:
 - 5,517 triangles, 1 mesh, 1 material, one 2K texture, 53 Mixamo bones + 4 weapon joints
 - the thin painted coverings became a plain dark bodysuit (collar to mid-thigh), painted only: no extra triangles
 - the ear pieces are their own closed shells, all on the Head bone.
