@@ -29,10 +29,15 @@ Design sheet: `images/reference/bigpush/boards/boards.webp`. See each alone: `?s
 - On a slope or a pipe `brdFit` turns the deck onto the surface's own normal (her body's tilt is a few degrees late) and seats both trucks on it. 07f's stair easing is taken out there: it pushed her up to .6 m into a pipe. The skates run through the same easing, so they most likely sink too (read in the code, not measured).
 - The pushing foot follows the skates' own push clock (`S.pushT`), so the foot is down when the speed comes.
 
+## The skate yard (`src/12la_skateyard.js`)
+A strip behind the skate park's block (`?sb=skatepark`, the side away from the city hub), the same for every seed. One line through it: run at THE BROKEN ESCALATOR (road plates over half of its steps, its dead motor jerks every few seconds), up 3 m onto its landing, over a 1.5 m gap onto THE CUT PIPE's deck, down in, and back by THE KICKER. Its handrails are rails; the right one is torn off half way. 14 m/s at the first arrow is enough without a push or a jump.
+- Colliders are the park's own (`skpQP`, `skpRamp`, `JK.ramps`, `STATIC`), so skates, boards and feet all use it, and NEW SEED takes it away and builds it again. Looks: two meshes, one material, the boards' painted plates.
+- Each alone: `?sb=showroom&piece=yard-escalator`, `yard-pipe`, `yard-kicker`. Off: `SYD.on = false`.
+
 ## Check
-`node tools/boards.mjs [--kind=skate|hover] [--char=<id>|all] [--only=push,carve,...] [--shots --out=dir] [--day=NIGHT]`, and `--sb=skatepark --only=park` for a quarter pipe: sole to deck, wheels to ground, lean, off-the-shot angle, rails, the chooser. Boot about 80 s, then a few seconds a scene. All 18 heroes: soles within .4 cm, wheels within .2 cm. On a quarter pipe at 11 m/s: soles 0, wheels within 5 cm for a few frames where the curve starts (mostly 1 to 2).
+`node tools/boards.mjs [--kind=skate|hover] [--char=<id>|all] [--only=push,carve,...] [--shots --out=dir] [--day=NIGHT]`, and `--sb=skatepark --only=park,yard` for a quarter pipe and the yard's line: sole to deck, wheels to ground, lean, off-the-shot angle, rails, the chooser. Boot about 80 s, then a few seconds a scene. All 18 heroes: soles within .4 cm, wheels within .2 cm. On a quarter pipe at 11 m/s: soles 0, wheels within 5 cm for a few frames where the curve starts (mostly 1 to 2).
 
 ## Not done
-- Skate pieces for the park (kicker, pipe, broken escalator). A trick score.
+- A trick score.
 - Other players online see a board rider on skates.
 - Grabs are one grab. The boots of the ultra suit are not measured on a board.
