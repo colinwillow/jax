@@ -30,3 +30,14 @@ Picture: `images/reference/bigpush/mother/mother_sheet.webp`. 2.8 m, metres, on 
 - Damage in stages (`MOMST`, at 75 / 50 / 25 %): a shoulder hangs; plates fall off, one eye flickers, smoke; more plates, her head droops, sparks. HER PLATES ARE HER BONES: a fallen plate is the same bone let go and lies there; mended, it flies back on.
 - Death (`MOMDY`): she shakes, steam, eyes wide, plates pop off; she is still, her eyes close; she goes up in all her real parts, her head comes down last.
 - `JAX.mother`: `hurt(M, d)`, `fix(M, v)`, `die(M)`, `come(M)`, `MOM.L` = [hers, theirs], `MOM.hold` = makes none.
+
+## Chips, the wheel, the rival, the match (12zzx_mothergame, 12zzx_motherkit = what a pod can grow)
+Everything about a match is in `MMG` (`JAX.mothergame.MMG`; in the file `MGM`), every number in `MTGR`, the levels in `MTGLV`.
+- **Chips**: `mtgDrop(p, n)` throws real chips on the ground (green = 5); whoever walks over them has them (`mtgTake`). A walker drops 2, a pod 5, a wasp now and then 1, a hero who is down a third of the pocket. 1 every 5 s while the Mother lives. The PRESS on the ridge stamps one every 2.6 s, 12 lie there at most.
+- **Pods cost chips** (`MTGR.cost`): the throwables' numbers show how many she can pay (`mtgAmmo`); paid when it leaves the hand (`ballSpawn`).
+- **The wheel**: stand at the Mother or a pod, hold interact (right thumb still / G / the pad's Y), slide to one and let go, or tap it, or 1 to 4. `mtgBuy(side, thing, 'guns' | 'armour' | 'oven' | 'arm')`; it unfolds in 2 to 2.6 s and works only then. Guns shoot by themselves, armour takes 40 to 45 % off, an oven makes more walkers, the arm mends her (or the pod and the robots beside it).
+- **Two equal sides**: in this mode both sides' bolts can be dodged and cost a hero 1; robots flee home only from their own half, and mend slowly there unless their Mother has the arm; wasps guard their own pod; walkers go for hives before wasps.
+- **The rival** is a 12_bots hero with `mtgBrain`: it builds up, then PUSHES with its robots (`MTGLV.push`), or at once when the other hero is down; it walks to what it buys and holds as long as she does. It knows and gets nothing extra. Easy / medium / hard change aim, dawdling and how often it pushes.
+- **The match**: 8 chips, a Mother and two pods each. Theirs broken = won. After 5:00 both OVERHEAT (they lose health, faster and faster, `MTGR.burn`): it always ends before about 9 minutes.
+- **Measured by itself**: `JAX.mothergame.MMG.auto = 'medium'; JAX.mothergame.start('medium')` puts a second bot on her side; `JAX.mothergame.step(1/60)` runs it; `MMG.log` has one line per match.
+- **Online later**: all that changes a match goes through mtgThrow, mtgBuy, mtgTake, momHurt, momKid. Those five go to the owner of the match.

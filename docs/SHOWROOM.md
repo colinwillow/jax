@@ -54,7 +54,6 @@ Looked at upright at phone size, in the game's own DREAM light, mostly standing 
 | SPIDER WALKER (spider) | GOOD | clear shape, limps on five legs; the skin is soft. 19 draws for one |
 | MAMMOTH (car_mammoth) | GOOD | heavy and bright, reads at once |
 | 4x4 (truck) | GOOD | big wheels, lively paint; many small bright bits, no calm surface. 20 draws |
-| CYAN'S ARMOUR (armour_cyan) | GOOD | clear change of shape; seen before the new transform of build 2906 |
 | RODEO'S TRUCK (rodeo-truck) | GOOD | paint, cow-hide seat, skull door; the big horns and the load of the sheet don't show |
 | GUN BUGGY (gun-buggy) | GOOD | right stance; the gun, its whole point, is small and black |
 | THE NAP YARD (op-napyard) | NOT YET (the small model) | a flat brown mass at this size, the king can't be found. The place itself not judged |
@@ -74,4 +73,31 @@ Looked at upright at phone size, in the game's own DREAM light, mostly standing 
 | CRUSHER, CRANE, TURBINE, HERO CANNON, FUSE BOX, DOOR | GOOD | same strong paint; the crane's claw hides behind its arm |
 | TOPPLED BURGER (as-burger) | GOOD | its face looks away |
 | GIANT PHONE (as-bigphone) | NOT YET | a flat slab, only the aerial tells |
+| SIX LOOKS: COURIER, MAD SCIENTIST, SNACK BAR MASCOT | GREAT, but the COURIER has a FAULT | known by outline alone; the Courier's legs vanish held sideways, one of them upright (build 2971) |
+| RAIN CAPE, ROAD RACER, MECHANIC | GOOD | the cape is one flat blue; the red crate on the back breaks the outfit |
+| STRETCH'S LIMOUSINE (stretch-car) | NOT YET | its length, the joke, isn't visible; stands off the middle |
+| HOVERCRAFT | GOOD | skirt and hull read; no face, dark fan |
+| THE EGG (egg) | NOT YET | upper half and a big slab plain black; fans don't show |
+| BIG LUG (big-lug) | NOT YET as a row | the opened crate's flat frames make a 5.7 m walker look like a toy |
+| EGG CLUSTER, BEACON (eggcluster, robotbeacon) | GREAT | clear new outlines, own rhythm of lime and pink |
+| WALKER GARAGE, GUN CROWN, HEAVY TURRET, REPAIR ARM, FOLDING WALL | GOOD | the crown has no crown yet; the garage doesn't show it is one |
+| SECOND BAY (secondbay) | GOOD | looks like a big-eyed pet: charming, but a stranger won't say "bay" |
+| POWER GATE (podgate) | NOT YET | two posts with nothing between them |
+| SHIELD CARRIER (robot-shielder) | GOOD | bulk and sign; the shield hides that it is carried |
+| BORED ROBOT (bored-robot) | GREAT | a whole mood in 1200 triangles |
+| ULTRA SUIT, LIGHT RUNNER, STREET (armour-one, -runner, -street) | GOOD | runner's fins and the street signs too small |
+| HEAVY BRUISER (armour-bruiser) | GREAT | the outline alone says it |
+| HOVERBOARD, SKATEBOARD (board-hover, board-skate) | GOOD | can't be mixed up; plain black decks |
+| FX: SPRAY CAN, INK BRUSH | GOOD | flat, no glow balls; both have the same outline |
+| CORKSCREW, HALF PIPE, THE TUBE | NOT YET (the small models) | grey strips with crumbs; the roads not judged |
+| CAR WASH, STAIR ALLEY, CANAL ALLEY, ROOF LAUNDRY (op-...) | NOT YET (the small models) | one flat dark colour without edges, like the Nap Yard. The places themselves not judged |
+| LOST SOCK (inside-laundry) | NOT YET (the small model) | dark box from behind, like LAST LIFE |
+| CAR PARTS 1 (car-parts-1) | GOOD | flag, bar and wing sit well |
+| WRECKING BALL, FIST BOX, SAW TRACK, DOLL'S HEAD | GOOD | clear danger; the saw lies low |
+| SHELTER, SHUTTER, TEETH, BLOWFISH LAMP, SKATE BENCH | GREAT | every one has its own joke |
 | every other row | not looked at yet | |
+
+## Open notes (their worker had finished)
+- ARMOUR. Light runner: larger forearm fins, the sheet's lime slash. Street: signs and hubcap a third bigger and brighter. All four: play SUIT UP on arrival (name the move UNFOLD).
+- EFFECTS. Give spray and ink their own outlines (cloud with drips / one dry brush stroke). Ink: a thicker pale rim, black vanishes in the dark. Show her shoes or a runner's shape at the start of a dash.
+- The title's `compileAsync` never finishes at desktop quality in the headless browser (same in build 2900). Not seen on a real machine. A time limit there would be cheap insurance.

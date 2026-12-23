@@ -271,6 +271,7 @@ function update(dt) {
   if ((jetOn || jetHov) && !P.jcWas && P.vel.y < -1) jcStart(P); P.jcWas = jetOn || jetHov; /* (869) the jetpack lighting / its hover while falling: the same eased catch */
   jcTick(P, vyIn, holdJ || jetOn || jetHov || !!P.hoverOn, dt);
   JET.on = jetOn; if (jetOn) CAMAUTO.jumped = true; jetSound(jetOn, dt); // (build 174) the jet roar
+  if (typeof supMove === 'function') supMove(P, dt);   /* (12zzz_supers) a super's machine moves her */
   // move, one axis at a time
   const wasGrounded = P.grounded; P.wasGnd = wasGrounded; /* (05z 1738: the skate evade's landing test) */ const snapY0 = P.pos.y, snapV0 = P.vel.y; // (build 285) the SNAP watch (below)
   P.grounded = false;
@@ -1028,7 +1029,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       /* a spawn's own model load still in flight would land AFTER ours and replace the warmed model (new textures = uploads at the next spawn): wait for it */
       bbStep('enemies'); { const tq = performance.now(); while ((spawnWasp.q || FLYER.loading) && performance.now() - tq < 8000) await wait(100); } if (typeof GWK !== 'undefined' && GWK.modelP) await Promise.race([GWK.modelP, wait(8000)]); /* (12z) the slackjaws' model, behind the cover */ setP(.2); bbStep('models');
       const get = f => new Promise(res => { const t = setTimeout(() => res(null), 9000); gltfLoader.load(f + '?v=' + BUILD, g => { clearTimeout(t); res(g); }, undefined, () => { clearTimeout(t); res(null); }); });
-      const want = [['wasp', () => WASPGLB, g => { WASPGLB = g; }, WASP.file], ['flyer', () => FLYGLB, g => { flyPrep(g); FLYGLB = g; }, FLYER.file], ['robot', () => ROBOGLB, g => { ROBOGLB = g; }, ROBOT.file],
+      const want = [...(typeof lwOn === 'function' && lwOn() ? [] : [['wasp', () => WASPGLB, g => { WASPGLB = g; }, WASP.file]]) /* the big wasp's model only with its switch on */, ['flyer', () => FLYGLB, g => { flyPrep(g); FLYGLB = g; }, FLYER.file], ['robot', () => ROBOGLB, g => { ROBOGLB = g; }, ROBOT.file],
         ['kasa', () => KASAGLB, g => { KASAGLB = g; }, KASA.file], ['green', () => GREENGLB, g => { GREENGLB = g; }, GREENP.file]];
       await Promise.all(want.map(async ([n, has, put, f]) => { if (has()) return; const g = await get(f); if (g && !has()) { try { put(g); } catch (e) { console.warn('[pload] keep', n, e); } } }));
       const zoo = new THREE.Group(); zoo.position.copy(camera.position).addScaledVector(camera.getWorldDirection(new THREE.Vector3()), 6);
@@ -1640,9 +1641,11 @@ const SANDBOXES = [
   { q: 'sb=stairalley', name: 'THE STAIR ALLEY', d: 'city piece: a crooked lane climbing three levels under a neon eye that watches her. SHOOT THE EYE (docs/CITY_PIECES.md)' },
   { q: 'sb=canal', name: 'THE CANAL ALLEY', d: 'city piece: a green canal under a fat leaking pipe. TURN THE RED VALVE and it runs empty (docs/CITY_PIECES.md)' },
   { q: 'sb=rooflaundry', name: 'THE ROOF LAUNDRY', d: 'city piece: a money laundering service on a wet roof. HIT THE RED BOX and the clothes carousel spins up (docs/CITY_PIECES.md)' },
+  { q: 'sb=noodlelane', name: 'THE NOODLE LANE', d: 'city piece: a bent lane under dripping tarps with one long counter. RING THE BELL and the cook throws (docs/CITY_PIECES.md)' },
   { q: 'sb=nightalley', name: 'NIGHT ALLEY', d: 'a dark, drizzly alley at night: street lamps you can SHOOT OUT, mist cones, rain only in the light, wet streak reflections, puddles, neon signs; perf MISC: RELIGHT LAMPS' },
   { q: 'sb=arcade', name: 'LAST LIFE, THE ARCADE', d: 'a building you can go inside: two floors of dying machines round a sleeping giant. One machine still works: PLAY it, catch 15 hearts' },
   { q: 'sb=laundry', name: 'LOST SOCK, THE LAUNDROMAT', d: 'a building you can go inside: rows of round doors. OPEN the giant machine and go through its drum. And someone on the bench is missing a head' },
+  { q: 'sb=tubes', name: 'HOTEL OF TUBES', d: 'a building you can go inside: a shaft of sleeping tubes. RING the bell and the beds slide out into a staircase to the roof' },
   { q: 'sb=mart', name: 'THE MART', d: 'the shop behind the alley door: a walk-through blockout with its light in (fridge wall, counter, wet checker floor, the street behind the glass); perf MISC: MART BEHIND THE ALLEY DOOR' },
   { q: 'sb=neonwater', name: 'NEON WATER', d: 'the future ocean: a neon-grid sea (waves in the shader), rings where you land / skate / shoot, blasts push a big ring + a glitch; perf MISC: WATER STYLE neon grid / real / mix' },
   { q: 'sb=jet', name: 'JET', d: 'the hover craft parked right in front of her: hold to get on; left stick = fly + turn, right thumb held = up (let go = sink), its x = strafe, push it up = guns; EXIT button to get off' },
@@ -1673,6 +1676,7 @@ const SANDBOXES = [
   { q: 'sb=puzzles', name: 'PUZZLES', d: 'the puzzle kit on the bare cube faces' },
   { q: 'zone=cube', name: 'CUBE ZONE', d: 'the cube planet prototype' },
   { q: 'sb=voxel', name: 'VOXEL MESHER', d: 'the voxel mesher test' },
+  { q: 'sb=supers', name: 'SUPER GROUND', d: 'every hero\'s SUPER: pick a HERO, slam the canister on her hip (the button; pad L3 + R3 together; keys U); STRAY = the flying machine that carries one, CRATE, ENDLESS, dummies that stand, move or fight back' },
   { q: 'sb=mother', name: 'MOTHER', d: 'two big machines that make little robots, one on each side: guard yours, break theirs; the same ground as the robot battleground' },
   { q: 'sb=swarm', name: 'ROBOT BATTLEGROUND', d: 'your little walkers, flyers and wasps against an enemy base 64 m away: watch them attack, retreat, get patched up and go back; buttons RESET, DUMMIES (stand / move / fight back), HOW MANY, AUTO RESET; every throwable is unlimited' },
   { q: 'sb=mech', name: 'BIG LUG, THE WALKER', d: 'a clean pad in the sky: a crate that unfolds into a 4.7 m walker she rides. Walls to go through, cars + robots to grab and throw, stairs, rubble (STYLE, FROM THE SKY, HURT IT, +ROBOT, TIME at the top)' },
@@ -1779,6 +1783,7 @@ const SBF = {
   'sb=nature': ['NATURE & LOOK', 'BACK TO NATURE: plant seeds, green the storm city'],
   'sb=arcade': ['CITY', 'a building you can go inside: the arcade'],
   'sb=laundry': ['CITY', 'a building you can go inside: the laundromat'],
+  'sb=tubes': ['CITY', 'a building you can go inside: the hotel of tubes'],
   'sb=mart': ['NATURE & LOOK', 'the shop behind the alley door (blockout)'],
   'sb=neonwater': ['NATURE & LOOK', 'the neon-grid future ocean'],
   'sb=napyard': ['CITY', 'city piece: stacked pods, a king asleep in a walking chair'],
@@ -1786,9 +1791,11 @@ const SBF = {
   'sb=stairalley': ['CITY', 'city piece: three levels of stairs under an eye that watches'],
   'sb=canal': ['CITY', 'city piece: a green canal, a leaking pipe, somebody in it'],
   'sb=rooflaundry': ['CITY', 'city piece: a wet roof, washing machines, a clothes carousel'],
+  'sb=noodlelane': ['CITY', 'city piece: tarps, lanterns, a noodle counter, a cook on a rail'],
   'sb=nightalley': ['NATURE & LOOK', 'a dark drizzly alley: shoot-out lamps, wet streaks'],
   'sb=chamber': ['NATURE & LOOK', 'the start-screen assembly chamber set'],
   'sb=sigilpad': ['MECHANICS', 'the turning sigil platform: land, it dips + expands'],
+  'sb=supers': ['MECHANICS', 'every hero\'s super attack, the stray that carries one, dummies'],
   'sb=mother': ['MODES', 'two Mothers, one a side: guard yours, break theirs'],
   'sb=swarm': ['MECHANICS', 'your thrown robots against an enemy base: attack, defend, follow'],
   'sb=mech': ['VEHICLES', 'the big walker: ride, smash, grab, throw'],
