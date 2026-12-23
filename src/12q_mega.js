@@ -16,6 +16,7 @@
 const MGC = { nw: (() => { try { return localStorage.getItem('jax.mcnew') !== 'OLD'; } catch (e) { return true; } })(),   /* SUPER CANNON: NEW (12qa) / OLD (the first body, the launcher's hold) */
   on: (() => { try { return localStorage.getItem('jax.mega') !== 'OFF'; } catch (e) { return true; } })(),
   cap: (() => { try { const v = +localStorage.getItem('jax.mcnCap'); return v >= 5 && v <= 30 ? v : 12; } catch (e) { return 12; } })(),
+  own: (() => { try { return localStorage.getItem('jax.mcnown') !== 'OFF'; } catch (e) { return true; } })(), gave: false, low: false, fillT: 12,
   every: 240, R: 1.5 /* (Colin: a ~5 ft radius death beam) */, range: 46, chT: 1.6, capCells: 60, colT: .25, tick: .2, boomT: .3, pitchUp: 30, pitchDn: 45,
   ammo: 0, st: 'idle', t: 0, held: null, meshes: [], btn: null, sids: new Set(), edge: [], colAt: 0, tickAt: 0, boomAt: 0, splAt: 0, scorchAt: 0, len: 0, forceT: 0, whineT: 0, hapT: 0, playT: 0, drop: null, hid: new Set(),
   n: { cells: 0, kills: 0, deb: 0, fires: 0, picks: 0, drops: 0, booms: 0, frx: 0 },
@@ -98,10 +99,10 @@ function mcnLen(a, d) { let len = MGC.range; for (let t = .5; t < len; t += .5) 
 function mcnTick(dt) { const t0 = performance.now(); try { mcnTick0(dt); } finally { if (MGC.st === 'fire') { const ms = performance.now() - t0; MGC.ms = (MGC.ms || ms) * .9 + ms * .1; MGC.msMax = Math.max(MGC.msMax || 0, ms); } } }   /* the measured cost while it fires */
 function mcnShowHeld(on) { if (MGC.nw) { on = false; if (!MGC.meshes.length) mcnBeamBuild(); } /* NEW: the gun is a long gun (09 longGunUpdate shows it) */ if (!MGC.held && on) mcnBuild(); if (!MGC.held) return; MGC.held.visible = on;
   for (const c of launcher.children) { if (c === MGC.held || c.isLight) continue; if (on) { if (c.visible) { MGC.hid.add(c); c.visible = false; } } else if (MGC.hid.has(c)) { c.visible = true; MGC.hid.delete(c); } } }
-function mcnTick0(dt) { const P = player; if (MGC.forceT > 0) MGC.forceT -= dt; mcnUI(); if (MTOP.list.length) mtopTick(dt); if (MGC.cov !== false && MGC.st === 'idle' && !mcnCover()) mcnBeamOff(); if (!MGC.on) { mcnShowHeld(false); mcnBeamOff(); return; } mcnDropTick(dt);
+function mcnTick0(dt) { const P = player; if (MGC.forceT > 0) MGC.forceT -= dt; mcnUI(); if (MTOP.list.length) mtopTick(dt); if (MGC.cov !== false && MGC.st === 'idle' && !mcnCover()) mcnBeamOff(); if (!MGC.on) { mcnShowHeld(false); mcnBeamOff(); return; } mcnOwn(dt); mcnDropTick(dt);
   const out = mcnOut(); mcnShowHeld(out && launcher.visible); if (!out) { if (MGC.st !== 'idle') { MGC.st = 'idle'; mcnBeamOff(); } return; }
   P.fireCd = Math.max(P.fireCd || 0, .12);   /* the cannon owns the fire input */
-  if (MGC.ammo <= 0 && MGC.st === 'idle') { mcnSpent(); return; }
+  if (MGC.st === 'idle' && (MGC.ammo <= 0 || MGC.low)) { if (!mcnOwnOn()) { MGC.low = false; if (MGC.ammo <= 0) mcnSpent(); return; } MGC.low = true; if (MGC.ammo < MGC.cap * .25) return; MGC.low = false; }
   const fire = mcnFiring() && P.swapT >= SWAP.half * 2 && P.rollT <= 0 && !P.kd; mcnMuzzle(MGC.mz); const H = MGC.nw ? _mcnOld : MGC.held, CO = MGC.nw ? _mcnOldC : MGC.coils; H.position.set(0, .06, -.05);
   if (MGC.st === 'idle') { if (!MGC.nw) MGC.coilM[0].color.setRGB(.5, 2.4, 2.8); if (!MGC.nw) MGC.coilM[1].color.setRGB(2.6, .35, 1.9);
     if (fire) { MGC.st = 'charge'; MGC.t = 0; MGC.whineT = 0; MGC.hapT = 0; MGC.n.fires++; MGC.kill = new Set(); try { sfxSet('imp_metal', .45, .55, .65); if (typeof sfxGun === 'function') sfxGun('rail', 'charge', { dur: MGC.chT }); } catch (e) {} }
@@ -145,7 +146,14 @@ function mcnMolten(d, dt) { const E = MGC.edge; if (!E.length) return; for (cons
       spark(p.clone(), d.clone().multiplyScalar(-rand(4, 11)).add(new THREE.Vector3(rand(-5, 5), rand(0, 6), rand(-5, 5))), rand(.18, .4), rand(.05, .09), 0, [2.4, 1.2, 1.9]); } catch (e) {}
   if (Math.random() < .5) try { puffS(E[0].clone(), new THREE.Vector3(rand(-1, 1), rand(1, 2.4), rand(-1, 1)).addScaledVector(d, -1.5), rand(.6, 1.1), .4, rand(1.2, 2), 0xc8609a, 0x261d2c, false, .42, 1.5, 1.2); } catch (e) {} E.length = 0; }
 // out of beam time: the slot empties, she goes back to her other gun
-function mcnSpent() { MGC.ammo = 0; MGC.st = 'idle'; mcnBeamOff(); try { lootToast('SUPER CANNON EMPTY', 0xff5fd2); } catch (e) {} try { if (typeof loadDry === 'function') loadDry('mega'); } catch (e) {}
+// ---- SHE CARRIES IT (Colin, Dec 23: "it should just be like another weapon at least until we find places to put it in the game ... I wanna be able to test it out"): it starts in her
+// free slot, full, and fills itself again in MGC.fillT s while it is not firing (empty = it stays, and fires again from a quarter). Not in a shootout or online.
+const mcnOwnOn = () => MGC.own && MGC.on && !/[?&]fight=/.test(location.search) && !(typeof NET !== 'undefined' && NET.on);
+function mcnOwn(dt) { if (selecting || !model || !mcnOwnOn()) return;
+  if (!MGC.gave) { MGC.gave = true; if (LOAD.mode === 'two' && !LOAD.slots.includes('mega')) { const k = LOAD.slots.indexOf(null); if (k >= 0) { LOAD.slots[k] = 'mega'; MGC.ammo = MGC.cap; rackSync(); } } else MGC.ammo = MGC.cap; }
+  if (MGC.st === 'idle' && MGC.ammo < MGC.cap && loadHas('mega')) MGC.ammo = Math.min(MGC.cap, MGC.ammo + dt * MGC.cap / MGC.fillT); }
+function mcnSpent() { if (mcnOwnOn()) { MGC.ammo = 0; MGC.low = true; MGC.st = 'idle'; mcnBeamOff(); try { lootToast('SUPER CANNON: RECHARGING', 0xff5fd2); } catch (e) {} return; }
+  MGC.ammo = 0; MGC.st = 'idle'; mcnBeamOff(); try { lootToast('SUPER CANNON EMPTY', 0xff5fd2); } catch (e) {} try { if (typeof loadDry === 'function') loadDry('mega'); } catch (e) {}
   try { const S = (typeof LOAD !== 'undefined' && LOAD.slots) || []; const g = S.find(w => w && w !== 'mega') || 'pistol'; swapTo(WEAPONS.indexOf(g)); } catch (e) {} }
 // the fractured houses along the beam: their pieces break and fly with it
 function mcnHouses(a, d, len) { if (typeof frxImpact !== 'function') return; for (let t = 1.5; t <= len; t += 2.5) { try { MGC.n.frx += frxImpact(a.clone().addScaledVector(d, t), MGC.R + .6, 2.2, d) || 0; } catch (e) {} } }
@@ -209,6 +217,7 @@ setTimeout(() => { if (window.JAX) window.JAX.mega = { M: MGC, MTOP, give: mcnGi
   if (typeof perfRow !== 'function') return; const row = (lbl, fn, tap) => { const b = document.createElement('button'), l = () => b.textContent = lbl + ': ' + fn(); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); tap(); l(); }); perfRow('PLAYER & MOVES', b); };
   row('SUPER CANNON', () => MGC.on ? 'ON (a normal gun: pick it up, hold fire to charge, then the beam)' : 'OFF', () => { MGC.on = !MGC.on; if (!MGC.on) { mcnStop(); mcnDropGone(); } try { localStorage.setItem('jax.mega', MGC.on ? 'ON' : 'OFF'); } catch (e) {} });
   row('SUPER CANNON: THE GUN', () => MGC.nw ? 'NEW (a two-rail heavy rifle, ~1.2 m)' : 'OLD (the big tube)', () => { mcnStop(); MGC.nw = !MGC.nw; if (MGC.nw && MGC.held) mcnShowHeld(false); try { localStorage.setItem('jax.mcnew', MGC.nw ? 'NEW' : 'OLD'); } catch (e) {} try { if (MGC.drop) { const D = MGC.drop, a = D.ammo; mcnDrop(D.m.position.clone(), a); } } catch (e) {} });
+  row('SUPER CANNON: SHE STARTS WITH IT', () => MGC.own ? 'ON (in her second slot, recharges itself)' : 'OFF (found on the street)', () => { MGC.own = !MGC.own; MGC.gave = false; try { localStorage.setItem('jax.mcnown', MGC.own ? 'ON' : 'OFF'); } catch (e) {} });
   row('MEGA BEAM TIME', () => MGC.cap + ' s a pickup', () => { MGC.cap = MGC.cap >= 30 ? 6 : MGC.cap + 6; try { localStorage.setItem('jax.mcnCap', MGC.cap); } catch (e) {} });
   row('MEGA: DROP ONE HERE', () => (MGC.drop ? 'on the street' : 'none'), () => { MGC.on = true; window.JAX.mega.drop(); });
   row('MEGA: FILL (debug)', () => MGC.ammo.toFixed(1) + ' s', () => { MGC.on = true; mcnGive(); }); }, 0);
