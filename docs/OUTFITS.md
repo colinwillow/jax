@@ -74,6 +74,7 @@ A look (its fields: PAINT JOBS + PRINTS above) is saved in `jax.outfit.<hero>`, 
 - **A jacket over a tee:** the jacket tells by body triangle how far it stands off her (`clr`, half millimetres); what is under it is kept inside that, and left out where it is well covered (`cov2`). What hangs is only left out above the hem of the piece over it (`ofHem`): a hoodie can never swallow a skirt.
 - **What cannot be worn together** (`ofRule`): any jacket over the fighter wrap (its shoulder guard) or over the skater dress (its wide skirt); a jacket, the long tee or the fighter wrap with the half-worn hazard suit. The newest choice stays, the other makes way for something plain.
 - **Armour:** as a plate lands (`OFZ`, the suit's own lock times by bone), the cloth under it is pulled to its `tight` place, so nothing loose sticks out. The suit has no undersuit (since 2805): the clothes are what shows between the plates. A hat stays on: the suit has nothing on her head.
+- **LEGGINGS** (`leggings`, layer 1.5): in the wardrobe, and what the ultra suit puts under itself when the look is the default one or has nothing below: `src/12zzs_ultraunder.js`, docs/ULTRA_SUIT.md "Nothing on her seat".
 - **Never undressed in play.** Bots, other players and the breakaway target get the DEFAULT outfit: it is baked once per hero when she loads (`ofDefBake`: one geometry, one half-size picture, one material) and every copy shares it, on the copy's own skeleton (`ofCopy`, through `netPuppet` and `botClone`). The target wears the `tight` version, because its armour is on.
 - Her clothes are put on inside her load, so nobody sees her before them. The download is tried 4 times; if it fails for good, she is replaced by the hero in `OFALT` (`OF.fell` says so). Only a player who saved an EMPTY look has just her base covers.
 - Tests: `BLOCK='models/outfits' node tools/outfits/game.mjs ...` makes those downloads fail; `JAXDIR=/other/checkout/` serves another tree.
@@ -113,7 +114,7 @@ Arrows beside her at the height of each piece; the panel changes the piece last 
 - A high-top as one flat-sided block round her raised heel: a boot without an ankle. Now the upper hugs the heel, the collar is low, and a midsole in the third colour climbs under it (`sole(k, side, rise)`, `rings(low)` in `garments.mjs`).
 - Radii in the tools: `X.DT.torso.D` is in cm, `tor.R` in world units. Mixing them put a coat 19 units away.
 - The same leg thickness for every skirt: it blew up everything narrower than the dress. Hence each point's own distance.
-- Two layers pulled to the same `tight` place under the armour: flecks. A jacket rests 4 mm further out, a glove 8 mm further in, anything that hangs 4.5 cm further in (else its fold draws a line over the hip plates).
+- Two layers pulled to the same `tight` place under the armour: flecks. Skin-tight one-pieces lie 3 mm out, a top's hem 4.5 mm over trousers (`ofMerge`). A jacket rests 4 mm further out, a glove 8 mm further in, anything that hangs 4.5 cm further in (else its fold draws a line over the hip plates).
 - Picking triangles by their middles for a hem: zigzag edges. Hence real cuts.
 - Shoes out of her foot skin: lumpy toes. Uppers are swept rings now.
 - Image generation for the stickers: no credits on the account, so they are drawn by hand (SVG).
