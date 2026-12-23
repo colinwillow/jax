@@ -382,7 +382,7 @@ function update(dt) {
 
   // drive the model
   gravPoseIn(); // (build 240) off the flat world: her body is posed in her own frame (00b)
-  root.position.copy(P.pos); root.position.y += P.stepDy || 0; /* (07f STEP GLIDE) */ try { root.position.y += surfLift(P, dt); } catch (e) {} if (P.sk || (typeof cskOn === 'function' && cskOn())) root.position.y += (BLADES.lift + (typeof skLift === 'function' ? skLift() : 0)) * Math.min(1, (typeof SKFD !== 'undefined' ? SKFD.k : 1)); /* (05z WHEEL CONTACT) + her own learned correction */ /* (05z) on blades: her soles ride the skates' height (her root sits inside the tilt: on a wall this lifts off the wall) */ /* (05, 1403) her feet on the drawn sidewalk (no collider under it) */
+  root.position.copy(P.pos); root.position.y += P.stepDy || 0; /* (07f STEP GLIDE) */ try { root.position.y += surfLift(P, dt); } catch (e) {} if (P.sk || (typeof cskOn === 'function' && cskOn())) root.position.y += (BLADES.lift + (typeof skLift === 'function' ? skLift() : 0)) * Math.min(1, (typeof SKFD !== 'undefined' ? SKFD.k : 1)); /* (05z WHEEL CONTACT) + her own learned correction */ try { root.position.y += usLift(); } catch (e) {} /* (12zzs) the suit's boots */ /* (05z) on blades: her soles ride the skates' height (her root sits inside the tilt: on a wall this lifts off the wall) */ /* (05, 1403) her feet on the drawn sidewalk (no collider under it) */
   if (!(P.kd && P.kd.ph === 'fly')) brIdle(); else if (brTick(P, dt)) { /* (1133) BLAST RECOVER: mashed out of the launch -- the flip takes over */ }
   if (P.kd) {
     const K = P.kd; K.t += dt;
@@ -455,6 +455,7 @@ function update(dt) {
   fland(P, dt);   /* (FLIP LAND) the landing's height carried, not snapped */   /* (05zt LAND ROLL) her skin on the floor -- AFTER animate: this frame's pose (a frame late, the tuck opening read 19 cm into the floor) */
   wrIK(dt); /* (build 359) the wall PERCH: feet + hands solved onto the face, after the clips (07b) */ try { plantTick(dt); } catch (e) { if (!PLANT.err) { PLANT.err = 1; console.warn('plant', e); } } /* (07b) IDLE FEET PLANT: standing, both soles flush */
   try { if (DEP.plant) depPlantIK(); } catch (e) { if (!DEP.err++) console.warn('plant', e); } /* (05zk) HER PLANT: the kneel + both hands on the case */
+  if (typeof usTick === 'function') try { usTick(dt); } catch (e) { if (!US.err) { US.err = String(e && e.stack || e); console.error('ultra suit', e); } } /* (12zzs) the ultra suit */
   if (!selecting) grIK(dt); /* (974) THE GRIND STANCE: side-on, crouched, feet on the rail, arms out (07c) */
   if (!selecting) coverTick(P, dt); /* SMART AUTO-COVER (07e): a pose layer only -- his moves are never touched */
 

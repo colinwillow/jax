@@ -1,40 +1,34 @@
 # CYAN'S ULTRA SUIT
 
-**The body under it.** `cyanbase` ("BASE", a skin of Cyan). `tools/cyanbase/rig.mjs` makes `models/characters/cyan_base_game.glb` from Colin's `models/cyan_bare.glb`:
-- 5,517 triangles, 1 mesh, 1 material, one 2K texture, 53 Mixamo bones + 4 weapon joints
-- his mesh, texture and coverings exactly as uploaded. No clothing is added to her: armour only
-- the ear pieces are their own closed shells, all on the Head bone.
+Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in.
+Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (B = the base; A's shoulder caps + hip shields). Code: `src/12zzs_ultrasuit.js`. Picture: `images/feedback/ultra_suit_1_strip.jpg`.
 
-## Sockets (empty nodes in the file, axes = hers: +Z front, +Y up in her rest pose)
-| socket | bone |
-|---|---|
-| `socket_back` (on the skin, between the shoulder blades) | Spine2 |
-| `socket_ear_L/R` (centre of the outer disc) | Head |
-| `socket_shoulder_L/R` (the joint) | LeftArm / RightArm |
-| `socket_forearm_L/R`, `socket_thigh_L/R`, `socket_shin_L/R` (half way down) | the bone of that name |
+**Find it:** hero CYAN, skin BASE. The shield button in the bottom row (gamepad: quick bar, ARMOUR), or debug menu HERO: ULTRA SUIT.
 
-## Her size in game (cm, rest pose, about 172 tall). Pieces must be bigger than this
-| part | length | width x depth, top / middle / bottom |
+## The body under it
+`cyanbase` ("BASE"). `tools/cyanbase/rig.mjs` makes `models/characters/cyan_base_game.glb` from Colin's `models/cyan_bare.glb`: his mesh, texture and coverings exactly as uploaded. No clothing is ever added to her: armour only, and her own covers stay on.
+
+## How it is built
+- One mesh, one material, one 512 atlas (`python3 tools/ultrasuit_atlas.py`). 86 plates + the unit + 2 x 9 tube ribs.
+- Every plate is one bone of a small skeleton of its own. `usPose` runs when the renderer asks for that skeleton (after all of her pose layers), reads her bones and writes the plates. Nothing is parented to her model.
+- **`usMeasure`** reads her bones in the bind pose and how thick she is round every limb. A plate is described by limb, `t` (0..1 along it), degrees round it (0 front, 90 outer side, 180 back) and `pad` (cm off the skin). So the armour is not tied to one mesh.
+- **Another body (Colin's clothed Cyan):** same bone names + one row in `USFIT` (`pad` = more room everywhere, `arm` = how much wider she holds her arms, `sole`). Hero id must match the row.
+- The left side is modelled, the right is its mirror.
+- Body plates move with the mean of the bones that move the skin under them (`S.mix`), still as one stiff piece. Limb plates: one bone.
+
+## The transform (2.5 s out, 1.55 s back)
+`usParts`: `at` = [leaves, locks] in seconds, `way` = its stops: home (the unit), along the spine, over the shoulder / hip, down the limb. A `clasp` = an outer plate that travels plus two wings on its edges that swing shut round the limb as it lands. `g` = the group whose seams flash together.
+
+## Checking
+- `JAX.usPoke(JAX.ultraSuit.S)`: skin outside its plate, and arm plates inside body plates, in cm, in the pose she is in.
+- `JAX.ultraSuit.hold = 1.25`: one moment of the transform, held. `null` = go on.
+
+## Cost
+| | triangles | draws |
 |---|---|---|
-| upper arm | 23.8 | 6.7 x 11.2 / 6.5 x 9.3 / 5.2 x 7.1 |
-| forearm | 22.8 | 7.5 x 7.1 / 5.5 x 7.3 / 3.6 x 5.7 |
-| thigh | 41.2 | 17.9 x 23.7 / 18.0 x 20.3 / 9.9 x 12.9 |
-| shin | 43.6 | 10.9 x 12.8 / 11.3 x 11.3 (13.4 at the calf) / 6.1 x 7.6 |
-| waist | | 15.9 x 13.5 |
-| chest | | 23.0 x 21.1 |
+| folded (unit + tubes) | 1.6k | 1, +1 shadow |
+| armour on | 14.7k | 1, +1 shadow |
+| armour on, LOW | about 10k | 1, +1 shadow |
 
-Room between her arms and torso, measured on the bare body (cm, the closer arm): idle 1.4, walk 4, runs 2.6 to 3.9, pistol 2.6, slide 1.3. A thick forearm or hip plate needs its own arm spread (`armOut`), like CYAN 03.
-
-## Plan for the pieces
-- About 22 rigid pieces. Each is 100 % on ONE helper bone that hangs under her body bone, so nothing bends. The unfold moves the helper bones only; at rest nothing is computed.
-- All pieces are one mesh with one 1024 texture. Ribbed tubes: a chain of rings from `socket_back` to `socket_ear`, on the hair / sash chains (07), in the same mesh.
-- Body hidden under closed plates is not drawn.
-
-| (estimate) | triangles | draws |
-|---|---|---|
-| suit, full | 9-11k | +1, +1 in the shadow pass |
-| suit on LOW (no small latches, no ink shells) | 5-6k | +1 |
-
-## What can be reused
-- `CUSTOMIZATION.md` g (plate timeline) and h (plates shot off): plans only, no code. Its prototype, `tools/segswap.mjs`, swaps a skinned limb: its region rule is useful for hiding covered body, the rest is not.
-- `src/12zzm_herocar.js`: `hcShow` (waves), `hcHard` (hard stop), latches, pink seams, the sounds. This is the part to build on.
+## Next passes
+Shapes closer to the sheets, more and smaller moving parts, the hands (gloves), the helmet, sounds, timing.
