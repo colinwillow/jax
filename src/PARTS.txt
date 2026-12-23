@@ -264,3 +264,4 @@
 12zzs_powerups
 12zzs_trackhives
 12zzs_ultrasuit
+12zzt_funtrack
