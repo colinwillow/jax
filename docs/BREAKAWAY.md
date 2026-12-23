@@ -38,7 +38,7 @@ DAMAGE STEP + / -, RESET, BLOW IT UP, BREAKAWAY DAMAGE on/off, LOOSE PANELS PULL
 - Leaving a car has its own climbing-out moves (`12zzp`, `12zzs_sidein`): the throw goes round them (`SDI.real`, `GIO.out`).
 
 ## Test
-`node tools/breakaway.mjs <outprefix> steps|hits|drive|throw|reset [CYAN|KURO] [DAY|NIGHT|EVENING|DREAM]` (1-3 min each).
+`node tools/breakaway.mjs <outprefix> steps|look|hits|drive|throw|reset [CYAN|KURO] [DAY|NIGHT|EVENING|DREAM]` (1-3 min each).
 
 ## Open
 Not in races, city, fighting game or battle mode; no rebuilding by hand; not sent online; MAMMOTH and the plain body have no shield plates of their own yet.
