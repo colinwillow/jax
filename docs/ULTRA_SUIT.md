@@ -1,7 +1,7 @@
 # CYAN'S ULTRA SUIT
 
 Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in. State: build 2813 (fourth pass: dark shells inside the pieces, two pinks, slim legs).
-Pictures: `images/feedback/ultra_suit_5_beside_sheet.jpg` (sheet B, now), `ultra_suit_4_strip.jpg` (the transform), `ultra_suit_5_worn.jpg` (in the game), `ultra_suit_5_clothes.jpg` (over tee + jeans, tee + shorts). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
+Pictures: `images/feedback/ultra_suit_5_beside_sheet.jpg` (sheet B, now), `ultra_suit_4_strip.jpg` (the transform), `ultra_suit_5_clothes.jpg` (over tee + jeans, tee + shorts). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
 
 **Find it:** hero CYAN, skin BASE. The shield button in the bottom row (gamepad: quick bar, ARMOUR), or debug menu HERO: ULTRA SUIT / ULTRA SUIT LAMPS (sheet A's round pink lamps) / ULTRA SUIT TUBES 1 or 2 PER SIDE. The last two rebuild the suit and are kept (`jax.usextras`, `jax.ustubes`).
 
@@ -74,13 +74,15 @@ The boots are built level, for her standing foot, then turned back into the bind
 The mesh is on her sharp layer (`hiRoots`, 10) and writes her x-ray stencil. Without that it draws at the world's lower resolution, and the x-ray ghost of her far leg flashes over it for one frame every half second.
 
 ## The suit-up pose (`src/12zzt_suitup.js`, build 2810)
-Colin: like Wolverine shooting out his claws. Both fists rise (.5 s), a beat, then both arms snap down and out at .74 s; blended out by 1.25 s. Off = a shrug that throws the plates open, .95 s. Switch: perf HERO: SUIT-UP POSE (`jax.suitpose`); off = the suit's own 2.6 s / 1.6 s.
+Colin: like Wolverine shooting out his claws. Both fists rise (.5 s), a beat, then both arms snap down and out at .74 s; held low to 1.07 s, blended out by 1.42 s. Off = a shrug that throws the plates open, .95 s. Switch: perf HERO: SUIT-UP POSE (`jax.suitpose`); off = the suit's own 2.6 s / 1.6 s.
 - **The suit follows the arms.** `uspSec` is the suit's clock while the pose runs: a table in `USP.put` / `USP.off` from seconds to `US.sec`. Chest, shoulders and forearms (`US.sec` .85 to 1.68) all shut in the .14 s of the snap; the legs and helmet run on after it. No plate row changed.
 - **The clip** is one name, `USP.key` (file `models/characters/dance_suitup.json`, Mixamo Mutant Flexing Muscles). For another take, change the key and the moments in `clip`.
 - **`uspFix`** makes the mutant hers, once at load: straighter back, arms aimed at `USPF.top` and `USPF.low`, fists wound from her own finger bones, feet flat. His timing, hips and legs stay. Untouched he is hunched, his fists reach only his shoulders and her toes point up.
+- **The camera** (`uspCam`, called at the end of the camera's work in 10): standing still only, it eases to half the distance and a third of the height (`near`, `low`) and back. Off while running, over the shoulder, on the cube. Switch: perf HERO: SUIT-UP CAMERA (`jax.suitcam`).
+- **Pressed while busy** (a roll, the last shot, a wall touched while running: `USP.why` says which): the move starts as soon as she is free, at the moment the suit has reached, up to `US.sec` .8. Later than that the suit closes without it.
 - **The layer:** `uspPose` runs after the aim layers and before the guns are placed. Arms, chest and head always; hips and legs only while she stands still, then the foot plant once more.
 - **The gun** goes to the hip mount (or away, a long gun) as for a grenade throw, and comes back with the usual draw. Shooting, melee, throwing, slide, roll, flip, wall, knockdown or a vehicle cuts the pose; the suit still finishes, at double speed.
-- Pictures: `images/feedback/suitup_pose_standing.jpg`, `_running.jpg`, `_off.jpg`. For a new one: `JAX.suitPose.hold = .74`, then `JAX.usSet(true)`; `null` lets go.
+- Pictures: `images/feedback/suitup_pose_standing.jpg`, `_running.jpg`. **New pictures always with clothes on** (`JAX.ofPut(rec, look)`): the repo is public. For a new one: `JAX.suitPose.hold = .74`, then `JAX.usSet(true)`; `null` lets go.
 
 ## The timeline (2.6 s out, 1.6 s back)
 `US.sec` runs 0..2.6, faster on the way back; everything is a function of it. A plate flies from `leaves` to `locks`: out of the unit, along its `way` (stops on live bones), the last 18 % drops hard onto its seat. When it locks, its group's seams flash (`US.flash[g]`).
