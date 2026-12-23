@@ -114,6 +114,7 @@ function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 12
     V.pv = clamp(V.pv, -5, 5); V.rv = clamp(V.rv, -5, 5); V.pitch = ajTilt(V, V.pitch + V.pv * h, 1.35, true); V.roll = ajTilt(V, V.roll + V.rv * h, 1.1);
     const sp = Math.hypot(V.vel.x, V.vel.z); V.speed = vf;
     for (const ax of ['x', 'z']) { const d = V.vel[ax] * h; if (!d) continue; V.pos[ax] += d; let hitW = false; for (const [lx, lz] of V.D.probes) { vehLocal(V, lx, .1, lz, _vhA); if (solidAt(_vhA) && !carInside(_vhA, ax, d)) { hitW = true; V.wallN = (V.wallN || 0) + 1; break; } }
+      if (hitW && typeof ctcSmash === 'function' && ctcSmash(V, ax, h)) hitW = false;   /* (12zzt) blocks give way in the city */
       if (hitW) { V.pos[ax] -= d; if (Math.abs(V.vel[ax]) > 5) { try { sfxSet('imp_metal', Math.min(.6, Math.abs(V.vel[ax]) * .04), .8, 1); shake = Math.max(shake, Math.min(.2, Math.abs(V.vel[ax]) * .01) * (V.shakeK || 0)); } catch (e) {} } V.vel[ax] *= -.3; } }
     V.pos.y += V.vel.y * h;
     { let top = -1e9; for (const W of V.wheels) top = Math.max(top, W.h); const belly = V.pos.y - .3; if (belly < top + .08) { V.pos.y = top + .38; if (V.vel.y < 0) V.vel.y *= -.15; } }

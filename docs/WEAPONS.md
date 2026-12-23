@@ -154,6 +154,7 @@ A held gun in the normal flow: a rack slot, a loot pickup (blue), the 'water' en
 
 A normal gun since Dec 22 (Colin: "it's just like a weapon"). It waits on the street as a world gun (same prompt, hold or slide; walking over it does nothing), has its own rack slot, and is swapped, holstered and dropped like the rest.
 - **Charge:** 12 s of beam (MGC.cap), shown as a % in its slot. It stays with the gun, in her slot or on the one lying on the ground (D.ammo). Empty = the slot empties, as a dry rocket launcher's.
+- **She starts with it** (Dec 23, Colin wants to test it; perf SUPER CANNON: SHE STARTS WITH IT, `jax.mcnown`): full in her second slot, refills itself in 12 s while idle, fires again from 25 %. Off in a shootout (`?fight=`) and online: there it is the street find below.
 - **Fire:** hold to charge (1.6 s; let go early = nothing spent), then the beam while held.
 - **Beam:** the core only. The strands that wound round it are gone. No camera shake.
 
