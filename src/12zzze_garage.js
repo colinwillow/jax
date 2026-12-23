@@ -48,7 +48,7 @@ function grgCam(cam) { const g = GRG; let p = grgPose(cam); if (g.gt < 1 && g.fr
 
 // ---- WHAT MOVES IN HERE
 /* the robot's face: half shut eyes; m 0 = bored, 1 = looks up, 2 = shut (a blink) */
-function grgFace(m) { const b = GRG.bot, x = b.cv.getContext('2d'); if (b.m === m) return; b.m = m; x.fillStyle = '#071018'; x.fillRect(0, 0, 64, 44); x.fillStyle = 'rgba(60,240,255,.12)'; for (let i = 0; i < 44; i += 4) x.fillRect(0, i, 64, 1); x.fillStyle = '#3cf0ff'; for (const s of [16, 48]) if (m === 2) x.fillRect(s - 8, 22, 16, 3); else { x.beginPath(); x.arc(s, 20, 8, m ? 0 : 0, m ? 6.3 : 3.1416); x.fill(); if (!m) x.fillRect(s - 9, 17, 18, 3); x.fillStyle = '#071018'; x.beginPath(); x.arc(s, m ? 19 : 23, 2.6, 0, 7); x.fill(); x.fillStyle = '#3cf0ff'; } if (!m) x.fillRect(27, 36, 10, 2); else if (m === 1) { x.beginPath(); x.arc(32, 35, 3, 0, 7); x.fill(); } b.tx.needsUpdate = true; }
+function grgFace(m) { grrFace(GRG.bot, m); }
 /* the car is out of sight from the gun wall (the camera stands under it) and from the robots' corner */ const grgCarOn = () => GRG.at !== 'bot' && (GRG.at !== 'gun' || GRG.gt < .5);
 hcTick = (f => function () { const r = f.apply(this, arguments); if (GRG.on && HC.V && HC.V.root && !grgCarOn()) HC.V.root.visible = false; return r; })(hcTick);
 /* HER REAL SUIT hangs in the tall frame while she does not wear it: the shut suit's own pieces, once, as they stand on her (12.7k triangles, one draw, its own picture: a new paint shows here too) */
