@@ -1,10 +1,10 @@
 // ---- BREAKAWAY, BUILD 2: THE ARMOUR (Colin: "the armour comes off in bits and pieces as she takes damage"). docs/BREAKAWAY.md
-// Only in ?sb=breakaway: an armoured CYAN stands on the lot as a target. Same rules as the car (12zzu): the plate that is hit cracks loose, hangs, flies off. WHAT COVERS HER STAYS ON, always: the dark undersuit does not break at all, the breast, belt + hip plates only shift.
+// Only in ?sb=breakaway: an armoured CYAN stands on the lot as a target. Same rules as the car (12zzu): the plate that is hit cracks loose, hangs, flies off. WHAT COVERS HER STAYS ON, always: her model has its own covers, and the breast, belt + hip plates over them only shift.
 // It stands on the suit's own table (12zzs_ultrasuit: S.P, S.M) and changes nothing in it: a second suit is built for the target, and after the suit has posed its plates this part moves the broken ones.
 // A plate that is off is drawn by the SAME mesh (its bone gets the flying piece's matrix): a broken suit costs what a whole one costs.
 const BSU = { T: null, step: 0, at: [4.5, 4], yaw: Math.PI, err: 0, n: { hits: 0, off: 0, resets: 0, downs: 0 }, tough: 1, on: true };
-/* LAYERS, from her skin outwards: 0 = the dark sleeves + rings, 1 = the plates. A plate row with `tier: 2` (3, ...) lies on top of those and goes first: nothing here has to change for it */
-const BSUDARK = /^(spine|yoke|neck|bib|flank|belly|waist|back rib|loin|glove|knee pit|.*sleeve)( \d)?$/, BSUJOIN = [[/^finger/, 'hand'], [/^(boot |toe|heel |buckle )/, 'boot'], [/^knee piston/, 'knee']];
+/* LAYERS: 1 = the plates; a plate row with `tier: 2` (3, ...) lies on top and goes first: nothing here has to change for it. Under the plates is her body with its own covers (Colin: no undersuit). 0 = the parts that never move: her spine + the gloves */
+const BSUDARK = /^(spine|glove)( \d)?$/, BSUJOIN = [[/^finger/, 'hand'], [/^(boot |toe|heel |buckle )/, 'boot'], [/^knee piston/, 'knee'], [/^chest strap/, 'breast'], [/^rib strap/, 'rib plate'], [/^shoulder strap/, 'shoulder'], [/^thigh strap/, 'thigh shield']];   /* a strap leaves with the plate it holds */
 const BSUHP = [[.8, 1.7, 2.8], [2, 4, 6]];   /* a plate, a thicker tier: crooked, hanging, off (a pistol shot = 1) */
 const BSUKEEP = /^(breast|belt|hip cover|tail cover)/, bsuHp = g => BSUHP[g.layer > 1 ? 1 : 0];
 /* what covers her chest + hips, by PLACE, so a renamed or reshaped plate is still kept (names above only add to it) */ const bsuCover = p => BSUKEEP.test(p.name) || /^(seat|hip)$/.test(p.limb) || (p.limb === 'torso' && p.seat && p.seat[0] > .18 && p.seat[0] < .5 && Math.abs(p.seat[1]) < 75);
@@ -83,7 +83,7 @@ function bsuBlast(T, p, R, dmg, dir0) { if (!T.S.M) return 0; const W = R + .8, 
   if (!top) { const f = 1 - _bsA.copy(T.pos).setY(T.pos.y + 1).distanceTo(p) / W; if (f <= 0) return 0; top = f; } BSU.n.hits++; let n = 0; for (const [g, f, to, cov] of L.sort((a, b) => b[1] - a[1])) bsuHurt(T, g, dmg * f, dir0 || to.setY(Math.max(.15, to.y)).normalize(), 1 + f * 1.2, n++ > 2, cov); return top; }
 /* all of it at once */ function bsuBurst() { const T = BSU.T; if (!T) return; BSU.step = 4; for (const g of T.L) if (g.cap === 3 && bsuSt(T, g) !== 3) T.due.push([(g.layer > 1 ? 0 : .06) + rand(0, .14), g, 1.9]); else if (g.cap === 1) { T.st.p[g.key][0] = 1; g.v += 6; } brkSnd('clang', .7, .6, .75, T.pos.clone(), true); try { HST.t = Math.max(HST.t, .06); } catch (e) {} bsuReel(T, _bsA.set(-Math.sin(T.yaw), 0, -Math.cos(T.yaw)), 1); }
 
-const BSUSTEP = ['WHOLE', 'CRACKED LOOSE', 'HALF THE PLATES OFF', 'MOST OF THEM OFF', 'ALL OFF (THE UNDERSUIT STAYS)'];
+const BSUSTEP = ['WHOLE', 'CRACKED LOOSE', 'HALF THE PLATES OFF', 'MOST OF THEM OFF', 'ALL OFF (CHEST + HIPS STAY)'];
 function bsuGo(n) { const T = BSU.T; if (!T || !T.S.M) return; n = clamp(n, 0, 4); BSU.step = n; if (n === 4) { bsuBurst(); return; } T.L.forEach((g, i) => { const h = i * 7 % 10 / 10, want = Math.min(g.cap, n === 0 ? 0 : n === 1 ? (h < .3 ? 2 : h < .8 ? 1 : 0) : n === 2 ? (h < .5 ? 3 : h < .75 ? 2 : 1) : h < .8 ? 3 : 2), s = T.st.p[g.key]; if (want === 3) { if (s[0] !== 3) bsuOff(T, g, null, .9, i % 4 > 0); } else { if (s[0] === 3) { const B = g.B; if (B) { B.dead = 1; g.B = null; } g.k = 0; } s[0] = want; s[1] = want ? bsuHp(g)[want - 1] : 0; g.v += want ? 5 : 0; } }); }
 
 function bsuTick(dt) { const T = bsuMake(); if (!T) return; const O = BRK.O; T.t += dt; T.ramT -= dt;

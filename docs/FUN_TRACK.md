@@ -12,7 +12,7 @@ Dev menu VEHICLES > FUN TRACK (`?sb=funtrack`, the same as `?sb=roads&fun=1`). C
 |---|---|
 | start | JUMP 1 over the water |
 | climb | up to 40 m; SHORTCUT, the ledge: 8 m wide round the cliff, no walls |
-| top | dirt slalom; JUMP 2 over a 45 m chasm, landing 9 m lower |
+| top | dirt slalom; JUMP 2, since build 2 THE FLIGHT through the rings |
 | under the bridge | four STOMPERS, one half of the road each: they shudder .55 s, then fall |
 | after them | SHORTCUT, the gully: 7 m wide, a jump over water |
 | lake | about 350 m on the water, buoys + gates; cars fold into hover by themselves, the bike too |
@@ -49,29 +49,29 @@ Cost upright, 24 spots round the lap: 107 to 172 draws, 127k to 244k triangles; 
 
 ## Open
 
-- **Build 2**: THE RINGS at jump 2 (below), lap timer, checkpoints that stop skipping, a corkscrew, waves on the lake, more hazards, then the look (the loop, stompers and gates are plain shapes in our colours).
+- **Build 3**: lap timer, checkpoints that stop skipping, a corkscrew, waves on the lake, more hazards, then the look (the loop, stompers and gates are plain shapes in our colours).
 - Not tried: a real phone, boost over the jumps, evening and dream, several cars at once, getting out of a car on the loop or the lake, on foot round the loop (she can walk through its ribbon).
 - After the lake the truck and hero car sometimes still hover when they reach jump 3 (they cross it either way).
 - Triangles: the four spots above.
 
-## Next, build 2: THE RINGS (Colin's idea, nothing built)
+## Build 2: THE RINGS (jump 2 is a flight)
 
-Colin: "I like the idea of going through rings; maybe the rings turn you into a jet", like the old N64 racer with cars, hovercraft and planes on one course.
+Colin: "I like the idea of going through rings; maybe the rings turn you into a jet." Frames: `images/feedback/funtrack/b2_*`.
 
-The GLIDE at jump 2 becomes: a big chunky mechanical RING GATE at the lip; driving through it, the car folds out wings and a jet; she flies a line of rings in the air (each one a push + chips); the last ring folds her back to wheels on the catch road. No button, no menu, every car and the bike. Miss it = the rescue drone. (Chunky machines, not flat glowing circles: the house rule.)
+A motorised RING GATE stands on the lip of jump 2. Through it, in .45 s, wings + jets fold out of whatever she drives. 390 m over the sea along a line of rings (7 on the line, one of them moving; 2 small ones on a harder line), 8.6 to 11 s in the air. The last ring folds her back to wheels over a 38 m wide catch road.
 
-Where it hooks in, all in `src/12zzt_funtrack.js` unless said:
+- **Code**: `src/12zzv_flight.js` (the piece `flyAdd`, the flying, the camera, the landing), `src/12zzv_flightkit.js` (the machines, wings, jets, trails, wind). The place: `FTLAP.path`'s `fly:1` items + `FTLAP.rings`; `RD.carve` / `RD.after` dig the inlet under it.
+- **Flying** (`flyPhys`, one for every car and the bike): stick = turn + climb, banks, levels by itself, and leans to the next ring when the stick is let go (`FLY.help`). A ring = 3.1 s of push + speed + a little boost; out of push she slows and sinks. Boost, shooting as on the road; flick up = a burst, flick sideways = a barrel roll. The gas thumb still up at take-off is not a climb until it moves.
+- **Lost** (`flyFail`): in the sea, 24 m under the line, 85 m beside it, or 4.5 s without getting on = the drone, back to the run-up; the third time she is carried over.
+- **Landing**: carried in over the middle of the road, levelled; springs, dust, a .07 s hit pause (HITSTOP switch), thud + haptic.
+- **Wings**: `FLKS` has one row per car (where the root leaves the body, sizes, angles, jets, tail fins). Heroes with their own row wear their own atlas (their doors are the wing roots): cyan, kuro, mammoth, `_` for the rest. Buggy, Rambler, truck, bike share one painted kit. Built when she gets in.
+- **Rings**: instanced (6 to 8 draws), simple blocks past 105 m, solid to shots + grenades (`rdSolidP`), not to cars.
+- **While she flies** rock, walls and road past about 400 to 560 m are not drawn (`FLKV`): she sees more of the lap from up there than any place on the road does.
+- **Switches** (debug panel, VEHICLES): FLYING, STICK UP: CLIMBS / DIVES; help, speed, turn, climb, how long a ring lasts, camera distance.
 
-- **The place**: jump 2 = `FT.jumps[1]` (a = ramp starts, lip, land, end: samples of `RD.roads[0]`, 3 m each; today lip 779, land 788). Plan items `['L', 1846, 89 ...]` to `['L', 2016, 88 ...]` in `FTLAP.path`. Now it is 27 m of gap and about 1.7 s in the air: too short for a line of rings. The next bend starts right after the landing, so a longer flight needs the plan changed there (move the `land` item on, or let the flight cut across the big right-hand bend: it ends lower, on the straight at plan y 447, which would be the wide catch road). `RD.carve` opens the ground under whatever the gap becomes.
-- **The ride**: do it like the loop, not with the car's own physics. A state on the car (`T._lp` for the loop, `T._rs` for the drone) is checked first in `ftRun`, which every car and the bike pass through; add `T._jt` there: its own tick moves the car (`ftSet` writes place, speed, yaw, pitch for all kinds), the stick steers up / down / sideways round the line of rings, the end hands back speed as the loop does. `ftLoopIn` shows how entering is seen (which side of a plane she was on last frame, how far off the middle).
-- **The folding**: `hvToggle` in `12zzb_hover.js` is the pattern (wheels swing, panels open, .8 s; `HVFOLD` holds one fold per car, `12zzn_carwater.js` calls it by itself at the lake). `12zzg_airjets.js` has the air jets + flames; `12zzm_herocar.js` the hero cars that unfold. The bike has no fold there: its wheels tip flat (`cwBike`). If she arrives still hovering from somewhere, put the wheels back first.
-- **The camera**: `ftCam` already follows a car in the car's own up and eases in + out; let it run for `T._jt` too.
-- **The drone**: `ftWatch` is not asked while a state runs, so the ring ride has to say itself when she is lost: call `ftRescue(T, 'fell')`. `ftGood` sends her back to the ramp's run-up, and after the third miss past the jump's `end`.
-- **The rings' push + chips**: `road.put` takes chips in the air (`y`, `y1`), read once the road is built; `docs/TRACK_POWERUPS.md`. The push is the ride's own speed.
-- **Grenades + shots**: wrap the gate + rings into `rdSolidP` beside the loop (Colin's rule: everything on the road stops them).
-- **Prove it**: `tools/live/fun_lap.js` drives the lap; it needs a target line for the air. A slow car (17 m/s) and the bike (24 m/s) must manage it too.
-- Rings could stand elsewhere later (into the lake, out of the loop): keep the gate a piece with a place and a "turns you into", like `ftLoopAdd`.
+Scripted flights (landed / flown), LOW headless: a good pilot 8.6 to 8.8 s with every ring, every vehicle; shaky + .3 s late 11.5 s; hands off about 10 s, misses three; flying 14 m beside the rings 10 s; stick held up = sinks, drone; held left = drone.
+Cost upright: gate 106 to 116 draws / 184k; mid-flight 92 to 146 / 131 to 192k; last ring 156 / 183k; touch-down 151 / 176k.
 
 ## Tests
 
-`tools/live/page.mjs` holds a page open; scripts for it: `fun_lap.js` (a lap, any vehicle, with or without the shortcuts), `fun_loop.js` (20 runs at the loop), `fun_nades.js` (the colliders), `fun_cost.js`. `node tools/sbcheck.mjs "roads&fun=1"` boots it.
+`tools/live/page.mjs` holds a page open; scripts for it: `fun_lap.js` (a lap, any vehicle, with or without the shortcuts), `fun_loop.js` (20 runs at the loop), `fun_nades.js` (the colliders), `fun_cost.js`, `fun_fly.js` (one flight: who, how well), `fun_flyshot.js` (freezes a moment of it for a picture). `node tools/sbcheck.mjs "roads&fun=1"` boots it.
