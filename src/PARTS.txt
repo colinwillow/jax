@@ -23,6 +23,7 @@
 04b_flyer
 04c_eblocks
 04d_octo
+04r_rigid
 04e_encounter
 04f_threehit
 04g_aflyer
@@ -234,6 +235,8 @@
 12zzl_solids
 12zzm_carpad
 12zzm_herocar
+12zzm_hs
+12zzm_hs_stretch
 12zzn_carwater
 12zzo_hills
 12zzp_getinout
@@ -280,6 +283,7 @@
 12zzr_carpaint
 12zzr_rodeotruck
 12zzr_gunbuggy
+12zzr_hovercraft
 12zzr_vehshow
 12zzr_gunpaint
 12zzs_ultrasuit
@@ -289,6 +293,7 @@
 12zzs_outfit
 12zzs_ofpaint
 12zzs_ultraunder
+12zzs_looks
 12zzs_dressup
 12zzs_carcrate
 12zzs_cratecars
@@ -342,6 +347,9 @@
 12zzy_cuberace
 12zzz_cbrlook
 12zzzz_cbrrace
+12zzzz_cbrworld
+12zzzz_cbrplaces
+12zzzz_cbrsky
 12zzzz_unseen
 12zzzzz_carsall
 12zzzzz_fleet
@@ -352,7 +360,10 @@
 12zzz_maproads
 12zzzd_menus
 12zzze_room
+12zzzf_cardskin
+12zzzg_hudbtn
 12zzz_street
+12zzz_decals
 12zzzd_carparts
 12zzzd_garageroom
 12zzze_garage
@@ -365,6 +376,7 @@
 12zzzz_opnap
 12zzz_inside
 12zzzz_opwash
+12zzzz_opstair
 12zzzzz_showpieces
 12zzzzz_showroom
 12zzzz_drop
