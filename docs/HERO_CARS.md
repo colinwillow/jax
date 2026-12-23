@@ -12,19 +12,24 @@ His pictures: `images/reference/vehicles/hero_cars/`. Code: `src/12zzm_herocar.j
 - Parked and more than 29 m away it draws without ink shells, tyre lugs and small bits (16.8k to 8.4k triangles, perf VEHICLES: HERO CAR FAR AWAY).
 - The seat rises for small heroes, so every head is at the same height above the bonnet and the rear plate.
 
-## The order (seconds; the whole = 1.3 s, perf VEHICLES: HERO CAR UNFOLD TIME)
-| when | what | folded, it lies |
-|---|---|---|
-| 0 - .36 | rear hoop, front hoop | flat round the tail box / the nose box (a rail) |
-| .16 - .52 | the lids: out over the wheels, the outer half folds under = mudguards | as the lids of the two boxes |
-| .2 - .56 | doors: slide out, swing up | flat under the floor |
-| .28 - .56 | roof rails, rear stays | along the rear hoop's legs |
-| .42 - .82 | bonnet up, its sides fold down, the face folds down | flat in the nose box |
-| .5 - .92 | tail sides, shield, luggage | flat in the tail box; luggage in the hole under it |
-| .56 - .9 | bumper, its ends, skid plate | pushed back under the nose |
-| .54 - 1.0 (KURO) | pipe frame slides out of the nose, the turbo tank and the red hose grow onto it | under the nose |
-| .56 - .92 (KURO) | tail plate, side pipes, dash with its pink strip | flat in the tail box; against the floor; under the cowl |
-| .8 - 1.2 | tusks swing round, fur puffs out, mirrors, antenna, pink lights | turned back under the nose |
+## The show (seconds; 2.4 s in all, perf VEHICLES: HERO CAR UNFOLD TIME; she can drive off at once, the rest locks on the way)
+A hero's own list of parts is plain (what folds where). `hcShow` turns it into the show: it stretches the steps, cuts the big plates into panels, adds the engine, struts and latches. Its numbers: `HCSH`.
+| when | what |
+|---|---|
+| 0 - .5 | the seat swings from the door side to the front; the wheels shoot out and swell one by one (`hcPop`) |
+| .1 - .7 | hoops up; the engine rises, two covers flip on, six trumpets pop, the headers, the fan |
+| .15 - .95 | the body rises on its springs (its rest length grows) |
+| .3 - 1 | the lids fold out over the wheels = mudguards; roof rails, rear stays; struts push the nose + tail open |
+| .8 - 1.5 | doors: the lower middle swings up, the ends slide out from behind it, the upper row flips up front to back |
+| .8 - 1.6 | bonnet: up, its front flips forward, its sides flip out; nose sides, the face + its two ends |
+| .9 - 1.8 | tail sides, shield in four petals (Mammoth) / tail plate in three (Kuro), luggage, cans, mirrors, bumper, pipes |
+| 1.5 - 1.9 | steel latches snap over the seams, front to back |
+| 1.98 - 2.3 | THE SLAM: tusks (Mammoth), turbo + red hose (Kuro), bumper (the plain car) |
+
+- Every seam lights hot pink as it closes and goes out in .4 s; the big ones throw sparks + dust and knock the springs.
+- Plates stop hard and spring back a little (`hcHard`).
+- The engine, struts and covered parts are only drawn during the show (three triangle lists over the same points: all / open / far).
+- The camera goes slowly round to her side and back, no shake; any stick, key, button or touch ends it (perf: HERO CAR CAMERA ARC).
 
 ## Per hero
 | hero | set | parts of their own |
