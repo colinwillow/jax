@@ -51,3 +51,9 @@ OLD, do not use on anything new (and replace where they are in the game): the fi
 6. **Do not darken it away.** Paint you cannot see at phone size is wasted: enough own light on the surface at night.
 7. **Memory:** ship at 1024 (512 for a small family), webp, one sheet per material, reused; the LOW texture budget stands.
 8. **Proof:** a frame beside the concept picture at phone size, day and night. Ask: could this surface be in his style picture?
+
+## EVERYTHING HAS ITS OWN LIGHT (Colin, on Stretch's limousine at night)
+*"Neither him nor the limousine have self illumination... characters and cars and guns and power-ups and everything has a little bit of self illumination everywhere, so it looks illustrated and a little flat, kind of toon shaded."*
+- Every new material goes through `glowPatch(m, { self: 1 })` (enemies, robots, props) or `{ self: 'veh' }` (vehicles, kits); heroes and what they hold get it by themselves (`hitPatch`, 04). No private versions, no raised `emissive` numbers.
+- Since the DARK PAINT LIFT (01 `SDLIFT`, perf LOOK) dark paint gets MORE of it, so it still reads at night; black ink stays black.
+- Every sheet you send shows the thing at NIGHT, away from lamps. If you cannot see its shape and its paint, it is not done. Picture: `images/feedback/bigpush/selflit/dark_paint_lift.webp`.
