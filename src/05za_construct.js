@@ -1266,7 +1266,7 @@ function conSwLoad(def, skinI) { const S = CONSW; if (!def) return; const tok = 
 function conSwPut(id) { const old = model; useChar(id); clearTimeout(CONSW.freeT); CONSW.freeT = setTimeout(() => { if (CONSW.noFree) return; try { heroFree(); CONSW.freed++; } catch (e) {} }, 1500);   /* the old hero's textures + geometry DISPOSED once she is built (08 heroFree: keeps the one she wears + any loading), never left to the 15 s sweep */ if (model) { model.position.set(0, 0, 0); model.scale.setScalar(1); model.visible = true; } if (CONSW.fx === 'LIFT' && CONSW.lift) CONSW.lift.ph = 'up'; else if (CONSW.tmode) { try { heroSwap(old, model, model.parent, () => {}); } catch (e) { console.warn('heroSwap', e); conSwScan(); } } else conSwScan(); for (const f of CONSW.hook.onSwap) try { f(id); } catch (e) {} }
 function conSwScan() { const S = CONSW; S.scan = -1; S.rv = { t: 0, flash: .12, scan: .73, end: .15, h: 1.75, clang: 0 }; try { renderer.localClippingEnabled = true; TW.clip.constant = player.pos.y - .05; } catch (e) { S.rv = null; }   /* hidden from the first frame */
   try { const rec = RECS[charId]; if (rec && model) { if (!rec.twHub) { let h = null; model.traverse(o => { if (!h && o.isBone && /Head$/.test(o.name)) h = o; }); model.updateMatrixWorld(true); rec.twHub = h ? h.getWorldPosition(new THREE.Vector3()).y - player.pos.y + .22 : 1.75; } S.rv.h = rec.twHub; } } catch (e) {}
-  try { if (LASERFIX.on) sfxSet('whoosh', .2, 1.5, 1.7); else sfxSet('plasma', .22, 1.55, 1.7); } catch (e) {} }
+  try { sfxSet('whoosh', .2, 1.5, 1.7); } catch (e) {} }
 /* (Colin on 2009: "it doesn't play our cool effect") SWAP FX: TITLE (default): the title select's own hero REVEAL (08 twRevealFx: the scan ring + its core
    line, four laser threads from an emitter ring over her head down to the scan plane, sparks off the edge, a light column at the start, a ring burst at her
    head + a clang), built once and moved into the hub, driven here round her on the platform with the same timing (.12 flash, .73 scan, .15 end) and the same
@@ -2842,7 +2842,7 @@ function conBwSmp(set, v, r0, r1) { try { return typeof SNDS !== 'undefined' && 
    pu_bell leads the settle now (pu_chime is FM synth) */
 const conBwAny = (L) => { for (const [k, v, r0, r1] of L) { if (conBwSmp(k, v, r0, r1) !== null) return true; } return false; };
 function conBwSound(ph) { try { if (!AC) return;
-    if (ph === 'start' && conBwAny([['bi_rise', .4, 1, 1], ['gn_rail_charge', .32, .55, .6]])) { if (!SNDS.bi_rise) conBwSmp('whoosh', .22, .55, .65); return; }
+    if (ph === 'start' && conBwAny([['bi_rise', .4, 1, 1], ['rumble', .3, .7, .8]])) { if (!SNDS.bi_rise) conBwSmp('whoosh', .22, .55, .65); return; }
     if (ph === 'tick' && conBwAny([['bi_tick', .2, .95, 1.1], ['ui', .14, 1.35, 1.75]])) return;
     if (ph === 'end' && conBwAny([['bi_settle', .45, 1, 1], ['pu_bell', .36, .96, 1.04]])) { if (!SNDS.bi_settle) setTimeout(() => conBwAny([['pu_chime', .16, 1.42, 1.5]]), 70); return; }
     if (ph === 'out') { if (conBwAny([['bi_down', .45, 1, 1]])) return; conBwSmp('pu_bell', .3, .62, .66); conBwSmp('whoosh', .38, .45, .52); for (let i = 0; i < 5; i++) setTimeout(() => conBwSmp('ui', .1, .9 - i * .08, .95 - i * .08), 150 + i * 190); return; }
@@ -3112,7 +3112,7 @@ function conDiveTick(dt) { const P = player, S = CONSD; S.t += dt; S.T += dt; co
   if (S.ph === 'top') { const L = S.pad, c = S.c; P.pos.y = c.y; P.vel.set(0, 0, 0); P.grounded = true; const dx = P.pos.x - c.x, dz = P.pos.z - c.z, dl = Math.hypot(dx, dz); if (dl > .9) { P.pos.x = c.x + dx / dl * .9; P.pos.z = c.z + dz / dl * .9; }
     if (CON.st === 'gone' && S.goneAt == null) S.goneAt = S.T; const go = (input.jump && CON.go && CON.go.t > S.jumpAt) || (S.goneAt != null && S.T - S.goneAt > S.auto);
     if (go) { S.ph = 'dive'; S.t = 0; S.th = 0; S.vf = -3; P.vel.set(0, 3, 0); P.grounded = false; L.visible = false; for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2; conPuff(L.position.x + Math.sin(a) * 1.3, L.position.y, L.position.z + Math.cos(a) * 1.3, Math.sin(a) * 3, -1, Math.cos(a) * 3, .6, .3, 1.1, 0x9ff4ff, 0x5a7aff, true, .8, 2, 0); }
-      S.log.push({ ev: 'jump', t: +S.T.toFixed(1), auto: !input.jump }); try { sfxSet('whoosh', .55, .6, .7); } catch (e) {} conTone('sine', 880, 220, .5, .07, 4000); }
+      S.log.push({ ev: 'jump', t: +S.T.toFixed(1), auto: !input.jump }); try { sfxSet('whoosh', .55, .6, .7); } catch (e) {} }
     return; }
   const h = P.pos.y - (() => { try { return floorBelow(P.pos.x, P.pos.z, P.pos.y); } catch (e) { return 0; } })();
   if (S.ph === 'dive') { conUntuck(P); const fy = input.move.y || 0, fx = input.move.x || 0, jet = typeof JET !== 'undefined' && JET.on;

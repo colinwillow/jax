@@ -61,7 +61,7 @@ function afTick(A, dt) { const P = player, r = A.root.position; A.t += dt; const
     if (hz < AF.vent + .15 && dyv > -.4 && dyv < .8 && (!N.v || N.v.y < 1.5)) { N.m.position.copy(A.ventW).y -= .25; if (N.v) N.v.set(0, 0, 0); N.fuse = 0; N.stuck = null; A.swallow = (A.swallow || 0) + 1; sfxSet('clang', .5, .6, .7); } }
   if (typeof rockets !== 'undefined') for (const R of rockets) if (!R.boom && R.m.position.distanceTo(A.ventW) < AF.vent * .9) R.boom = true; }
 function afFire(A) { const P = player, from = A.eye.getWorldPosition(new THREE.Vector3()), dir = new THREE.Vector3(P.pos.x, P.pos.y + 1, P.pos.z).sub(from).normalize(); A.cd = AF.fire * rand(.85, 1.2);
-  if (typeof mshots !== 'undefined') { mshots.push({ p: from.addScaledVector(dir, .3), v: dir.multiplyScalar(MECH2.shot.v * .8), t: 0, by: null }); sfxSet('plasmaHit', .45, 1.2, 1.4); } }
+  if (typeof mshots !== 'undefined') { mshots.push({ p: from.addScaledVector(dir, .3), v: dir.multiplyScalar(MECH2.shot.v * .8), t: 0, by: null }); sfxSet('en_plasmaHit', .45, 1.2, 1.4); } }
 /* ARMOUR: every hit path tinks (rounds, melee, a blast's own hit); only the vent kills */
 hurtGolem = (hg => function (G, dmg, push, at) { if (G && G.aflyer) { if (G.aflyer.alive) afTink(G.aflyer, at); return; } return hg.apply(this, arguments); })(hurtGolem);
 explode = (ex => function (p, R = 2.3, power = 1) { try { for (const A of AF.list) if (A.alive && p && afVent(A, _afV).distanceTo(p) < AF.vent + .35) afDie(A, 'vent'); } catch (e) {} return ex.apply(this, arguments); })(explode);

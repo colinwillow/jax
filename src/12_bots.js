@@ -766,7 +766,7 @@ function rshTick() { RSH.mat.uniforms.uT.value = clock; RSH.mat.uniforms.uK.valu
 function rshHit(pos, push) { if (!pos) return; const v = new THREE.Vector3(push ? -push.x : 0, 0, push ? -push.z : 0); if (v.lengthSq() < .05) v.set(Math.sin(clock * 7.3), 0, Math.cos(clock * 7.3)); v.normalize();
   const p = new THREE.Vector3(pos.x, pos.y + 1.1, pos.z).addScaledVector(v, .3); RSH.mat.uniforms.uHit.value[RSH.hits++ % 4].set(p.x, p.y, p.z, RSH.mat.uniforms.uT.value);
   for (let q = 0; q < 12; q++) spark(p.clone(), v.clone().multiplyScalar(rand(1.5, 4)).add(new THREE.Vector3(rand(-1.5, 1.5), rand(-.5, 2), rand(-1.5, 1.5))), rand(.2, .35), rand(.08, .15), 8 + (q % 4), q % 3 ? [.4, 1.8, 2.6] : [2.2, .5, 1.9], { drag: 3 });
-  const d = p.distanceTo(player.pos); if (d < 30 && !sfxSet('plasmaHit', .3 * (1 - d / 30), 1.6, 1.85)) sfxSet('ping', .25 * (1 - d / 30), 1.4, 1.6); }
+  const d = p.distanceTo(player.pos); if (d < 30) sfxSet('imp_metal', .3 * (1 - d / 30), 1.15, 1.35); }
 function rshFizz(root) { const c = root.getWorldPosition(new THREE.Vector3()); c.y += 1; for (let q = 0; q < 10; q++) spark(c.clone(), new THREE.Vector3(rand(-2.5, 2.5), rand(0, 3), rand(-2.5, 2.5)), rand(.3, .5), rand(.1, .18), 8 + (q % 4), [.4, 1.8, 2.6], { drag: 2, rise: -3 });
   if (c.distanceTo(player.pos) < 20) sfxSet('imp_glass', .3, 1.2, 1.4); }
 // the draw: on the blink's off frames, the gear of every blinking hero is hidden for this one draw

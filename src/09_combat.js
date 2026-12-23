@@ -190,9 +190,9 @@ function slamImpact(p, h = 1) { try { if (typeof arnBlast === 'function') arnBla
   const pl = GF.local ? p.clone() : null; if (pl) gfW(p, p); // (build 238) called from her local frame: the crater digs along HER down (pl), everything else at the world point p
   const k = clamp((h - SLAM.lowH) / (SLAM.highH - SLAM.lowH), 0, 1), RR = SLAM.R * (1 + k * 1.6);
   if (typeof FRX !== 'undefined' && FRX.on) try { frxImpact(p, RR * 1.1, 1.6 + k, null); } catch (e) {}   /* (12n) the slam breaks the fractured buildings round it */
-  warpSlam(p, k); voxWarpSlam(p, k); /* GRID WARP (03b): the slam hits the grid; (build 278) the voxel planet's too (02b) */
+  let slamN = 0; warpSlam(p, k); voxWarpSlam(p, k); /* GRID WARP (03b): the slam hits the grid; (build 278) the voxel planet's too (02b) */
   for (const PR of PROPS) if (PR.alive && Math.hypot(PR.c.x - p.x, PR.c.z - p.z) < RR + .5 && Math.abs(PR.c.y - p.y) < 2) smashProp(PR, PR.c.clone().sub(p));
-  for (const G of golems.slice() /* (2405) a copy: a body that dies is spliced out of golems mid-loop, and the one after it was skipped */) if (G.alive && G.drop <= 0) { const d = Math.hypot(G.pos.x - p.x, G.pos.z - p.z); if (d < RR && Math.abs(G.pos.y - p.y) < 1.6 + k) { hurtGolem(G, SLAM.dmg + Math.round(k * 3), G.pos.clone().sub(p)); G.vel.y = Math.max(G.vel.y, (7 + k * 6) * (1 - d / RR) + 3); } }
+  for (const G of golems.slice() /* (2405) a copy: a body that dies is spliced out of golems mid-loop, and the one after it was skipped */) if (G.alive && G.drop <= 0) { const d = Math.hypot(G.pos.x - p.x, G.pos.z - p.z); if (d < RR && Math.abs(G.pos.y - p.y) < 1.6 + k) { slamN++; hurtGolem(G, SLAM.dmg + Math.round(k * 3), G.pos.clone().sub(p)); G.vel.y = Math.max(G.vel.y, (7 + k * 6) * (1 - d / RR) + 3); } }
   for (const b of barrels) if (b.alive && b.fuse < 0 && Math.hypot(b.pos.x - p.x, b.pos.z - p.z) < RR) b.fuse = rand(.15, .35);
   if (typeof heroBodies === 'function') for (const H of heroBodies()) { const d = Math.hypot(H.p.x - p.x, H.p.z - p.z); if (d < RR + .3 && Math.abs(H.p.y - p.y) < 1.8 + k) heroHurt(H, 3 + Math.round(k * 3), _v.set(H.p.x - p.x, 0, H.p.z - p.z), 'blast', (7 + k * 5) * (1 - d / (RR + .3))); } /* (Colin) the SLAM hits heroes too (12 heroHurt) */
   // the crater: the blocks under and around her feet
@@ -221,8 +221,7 @@ function slamImpact(p, h = 1) { try { if (typeof arnBlast === 'function') arnBla
   const nr = 10 + Math.round(k * 14); for (let q = 0; q < nr; q++) spawnDebris(p.x + rand(-.6, .6), p.y + .1, p.z + rand(-.6, .6), rand(-5, 5) * (1 + k), rand(5, 9) * (1 + k * .6), rand(-5, 5) * (1 + k), jitter(0x5f4a30, .08), rand(.1, .25) * (1 + k * .6), rand(1.5, 3), 12);
   flash.color.setHex(F.edge); flash.position.copy(p).y += .8; flash.intensity = 25 + k * 90;
   shk('super', .45 + k * .7);
-  sfxSet('slam', .75 + k * .25, .85 - k * .25, .95 - k * .25); sfxSet('land', .8, .7, .8); sfxSet('stone', .6 + k * .4, .6 - k * .15, .8 - k * .2); // (his: "a much more dramatic noise")
-  if (k > .35) sfxSet('boom', .45 + k * .45, .75, .9); // a big drop adds a deep blast under it
+  sfxSlamLand(p, k, slamN); /* (06) a deep thump, the floor cracking, debris settling; into water a splash. (It was 'slam' = a plasma cannon's shot.) */
 }
 function pickHit(sweep) {
   const P = player;
@@ -245,7 +244,7 @@ function pickHit(sweep) {
   if (n || hard) {
     for (let q = 0; q < 8; q++) puff(c, new THREE.Vector3(rand(-3, 3), rand(1, 4), rand(-3, 3)), rand(.15, .3), .1, .03, facH(0xffffd0), facH(0xffa040), true, 1, 1, -10);
     puff(c, new THREE.Vector3(0, .5, 0), .8, .3, 1, facH(0xbdb3a3), facH(0x8a8174), false, .6, 2);
-    shk('melee', n ? .18 : .1); if (!sfxSet('mhit', .55, .9, 1.1)) sfxClink(); if (n) sfxSet('stone', .45, .9, 1.1);
+    shk('melee', n ? .18 : .1); sfxMelHit(n ? 'stone' : 'metal');
     P.swingT = Math.max(P.swingT - .04, 0); // a tiny hit-stop: the swing hangs on the impact
   }
 }
@@ -714,9 +713,8 @@ function melSweep(m) {
     if (nu) { const cm = cutMetal * 2 > cut ? 'metal' : cutRub * 2 > cut ? 'rubble' : 'stone';
       if (hit) { HST.t = Math.max(HST.t, m.fin ? MEL.finStop : MEL.hitStop); shk('melee', m.fin || kill ? .34 : .2); if (!sfxImpact(hm || 'robot', kill || m.fin)) sfxClink(); }
       if (cut) { const big = cut >= 4 || m.fin; if (!hit) shk('melee', big ? .2 : .13); sfxImpact(cm, big && !hit, hit ? .6 : 1); haptic(big ? 22 : 12); } }
-    else if (hit) { HST.t = Math.max(HST.t, m.fin ? MEL.finStop : MEL.hitStop); shk('melee', m.fin ? .28 : .16); if (!sfxSet('mhit', .6, m.fin ? .75 : .95, m.fin ? .9 : 1.15)) sfxClink();
-      sfxSet(sword ? 'clang' : 'ping', sword ? .5 : .25, sword ? .95 : 1.2, sword ? 1.15 : 1.4); }
-    else { shk('melee', .08); sfxSet('stone', .4, 1, 1.2); if (sword) sfxSet('ping', .22, 1.3, 1.6); }
+    else if (hit) { HST.t = Math.max(HST.t, m.fin ? MEL.finStop : MEL.hitStop); shk('melee', m.fin ? .28 : .16); if (sword) { sfxSet('mhit', .6, m.fin ? .75 : .95, m.fin ? .9 : 1.15); sfxSet('clang', .5, .95, 1.15); } else sfxMelHit(hm || 'robot', kill || m.fin); }
+    else { shk('melee', .08); if (sword) { sfxSet('stone', .4, 1, 1.2); sfxSet('ping', .22, 1.3, 1.6); } else sfxMelHit('stone', false, .8); }
   }
 }
 
@@ -741,7 +739,7 @@ function smashProp(R, push, fall) { /* (build 383) fall: a set piece that lost i
     for (const b of L) chunked = debrisBox(b.min, b.max, pal, pv, { n: Math.max(2, Math.floor(16 / L.length)), shrink: R.id === 'arch' ? .7 : .88 }) || chunked; } /* (build 383 RAPIER / 386 OWN) the piece breaks into real chunks (02c debrisBox) */
   for (let q = 0; q < (chunked ? 6 : R.id === 'crates' ? 22 : 14); q++) spawnDebris(R.st.min.x + Math.random() * s.x, R.st.min.y + Math.random() * s.y, R.st.min.z + Math.random() * s.z,
     pv.x * 2 + rand(-4, 4), rand(3, 8), pv.z * 2 + rand(-4, 4), pickOf(Math.random, R.dcol !== undefined ? [R.dcol, R.dcol, 0x4a4250, 0x6a6070] : R.id === 'tank' ? [0xa0204c, 0x7a1438, 0xd08a2a, 0x3a3a44] : [0x9a6a38, 0xb07c44, 0x7a5228, 0xc49056]), rand(.08, .22), rand(2.5, 4.5), 12);
-  if (R.id === 'tank') { explode(R.c.clone(), 2.8, 1.2, 1, false, LASERFIX.on ? 'boom' : 'plasma', 'plasma'); sfxSet('clang', .7, .7, .85); } // (build 155) a tank goes up in a plasma blast
+  if (R.id === 'tank') { explode(R.c.clone(), 2.8, 1.2, 1, false, 'boom', 'plasma'); sfxSet('clang', .7, .7, .85); } // (build 155) a tank goes up in a plasma blast
   for (let q = 0; q < 6; q++) puff(R.c.clone(), new THREE.Vector3(rand(-3, 3), rand(.5, 3), rand(-3, 3)), rand(.6, 1), .3, 1.1, facH(0xd8c4a0), facH(0x8a7a5a), false, .5, 2);
   sfxSet('imp_wood', .8, .7, .85); sfxSet('stone', .4, .8, 1); shk('melee', .1);
   if (R.kind === 'set') chkCollapse(R); /* (build 383) what it held up falls */
@@ -2455,7 +2453,7 @@ function enemyHitFx(G, dmg, dir, p, killed, o = {}) { if (killed && typeof cosSt
   puff(p.clone(), back.clone().multiplyScalar(1.2).add(new THREE.Vector3(0, .5, 0)), rand(.35, .55), .08, .3, facH(0xb8c4c8), facH(0x6a7478), false, .4, 2.5); // a little grit
   if (dmg >= 1) HST.t = Math.max(HST.t, Math.min(.05, .012 + .014 * dmg)); shk('bhit', Math.min(.2, .05 + .035 * dmg)); haptic(killed ? 30 : 8);
   sfxSet('mhit', (killed ? .55 : .32) * v, killed ? .8 : 1.2, killed ? .9 : 1.4);
-  if (killed) { if (LASERFIX.on) sfxSet('imp_knock', .45 * v, .8, .95); else sfxSet('plasmaHit', .45 * v, 1.1, 1.3); }
+  if (killed) { sfxSet('imp_knock', .45 * v, .8, .95); }
 }
 // IMPACTS: by what was hit -- stone sparks + grit + a chip sound, a golem a dull thud; loudness falls off with distance
 function impactFx(p, dir, what) {
