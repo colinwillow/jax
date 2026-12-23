@@ -6,11 +6,12 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const port = 9700 + Math.floor(Math.random() * 90), srv = spawn('python3', ['-m', 'http.server', String(port)], { cwd: root, stdio: 'ignore' }); await new Promise(r => setTimeout(r, 800));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const dev = { ...devices[process.env.PORT ? 'iPhone 13' : 'iPhone 13 landscape'], deviceScaleFactor: 1 }; delete dev.defaultBrowserType; const page = await (await browser.newContext(dev)).newPage();
-page.on('pageerror', e => console.log('pageerror:', e.message)); page.on('console', m => { if (/cubetrack|vehicles/.test(m.text()) || (m.type() === 'error' && !/404|AudioContext|Failed to load/.test(m.text()))) console.log('console:', m.text().slice(0, 400)); });
+let dead = 0; page.on('pageerror', e => { dead++; console.log('pageerror:', e.message); }); page.on('console', m => { if (/cubetrack|vehicles/.test(m.text()) || (m.type() === 'error' && !/404|AudioContext|Failed to load/.test(m.text()))) console.log('console:', m.text().slice(0, 400)); });
 await page.addInitScript(() => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); localStorage.setItem('jax.flt', 'OFF'); } catch (e) {} });
 await page.goto(`http://localhost:${port}/index.html?sb=cubetrack&go=1&x=${Date.now()}`);
-for (let w = 0; w < 240; w++) { if (await page.evaluate(() => !!(window.JAX && JAX.sess && !JAX.sess.sel() && JAX.WARMUP && !JAX.WARMUP.hold && JAX.ct && JAX.ct.CT.built)).catch(() => false)) break; await new Promise(r => setTimeout(r, 1000)); }
-await page.waitForTimeout(3000); if (!process.env.HUD) await page.addStyleTag({ content: 'body * { visibility: hidden !important; } canvas { visibility: visible !important; }' });
+for (let w = 0; w < 80; w++) { if (dead) break; if (await page.evaluate(() => !!(window.JAX && JAX.sess && !JAX.sess.sel() && JAX.WARMUP && !JAX.WARMUP.hold && JAX.ct && JAX.ct.CT.built)).catch(() => false)) break; await new Promise(r => setTimeout(r, 1000)); }
+if (dead || !(await page.evaluate(() => !!(window.JAX && JAX.ct && JAX.ct.CT.built)).catch(() => false))) { console.log('FAIL: did not boot'); await browser.close(); srv.kill(); process.exit(1); }
+await page.waitForTimeout(1500); if (!process.env.HUD) await page.addStyleTag({ content: 'body * { visibility: hidden !important; } canvas { visibility: visible !important; }' });
 const ev = (f, a) => page.evaluate(f, a), shot = async (n, w = 300) => { await page.waitForTimeout(w); await page.screenshot({ path: path.join(out, n + '.png') }); };
 console.log('road', JSON.stringify(await ev(() => { const { CT } = JAX.ct; return { len: CT.len, P: CT.P, minR: CT.minR, n: CT.n, cp: CT.cp.map(Math.round), err: CT.err, pos: JAX.ct.veh().pos.toArray(), tris: CT.g.children.map(o => [o.name, o.geometry ? (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 : 0]) }; })));
 if (what !== 'frames') for (const v of [15, 25, 35]) console.log('auto', JSON.stringify(await ev(v => JAX.ct.auto(v, 3), v)));

@@ -443,6 +443,7 @@ function pmShow(sub) { PMENU.sub = sub === 'main' ? '' : sub; const c = document
           for (let k = 0; k < S.length; k++) { i = (i + (d || 1) + S.length) % S.length; if (skinOwned(S[i])) break; } skinSet(charId, i); try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} mid.textContent = lab(); }); return b; };
         const mid = mk('', 0); mid.textContent = lab(); r.append(mk('\u25C0', -1), mid, mk('\u25B6', 1)); c.appendChild(r); } }
     if (typeof hubBackUrl === 'function' && hubBackUrl()) c.appendChild(pmBtn('BACK TO HUB', () => { try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} (typeof conDemat === 'function' ? conDemat : navGo)(hubBackUrl()); }));   /* (WAVE) the level dematerialises first */   /* (hub) a destination reached through the Construct goes back there */
+    if (typeof modeBackToMenu === 'function' && MODES.on) c.appendChild(pmBtn('BACK TO MENU', () => modeBackToMenu()));   /* (mode menu, 12zzz) every mode: back to the PLAY cards */
     c.appendChild(pmBtn('CHARACTER', () => pmShow('hero'))); c.appendChild(pmBtn('CONTROLS', () => pmShow('controls'))); c.appendChild(pmBtn('QUIT TO TITLE', () => pmShow('quit'), 'warn')); }
   else if (PMENU.sub === 'restart') { txt('Start the sandbox over? The world is rebuilt, enemies reset, and you go back to the portal with full health.'); two(pmBtn('RESTART', pmRestart, 'warn'), pmBtn('CANCEL', () => pmShow('main'))); }
   else if (PMENU.sub === 'quit') { txt('Quit to the title? There are no saves yet, so this run is lost.'); two(pmBtn('QUIT', pmQuit, 'warn'), pmBtn('CANCEL', () => pmShow('main'))); }
@@ -493,7 +494,7 @@ function startPadHint(L, done) { const msg = L.querySelector('#lmsg'); if (!msg)
   let pad = false; try { pad = [...(navigator.getGamepads ? navigator.getGamepads() : [])].some(p => p && p.connected); } catch (er) {} const t = pad ? '\u24B6  START' : ''; if (msg.textContent !== t) msg.textContent = t; msg.classList.toggle('padhint', pad); }, 300); }
 function loadUp() { const L = document.getElementById('load'); return !!L && !L.classList.contains('out'); } // (862) the load / TAP TO START screen is still over the title
 function mnavPress(el) { if (el) el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); }
-function mnavSet(el) { if (MNAV.focus === el) return; if (MNAV.focus) MNAV.focus.classList.remove('gpf'); MNAV.focus = el; if (el) el.classList.add('gpf'); }
+function mnavSet(el) { if (MNAV.focus === el) return; if (MNAV.focus) MNAV.focus.classList.remove('gpf'); MNAV.focus = el; if (el) { el.classList.add('gpf'); try { const sc = el.closest('#mm .mmbody'); if (sc) { const r = el.getBoundingClientRect(), R = sc.getBoundingClientRect(); if (r.top < R.top) sc.scrollTop -= R.top - r.top + 6; else if (r.bottom > R.bottom) sc.scrollTop += r.bottom - R.bottom + 6; } } catch (e) {} } } /* (mode menu) the pad's pick on a long card page stays in view */
 function mnavTitle() { return [[document.querySelector('#select .row')], [document.getElementById('selplay')], [...document.querySelectorAll('#selmenu button')]]; }
 function mnavCard() { const c = mnavCardEl(); return [[c.querySelector('.hd button')], ...[...c.querySelectorAll('.r')].filter(r => r.offsetParent !== null).map(r => [...r.querySelectorAll('button, input')]).filter(r => r.length)]; }
 function mnavFind(rows, el) { for (let r = 0; r < rows.length; r++) { const c = rows[r].indexOf(el); if (c >= 0) return [r, c]; } return null; }
@@ -654,6 +655,7 @@ function mmDraw() { const S = MMS[MM.at], B = MM.body; B.innerHTML = ''; B.class
   if (S.tiles) for (const T of S.tiles) { const b = mmBtn('tile' + (T.wide ? ' wide' : '') + (T.big ? ' big' : '') + (T.sm ? ' sm' : '') + (T.hot ? ' hot' : '') + (T.soon ? ' soon' : ''),
       mmSvg(T.ic) + '<b>' + T.l + '</b>' + (T.s ? '<i>' + T.s + '</i>' : '') + (T.soon ? '<em>SOON</em>' : ''),
       () => { if (T.soon) { mmToast(T.l + ': SOON'); sfxSet('ui', .3, .7, .75); return; } sfxSet('ui', .5, 1.1, 1.2); if (T.go) mmOpen(T.go); else T.f(); }); B.appendChild(b); }
+  if (S.draw) try { S.draw(B); } catch (e) { console.warn('[mm draw]', e); } /* (mode menu, 12zzz) a page that draws itself: the PLAY cards, the SHOOTOUT pick */
   if (MM.at === 'char') { const r = document.createElement('div'); r.className = 'mmpick';
     r.append(mmBtn('arrow', '&#9664;', () => selStep(-1)), Object.assign(document.createElement('b'), { id: 'mmname' }), mmBtn('arrow', '&#9654;', () => selStep(1))); B.appendChild(r);
     B.appendChild(mmBtn('tile soon wide', mmSvg('gear') + '<b>HERO HUE</b><i>your colours</i><em>SOON</em>', () => mmToast('HERO HUE: SOON')));
