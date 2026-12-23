@@ -13,8 +13,10 @@ Reference: `images/reference/hives_robots/hive_unfold_steps.webp`. Code: `src/12
 
 ## How it folds (sizes in ball radii; one radius = `HVU.S` = 27 cm)
 No scale, nothing appears: every part is inside the ball at its real size from the first frame.
-- 4 shells, each an armour half + a lid half with a hinge between; 4 legs folded in a V in the seams; a 3-stage tower in the core; 3 flyers standing in bays behind the front, left + right shells.
-- .1 shells open | .56 feet plant one by one | 1.14 it lifts | 1.52 tower stage 1, 2.0 stage 2, 2.3 antennas | 1.9 shells come up as the body's armour | 2.34 lids tip back on their pistons | 2.9 it wakes, lights last.
+- 4 shells, each an armour half + a lid half with a hinge between; 4 legs folded in a V in the seams; a 3-stage tower in the core; 3 flyers standing in bays behind the back, left + right shells.
+- The look: flat thick slabs with chamfered rims (`HVKit.slab`, `hvArmour`), not curved shells. The FRONT stays shut: painted plate + shut door = the broad chest that carries the crown and X. Thrown, that front looks back at her.
+- Marks: one painted front, one X on a side door, one shoulder plate in the second colour. Not one on every plate.
+- .1 shells open | .56 feet plant one by one | 1.14 it lifts | 1.52 tower stage 1, 2.0 stage 2, 2.3 antennas | 1.9 shells come up as the body's armour | 1.7 shoulder plates come down over the hips | 2.34 the side + back doors lift on two arms: frame, works and light bar inside | 2.9 it wakes, lights last.
 - Legs are two-bone IK onto real ground: each foot has its own height, pulled in before a wall or an edge. The body leans half of the slope.
 - Idle: the head turns slowly. Nothing else moves by itself.
 - Broken: the same bones let go, bounce, lie, sink. No separate debris model.
@@ -26,11 +28,14 @@ WASP TOWER in her throwables (`wasptower`); in the sandbox: KIND. Same throw, la
 - Idle: the top storey turns slowly from side to side. Near ~12,800 triangles, far ~5,200.
 - The model of a new kind = one file like this + a row in `HBKIND` (12zzx_hiveball).
 
+## Dust
+`hvbDust`: small inked clouds that hug the ground, roll out and sink back, plus chips. One instanced pool (36), one draw, only while there are any.
+
 ## Paint
 `hvTex(style, foe)` paints one atlas per PLAYER STYLE (colours, print, stickers; 512 on LOW, 1024 else; the last 4 are kept). No style: our pink + lime. An enemy without a style: cyan. An enemy player WITH a style keeps their own.
 
 ## Cost
-One SkinnedMesh + one mesh for the lights: 2 draws, plus its shadow. Near ~10,000 triangles, far (from 26 m) ~3,000 and no lights mesh. Measured on LOW in the sandbox (rain and other effects running, so rough): near +6 draws, +13k triangles; far +0 draws, +2.7k. `node tools/hiveball.mjs out cost`.
+One SkinnedMesh + one mesh for the lights: 2 draws, plus its shadow. Near ~12,500 triangles, far (from 26 m) ~3,400 and no lights mesh. Measured on LOW in the sandbox (rain and other effects running, so rough): near +0 to +6 draws, +9k to +13k triangles; far +2 to +3 draws, +4k to +12k (other effects come and go between the two readings). `node tools/hiveball.mjs out cost`.
 
 ## Online
 `hv` thrown (with the style) | `hvs` where it settles | `hvx` gone | `hvh` your hive was hit. Someone who joins later is told what stands. The other phones show the hive and its flyers circling; its fights run on the owner's phone only, so they don't see it aim or lose flyers.
