@@ -32,5 +32,5 @@ Perf panel, VEHICLES/ROADS, all `CUBE RACE ...`: air time, float, help, the came
 ## Checking it
 - `cbrAuto(id, speed, laps, {boost, lat})` in the game's scope (`JAX.cbr.auto`): laps without a picture, under a second each: lap time, falls, wall hits, air + landing of every edge.
 - Pictures: `node tools/live/page.mjs <repo> 9811 cuberace`, then `bash tools/cuberace/live.sh <outdir> <speed> <l1,l2,...>`. l = metres of the lap (visits start at 0 212 617 1032 1254 1709 1959 2226 2426 2999 3295 3557).
-- **Is falling fair?** Let the autopilot wander 5 m and pull the wheel the wrong way for .4 s every 4 s: 0 to 1 fall a lap (12 before the rails).
+- **Is falling fair?** Let the autopilot wander 5 m and pull the wheel the wrong way for .4 s every 4 s: 0 to 3 falls a lap, all off the open straights (12 before the rails); .25 s: none.
 - **Trap:** the steering eases by `performance.now()`. A test that steps the game faster than real time makes the autopilot swerve off: move the clock with the steps.

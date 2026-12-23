@@ -1803,7 +1803,7 @@ function sbDraw() { const list = document.getElementById('sblist'); if (!list) r
   const rec = SBV.recent.map(x => sbAll().find(S => S.q === x)).filter(Boolean); if (rec.length) { head('RECENT'); const r = document.createElement('div'); r.className = 'sbrec';
     for (const S of rec) r.appendChild(sbBtn('sbrc', sbEsc(S.name), () => sbGoS(S), sbMeta(S)[1])); list.appendChild(r); }
   head('FOLDERS'); for (const [f, hint] of SBFOLDERS) { const n = sbAll().filter(S => sbMeta(S)[0] === f).length; if (!n) continue;
-    list.appendChild(sbBtn('sbx sbf', sbEsc(f) + '<i>' + n + '</i><small>' + sbEsc(hint) + '</small>', () => { SBV.at = f; sbDraw(); list.closest('.card').scrollTop = 0; })); } }
+    list.appendChild(sbBtn('sbx sbf', sbEsc(f) + '<i>' + n + '</i><small>' + sbEsc(hint) + '</small>', () => { SBV.at = f; sbDraw(); list.closest('.card').scrollTop = 0; mnScrSync(); })); list.lastChild.dataset.f = f; } }
 function sbOpen() { const box = document.getElementById('sandboxes'), list = document.getElementById('sblist'); if (!box) return;
   if (!document.getElementById('sbnav')) { const st = document.createElement('style'); st.textContent = `
       #sbnav { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; } #sbnav .sbbk { flex: none; padding: 9px 14px; border-radius: 9px; border: 1px solid rgba(54,244,255,.6); background: rgba(54,244,255,.1); color: #36f4ff; font: 900 13px system-ui, sans-serif; letter-spacing: .12em; }
@@ -1822,7 +1822,7 @@ function sbOpen() { const box = document.getElementById('sandboxes'), list = doc
     for (const ev of ['pointerdown', 'touchstart', 'touchend', 'mousedown']) inp.addEventListener(ev, e => e.stopPropagation());
     inp.addEventListener('input', () => { SBV.q = inp.value; sbDraw(); }); list.parentElement.insertBefore(inp, list); list.parentElement.insertBefore(nav, list); }
   SBV.at = null; SBV.q = ''; const inp = document.getElementById('sbsrch'); if (inp) inp.value = ''; sbDraw();
-  box.classList.add('on'); try { mfUnfold(box.querySelector('.card')); } catch (e) {} } /* (1723) the list unfolds */
+  box.classList.add('on'); try { mfUnfold(box.querySelector('.card')); } catch (e) {} mnScrSync(); } /* (1723) the list unfolds */
 { const c = document.getElementById('sbclose'), box = document.getElementById('sandboxes'), shut = () => { try { mfFoldOut(box.querySelector('.card')); } catch (e) {} box.classList.remove('on'); }; if (c) c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); shut(); });
   if (box) box.addEventListener('pointerdown', e => { if (e.target === box) shut(); }); }
 { const toast = document.getElementById('toast'); let tT = 0;
