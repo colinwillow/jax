@@ -171,7 +171,7 @@ function tkPhys(dt, I) { const T = TRK, n = Math.min(6, Math.max(1, Math.ceil(dt
       let yrT = I.steer * T.turn * clamp(vf / 7, -1, 1) * (1 - .35 * clamp(Math.abs(vf) / T.top, 0, 1)) + (T._yrA || 0); const arc = T._arcYr !== null && T._arcYr !== undefined; if (arc) yrT = T._arcYr; else if (T._yrCap) yrT = clamp(yrT, -T._yrCap, T._yrCap);   /* (2543) PLANTED: no faster than the tyres hold (12z) */ T.yr += (yrT - T.yr) * Math.min(1, (arc ? drvBite(T) * Math.max(g, .75) : 6 * g) * h);
       T.rv += -(typeof drvRollA === 'function' ? drvRollA(T.yr * vf) : T.yr * vf) * T.rollTurn * g * 60 * h; T.pv += (vf - (T.vfPrev ?? vf)) / Math.max(h, 1e-4) * T.pitchAcc * g * 60 * h * .05; }   /* the body rolls OUT of the turn; squats under throttle, dives on the brake */
     else { vl *= Math.exp(-T.airGrip * h); T.yr *= Math.exp(-.6 * h); }
-    T.vfPrev = vf; T.vel.x = f.x * vf + r.x * vl; T.vel.z = f.z * vf + r.z * vl; T.yaw += T.yr * h;
+    if (typeof hlRun === 'function') vf = hlRun(T, vf, I.thr, h, hits, f); T.vfPrev = vf; T.vel.x = f.x * vf + r.x * vl; T.vel.z = f.z * vf + r.z * vl; T.yaw += T.yr * h;
     T.pv = clamp(T.pv, -4, 4); T.rv = clamp(T.rv, -4, 4); T.pitch = ajTilt(T, T.pitch + T.pv * h, 1.35, true); T.roll = ajTilt(T, T.roll + T.rv * h, 1);
     if (!hits && !(T._aj && T._aj.up > .25)) { T.pitch *= Math.exp(-.25 * h); T.roll *= Math.exp(-.4 * h); }   /* in the air it levels a little (the stick is not an air control: a blockout) */
     /* move, with the walls: a step at a time; at speed BLOCK walls break (the melee smash's carve), static walls stop it */
