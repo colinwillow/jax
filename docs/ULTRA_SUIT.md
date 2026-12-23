@@ -144,6 +144,9 @@ Pictures go to `SUIT_OUT` (default `/tmp/suit`). One browser at a time.
 - Skin through a plate is reliable: worst 4 cm (hip cover, melee_05), the rest under 1.
 - Arm in body counts the thick arm plates only (gauntlet, cuff, band), and still treats a body plate as solid to the spine. Now: forearm in waist 0 clips (was 7, to -11.9), in the hip skirt 3 (was 10, to -13.4), worst left -4.3 (flip). Upper arm in breast 27 clips, mostly 3 to 6 cm (katana_spin 11): in the pictures that is the band tucked in at the armpit.
 
+## Her feet are flat now (Dec 23, docs/OUTFITS.md HER FEET)
+The body changed under the suit: 9.7 cm lower (`headY` 1.42), ankle joint 8.3 cm and toe joint 1.2 cm over the ground, foot 27 cm long and flat. `FOOT.tilt` 18 -> 0, `USFIT` heel 18 -> 0 and lift .035 -> .045 (the whole sole counts now), the toe box in `boot()` lower and shorter. FEET: OLD in the perf panel keeps the old numbers and files (`armour_cyanbase_old*`).
+
 ## What failed
 - A painted bodysuit and clothes on her: Colin threw them out.
 - Torso plates on one bone: poke when she bends. Hence `S.mix`.

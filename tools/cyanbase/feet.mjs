@@ -1,7 +1,7 @@
 // tools/cyanbase/feet.mjs in.glb out.glb -- CYAN / BASE stood on her toes (heel 12 cm up: the pose of a foot in a stiletto). This puts her feet FLAT, in the body itself.
 //   cd tools; node cyanbase/feet.mjs ../models/characters/cyan_base_old.glb ../models/characters/cyan_base_game.glb   (then the outfits, the armour and the .k2 copy again)
 //   - the mesh: the foot is bent at the ankle, the middle and the ball (each bend spread over a few cm), the heel gets its back, the sole is pressed level
-//   - the bones: names, rest turns and weights stay. The toe joint moves to where a flat foot has it, on CYANIDE's own ankle -> toe line, so a borrowed clip needs no correction and lays the sole flat
+//   - the bones: names, rest turns and weights stay. The toe joint moves to where a flat foot has it, on the ankle -> toe line of cyanb (CYANIDE BASE, flat boots), so a borrowed clip lays the sole flat
 //   - everything above the ankle keeps its shape and comes down with her heel. UVs and texture untouched.
 import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS } from '@gltf-transform/extensions'; import { draco } from '@gltf-transform/functions'; import draco3d from 'draco3dgltf'; import * as THREE from '../../vendor/three.module.min.js';
 const [inp, out] = process.argv.slice(2), V3 = (...a) => new THREE.Vector3(...a), io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'draco3d.decoder': await draco3d.createDecoderModule(), 'draco3d.encoder': await draco3d.createEncoderModule() });
@@ -29,9 +29,9 @@ const R = W.map((p, i) => { if (!isF[i]) return p.clone(); const s = p.x < 0 ? -
 const drop = sole * cm + A.y - 0; /* the sole's height now, in the old frame -> goes to the ground */ const dy = drop - g0; for (const p of R) p.y -= dy;
 /* normals: the moved part only */ const N2 = Array.from({ length: m }, () => V3()), e1 = V3(), e2 = V3(); for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [0, 1, 2].map(j => id[I[i + j]]); e1.subVectors(R[b], R[a]).cross(e2.subVectors(R[c], R[a])); for (const v of [a, b, c]) N2[v].add(e1); } N2.forEach(v => v.normalize());
 for (let i = 0; i < n; i++) { const v = id[i], p = R[v]; PA.setElement(i, [p.x, p.y, p.z]); if (isF[v]) { const k = 1 - sm(A.y + 6 * cm, A.y + 9 * cm, W[v].y), o = V3(...NA.getElement(i, [])).lerp(N2[v], k).normalize(); NA.setElement(i, o.toArray()); } }
-/* ---- the bones (IBM = the joint's inverse x the file's own bind shape): down with her; the toe joint on CYANIDE's ankle -> toe line (32.3 deg down) at the height of the ball */ 
+/* ---- the bones (IBM = the joint's inverse x the file's own bind shape): down with her; the toe joint on cyanb's ankle -> toe line (41.7 deg down; the game turns this line onto the clips' own 32.3, and that lays the sole flat: with 32.3 here the ball stood 2.5 cm lower than the heel) */ 
 const setW = (nd, w) => { const par = nd.getParentNode(), p = w.clone().applyMatrix4((par ? Mw(par) : new THREE.Matrix4()).invert()); nd.setTranslation(p.toArray()); }; { const h = pos('Hips'); h.y -= dy; setW(node('Hips'), h); }
-const ank = (A.y - dy - g0) / cm, th = 2.0, dz = (ank - th) / Math.tan(32.3 * D); for (const s of ['Left', 'Right']) { const a = pos(s + 'Foot'), t = pos(s + 'ToeBase'); setW(node(s + 'ToeBase'), V3(t.x, a.y - (ank - th) * cm, a.z + dz * cm)); }
+const ank = (A.y - dy - g0) / cm, th = 1.2, dz = (ank - th) / Math.tan(41.7 * D); for (const s of ['Left', 'Right']) { const a = pos(s + 'Foot'), t = pos(s + 'ToeBase'); setW(node(s + 'ToeBase'), V3(t.x, a.y - (ank - th) * cm, a.z + dz * cm)); }
 skin.getInverseBindMatrices().setArray(new Float32Array(J.flatMap(j => Mw(j).invert().multiply(bindS).toArray())));
 await doc.transform(draco({ method: 'edgebreaker', quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12, quantizeGeneric: 12 })); await io.write(out, doc);
 console.log('ankle turn', DEG[0], 'middle', a2, '| she is', (dy / cm).toFixed(2), 'cm lower | ankle joint', ank.toFixed(2), 'toe joint', th, 'cm up,', dz.toFixed(2), 'cm in front | headY', ((pos('Head').y - g0) / cm / 100).toFixed(4));
