@@ -305,7 +305,14 @@ three re-computes every object's matrices at the start of each `render(scene)`; 
 
 A sandbox that floats names itself in `SBISO.list` (src/00_core.js). Then the city under it is not built, streamed, ticked or spawned, and the hub's hand-made pieces leave the
 scene before the loader warms anything (src/12zz_sbiso.js). Switch: perf PERFORMANCE > SANDBOX ALONE (`jax.sbiso`, next load). `JAX.cityState()` says what of the city exists.
-On the list: drive, roads, horde, workshop, clam, holster, reach, door, sigilpad, boombox, nightalley, neonwater, w1cube, w1sphere, w1pads, w1bld, w1core. Everything else stands in the city.
+Colin, Dec 23: "falling through the floor, there's an entire city being built under the sandbox." Fourteen more float alone since then: arena, armlab, cuberace, world1, w1parts, w1props, w1street, cubebase,
+cubepaint, puzzles, voxel, board, ckit, zone=cube (dummy too, once it has its page). `SBISO.city` names those that stand IN the city: they use its streets, its ground or its chunk builder.
+**Every sandbox is in one of the two; `tools/check.sh` fails if not.**
+- Built low but far out (the stadium, World 1's kits): only the hub's own square (220 m each way) is cleared.
+- Off the edge: the street plane (y 0) is still a floor, now one nobody can see. On foot down there she goes back to where she first stood (`sbIsoKeep`, `JAX.sbiso().back`), if the sandbox was not quicker.
+- `jet`, `robot`, `puck`, `rubik`, `cubehive`, `w1tiers`, `beacon` ... are set down in the hub's street itself. To take the city from them they need a pad of their own first. `construct` opens the city from inside
+  its page. `chamber` is the title's set: START leads into the city.
+- World 1 dropped her in the city street, not on its sector: `W1.sky` meant "METRO's sky mode" and also held the star dome. The dome is `W1.dome` now.
 The drive lot and the road kit are now built under the loader (they used to wait until it was gone: the camera was seen in the city, then flying up).
 
 Measured with `node tools/sbprobe.mjs drive,horde,workshop` (headless: counts are real, ms are shares, never the phone's), city OFF <- ON:
@@ -316,3 +323,13 @@ Measured with `node tools/sbprobe.mjs drive,horde,workshop` (headless: counts ar
 | roads | 182 <- 200 | 288 <- 310 | 1121 <- 3364 | 146 <- 471 | 127 <- 150 | 231 <- 290 | not paired |
 | horde | 75 <- 106 | 112 <- 170 | 955 <- 3261 | 260 <- 301 | 115 <- 125 | 215 <- 239 | 11.7 <- 17.8 |
 | workshop | 100 <- 112 | 89 <- 110 | 1133 <- 3441 | 283 <- 307 | 124 <- 130 | 223 <- 237 | 10.1 <- 11.7 |
+
+### What nobody can see: tools/hidden.mjs
+
+`node tools/hidden.mjs arena,city,menu [--v] [--walk] [--iso | --city] [--cpu]`: about 100 s a page, one page at a time. It turns the view once round with an occlusion query on every draw. One line a page:
+
+- **no pixel**: went to the GPU and never showed a pixel in that turn (`empty` = a draw of 0 triangles). It is measured from one spot: a thing behind a wall counts too, so read the names (`--v`) before taking anything out.
+- **below**: its top more than 60 m under her, no pixel. **tex unseen**: on the GPU, used by nothing that showed (pickups and guns waiting for their turn are in there too).
+- **CITY**: what `JAX.cityState()` finds, hives, colliders, and what stands over 150 m away. `--iso` / `--city`: the page as if it were / were not on the list. `--walk`: walk, jump, off the edge, back?
+
+BEFORE_AFTER
