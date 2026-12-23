@@ -327,6 +327,8 @@
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
+12zzz_supstretch
+12zzz_supmammoth
 12zzz_supshow
 12zzz_supersbox
 12zzz_teleport
