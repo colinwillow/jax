@@ -85,6 +85,19 @@ asMany('bush', [[x, y, z, turn, scale], ...]);     // scale 0.6 to 1.4 looks rig
 
 Fourteen close together add 14k (reeds) to 48k (pot trees) triangles on LOW with their shadows: use the big ones in twos and threes. Contact sheet: `images/feedback/bigpush/assets/plants.webp`.
 
+## 5. GIANT JUNK (`src/13f_junk.js`)
+Things far too big for her, lying about. The first four break (110 to 160 strength; `tough: true` stops that), the phone does not.
+
+| id | size | tris | what it does |
+|---|---|---|---|
+| `dollhead` | 6.2 x 4.8 x 5.4 | 8.4k / 2.5k | one eye is gone, the other follows her and blinks; a hit startles it |
+| `burger` | 7.6 x 4.6 x 4.6 | 5.3k / 2.1k | fallen off its foot, thumb still up; the bun claps, the glasses slide down |
+| `robothand` | 5.8 x 5 x 9, palm 1.4 up | 7.5k / 2.6k | she can stand in the palm: the fingers close a little; twitches when hit |
+| `rockettank` | 10.4 x 5.8 x 4.2 | 5k / 1.9k | leaks where it was shot (four holes, 5 s each); USE opens the tap |
+| `bigphone` | 3.5 x 9.4, .95 up | 5.3k / 1.1k | a road of 12 keys that sink and beep under her; `dial: (key, count, A) => ...`, `sig` says yes after 12 |
+
+Contact sheet: `images/feedback/bigpush/assets/junk.webp`.
+
 ## Making a new one
 `asDef('id', {...})` with `build(M)`: `M.b(name, parent, [x, y, z])` = a moving part, `M.k(part, k => k.box(...))` = its shape in its own space. See the head of 13a. Then:
 - `node tools/assets/studio.mjs <outdir> <id,id|all> [t=1,2 yaw=.5 night=1 far=1 move=NAME parts=1]`: beside a 1.7 m figure, in seconds.
