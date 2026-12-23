@@ -1,5 +1,6 @@
 // ================================================================ THE BUTTONS ON THE SCREEN, IN THE KIT'S STYLE (Colin: "cohesive with our buttons that I favored from the start menu"). docs/UI_KIT.md
 // Same places, sizes and jobs: only the skin. What you PRESS is a cut-corner plate, what you FIRE is round, the bottom row stands on the edge of the screen. The art is drawn here (no picture to load).
+// The health frame and the map frame go with it: images/ui/*_p.webp (tools/hud_painted.py), same outline and windows; TOP HUD TINT neutral / pink still win.
 // Debug panel, TITLE: BUTTONS ON THE SCREEN (jax.hudbtn; OLD = the thin grey circles).
 const HBT = { on: (() => { try { return localStorage.getItem('jax.hudbtn') !== 'OLD'; } catch (e) { return true; } })() };
 function hbtArt(kind, rim, fill, tick) { const u = s => 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (kind === 'tab' ? '58 46' : '52 52') + '" preserveAspectRatio="none">' + s + '</svg>') + '")';
@@ -25,7 +26,7 @@ function hbtArt(kind, rim, fill, tick) { const u = s => 'url("data:image/svg+xml
     html.hbt :is(#rideExit, #hoverBtn, #rideIn, #powbtn) text, html.hbt :is(#fltbtn, #bbxbtn) small, html.hbt #carAway .t, html.hbt #wpair text { font-family: ${NBFONT}; font-style: italic; }`;
   document.head.appendChild(st); document.documentElement.classList.toggle('hbt', HBT.on); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => { b.textContent = 'BUTTONS ON THE SCREEN: ' + (HBT.on ? 'NEW (the menu style)' : 'OLD (thin grey circles)'); }; l();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HBT.on = !HBT.on; try { localStorage.setItem('jax.hudbtn', HBT.on ? 'NEW' : 'OLD'); } catch (er) {} document.documentElement.classList.toggle('hbt', HBT.on); l(); }); perfRow('TITLE', b); }, 0);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HBT.on = !HBT.on; try { localStorage.setItem('jax.hudbtn', HBT.on ? 'NEW' : 'OLD'); } catch (er) {} document.documentElement.classList.toggle('hbt', HBT.on); HUDNEU.paint = HBT.on; try { thudApply(); } catch (er) {} l(); }); perfRow('TITLE', b); }, 0);
 /* A RACE COUNTS DOWN BY ITSELF: the game's own READY... GO! stays away while a race is waiting or counting */
 pfbRespawn = (f => function () { try { if (frcLive() && (FRC.st === 'grid' || FRC.st === 'count')) { pfbDim.style.opacity = 0; player.readyT = 0; PFB.phase = ''; return; } } catch (e) {} return f.apply(this, arguments); })(pfbRespawn);
 frcHud = (f => function () { if ((FRC.st === 'grid' || FRC.st === 'count') && PFB.phase === 'ready') { PFB.phase = ''; player.readyT = 0; pfbCard.style.opacity = 0; } return f.apply(this, arguments); })(frcHud);
