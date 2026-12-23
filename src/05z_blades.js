@@ -558,7 +558,7 @@ function skfSeat() { const rec = RECS[charId]; if (!rec || !rec.restLocal) retur
   for (const [b, q, p] of rec.restLocal) { b.quaternion.copy(q); b.position.copy(p); } root.updateMatrixWorld(true);
   const up = new THREE.Vector3(0, 1, 0).applyQuaternion(model.getWorldQuaternion(new THREE.Quaternion())), out = SKF.bones.map(([a, t]) => { a.getWorldPosition(SKF.A); t.getWorldPosition(SKF.T);
     SKF.F.subVectors(SKF.T, SKF.A); const L = SKF.F.length(); SKF.F.addScaledVector(up, -SKF.F.dot(up)).normalize(); SKF.R.crossVectors(up, SKF.F).normalize();
-    const sole = SKF.T.dot(up) - ((rec.def.skSole || .045) + (typeof US !== 'undefined' && US.sk && US.S ? US.S.fit.sole : 0)); /* (+ the ultra suit's boots, 12zzs) */ /* def.skSole: how far her sole is under the toe joint (.045 = a boot; CYAN BASE is barefoot) */ SKF.C.copy(SKF.A).addScaledVector(SKF.F, L * .32); SKF.C.addScaledVector(up, sole - SKF.C.dot(up));
+    const sole = SKF.T.dot(up) - ((rec.def.skSole || .045) + (typeof US !== 'undefined' && US.sk && US.S ? US.S.fit.lift : 0)); /* (+ the ultra suit's boots, 12zzs) */ /* def.skSole: how far her sole is under the toe joint (.045 = a boot; CYAN BASE is barefoot) */ SKF.C.copy(SKF.A).addScaledVector(SKF.F, L * .32); SKF.C.addScaledVector(up, sole - SKF.C.dot(up));
     const M = new THREE.Matrix4().makeBasis(SKF.R, up, SKF.F).setPosition(SKF.C); return a.matrixWorld.clone().invert().multiply(M); });   /* the seat, in the foot's own frame */
   rec.restLocal.forEach(([b], i) => { b.quaternion.copy(keep[i][0]); b.position.copy(keep[i][1]); }); root.updateMatrixWorld(true); return out; }
 /* (1717 follow-up: 'raise the ride height so the wheels touch the floor instead of sinking') WHEELS ON THE FLOOR: one BLADES.lift sank the lowest wheel 0.8 - 2.7

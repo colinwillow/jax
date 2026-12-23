@@ -264,9 +264,11 @@
 12zzz_modes
 12zzs_powerups
 12zzs_trackhives
+12zzs_chips
 12zzs_ultrasuit
 12zzt_funtrack
 12zzv_flight
 12zzv_flightkit
 12zzu_breakaway
 12zzv_breaksuit
+12zzu_cubeworld
