@@ -362,6 +362,8 @@
 12zzzz_cbrworld
 12zzzz_cbrplaces
 12zzzz_cbrsky
+12zzzz_cbrlife
+12zzzz_cbrhud
 12zzzz_unseen
 12zzzzz_carsall
 12zzzzz_fleet
