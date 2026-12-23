@@ -154,3 +154,6 @@ Arrows beside her at the height of each piece; the panel changes the piece last 
 - Trims by the distance to the cut's plane: they jumped at the armpit.
 - The skirt lifted by the thighs only: in a slide the seat came through it.
 - `glowPatch` on the clothes: hot pink glowed. Left out on purpose.
+
+## The wardrobe's panel (Dec 23)
+One panel (right; upright: under her): a row per slot with its piece between two arrows, the tabs, what the lit slot can have, RANDOM / ARMOUR / her move, then the rooms and DONE. It is opened by CUSTOMIZE on the character select. See MENU_FLOW.md; frames come from `08l_neonbtn.js`. A new slot = one row in `DRSROW`; the panel follows.
