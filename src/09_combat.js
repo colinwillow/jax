@@ -806,7 +806,9 @@ function jetPickupModel(m) { // swap a pickup's stand-in for his model, on its o
   const c = skClone(JETPK.gltf.scene); jetDiscFix(c); /* (build 463) the disc in its socket */
   c.traverse(o => { if (!o.isMesh) return; o.frustumCulled = !!o.isSkinnedMesh === false; o.material = [].concat(o.material).map(mt => { let q = JETPK.pickMats.get(mt);
     if (!q) { q = mt.clone(); glowPatch(q, { kC: JETPK.pickK, vC: .5, pulse: JETPK.pickPulse }); JETPK.pickMats.set(mt, q); } return q; }); if (o.material.length === 1) o.material = o.material[0]; });
-  c.scale.setScalar(1.25); m.clear(); m.add(c); }
+  c.scale.setScalar(1.25); m.clear(); m.add(c);
+  /* (Dec 23) a pickup out of the picture is not drawn (2,264 triangles each, always sent before): the ball of its posed vertices, half as wide again, measured once for all of them */
+  try { let i = 0; const B = JETPK.pickBall || (JETPK.pickBall = []); m.updateMatrixWorld(true); c.traverse(o => { if (!o.isSkinnedMesh) return; if (!B[i]) { o.computeBoundingSphere(); B[i] = o.boundingSphere.clone(); B[i].radius *= 1.5; } if (B[i].radius > 0) { o.boundingSphere = B[i].clone(); o.frustumCulled = true; } i++; }); } catch (e) { console.warn('jet pickup ball', e); } }
 function jetMount(rec) { // (re)mount on the current character's Spine2
   if (!JETPK.gltf || !rec || !rec.spine2 || JETPK.mount === rec) return; if (JETPK.root) JETPK.root.parent && JETPK.root.parent.remove(JETPK.root);
   const sc = skClone(JETPK.gltf.scene); const discSpin = jetDiscFix(sc); /* (build 463) */ jetGlow(sc); sc.updateMatrixWorld(true); const sp = sc.getObjectByName('mixamorig_Spine2');

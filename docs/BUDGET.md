@@ -306,7 +306,7 @@ three re-computes every object's matrices at the start of each `render(scene)`; 
 A sandbox that floats names itself in `SBISO.list` (src/00_core.js). Then the city under it is not built, streamed, ticked or spawned, and the hub's hand-made pieces leave the
 scene before the loader warms anything (src/12zz_sbiso.js). Switch: perf PERFORMANCE > SANDBOX ALONE (`jax.sbiso`, next load). `JAX.cityState()` says what of the city exists.
 Colin, Dec 23: "falling through the floor, there's an entire city being built under the sandbox." Fourteen more float alone since then: arena, armlab, cuberace, world1, w1parts, w1props, w1street, cubebase,
-cubepaint, puzzles, voxel, board, ckit, zone=cube (dummy too, once it has its page). `SBISO.city` names those that stand IN the city: they use its streets, its ground or its chunk builder.
+cubepaint, puzzles, voxel, board, ckit, zone=cube, dummy. `SBISO.city` names those that stand IN the city: they use its streets, its ground or its chunk builder.
 **Every sandbox is in one of the two; `tools/check.sh` fails if not.**
 - Built low but far out (the stadium, World 1's kits): only the hub's own square (220 m each way) is cleared.
 - Off the edge: the street plane (y 0) is still a floor, now one nobody can see. On foot down there she goes back to where she first stood (`sbIsoKeep`, `JAX.sbiso().back`), if the sandbox was not quicker.
