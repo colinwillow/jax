@@ -147,8 +147,12 @@
 12q_city2
 12q_board
 12q_mega
+12qc_unfold
 12qa_cannon
 12qb_arsenal
+12qd_newguns
+12qe_gunshow
+12qf_hammer
 12r_flame
 12r_water
 12r_court
@@ -320,6 +324,9 @@
 12zzx_swarmground
 12zzx_motherplay
 12zzx_swarmcmd
+12zzx_rb0_robots
+12zzx_rb1_gunner
+12zzx_rb2_scout
 12zzy_cbrpath
 12zzy_cuberace
 12zzz_cbrlook

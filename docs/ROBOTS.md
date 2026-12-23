@@ -1,0 +1,34 @@
+# THE HELPER ROBOTS (one at a time, with the hive kit)
+
+Files: `src/12zzx_rb0_robots.js` (what they share), one file per robot: `12zzx_rb1_gunner.js`, `12zzx_rb2_scout.js`. The kit itself is in docs/HIVE_BALL.md, orders and fights in docs/SWARM.md.
+The first half of every file (above `//@GAME`) is the model and its folding only: `tools/hive/view.mjs` draws it without the game.
+
+## The robots
+| | GUNNER | SCOUT |
+|---|---|---|
+| cube | crown | gear |
+| is | two legs, big feet, twin barrels | one eye, two side thrusters |
+| walks | IK legs, planted feet, stomps | flies: leans, jets swing against it |
+| fights | volleys of 4 double shots, recoil through the body, brass | a small bolt out of its eye |
+| alone | looks, shifts its weight, flexes, shakes | LOOKS for things (below) |
+| hp | 45 | 22 |
+| triangles near / far | 9,728 / 2,944 | 6,704 / 2,604 |
+
+**The Scout's looking** (`rbScan`): every .45 s: an enemy within 22 m that she can't see (behind her, behind a wall) first, then any enemy, then loot within 15 m (drops, cores, greens) it has not shown yet. It flies a little way there, looks at the thing, looks back at her, looks again (chirps). Over the thing hangs an inked arrowhead, seen through walls: cyan = enemy (9 s), gold = loot. A pinned enemy takes x1.5 from every robot's bolt (`rbMarked`, asked by `swmLand`). It keeps out of her body and out of the line camera to her.
+Moods: `RBMOOD` (upper lid, lower lid, brow tilt, brow height, pupil). All numbers: `RBSX`.
+
+## A new robot
+1. New file `12zzx_rbN_name.js`, in `src/PARTS.txt` AND `index.html`. Model: `rbRig(kind, D, Z, E)`, geometry with `HVKit`, keys with `dpT`, pose on top in `R.onPose` (must call `hvPoseAll`).
+2. `RBMAKE.name = make` for the viewer. `node tools/hive/view.mjs shots.json out.png cols`.
+3. After `//@GAME`: `rbAdd({ k, a, n, make, Z, r, h, hp, spd, live | gait, shoot, sw, ev, show, moves, icon })` = the kind row, the throwable, its icon and its showroom row (`robot-<k>`).
+
+What the kit got for this (all optional, the old kinds don't use it): sticker cells `m0..m3`, swatches `warm glass white hot`, `loft()`, `ball()`, `R.legPose`, `R.lmap`, `R.feet`. In the ball / walker / swarm files: `K.hp, K.spd, K.fire, K.gait, K.shoot, K.live, K.sw, B.alt`. The atlas is 1280 high, on LOW still 512 x 512.
+`hvwUnder`: a walker no longer jet-hops on the spot under a tall or flying enemy (the little walker too).
+
+## See it
+`?sb=showroom&piece=robot-gunner`, `?sb=showroom&piece=robot-scout`; `?sb=hiveball` to throw one; `?sb=swarm` for orders. In the game: among the throwables.
+Pictures: `images/feedback/bigpush/robots/`.
+
+## Open
+- Not checked: online with two players, DREAM, a real phone, a gamepad.
+- Next: little walker (rounder dome, slimmer legs), then shield carrier, mine dog, repair crab, jammer (sheets first), cyan crawler and the slow brute.
