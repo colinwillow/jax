@@ -95,6 +95,8 @@ A real shape change (a chunky robot arm on a slim arm) needs geometry (see b/c).
 
 ## c. His BASE MESH plan (a near-nude base, clothes as extra geometry)
 
+> **Newer and it wins (Colin, Dec 23):** clothes ARE extra geometry over the base body, any piece on any combination, and the armour closes over them. Built: `docs/OUTFITS.md`, `?sb=dressup`. The decision below ("segments, not clothes on top") is older. Its worry, skin poking through, is met by leaving out the covered skin.
+
 What it needs:
 - **One rig, one rest pose:** every clothing item is skinned to the same Mixamo skeleton in the same rest pose as the base, so a shirt follows the body exactly (weights transferred from the body in Blender: Data Transfer, nearest face interpolated).
 - **Body hiding under clothes (no poke-through):** each clothing item lists the body REGIONS it covers (from the mask in a, e.g. a shirt → torso + midriff + upper arms).
