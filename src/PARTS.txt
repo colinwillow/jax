@@ -316,6 +316,9 @@
 12zzy_cuberace
 12zzz_cbrlook
 12zzzz_cbrrace
+12zzzz_cbrworld
+12zzzz_cbrplaces
+12zzzz_cbrsky
 12zzzz_unseen
 12zzzzz_carsall
 12zzz_nightroad
