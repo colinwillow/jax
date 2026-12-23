@@ -18,3 +18,4 @@ Take them up after the weekly reset (Dec 23, 15:00 UTC). Tick with the build num
 13. [ ] PEEL OUT: LT + RT held together = wheels spin, tail slides, smoke. Today it only reverses.
 14. [ ] AIR FLIPS + BARREL ROLLS look cheesy, too fast: a boost up first, hang, then one slower, weighty flip, then the landing. Side rolls are a bit better than front / back.
 15. Stick UP = wheelie is fine; stick DOWN stays the e-brake.
+16. [ ] NEW MOTORCYCLES (he sends concept images in the morning: WAIT for them): the current one isn't cyberpunk or custom enough. Build a few out of our own separate pieces, like the hero cars, so they really transform and break apart, with guns on them. Do no more work on the old motorcycle.
