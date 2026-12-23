@@ -11,7 +11,7 @@ Take them up after the weekly reset (Dec 23, 15:00 UTC). Tick with the build num
 8. LATER: shooting from the car's fold-out turret while driving.
 
 ## Second round (same night, on the fun track with a gamepad), also for the morning
-9. [ ] NIGHT RACES (first of these, "kinda hard to see" at night, he likes them): the road's edges light up. Glowing white lines, red + white kerbs that glow, a pink line, small lit markers every 10-30 ft that pop up / unfold or float beside the road at night. No glow balls; cheap (instanced, emissive).
+9. [x: build 2889] NIGHT RACES (first of these, "kinda hard to see" at night, he likes them): the road's edges light up. Glowing white lines, red + white kerbs that glow, a pink line, small lit markers every 10-30 ft that pop up / unfold or float beside the road at night. No glow balls; cheap (instanced, emissive).
 10. [x] CAR GUN IS USELESS (with 2 + 3, urgent): RB while driving hits nothing: the shots seem blocked by his own car or go too low. The crosshair belongs ABOVE the car and out in front of it; bullets must never hit the car she sits in.
 11. [x] GAMEPAD: right stick held UP in the car also shoots. It must not on a pad (RB shoots).
 12. [ ] LANDING UPSIDE DOWN: a car flipped in the air no longer lands itself upright. It can land on its roof, and a button press flips it back over (as in Rocket League). It must NOT roll from plain driving: the wobble that never tips over is loved.
