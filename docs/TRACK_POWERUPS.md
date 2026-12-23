@@ -1,6 +1,6 @@
-# Track power-ups, hives, chips
+# Track power-ups, hives, chips, balloons
 
-`src/12zzs_powerups.js` (`JAX.powerups`), `src/12zzs_trackhives.js` (`JAX.trackHives`), `src/12zzs_chips.js` (`JAX.trackChips`).
+`src/12zzs_powerups.js` (`JAX.powerups`), `src/12zzs_trackhives.js` (`JAX.trackHives`), `src/12zzs_chips.js` (`JAX.trackChips`), `src/12zzs_balloons.js` (`JAX.balloons`).
 
 - **Clutch** = the pickup: a pink spindle between three bone fangs. Drive through: the plates break off and fly into the car. Back after 6 s. Taken while one is already held = +35 % boost.
 - **Scrap chips** = trails; each adds 5 % boost (`TPU.chip`). See Chips.
@@ -20,6 +20,16 @@
 - **Spill**: a guard's nip drops 3; a blast that isn't hers, the speed gone at once (a wall, a stomper) or the rescue drone drops 5. They fly ahead of the car, can be caught for 3 s. Stored supers are never lost.
 - Trails on the closed lap (`tcpAuto`): ten through every real bend, leaning in to the inside edge; up a ramp's edge and over the gap; a weave on long empty straights. Switch: VEHICLES > TRACK CHIPS (OFF = the old chips and sound).
 - Sounds: `tools/sfx_chips.py` (sources in `audio/AUDIO.md`). A ten-chip run: `images/feedback/trackchips/ten_chip_run.mp3`.
+
+## Balloons
+
+- Thick patched rubber: a smiley with crossed eyes, a bitten doughnut, a blimp that sells air ("BUY AIR"). Each carries a power-up in a cage. They lean in the wind of a passing car.
+- **LOW** (cage 4.2 m up, tied to the road): shoot it. It bursts, the cage hops on up the road at 62 % of her speed (26 m/s at most) and drifts to her lane: drive through it = the power-up + 3 chips. 9 s, then it is gone. Drive through the string and it snaps: the balloon floats off, 8 s to shoot it.
+- **HIGH** (over a jump, or 7.2 m up on a straight = the up jet): fly through it = the power-up + TEN chips, so always a jackpot.
+- Any bullet, blade or blast bursts one (`hiveAt` / `hiveHurt`, `explode`); a seeker goes for one when no enemy is ahead.
+- **Aim from the wheel** (`carAim`): the crosshair rests on the road, a balloon hangs ~14 degrees over it. So one roughly straight ahead (`BLN.yaw`, `BLN.up`, 70 m), in clear view, takes the shot. A robot or a hive at the crosshair wins.
+- Placement: `{ k: 'balloon', s, u, y, h: 'low' | 'high', b: 0 smiley | 1 doughnut | 2 blimp }`; `y` = the cage over the road (4.2 / 6.5), `Y` = its world height instead (over a gap), `free: 1` = no string. 16 at most on all roads (8 smileys, 8 doughnuts, 4 blimps in sight). The closed lap without a list gets `blnAuto`: 10.
+- They come back 24 s after use, once she is 90 m away. Cost: 4 draws with two shapes in view (one a shape, one the cages, one the strings), 1.4 to 2.1k triangles each, no new texture or program. Switch: VEHICLES > BALLOONS.
 
 ## Hives
 
