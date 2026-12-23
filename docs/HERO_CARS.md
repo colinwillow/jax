@@ -24,6 +24,9 @@ His pictures: `images/reference/vehicles/hero_cars/`. Code: `src/12zzm_herocar.j
 
 Getting out folds it back to its start form. With SEAT or CRATE the gas works once it stands on its wheels. The hero's folded parts are only drawn once the nose + tail are out (-.5).
 
+## Hover
+The float, buttons and water trigger are 12zzb / 12zzn (`HVHC`, `HVFOLD.hero`). While `V.hv.live` the wheels belong to 12zzb and `hcTick` keeps its hands off them. The mudguards (`hov: true` parts, `HCSH.hv` = how far it is folded) swing down over the empty wheel arches. It folds into hover only once a good half of the car is built; got out of while afloat, first the wheels come down, then the car folds.
+
 ## The show (seconds; 2.4 s in all, perf VEHICLES: HERO CAR UNFOLD TIME; she can drive off at once, the rest locks on the way)
 A hero's own list of parts is plain (what folds where). `hcShow` turns it into the show: it stretches the steps, cuts the big plates into panels, adds the engine, struts and latches. Its numbers: `HCSH`.
 | when | what |
