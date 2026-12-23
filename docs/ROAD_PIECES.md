@@ -94,3 +94,6 @@ Race track, fun track, drive lot; never the city. Colin: "at night it's kinda ha
 - **Markers**: one instanced mesh (48 at most, ~50 triangles each), every 6 m on both sides. A hatch comes up, the mast swings up, the blade slides out and lights; pink left, white right; on a bend's outside it breaks into an arrow. On walls they stand on the top, on the lake they float along the buoys' line.
 - **How much**: `NRD.U.uNr`: night 1, dream .72, evening .6, day 0. Perf VEHICLES/ROADS: ROAD LIGHTS AT NIGHT, ROAD LIGHTS BRIGHTNESS. Debug `JAX.nightRoad`.
 - Cost upright, night, on against off: -8 to +2 draws, -22k to +0k triangles (the old night line mesh is not drawn any more).
+
+## SHOWPIECES (corkscrew, half pipe, tube, more)
+Roads that leave the ground plane, each fits a gap in a straight: `docs/TRACK_PIECES.md`, test strip `?sb=pieces`.
