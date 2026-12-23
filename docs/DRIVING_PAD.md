@@ -11,6 +11,7 @@ Colin's layout. The same in the buggy, the rambler, the 4x4, their hover forms a
 | A | one press = one hop, however long it is held | a new press, held = jets up |
 | B or R3 (held) | boost (both = one boost) | boost forward |
 | D-pad up / down | hover / back to wheels | the same |
+| D-pad left / right | previous / next grenade type, loaded at once (empty ones skipped) | the same |
 | Right stick | camera, both ways; back behind the car 1.2 s after letting go | the same |
 | RB (held) | shoots at the crosshair | the same |
 | LB | tap = quick grenade; hold = aim (the camera sets how far), let go = throw | the same |
@@ -18,7 +19,8 @@ Colin's layout. The same in the buggy, the rambler, the 4x4, their hover forms a
 
 - X held off a ramp makes no flip, and does not brake on landing until it is pressed again.
 - A button already held while getting in, or still held when she gets out, does nothing until it is pressed again.
-- D-pad up / down works in the buggy and the rambler; the 4x4 has no hover form yet, so it does nothing there. The bike has none either: its D-pad keeps the drive-by.
+- D-pad up / down works in every car. The bike has no hover form: its D-pad keeps the drive-by.
+- Deep water switches a car to hover by itself, and back to wheels at the shore. D-pad up = stay in hover past the shore; D-pad down over deep water = wheels once it is on land (`src/12zzn_carwater.js`).
 - In a car D-pad up no longer toggles the goggles.
 - Y takes the nearest ride; a gun or a door in reach goes first.
 - Hover forms: R3 pushes forward, A held climbs, a tap of A is a hop, X is the drift.
