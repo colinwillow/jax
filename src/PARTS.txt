@@ -382,11 +382,18 @@
 12zzzzz_eggfly
 12zzz_nightroad
 12zzz_peelout
+12zzzzz_twoside
+12zzzzz_tsriver
+12zzzzz_tsbridge
+12zzzzz_tsways
+12zzzzz_tscourt
+12zzzzz_tsland
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
 12zzz_supstretch
 12zzz_supmammoth
+12zzz_supkilo
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
@@ -401,6 +408,7 @@
 12zzzg_hudbtn
 12zzz_street
 12zzz_decals
+12zzz_walls
 12zzzd_carparts
 12zzzd_garageroom
 12zzze_garage
@@ -418,6 +426,8 @@
 12zzzz_opcanal
 12zzzz_oplaundry
 12zzzz_opnoodle
+12zzzz_opscrap
+12zzzz_opplay
 12zzzzz_showpieces
 12zzzzz_showroom
 12zzzz_drop
@@ -436,3 +446,5 @@
 13h_hazards
 13i_platforms
 13j_markers
+14a_goalkit
+14b_goalshow
