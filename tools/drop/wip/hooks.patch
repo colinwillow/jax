@@ -1,0 +1,49 @@
+diff --git a/src/00_core.js b/src/00_core.js
+index 83df8d6..fcf5b7f 100644
+--- a/src/00_core.js
++++ b/src/00_core.js
+@@ -117,7 +117,7 @@ function ctxReg(key, t) { if (typeof WeakRef !== 'function') return; let S = CTX
+    hives, and the hub's hand-made pieces leave the scene before anything uploads: 12zz_sbiso). The skyline, the far mountains, the sky + its ships stay: those are what is seen from up there.
+    A sandbox that stands IN the city (grind, tunnel, metro, city2, citygrid, sewer, gawkers ...) stays off the list. Perf PERFORMANCE: SANDBOX ALONE (jax.sbiso, next load) */
+ const SBISO = { list: ['wreck', 'drive', 'roads', 'street', 'horde', 'workshop', 'hiveball', 'swarm', 'mother', 'clam', 'holster', 'reach', 'door', 'sigilpad', 'boombox', 'nightalley', 'napyard', 'mart', 'neonwater', 'w1cube', 'w1sphere', 'w1pads', 'w1bld', 'w1core', 'cubetrack', 'breakaway', 'dressup', 'paintshop', 'showroom', 'sounds', 'chipfight',
+-    'arena', 'drop', 'armlab', 'cuberace', 'dummy', 'world1', 'w1parts', 'w1props', 'w1street', 'cubebase', 'cubepaint', 'puzzles', 'voxel', 'board', 'ckit', 'cube' /* ?zone=cube */],
++    'arena', 'drop', 'crates', 'armlab', 'cuberace', 'dummy', 'world1', 'w1parts', 'w1props', 'w1street', 'cubebase', 'cubepaint', 'puzzles', 'voxel', 'board', 'ckit', 'cube' /* ?zone=cube */],
+   /* STANDS IN THE CITY: its streets, its ground or its chunk builder are part of the sandbox. Every sandbox is in one of the two (tools/check.sh fails otherwise; node tools/hidden.mjs <name> shows what is there) */
+   city: ['neon01', 'jet', 'robot', 'puck', 'bike', 'hive', 'shaft', 'crane', 'orbit', 'planet', 'w1tiers', 'beacon', 'cubehive', 'rubik', 'gawkers', 'aflyer', 'emp', 'grind', 'construct', 'sewer', 'tunnel', 'metro', 'city2', 'citygrid', 'skatepark', 'territory', 'nature', 'mixstyles', 'fracture', 'budget', 'hexworld', 'chamber'],
+   sb: (/[?&](?:sb|zone)=([\w-]+)/.exec(location.search) || [])[1] || '', want: (() => { try { return localStorage.getItem('jax.sbiso') !== '0'; } catch (e) { return true; } })(), on: false, gone: [], box: 0, home: null, back: 0, err: null };
+diff --git a/src/10_update.js b/src/10_update.js
+index 91ae73b..715e489 100644
+--- a/src/10_update.js
++++ b/src/10_update.js
+@@ -1628,6 +1628,7 @@ lookSet(LOOK.mode);
+ /* (792, his: "any test stuff -- a SANDBOX button on the start screen, all our sandboxes / test levels / new dynamics in there, so we can always find it")
+    SANDBOXES: one row per test level. A new sandbox = one row here (id = its ?sb= / query, name, one line of what it is). */
+ const SANDBOXES = [
++  { q: 'sb=crates', name: 'CRATES IN THE WORLD', d: 'a clean pad in the sky: the supply crate comes down under its parachute, stands up, walk up to it and it opens (DROP IT, IT STANDS THERE, SPEED, time of day)' },
+   { q: 'sb=drop', name: 'THE DROP', d: 'open a crate: four crates from common to rare, seven kinds of things inside. Tap = skip, hold = faster; OPEN 5 / 10, SLOW, the ODDS' },
+   { q: 'sb=showroom', name: 'SHOWROOM', d: 'every new piece alone on a lift: arrows = the next one, buttons = its moves, drag = turn, pinch = zoom, all four times of day, TURNTABLE, CLEAN (no buttons)' },
+   { q: 'sb=neon01', name: 'NEON DISTRICT', d: 'World 1 remix · Clear the crossing, jump the pink rooftops and power the gravity launchers.' },
+@@ -1713,6 +1714,7 @@ const SBFOLDERS = [['WORLD 1', 'the World 1 sector and its pieces + kits'], ['CI
+   ['CHARACTERS', 'dress a hero, look at a hero, shoot the armour off one'], ['ENEMIES', 'one enemy or base, alone'], ['VEHICLES', 'ride + fly'], ['NATURE & LOOK', 'nature, water, the start-screen set'], ['MECHANICS', 'one move or mechanic on a clean pad, tools'],
+   ['ARCHIVE', 'old prototypes and tests']];
+ const SBF = {
++  'sb=crates': ['CHARACTERS', 'the supply crate: down on a parachute, it opens for you'],
+   'sb=drop': ['CHARACTERS', 'open a crate: scrap box, tool case, vault drum, Big Bite'],
+   'sb=showroom': ['MECHANICS', 'every new piece alone on a lift, its moves, all four times of day'],
+   'sb=world1': ['WORLD 1', 'the whole Sector 01 blockout: drop in, first street, first spider fight'],
+diff --git a/src/12zzzz_drop.js b/src/12zzzz_drop.js
+index ee94cb4..e166d48 100644
+--- a/src/12zzzz_drop.js
++++ b/src/12zzzz_drop.js
+@@ -11,8 +11,9 @@ const dropSlots = () => { try { const a = JSON.parse(localStorage.getItem('jax.c
+ function dropGive(z) { if (dropHas(z.id)) { const n = DROP.L.prize.KIND[z.kind].dup[z.rank]; try { if (typeof CFSL !== 'undefined') CFSL.wal += n; localStorage.setItem('jax.chipfight.wallet', String(Math.max(0, Math.floor(+localStorage.getItem('jax.chipfight.wallet') || 0)) + n)); } catch (e) {} return n; } DROP.own.got.push(z.id); if (z.kind === 'wear') try { const a = dropSlots(); a.push(z.id); localStorage.setItem('jax.chipfight.prizes', JSON.stringify(a)); if (typeof CFSL !== 'undefined' && !CFSL.got.includes(z.id)) CFSL.got.push(z.id); } catch (e) {} return 0; }
+ function dropRank(min = 0) { let s = 0; const O = DROP.odds.map((v, i) => i < min ? 0 : v); for (const v of O) s += v; let r = Math.random() * s; for (let i = 0; i < 4; i++) if ((r -= O[i]) < 0) return i; return min; }
+ /* the lazy parts get the game's own tools handed in */
+-function dropLib() { return DROP.lib || (DROP.lib = (async () => { const G = { kitui: { UKC, UKBOX, uiKit, uiCard, uiHead, uiRow, uiBtn, uiPlate, uiTag, uiWord, uiSnd }, THREE, HVKit, HCKit, HVA, HVU, HCPI, hvDraw, hvLight, hvPack, hvMesh, hvTex, hvTexFree, hcPack, hcTex, hcWheelGeo, HCSETS, hcSize, dpRig, dpN, dpT, dpEv, dpPose, DPE, stkImg, stkCut, pntFill, pntClean, glowPatch: typeof glowPatch === 'function' ? glowPatch : null, STICKERS, PAINTS, PAINTCOL, GNPLOOK, ofPack, ofPaint, OFQ, ofRows, arzG, arzPN, arzU, scMat, gnpInfo, gnpPatch, gnpBake, BOT: { ball: hvBall, tower: hvTower, walker: hvWalker, builder: hvBuilder }, BUILD, renderer, camera, haptic, low: typeof MEMSAFE !== 'undefined' && MEMSAFE.low, snd: (s, v, r) => { try { tcpPlay(s, v, r * (.97 + Math.random() * .06)); } catch (e) {} }, api: { odds: dropOdds } };
+-    const v = DROP.v || BUILD, get = n => import(new URL('./src/lazy/' + n + '.js?v=' + v, location.href).href).then(m => m.default(G)), P = ['dropkit', 'dropprize', 'dropstage', 'dropui'].map(n => fetch('./src/lazy/' + n + '.js?v=' + v).catch(() => {})); G.kit = await get('dropkit'); G.prize = await get('dropprize'); G.stage = await get('dropstage'); G.ui = await get('dropui'); G.stage.ui(G.ui); G.items = await G.prize.list(); DROP.L = G; G.stage.warm = q => dropWarm(G, q); return G; })().catch(e => { DROP.lib = null; dropErr('load', e); throw e; })); }
++function dropBase() { return DROP.base || (DROP.base = (async () => { const G = { kitui: { UKC, UKBOX, uiKit, uiCard, uiHead, uiRow, uiBtn, uiPlate, uiTag, uiWord, uiSnd }, THREE, HVKit, HCKit, HVA, HVU, HCPI, hvDraw, hvLight, hvPack, hvMesh, hvTex, hvTexFree, hcPack, hcTex, hcWheelGeo, HCSETS, hcSize, dpRig, dpN, dpT, dpEv, dpPose, DPE, stkImg, stkCut, pntFill, pntClean, glowPatch: typeof glowPatch === 'function' ? glowPatch : null, STICKERS, PAINTS, PAINTCOL, GNPLOOK, ofPack, ofPaint, OFQ, ofRows, arzG, arzPN, arzU, scMat, gnpInfo, gnpPatch, gnpBake, BOT: { ball: hvBall, tower: hvTower, walker: hvWalker, builder: hvBuilder }, BUILD, renderer, camera, haptic, low: typeof MEMSAFE !== 'undefined' && MEMSAFE.low, snd: (s, v, r) => { try { tcpPlay(s, v, r * (.97 + Math.random() * .06)); } catch (e) {} }, api: { odds: dropOdds } };
++    const v = DROP.v || BUILD; G.get = n => import(new URL('./src/lazy/' + n + '.js?v=' + v, location.href).href).then(m => m.default(G)); G.kit = await G.get('dropkit'); return G; })().catch(e => { DROP.base = null; dropErr('load', e); throw e; })); }
++function dropLib() { return DROP.lib || (DROP.lib = (async () => { for (const n of ['dropprize', 'dropstage', 'dropui']) fetch('./src/lazy/' + n + '.js?v=' + (DROP.v || BUILD)).catch(() => {}); const G = await dropBase(); G.prize = await G.get('dropprize'); G.stage = await G.get('dropstage'); G.ui = await G.get('dropui'); G.stage.ui(G.ui); G.items = await G.prize.list(); DROP.L = G; G.stage.warm = q => dropWarm(G, q); return G; })().catch(e => { DROP.lib = null; dropErr('load', e); throw e; })); }
+ /* a crate's programs are built before it falls, not while */ async function dropWarm(G, Q) { const O = Q.flatMap(q => [q.R.root, q.P.root]), v = O.map(o => o.visible); try { for (const o of O) o.visible = true; await Promise.race([renderer.compileAsync(G.stage.sc, camera), new Promise(r => setTimeout(r, 2500))]); } catch (e) {} O.forEach((o, i) => { o.visible = v[i]; }); }
+ /* the chances, as they are really rolled: the odds page prints this */
+ function dropOdds() { const G = DROP.L, s = DROP.odds.reduce((a, b) => a + b, 0), K = G.prize.KIND, ks = Object.keys(K), n = [0, 1, 2, 3].map(r => ks.filter(k => G.items.some(z => z.kind === k && z.rank === r)).length); return { crates: G.kit.RARE.map((k, i) => ({ n: G.kit.KINDS[k].n, p: +(DROP.odds[i] / s * 100).toFixed(1) })), kinds: ks.map(k => ({ n: K[k].n, p: [0, 1, 2, 3].map(r => G.items.some(z => z.kind === k && z.rank === r) ? Math.round(100 / n[r]) : 0) })), dup: '4 to 30, more for the rare ones' }; }
