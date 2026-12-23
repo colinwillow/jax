@@ -348,7 +348,7 @@ const hcLo = () => HC.open ? 0 : HC.start === 'SEAT' || HC.parked /* (12zzt) */ 
 const hcDrop = () => HC.S ? HCBX.drop * (1 - hcHard((HC.sec + .62) / .52)) : 0;
 /* the seat rises for a small hero while the base builds, not before */
 const hcUp = () => HC.seatY * hcIO((HC.sec + .95) / .6);
-const hcId = () => { const c = HC.body !== 'AUTO' ? HC.body.toLowerCase() : charId; return HCSETS[c] ? c : '_'; };
+const hcId = () => { const c = HC.body !== 'AUTO' ? HC.body.toLowerCase() : charId; if (HCSETS[c]) return c; for (const k in HVAR.g) if (HVAR.g[k].includes(c)) for (const q of HVAR.g[k]) if (HCSETS[q]) return q; return '_'; };   /* a hero's other looks drive the same car (CYANIDE's id is 'cyanb', her car is filed under 'cyan': she got the plain one) */
 function hcTex(k) { if (HC.tex[k]) return HC.tex[k]; const t = HC.tex[k] = new THREE.TextureLoader().load('./textures/vehicles/herocar_' + k + '.webp?v=' + BUILD); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 /* this hero's own wheels (KURO: road tyres on deep rims, fatter at the back) + live parts */
 function hcOwn(id) { const D = HCSETS[id], B = hcSize(D), k = (D.road ? 'road' : 'mud') + B.R, G = HC.wgs[k] || (HC.wgs[k] = hcWheelGeo(B.R, .5, !!D.road)); HC.wg = G; hcOwnSize(HC.V); HC.mat.roughness = D.rough || .55; if (HC.V) for (const W of HC.V.wheels) W.g.traverse(o => { if (o.isMesh && o.material === HC.mat) { o.geometry = G; o.scale.x = W.front ? 1 : D.rearW || 1; } });

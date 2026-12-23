@@ -155,6 +155,7 @@ function rdTerrain() { const M = 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -
     FX[id] = wet > .9 || d >= 1e8 || d <= kE + RDK.apron + .6 || (d > kE + RDK.apron + RDK.verge && h === n0) ? 1 : 0;   /* pinned: the road's footprint, the far hills */
     if (RD.flushW != null && x < RD.flushW + 8 && d > kE + RDK.apron + .25) { const f = Math.max(0, Math.min(1, (x - RD.flushW - 2) / 6)); h = RD.lotY - .05 + (h - RD.lotY + .05) * f * f * (3 - 2 * f); FX[id] = x < RD.flushW + 2 ? 1 : FX[id]; }   /* flush with the lot's floor */
     if ((j === 0 && RD.flushW == null) || k === 0 || j === nx - 1 || k === nz - 1) { h = O.y - 6; FX[id] = 1; }   /* the island's edge: under the water */
+    if (RD.carve) { const c = RD.carve(x, z); if (c === true) EH[id] = 1e9; else if (c !== null && c < h) { h = c; FX[id] = 1; } }   /* (12zzt) the fun track's gaps: open down to the water */
     Hh[id] = h; const nn = Math.sin(j * 12.9898 + k * 78.233) * 43758.5453, r1 = nn - Math.floor(nn), m = .7 + r1 * .45, patch = Math.min(1, Math.max(0, .5 + .45 * Math.sin(x * .09) * Math.cos(z * .11) + .35 * Math.sin(x * .31 + z * .23)));   /* grass: patchy + speckled */
     cg.setHex(C.grass).lerp(cv.setHex(C.grass2), patch); void gr; col[id * 3] = cg.r * m; col[id * 3 + 1] = cg.g * m; col[id * 3 + 2] = cg.b * m; }
   /* the BEACH: sand where the ground runs down to the water (after the relax, below) */
@@ -162,6 +163,7 @@ function rdTerrain() { const M = 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -
      by the road below) the ground slopes smoothly between them instead of stepping where the nearest road changes */
   for (let it = 0; it < 90; it++) for (let k = 1; k < nz - 1; k++) for (let j = 1, id = k * nx + 1; j < nx - 1; j++, id++) { if (FX[id]) continue; const avg = (Hh[id - 1] + Hh[id + 1] + Hh[id - nx] + Hh[id + nx]) * .25; Hh[id] += 1.7 * (avg - Hh[id]); }
   if (RD.meet) { const t0 = performance.now(); rdMeet(Hh, { x0, z0, nx, nz, gs }); RD.meetMs = Math.round(performance.now() - t0); }
+  if (RD.after) RD.after(Hh, { x0, z0, nx, nz, gs });   /* (12zzt) */
   { const cs = new THREE.Color(C.sand); for (let id = 0; id < N; id++) { const f = Math.max(0, Math.min(1, (O.y - 1.05 - Hh[id]) / .4), rdLapBeach(x0 + (id % nx) * gs, z0 + Math.floor(id / nx) * gs));   /* SAND: a wide pale beach round the ponds + channels (his sandy rims), and down to the sea */ if (f > 0) { col[id * 3] += (cs.r - col[id * 3]) * f; col[id * 3 + 1] += (cs.g - col[id * 3 + 1]) * f; col[id * 3 + 2] += (cs.b - col[id * 3 + 2]) * f; } } }
   const pos = new Float32Array(N * 3); for (let k = 0; k < nz; k++) for (let j = 0; j < nx; j++) { const id = k * nx + j; pos[id * 3] = x0 + j * gs; pos[id * 3 + 1] = Hh[id]; pos[id * 3 + 2] = z0 + k * gs; }
   const idx = new Uint32Array((nx - 1) * (nz - 1) * 6); let q = 0;
@@ -870,6 +872,11 @@ function rdSolidP(x, y, z, pad = 0, cam = false) { if (!RD || !RD.on || !RD.buil
   if (typeof taMoundAt === 'function' && TA.on && RD.cliffPlans && RD.cliffPlans.length) { const M = taMoundAt(x, z); if (M && M.b > -pad && M.b < M.c.d + pad && y < (M.b < M.c.lip[0] ? M.c.lip[1] : Math.max(M.c.lip[1] * .2 - 1e3, taMoundTop(M))) + pad) return true; if (RD.heaps && RD.heaps.length && !cam) { const k = taHeapTop(x, z); if (k > 0 && y < t + k) return true; } }
   for (const q of RD.rockSpots || []) { if (cam && q.r < 1.4) continue; const dx = x - q.x, dz = z - q.z, h = dx * dx + dz * dz, R = q.r + pad; if (h < R * R && y < q.y + Math.sqrt(R * R - h) * .85) return true; }
   return false; }
+/* EVERY ROAD IS SOLID (Colin, Dec 23: 'roads should ALWAYS have a collider for grenades'). The ONE question all thrown + fired things ask (05 solidAt, 09 wSolid + bulletHit + the laser, 05d sight lines, 05m ramps). A road
+   that answers rdGroundAt (+ rdBarAt for its barriers) gets it for nothing: whatever it calls ground is a slab .9 m thick. The lap / street kit's own fuller answer (rock, tyre walls, hills) is rdSolidP */
+function roadSolid(x, y, z) { if (typeof RD === 'undefined' || !RD) return false; if (RD.on && RD.built && rdSolidP(x, y, z)) return true; if (typeof CARB !== 'undefined' && CARB && CARB.phys > 0) return false;   /* (a car's bumper: its wheels carry it) */
+  const h = rdGroundAt(x, z, y + .7); if (h > -1e8 && y <= h && y > h - .9) return true; if (RD.on) return false; const B = rdBarAt(x, z, y); return !!B && B.a > 0 && B.a < B.th && y < B.y && y > B.y - 2; }
+setTimeout(() => { if (window.JAX) window.JAX.loose = { solid: roadSolid, floor: floorBelow, grenades, rockets, bullets, drops, debris, STICK, aim: nadeHitN, mines: () => TPU.mines, nade: throwGrenade, rocket: (p, d) => fireRocket(p, d, 1, true), bullet: (p, d) => fireBullet(p, d), gun: worldGun, chip: p => spawnDebris(p.x, p.y, p.z, 0, 0, 0, 0xff88cc, .2, 6), V: (x, y, z) => new THREE.Vector3(x, y, z), wsolid: wSolid }; }, 0);   /* (debug: tools/roadthrow.mjs) */
 const _rdSo = { h: 0, u: 0, w: 0, ri: 0, i: 0, t: 0 };
 // ---- THE CAMERA STAYS OUT OF THE HILLS (Colin, 2595: 'some fog clipping into the rock hillside depending on how the camera turns... now it's ALL WHITE... now I'm
 //      out of it'). The car cams + hers only ever checked the floor BELOW them, so by a cliff (7.5 m, the cam rides at 4.6) they swung into or behind the hill: one-sided

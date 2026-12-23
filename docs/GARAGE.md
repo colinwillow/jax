@@ -1,5 +1,7 @@
 # The garage (design note, nothing built)
 
+How the cars drive today, and what is untested: `docs/DRIVING.md`.
+
 Colin's idea: fully customisable cars like Rocket League. Paint jobs, banners, antennas, front and back parts, wheels, guns and arms drop as loot; a garage fits them. Later a two-person car: one drives, one shoots.
 
 **One part, one row of data.** Slot, model or build function, which cars it fits, rarity, colour options, and a folded and an open pose, as the hero car's parts already have (`docs/HERO_CARS.md`). A saved car is a list of part ids plus a paint id. A part never changes the collider or the handling, so a race stays fair.
