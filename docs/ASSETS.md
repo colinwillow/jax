@@ -48,6 +48,43 @@ asWire('gate', on => { ... }); asSig('gate'); asSig('gate', true);   // your own
 
 Lever, button, turntable, plate and door never break; the valve, fuse box and gear wall do (`tough: true` stops that). Contact sheet: `images/feedback/bigpush/assets/puzzle.webp`.
 
+## 3. MOVEMENT TOYS (`src/13d_toys.js`)
+Ways for a level to move her. None of them can be destroyed (a route must not vanish); all shake and spark when hit. `on: 'wire'` makes the zipline and the cannon wait for a signal.
+```js
+asPlace('spring', x, y, z, turn, { high: 9 });                       // throws her 9 m up; push: [x, z] adds a sideways throw
+asPlace('fan', x, y, z, turn, { high: 7, tilt: .3 });                // holds her about 7 m up; tilt blows her forward
+asPlace('zipline', x, y, z, turn, { to: { x, y, z } });              // world foot of the far post
+asPlace('cannon', x, y, z, turn, { to: { x, y, z }, apex: 8 });      // where she lands, how high she flies
+asPlace('rails', x, y, z, turn); asPlace('railup', x, y, z, turn);   // she grinds them like every other rail
+```
+| id | size | tris | what it does |
+|---|---|---|---|
+| `spring` | 2.4 across, 1.65 high | 2.4k / 1k | the pad squashes under her, the coil throws. Default 6 m |
+| `fan` | 3.3 across, 1.9 high | 5.2k / 2.2k | lifts her while she is over it; USE stops and starts it |
+| `zipline` | posts 4.8 and 3.6 high | 3.5k / 1.5k | USE at the foot: she hangs from the bar with both hands and drops off before the far post; jump lets go. The bar comes back |
+| `hook` | 4.2 x 5.3 | 4.4k / 1.9k | USE grabs the hook, she swings; jump throws her the way she is going |
+| `cannon` | 3.1 x 3.9 x 4.4 | 5.5k / 2.3k | USE: she climbs in, it winds up and fires her to `to` |
+| `rails`, `railup` | 12 m S, 10 m climb to 3 m | 3.4k, 2.3k / 1.7k, 1.2k | grind rails on hazard posts |
+
+Holding her is one system, `ASH` (`asGrab`, `asLet`, `asHung`): it moves her and puts her hands on a point; use it for your own rides. Contact sheet: `images/feedback/bigpush/assets/toys.webp`.
+
+## 4. STRANGE PLANTS (`src/13e_plants.js`)
+All of them sway in one wind, bend away from her and whip when hit. One with `asPlace`, a bed of them with `asMany` (one skeleton per kind, the same picture, cheaper):
+```js
+asPlace('snapper', x, y, z, turn);
+asMany('bush', [[x, y, z, turn, scale], ...]);     // scale 0.6 to 1.4 looks right
+```
+| id | size | tris | what it does |
+|---|---|---|---|
+| `bush`, `bushpink` | 2.2 across, 1.75 high | 1.6k / 1.2k | dark leaves with a lit cyan or pink edge; rustles |
+| `tubevine` | 1.7 across, 4.4 high | 2.6k / 1.1k | a hose grown up an old post, four flowers; solid post |
+| `lampshroom` | 2.9 across, 2.9 high | 2.9k / 1.6k | four lamps with metal rims; duck and flicker when touched |
+| `pottree` | 3.4 across, 3.7 high | 4k / 2.3k | roots have split the pot; drops leaves when shaken |
+| `snapper` | 1.9 across, 3 high | 2k / .9k | turns to her, snaps when she is nearer than 1.9 m: a shove, no harm |
+| `reeds` | 1 across, 1.45 high | 1.3k / .6k | pipes with lit tips, the filler |
+
+Fourteen close together add 14k (reeds) to 48k (pot trees) triangles on LOW with their shadows: use the big ones in twos and threes. Contact sheet: `images/feedback/bigpush/assets/plants.webp`.
+
 ## Making a new one
 `asDef('id', {...})` with `build(M)`: `M.b(name, parent, [x, y, z])` = a moving part, `M.k(part, k => k.box(...))` = its shape in its own space. See the head of 13a. Then:
 - `node tools/assets/studio.mjs <outdir> <id,id|all> [t=1,2 yaw=.5 night=1 far=1 move=NAME parts=1]`: beside a 1.7 m figure, in seconds.
