@@ -1,0 +1,3 @@
+# A contact strip: python3 tools/street/sheetof.py out.jpg cols file...
+import sys; from PIL import Image
+o, c, F = sys.argv[1], int(sys.argv[2]), sys.argv[3:]; I = [Image.open(f).convert('RGB') for f in F]; w, h = I[0].size; r = -(-len(I) // c); S = Image.new('RGB', (w * c, h * r)); [S.paste(i.resize((w, h)), (k % c * w, k // c * h)) for k, i in enumerate(I)]; S.thumbnail((2400, 2400)); S.save(o, quality=86)
