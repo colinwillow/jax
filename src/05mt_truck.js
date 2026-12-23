@@ -222,6 +222,7 @@ function truckPre(P, dt) { const T = TRK; if (selecting || !T.on || GF.local) re
   const I = tkInput(); if (T.ride) { input.move.set(0, 0); input.jump = input.roll = input.swing = input.slide = input.slam = false; input.rollQ = input.swingQ = 0; P.jumpBuf = 0; }
   tkHold(P, dt); tkPhys(Math.min(dt, 1 / 20), I); tkShove(dt); tkGuns(dt); if (T.ride) { input.firing = input.downShot = input.fist = false; } tkOrient();   /* (her own gun stays quiet: the roof gun fires) */
   if (T.ride) { tkLocal(.45, .55, -.1, _tkA);
+    if (T.board && T.board.sd) { sdStep(T, P, dt); return; }   /* (12zzs) in + out through the side */
     if (T.board) { const B = T.board, J = TKG.t; B.t += dt; const u = Math.min(1, B.t / J), h = tkSm(Math.min(1, u * 1.2)), y0 = B.from.y, y1 = _tkA.y, yc = Math.max(y0, y1) + TKG.h;   /* (2264) THE JUMP IN: up over the side in an arc, then down into the seat (the horizontal lands first) */
       P.pos.set(B.from.x + (_tkA.x - B.from.x) * h, (1 - u) * (1 - u) * y0 + 2 * u * (1 - u) * yc + u * u * y1, B.from.z + (_tkA.z - B.from.z) * h); P.vel.set(0, (2 * (1 - u) * (yc - y0) + 2 * u * (y1 - yc)) / J, 0);
       P.grounded = false; P.air = Math.max(.12, B.t); P.jumpT = B.t; P.yaw += Math.atan2(Math.sin(T.yaw - P.yaw), Math.cos(T.yaw - P.yaw)) * Math.min(1, 8 * dt);

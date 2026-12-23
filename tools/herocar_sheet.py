@@ -48,13 +48,21 @@ def treadst(k=3):   # a road tyre: smooth black with arrow grooves
 def text(w, h, s, fg, bg, size, sk=.2, k=4):
     f = next(p for p in ('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf') if os.path.exists(p)); im = Image.new('RGB', (w * k, h * k), bg); d = ImageDraw.Draw(im); F = ImageFont.truetype(f, size * k); d.text((w * k / 2, h * k / 2), s, font=F, fill=fg, anchor='mm')
     return im.transform(im.size, Image.AFFINE, (1, sk, -sk * h * k / 2, 0, 1, 0), Image.BICUBIC, fillcolor=bg).resize((w, h), Image.LANCZOS)
+def blossom(d, x, y, r, c='#ff3aa0', c2='#ffc2de'):
+    for i in range(5):
+        a = i / 5 * 6.283 + x; px, py = x + math.cos(a) * r * .55, y + math.sin(a) * r * .55; d.ellipse([px - r * .47, py - r * .47, px + r * .47, py + r * .47], fill='#17141c')
+    for i in range(5):
+        a = i / 5 * 6.283 + x; px, py = x + math.cos(a) * r * .55, y + math.sin(a) * r * .55; d.ellipse([px - r * .4, py - r * .4, px + r * .4, py + r * .4], fill=c)
+    d.ellipse([x - r * .2, y - r * .2, x + r * .2, y + r * .2], fill=c2)
 def kuro(im):
-    S = Image.open(R + 'kuro_sheet_02.webp').convert('RGB'); BK, RU = '#3d3748', ['#17141c', '#6b4330', '#9a6238', '#6a6078']; P, W8 = '#ff3aa0', '#cfc3ca'
+    S = Image.open(R + 'kuro_sheet_02.webp').convert('RGB'); BK, RU = '#443e50', ['#17141c', '#6b4330', '#9a6238', '#6a6078']; P, W8 = '#ff3aa0', '#dcd0d8'
     for c, k in (('rust', 1.25), ('tube', 1.15), ('eng', 1.35), ('check', 1.0), ('white', .66)):   # the metal, out of its green into his plum grey
         x, y, w, h = {'rust': (256,608,128,96), 'tube': (384,608,128,96), 'eng': (192,704,192,160), 'check': (640,608,128,96), 'white': (512,608,128,96)}[c]; a = np.asarray(im.crop((x, y, x + w, y + h))).astype(float); l = a.mean(-1, keepdims=True); warm = np.clip((a[..., :1] - a[..., 2:]) / 60, 0, 1)
         im.paste(Image.fromarray(np.clip((l * np.array([1.06, .95, 1.12]) * (1 - warm) + a * np.array([1.08, .92, .95]) * warm) * k + 6, 0, 255).astype(np.uint8)), (x, y))
     # the door: the hero view's own, squared up; the other side is its mirror with the 28 + the sign turned back
-    D = gain(persp(S, [(828, 232), (1126, 249), (1104, 414), (838, 446)], 448, 224), .92, 4); paste(im, 'doorL', D); M = D.transpose(Image.FLIP_LEFT_RIGHT)
+    D = gain(persp(S, [(828, 232), (1126, 249), (1104, 414), (838, 446)], 448, 224), 1.0, 5); N28 = D.crop((226, 42, 374, 170)).resize((188, 166), Image.LANCZOS); D.paste(N28, (214, 30)); d = ImageDraw.Draw(D)
+    for x, y, q in ((196, 190, 24), (420, 40, 22), (432, 184, 26), (212, 26, 17), (24, 196, 24), (404, 208, 14), (60, 206, 14)): blossom(d, x, y, q)
+    paste(im, 'doorL', D); M = D.transpose(Image.FLIP_LEFT_RIGHT)
     for x0, y0, x1, y1 in KEEP: M.paste(D.crop((x0, y0, x1, y1)), (448 - x1, y0))
     paste(im, 'doorR', M)
     B = worn(288, 224, BK, RU, 46); E = gain(persp(S, [(1299, 320), (1519, 291), (1513, 367), (1303, 382)], 288, 118), .8, 3); B.paste(E, (0, 74)); d = ImageDraw.Draw(B)
@@ -68,15 +76,59 @@ def kuro(im):
     paste(im, 'seat', gain(persp(S, [(1418, 0), (1514, 2), (1508, 168), (1338, 168)], 128, 128), 1.2, 4)); paste(im, 'tread', treadst())
     paste(im, 'wheel', wheel('#a83472', '#c9b2c0', '#ff4aa6', '#3a3340', '#8a3a68')); paste(im, 'cover', gain(rect(S, 398, 625, 471, 698, 128, 128), 1.25, 6)); paste(im, 'xlamp', gain(persp(S, [(1376, 191), (1431, 188), (1433, 253), (1380, 256)], 128, 128), .72, 0))
     paste(im, 'charm', gain(rect(S, 1366, 484, 1414, 544, 64, 80), 1.15, 6)); paste(im, 'hub', gain(rect(S, 608, 884, 666, 938, 80, 80), 1.25, 6)); T = text(112, 56, 'KURO', '#17141c', W8, 30); ImageDraw.Draw(T).rectangle([1, 1, 110, 54], outline='#8a5a38', width=2); paste(im, 'numpl', T)
-    A = worn(256, 160, BK, RU, 40); A.paste(gain(persp(S, [(1084, 246), (1164, 250), (1140, 346), (1080, 352)], 118, 124), 1.15, 4), (128, 14)); A.paste(gain(rect(S, 1124, 246, 1154, 284, 36, 46), 1.15, 4), (30, 18)); paste(im, 'plain', A)
+    A = worn(256, 160, BK, RU, 40); A.paste(gain(persp(S, [(1084, 246), (1164, 250), (1140, 346), (1080, 352)], 118, 124), 1.15, 4).crop((0, 0, 118, 66)), (128, 14)); A.paste(gain(rect(S, 1124, 246, 1154, 284, 36, 46), 1.15, 4), (30, 18)); d = ImageDraw.Draw(A); d.polygon([(0, 128), (70, 110), (122, 116), (60, 134), (0, 146)], fill=P); d.polygon([(10, 152), (90, 128), (112, 130), (40, 158)], fill=W8)
+    for x, y, q in ((96, 40, 20), (28, 92, 15), (112, 84, 13), (238, 24, 15)): blossom(d, x, y, q)
+    paste(im, 'plain', A)
     # the flared arch: worn black, its lip rusted, bolts, torn paper
     A = worn(256, 160, '#4b4457', ['#1d1924', '#8a5434', '#b8743e', '#766a86'], 90); d = ImageDraw.Draw(A)
     for x in range(12, 256, 33): d.ellipse([x, 12, x + 9, 21], fill='#0b0910'); d.ellipse([x + 2, 13, x + 7, 18], fill='#8c7f94')
-    for q, c in (([(30, 40), (64, 34), (58, 50), (48, 47), (40, 62), (33, 54)], W8), ([(64, 44), (88, 38), (80, 60), (72, 55)], P)): d.polygon(q, fill=c)
+    for q, c in (([(30, 40), (64, 34), (58, 50), (48, 47), (40, 62), (33, 54)], W8), ([(64, 44), (88, 38), (80, 60), (72, 55)], P), ([(150, 60), (232, 30), (228, 38), (158, 68)], W8), ([(168, 84), (214, 66), (210, 72), (172, 90)], W8), ([(100, 96), (138, 82), (134, 90), (104, 102)], P), ([(196, 100), (236, 88), (232, 104), (206, 112)], '#b8743e')): d.polygon(q, fill=c)
+    d.rectangle([0, 137, 256, 142], fill='#0b0910')
+    for x0, x1 in ((0, 58), (66, 120), (132, 206), (212, 256)): d.rectangle([x0, 143, x1, 160], fill=P)
+    for x in (58, 120, 206): d.rectangle([x, 143, x + 9, 160], fill='#9a6238')
     paste(im, 'arch', A); paste(im, 'lug', gain(rect(S, 1126, 178, 1200, 236, 256, 160), 1.25, 6)); paste(im, 'fin', gain(persp(S, [(470, 450), (572, 426), (566, 492), (440, 494)], 128, 96), 1.25, 5))
     paste(im, 'rad', gain(rect(S, 194, 414, 392, 496, 192, 160), 1.15, 4)); paste(im, 'dash', gain(rect(S, 708, 858, 912, 920, 192, 128), 1.25, 5)); paste(im, 'tank', gain(rect(S, 1012, 884, 1238, 972, 224, 160), 1.3, 6)); paste(im, 'can', gain(persp(S, [(1030, 428), (1122, 414), (1136, 474), (1036, 494)], 256, 160), 1.1, 4)); paste(im, 'char', worn(224, 160, BK, RU, 50)); paste(im, 'belt', worn(128, 96, '#2c2836', RU, 16))
     return [('#0b0910', 0), (P, 1), ('#332e3d', 2), ('#d8a838', 3), ('#7a3a62', 4), (W8, 5), ('#ff9a2c', 6), ('#ffd8ec', 7), ('#ff2f78', 8), ('#6c6379', 9)]
-KEEP = [(226, 42, 374, 170), (0, 0, 46, 60)]
-name = sys.argv[1]; im = Image.open(OUT % 'plain').convert('RGB'); SW = dict(kuro=kuro)[name](im)
+def cyan(im):
+    S = Image.open(R + 'cyan_sheet_colin.webp').convert('RGB'); G = Image.open(R + 'cyan_car_colin.webp').convert('RGB')
+    WH, WR = '#cdc0d8', ['#4a3038', '#8a4a2c', '#b96f3e', '#f0e8f4']; TL, TR = '#2f9ba0', ['#17343c', '#8a4a2c', '#c07a44', '#6cc8c6']; VI, VR = '#4a3c66', ['#1b1626', '#7a452e', '#9a6238', '#74649a']; P = '#ff3aa0'
+    boxes = {'rust': (256,608,128,96), 'tube': (384,608,128,96), 'white': (512,608,128,96), 'check': (640,608,128,96), 'eng': (192,704,192,160)}
+    for c, k, t in (('rust', 1.1, (1, .86, 1.3)), ('tube', 1.35, (.98, .82, 1.42)), ('white', .62, (1, .95, 1.1)), ('check', .95, (1, .92, 1.2)), ('eng', 1.25, (1, .9, 1.2))):
+        x, y, w, h = boxes[c]; a = np.asarray(im.crop((x, y, x + w, y + h))).astype(float); l = a.mean(-1, keepdims=True); warm = np.clip((a[..., :1] - a[..., 2:]) / 60, 0, 1); im.paste(Image.fromarray(np.clip((l * np.array(t) * (1 - warm) + a * warm) * k + 6, 0, 255).astype(np.uint8)), (x, y))
+    # the doors: his 01 paper, teal tag + warning triangle on worn lilac white; the right door has the same things laid out the other way round, never mirrored
+    poster = rect(G, 808, 466, 862, 557, 92, 124); poster = gain(poster, 1.1, 4); teal = gain(rect(S, 818, 250, 858, 291, 70, 56), 1.05, 4); tri = gain(persp(S, [(1429, 441), (1504, 426), (1479, 508), (1394, 503)], 84, 84), 1.05, 4)
+    n01 = np.asarray(S.crop((1412, 918, 1522, 1000)).convert('L')).astype(int); n01 = Image.fromarray(((n01 < 110) * 255).astype(np.uint8)).resize((176, 131), Image.LANCZOS)
+    def door(left):
+        A = worn(448, 224, WH, WR, 90); d = ImageDraw.Draw(A); X = lambda x, w: x if left else 448 - x - w
+        for x, y, w, h, c in ((372, 128, 52, 20, TL), (24, 150, 40, 16, TL), (300, 178, 54, 14, '#e8dcee')): d.polygon([(X(x, w), y + 5), (X(x, w) + w, y), (X(x, w) + w - 8, y + h), (X(x, w) + 7, y + h - 3)], fill=c)
+        d.rounded_rectangle([5, 4, 442, 208], 14, outline='#1b1626', width=5); d.line([(8, 52), (440, 52)], fill='#8f82a6', width=3)
+        A.paste(teal.resize((104, 58)), (X(84, 104), 8)); A.paste(Image.new('RGB', n01.size, '#ff2f8a'), (X(84, 176), 68), n01); d.rectangle([X(282, 100) - 5, 60, X(282, 100) + 105, 160], fill='#233246'); A.paste(tri.resize((92, 88)), (X(286, 92), 66)); d.rounded_rectangle([X(330, 78), 18, X(330, 78) + 78, 42], 8, fill='#1b1626'); d.rounded_rectangle([X(338, 62), 23, X(338, 62) + 62, 33], 5, fill='#8f82a6')
+        for x, y, l in ((26, 84, 30), (220, 34, 34), (268, 26, 24), (40, 108, 20), (398, 88, 22), (270, 186, 22)): d.line([(X(x, l), y), (X(x, l) + l, y - 9)], fill=P, width=6)
+        return A
+    paste(im, 'doorL', door(True)); paste(im, 'doorR', door(False))
+    # the horned skull, taken from the sheet's own mark as a stencil
+    K = S.crop((126, 10, 226, 80)); a = np.asarray(K).astype(int); m = Image.fromarray((((a[..., 0] - a[..., 1]) > 70) * 255).astype(np.uint8)).resize((150, 105), Image.LANCZOS)
+    B = worn(288, 224, TL, TR, 90); d = ImageDraw.Draw(B); d.line([(92, 0), (92, 224)], fill='#1f6e74', width=3); d.line([(196, 0), (196, 224)], fill='#1f6e74', width=3); B.paste(Image.new('RGB', (150, 105), '#e0408e'), (69, 104), m); paste(im, 'bonnet', B)
+    F = worn(480, 160, WH, WR, 44); d = ImageDraw.Draw(F); d.rounded_rectangle([14, 26, 466, 134], 16, fill='#15111d', outline='#0b0910', width=5); d.rounded_rectangle([20, 32, 460, 128], 12, outline='#5a5070', width=3)
+    for y in range(50, 120, 13): d.line([(170, y), (310, y)], fill='#4a4160', width=4)
+    d.rounded_rectangle([231, 44, 249, 118], 6, fill='#8f82a6', outline='#0b0910', width=3); paste(im, 'front', F)
+    E = worn(320, 96, WH, WR, 40); d = ImageDraw.Draw(E)
+    for x in (10, 244): d.rounded_rectangle([x, 22, x + 66, 74], 8, fill='#0b0910'); d.rectangle([x + 6, 28, x + 60, 46], fill='#ff2f78'); d.rectangle([x + 6, 50, x + 60, 58], fill='#ff9a2c'); d.rectangle([x + 6, 61, x + 60, 69], fill='#f4e6ee'); d.line([(x + 10, 32), (x + 40, 32)], fill='#ffb4d4', width=3)
+    paste(im, 'rear', E)
+    paste(im, 'seat', gain(persp(S, [(1434, 281), (1512, 281), (1512, 392), (1402, 398)], 128, 128), 1.05, 4)); T = Image.open(OUT % 'plain').convert('RGB').crop((896, 128, 1024, 224)); a = np.asarray(T).astype(float); l = a.mean(-1, keepdims=True); paste(im, 'tread', Image.fromarray(np.clip(l * np.array([.72, .68, .84]) + 4, 0, 255).astype(np.uint8)))
+    paste(im, 'wheel', wheel('#77708a', '#b9b2c6', '#e6e0ec', '#565068', '#9a93aa', nsp=8, ri=.62, holes=True)); paste(im, 'cover', gain(persp(S, [(1429, 441), (1504, 426), (1479, 508), (1394, 503)], 128, 128), 1.0, 2)); paste(im, 'xlamp', gain(rect(S, 541, 272, 588, 319, 128, 128), 1.0, 0))
+    paste(im, 'charm', gain(rect(S, 1160, 876, 1216, 924, 64, 80), 1.05, 4)); paste(im, 'hub', gain(rect(S, 614, 886, 656, 928, 80, 80), 1.2, 4)); T = text(112, 56, 'CYAN', '#17141c', '#cfc3d6', 30); ImageDraw.Draw(T).rectangle([1, 1, 110, 54], outline='#8a5a38', width=2); paste(im, 'numpl', T)
+    W = worn(256, 160, WH, WR, 84); d = ImageDraw.Draw(W)
+    for q, c in (([(150, 14), (196, 8), (190, 34), (146, 38)], TL), ([(62, 20), (96, 12), (90, 20), (64, 30)], P), ([(100, 30), (132, 20), (128, 28), (104, 40)], P), ([(18, 52), (44, 46), (40, 66), (20, 70)], P), ([(214, 30), (240, 22), (236, 32), (216, 40)], P), ([(206, 70), (240, 64), (236, 84), (208, 88)], TL)): d.polygon(q, fill=c)
+    paste(im, 'plain', W); A = worn(256, 160, TL, TR, 100); d = ImageDraw.Draw(A)
+    for x in range(12, 256, 46): d.ellipse([x, 10, x + 11, 21], fill='#0b0910'); d.ellipse([x + 2, 11, x + 8, 17], fill='#7fd0ce')
+    paste(im, 'arch', A); paste(im, 'lug', gain(rect(G, 974, 416, 1060, 480, 256, 160), 1.25, 6)); paste(im, 'tank', gain(rect(G, 934, 491, 1006, 572, 224, 160), 1.25, 6)); paste(im, 'fin', gain(rect(S, 1027, 884, 1088, 968, 128, 96), 1.05, 3)); paste(im, 'can', gain(rect(S, 1144, 869, 1232, 928, 256, 160), 1.0, 2))
+    paste(im, 'cloth', gain(persp(S, [(1000, 176), (1190, 232), (1130, 316), (1022, 226)], 224, 224), 1.0, 0).convert('RGB', (1, 0, 0, 0, 0, .74, 0, 0, 0, 0, 1.05, 0))); paste(im, 'rad', gain(persp(S, [(350, 367), (453, 364), (458, 435), (348, 435)], 192, 160), 1.1, 4)); paste(im, 'char', worn(224, 160, VI, VR, 40)); paste(im, 'belt', worn(128, 96, '#7a5036', ['#2c1a14', '#573422', '#a8744c'], 18))
+    D = worn(192, 128, '#2c2638', VR, 12); D.paste(gain(rect(S, 690, 838, 764, 870, 72, 50), 1.1, 4), (6, 36)); D.paste(gain(rect(S, 700, 881, 764, 921, 72, 50), 1.1, 4), (84, 36)); d = ImageDraw.Draw(D)
+    for y in (40, 66): d.ellipse([162, y, 184, y + 22], fill='#0b0910', outline=P, width=3); d.line([(173, y + 11), (180, y + 6)], fill='#ffd8ec', width=2)
+    paste(im, 'dash', D)
+    return [('#0b0910', 0), (P, 1), ('#2b2536', 2), ('#c9962e', 3), ('#5a4880', 4), ('#cdc0d8', 5), ('#ff9a2c', 6), ('#58f0cc', 7), ('#ff2f78', 8), ('#7c7490', 9)]
+KEEP = [(214, 30, 402, 196), (0, 0, 46, 60)]
+name = sys.argv[1]; im = Image.open(OUT % 'plain').convert('RGB'); SW = dict(kuro=kuro, cyan=cyan)[name](im)
 for c, i in SW: im.paste(c, (288 + i * 48, 384, 336 + i * 48, 448))
 im.save(OUT % name, quality=90, method=6); print(name, os.path.getsize(OUT % name) // 1024, 'KB')

@@ -229,6 +229,8 @@
 12zzo_hills
 12zzp_getinout
 12zzq_racebanner
+12zzr_minigunarm
+12zzs_sidein
 12zz_sbiso
 12z_alleypuzzle
 12xh_smash
@@ -256,3 +258,4 @@
 12zzl_quickbar
 12z_jawcars
 12zk_watersnd
+12zzz_modes
