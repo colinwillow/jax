@@ -292,6 +292,7 @@
 12zzs_ultrasuit
 12zzs_ultragrow
 12zzs_ultrafit
+12zzs_ultrasets
 12zzt_suitup
 12zzs_outfit
 12zzs_ofpaint
@@ -309,6 +310,7 @@
 12zzx_funlean
 12zzu_breakaway
 12zzv_breaksuit
+12zzs_ultratier
 12zzu_cubeworld
 12zzv_cubelife
 12zzv_carbreak
@@ -385,6 +387,7 @@
 12zzzf_garagebots
 12zzzg_garageshow
 12zzzh_garageloads
+12zzzi_garagepieces
 12zzzz_opkit
 12zzzz_opshapes
 12zzzz_oppeople
@@ -393,9 +396,11 @@
 12zzzz_opwash
 12zzzz_opstair
 12zzzz_opcanal
+12zzzz_oplaundry
 12zzzzz_showpieces
 12zzzzz_showroom
 12zzzz_drop
+12zzzz_armourshow
 13a_assetkit
 13b_works
 13c_puzzle
