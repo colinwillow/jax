@@ -45,6 +45,7 @@ A new road: answer those two, never write a collider of its own; prove it with `
 | `D` | 1 x 4 | a DROP: up 2.6 m over 2 cells onto a raised deck (walls, pillars), then a 1.5 m ledge-slope back down | walls on the deck |
 | `Y` | - | a branch splitting off at 30 deg (its mouth under the main road, the kerb opened) | |
 | overpass | - | where the loop crosses itself, the later pass lifts onto a deck | walls both sides |
+| `flyAdd` | any gap, 200 m+ | THE FLIGHT (`src/12zzv_flight.js`): a ring gate at the lip turns any car or the bike into a jet, rings to follow, the last one folds it back over the catch road. `flyAdd({ r, lip, land, end, rings: [{ f, u, h, r, hard, mv, last }] })`: r = the road, lip / land = its samples (`GP` between them, its `Y` = the line to fly), f = metres past the lip, u / h = beside / over the line. Needs the page in `FT.res` for the drone, or its own `onFail(T, why)`. A gap without it stays a plain jump. | catch road half-width 15+ |
 
 Every piece starts and ends on a cell edge, heading N / E / S / W, at the same half-width, so they snap together like toy track and a closed
 layout closes exactly.
