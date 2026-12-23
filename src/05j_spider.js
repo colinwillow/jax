@@ -177,9 +177,9 @@ function spiderTick(G, sp, dt) { const S = G.spider; if (!S) return; S.t += dt; 
   let fy = 0, px = 0, pz = 0; const inv = _spM.copy(S.crawl.matrixWorld).invert();
   for (let i = 0; i < L; i++) { const f = S.feet[i].p.clone().applyMatrix4(inv); fy += f.y; const h = SPIDER.home[L][i]; px += f.y * h.z; pz += f.y * h.x; }
   fy /= L; const fl = G.flinch || 0;
-  S.root.position.y = SPIDER.lift0 + fy / SPIDER.scale + Math.sin(S.t * (5 + sp * 3)) * SPIDER.bob * (.4 + run) - fl * .08 - (S.crouch || 0) * .1;
+  S.root.position.y = SPIDER.lift0 + fy / SPIDER.scale + Math.sin(S.t * (5 + sp * 3)) * SPIDER.bob * (.4 + run) - fl * .08 - (S.crouch || 0) * .1 - (S.ly || 0);
   const pitch = Math.atan(px / L * SPIDER.tilt * 4) , roll = -Math.atan(pz / L * SPIDER.tilt * 4);
-  S.root.rotation.set(Math.max(-.5, Math.min(.5, -pitch)) + run * .08, 0, Math.max(-.5, Math.min(.5, roll)) + S.lean);
+  S.root.rotation.set(Math.max(-.5, Math.min(.5, -pitch)) + run * .08 + (S.lx || 0), 0, Math.max(-.5, Math.min(.5, roll)) + S.lean + (S.lz || 0));   /* lx, lz, ly: the limp (12zzw_wreckspider) */
   // ---- the IK: per leg, the foot into its socket's frame
   S.R.updateMatrixWorld(true);
   for (let i = 0; i < L; i++) { const lg = S.legs[i], sk = lg.hip.parent; _spV.copy(S.feet[i].p); sk.worldToLocal(_spV);

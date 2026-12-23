@@ -26,7 +26,7 @@ Colin, Dec 23: "We need to be building it from extracted body mesh parts instead
 **Ids:** new `knee joint`, `gem`, `sternum gem`, `buckle`, `knee link`; gone in FITTED: the names in `GONE`.
 **A rod between two parts** (`usRod`) grows when it is pulled further than it reaches, so its halves never part. `RODS` moves its ends onto the slimmer leg.
 **Her soles** are measured on her own body (`D.sole`). It used to be the lowest point of anything on her skeleton: with clothes and gear on, the boots' old parts were built 28 cm down and the heel light hung out under the boot like a spike.
-**Shoes** draw in to the middle of her foot while the boots shut (`ofPut`, slot `feet`), or their soles look out at the arch.
+**Shoes** draw in to the middle of her foot while the boots shut (`ofMerge`, slot `feet`), or their soles look out at the arch.
 
 Checks (Dec 23), 60 clips x 6 moments, OLD -> FITTED: upper arm in breast 27 clips, worst -8.8 -> 16, worst -5.4; forearm in breast 7 -> 3 (-1.8); forearm in hip skirt 2 (-1.3) -> 2 (-1.3); arm in gorget -5.3 -> -1.5. Skin outside a plate is a little more than before, all in big kicks and slashes: tail cover 8 clips, 4.1 cm -> 10, 5.0; hip cover 2, 4.7 -> 14, 5.3 (melee_05; the rest about 1); breast 0 -> 8, 1.0. Her own covers are under it.
 

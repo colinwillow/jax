@@ -24,7 +24,7 @@ for (const f of ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb']) USLIMB[f + 3] = [
 const usBone = n => n.replace(/^Left/, 'Right').replace(/_L$/, '_R');
 
 /* her bones in the bind pose + how thick she is round every limb: 10 steps along x 24 ways round, the most any of her points reaches there. Both sides together, so the suit is even */
-function usMeasure(rec) { let mesh = null; rec.scene.traverse(o => { if (o.isSkinnedMesh && !o.userData.xray && (!mesh || o.geometry.attributes.position.count > mesh.geometry.attributes.position.count)) mesh = o; }); if (!mesh) return null;
+function usMeasure(rec) { let mesh = null; rec.scene.traverse(o => { if (o.isSkinnedMesh && !o.userData.outfit && !o.userData.xray && (!mesh || o.geometry.attributes.position.count > mesh.geometry.attributes.position.count)) mesh = o; }); if (!mesh) return null;
   const sk = mesh.skeleton, B = {}, inv = {}, nm = o => o.name.replace(/^mixamorig[_:]?/, ''); sk.bones.forEach((b, i) => { B[nm(b)] = b; inv[nm(b)] = sk.boneInverses[i].clone().multiply(mesh.bindMatrix); });
   const at = {}; for (const k in inv) at[k] = new THREE.Vector3().setFromMatrixPosition(inv[k].clone().invert());
   /* the ear sockets (or 9 cm out from the head joint on a body without them) */ const cm = 1 / 100 * (at.Head.y - Math.min(at.LeftToeBase.y, at.RightToeBase.y)) / 1.5;

@@ -41,7 +41,8 @@ function hzMat(type) { const m = new THREE.MeshStandardMaterial({ vertexColors: 
       vec3 hRX(vec3 p, vec3 o, float a) { p -= o; float c = cos(a), s = sin(a); return vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c) + o; }
       vec3 hRZ(vec3 p, vec3 o, float a) { p -= o; float c = cos(a), s = sin(a); return vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z) + o; }
       vec3 hPose(vec3 p, bool isN) { float t = uHT * 1. + aH.x * 31., mv = aH.y, rear = aH.z; vec3 o = vec3(0.);
-        ${type === 0 ? `if (aP > .5) { float k = aP - 1.; float side = k < 2.5 ? -1. : 1., row = mod(k, 3.), ph = t * 14. * (.4 + mv) + row * 2.1 + (side > 0. ? 3.14 : 0.);
+        ${type === 0 ? `if (aP > .5 && abs(aP - floor(aH.x)) < .5) return vec3(0., .15, 0.);   /* a leg shot off (12zzw_wreckspider: aH.x = its number + the phase) */
+          if (aP > .5) { float k = aP - 1.; float side = k < 2.5 ? -1. : 1., row = mod(k, 3.), ph = t * 14. * (.4 + mv) + row * 2.1 + (side > 0. ? 3.14 : 0.);
           p = hRX(p, isN ? o : vec3(side * .3, .14, (row - 1.) * .32), sin(ph) * .5 * (.25 + mv)); p.y += isN ? 0. : max(0., sin(ph)) * .06 * mv; }
           p = hRX(p, isN ? o : vec3(0., 0., -.3), -rear * .7);   /* the REAR-UP (the wind-up) */
           if (!isN) p.y += abs(sin(t * 14.)) * .015 * mv;` : `if (aP > .5) { float sd = aP < 1.5 ? -1. : 1.; p = hRZ(p, isN ? o : vec3(sd * .2, .08, 0.), sd * sin(t * 38.) * .7); }
