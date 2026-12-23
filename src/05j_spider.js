@@ -40,7 +40,7 @@ function spiderSkin(G) { if (!SPIDER.glb || !G || G.spider) return false;
     P: G.pos.clone(), U: new THREE.Vector3(0, 1, 0), Ut: new THREE.Vector3(0, 1, 0), F: new THREE.Vector3(Math.sin(G.yaw), 0, Math.cos(G.yaw)), lastF: null, vel: new THREE.Vector3(), air: false, wall: 0, hop: null, hopCd: rand(1.5, 4), jet: 0, crouch: 0, plume: null, ball: null, curl: 0, spin: 0 };
   S.lastF = S.F.clone();
   for (let i = 0; i < 6; i++) S.legs.push({ hip: by('leg' + i + '_hip'), knee: by('leg' + i + '_knee'), claw: by('leg' + i + '_claw'), q0: [by('leg' + i + '_knee').quaternion.clone(), by('leg' + i + '_claw').quaternion.clone()] });
-  G.spider = S; G.hp = SPIDER.ball.hp; G.body = S.body; G.cy = .7; G.c = new THREE.Vector3(); spiderPlace(G); spiderLayout(G, SPIDER.legs); return true; }
+  G.spider = S; G.hp = SPIDER.ball.hp; G.body = S.body; G.cy = .7; G.c = new THREE.Vector3(); spiderPlace(G); spiderLayout(G, SPIDER.legs); rigidBatch(R, null, 'spider'); /* (04r) 19 parts, one draw */ return true; }
 // 6 or 4 legs: the hips on their sockets, the gait groups (6: alternate round the ring = two tripods; 4: the diagonals)
 function spiderLayout(G, L) { const S = G.spider, by = n => S.R.getObjectByName(n); S.n = L;
   for (let i = 0; i < 6; i++) { const lg = S.legs[i]; if (i < L) { by('socket' + L + '_' + i).add(lg.hip); lg.hip.visible = true; } else lg.hip.visible = false; }

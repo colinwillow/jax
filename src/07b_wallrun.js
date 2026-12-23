@@ -870,7 +870,7 @@ const DGM = { mode: (() => { try { const v = localStorage.getItem('jax.dgfx'); r
 const SWL = { url: './images/fx/dodge_swirl.webp', n: 4, size: 1.8, dur: .35, inset: 2, tintK: .35, S: null };
 { const geo = new THREE.PlaneGeometry(1, 1), mk = k => new THREE.InstancedBufferAttribute(new Float32Array(SWL.n * k), k), al = mk(1), fr = mk(1), mi = mk(1), cl = mk(3);
   geo.setAttribute('aA', al); geo.setAttribute('aF', fr); geo.setAttribute('aM', mi); geo.setAttribute('aC', cl);
-  const U = { uMap: { value: null }, uIn: { value: SWL.inset / 256 }, uTk: { value: 0 } };
+  const U = cosUniforms('dash', { uMap: { value: null }, uIn: { value: SWL.inset / 256 }, uTk: { value: 0 } });
   const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
     vertexShader: `attribute float aA; attribute float aF; attribute float aM; attribute vec3 aC; uniform float uIn; varying vec2 vUv; varying float vA; varying vec3 vC;
       void main() { float f = floor(aF + .5), cc = mod(f, 4.), r = floor(f / 4.); vec2 u = vec2(aM > 0. ? uv.x : 1. - uv.x, uv.y); u = mix(vec2(uIn), vec2(1. - uIn), u);
@@ -878,7 +878,7 @@ const SWL = { url: './images/fx/dodge_swirl.webp', n: 4, size: 1.8, dur: .35, in
         vec3 p0 = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz; float sz = instanceMatrix[0].x; vec3 tc = cameraPosition - p0; tc.y = 0.;
         vec3 rt = dot(tc, tc) > 1e-8 ? normalize(cross(vec3(0., 1., 0.), tc)) : vec3(1., 0., 0.);
         gl_Position = projectionMatrix * viewMatrix * vec4(p0 + rt * position.x * sz + vec3(0., (position.y + .5) * sz, 0.), 1.); }`,
-    fragmentShader: `uniform sampler2D uMap; uniform float uTk; varying vec2 vUv; varying float vA; varying vec3 vC; void main() { vec4 t = texture2D(uMap, vUv);
+    fragmentShader: COS_GLSL + `uniform sampler2D uMap; uniform float uTk; varying vec2 vUv; varying float vA; varying vec3 vC; void main() { vec4 t = texture2D(uMap, vUv); t.rgb = cosTint(t.rgb);
       gl_FragColor = vec4(t.rgb * mix(vec3(1.), vC * 1.6, uTk) * t.a * vA, 1.);
       #include <colorspace_fragment>
       }` });
@@ -910,13 +910,13 @@ const DG2 = { mode: (() => { try { const v = localStorage.getItem('jax.dgfx2'); 
 const _d2U = new THREE.Vector3(), _d2V = new THREE.Vector3(), _d2C = new THREE.Vector3(), _d2Up = new THREE.Vector3(), _d2M = new THREE.Matrix4();
 for (const [key, K] of Object.entries(DG2.K)) { const geo = new THREE.PlaneGeometry(1, 1), mk = k => new THREE.InstancedBufferAttribute(new Float32Array(DG2.n * k), k), al = mk(1), fr = mk(1);
   geo.setAttribute('aA', al); geo.setAttribute('aF', fr);
-  const U = { uMap: { value: null }, uIn: { value: DG2.inset }, uGain: { value: DG2.gain }, uBot: { value: K.bot ? .5 : 0 } };
+  const U = cosUniforms('dash', { uMap: { value: null }, uIn: { value: DG2.inset }, uGain: { value: DG2.gain }, uBot: { value: K.bot ? .5 : 0 } });
   const mat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
     vertexShader: `attribute float aA; attribute float aF; uniform float uIn; uniform float uBot; varying vec2 vUv; varying float vA;
       void main() { float f = floor(aF + .5), cc = mod(f, 4.), r = floor(f / 4.); vec2 u = mix(vec2(uIn), vec2(1. - uIn), uv); vUv = vec2((cc + u.x) / 4., 1. - (r + 1. - u.y) / 4.); vA = aA;
         vec3 p0 = instanceMatrix[3].xyz, ax = instanceMatrix[0].xyz, ay = instanceMatrix[1].xyz;
         gl_Position = projectionMatrix * viewMatrix * vec4(p0 + ax * position.x + ay * (position.y + uBot), 1.); }`,
-    fragmentShader: `uniform sampler2D uMap; uniform float uGain; varying vec2 vUv; varying float vA; void main() { vec3 t = texture2D(uMap, vUv).rgb; gl_FragColor = vec4(t * uGain * vA, 1.);
+    fragmentShader: COS_GLSL + `uniform sampler2D uMap; uniform float uGain; varying vec2 vUv; varying float vA; void main() { vec3 t = cosTint(texture2D(uMap, vUv).rgb); gl_FragColor = vec4(t * uGain * vA, 1.);
       #include <colorspace_fragment>
       }` });
   const m = new THREE.InstancedMesh(geo, mat, DG2.n); m.frustumCulled = false; m.count = 0; m.visible = false; m.renderOrder = 6; scene.add(m);
@@ -949,7 +949,7 @@ function dg2Dodge(kind, d) { if (DG2.mode === 'OLD') return false; const P = pla
   else if (kind === 'slide') dg2Start('kick', P, d, () => P.slideT > 0);   /* the skid: under her feet while she slides */
   else if (kind === 'flip' || (kind === 'air' && DGM.where === 'AIR')) { dg2Start('flip', P, d, () => !!P.aflip); if (kind === 'flip' && P.grounded) dg2Start('kick', P, d, null); }
   return true; }
-function dgTint() { const pr = HUE.presets[HUE.mode]; return _dgC.setHSL((pr ? pr.to : HUE.from) / 360, 1, .62); }
+function dgTint() { if (HEROFX.on && HEROFX.c) return _dgC.setRGB(...HEROFX.c[0]); const pr = HUE.presets[HUE.mode]; return _dgC.setHSL((pr ? pr.to : HUE.from) / 360, 1, .62); }
 function dgCard(p, ax, len, wid, life, k = 1) { const S = DGFX.S; if (!S) return; if (S.list.length >= DGFX.n) S.list.shift(); const c = dgTint();
   S.list.push({ p: p.clone(), ax: ax.clone(), len, wid, life, k, t: 0, r: c.r, g: c.g, b: c.b }); }
 // a dodge begins: kind 'roll' (ground), 'flip' (a left-flick flip / evade), 'air' (the double-jump flip)
@@ -1072,12 +1072,12 @@ const JDC = { streak: null, wisp: null }, _jdcA = new THREE.Vector3(), _jdcU = n
   const wisp = paint(64, 64, (x, y) => { const dx = x - .5, dy = y - .55, r = Math.sqrt(dx * dx * 1.3 + dy * dy); return Math.pow(Math.max(0, 1 - r / .5), 1.8) * (.55 + .45 * n1(x * 2.3, y * 2.3)); });
   const mk = (tex, n) => { const geo = new THREE.PlaneGeometry(1, 1);
     const al = new THREE.InstancedBufferAttribute(new Float32Array(n), 1), hu = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); geo.setAttribute('aA', al); geo.setAttribute('aH', hu);
-    const mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: tex } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
+    const mat = new THREE.ShaderMaterial({ uniforms: cosUniforms('dash', { uMap: { value: tex } }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false,
       vertexShader: `attribute float aA; attribute float aH; varying vec2 vUv; varying float vA; varying float vH;
         void main() { vUv = uv; vA = aA; vH = aH; vec3 p0 = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz, ax = instanceMatrix[1].xyz, sd = cross(ax, cameraPosition - p0); float w = length(instanceMatrix[0].xyz);
           sd = dot(sd, sd) > 1e-10 ? normalize(sd) * w : instanceMatrix[0].xyz; gl_Position = projectionMatrix * viewMatrix * vec4(p0 + sd * position.x + ax * position.y, 1.); }`,
-      fragmentShader: `uniform sampler2D uMap; varying vec2 vUv; varying float vA; varying float vH;
-        void main() { float m = texture2D(uMap, vUv).r; vec3 c = mix(vec3(.25, 1.6, 2.1), vec3(1.9, .35, 1.6), vH); c = mix(c, vec3(2.2), smoothstep(.75, 1., m) * .6); /* cyan -> magenta, a white-hot core */
+      fragmentShader: COS_GLSL + `uniform sampler2D uMap; varying vec2 vUv; varying float vA; varying float vH;
+        void main() { float m = texture2D(uMap, vUv).r; vec3 c = mix(vec3(.25, 1.6, 2.1), vec3(1.9, .35, 1.6), vH); c = cosTint(mix(c, vec3(2.2), smoothstep(.75, 1., m) * .6)); /* cyan -> magenta, a white-hot core */
           gl_FragColor = vec4(c * m * vA, 1.);
           #include <colorspace_fragment>
           }` });
