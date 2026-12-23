@@ -23,7 +23,7 @@ There is one of each car. Car frame: +x is her left, +z forward. `truckPre` / `t
 Left stick: steer, gas, brake. Right stick (RIGHT STICK switch, default FLICK):
 
 - **Ground:** flick up = a .9 s boost, another flick keeps it going. Pull down and hold = e-brake drift. Push up and hold = shoot. Tap = jump. The middle does nothing.
-- **Air:** hold = jets up, pull down = forward.
+- **Air:** flick up = the same .9 s boost forward (`AJ.flk`; perf VEHICLES: FLICK UP IN THE AIR brings the front flip back), pull down and hold = forward for as long as it is held, hold the middle = jets up. A quick pull down = backflip, flick sideways = barrel roll.
 - **As a jet** (through a ring gate, `docs/FUN_TRACK.md`): left stick = turn + climb / dive (FLYING, STICK UP: DIVES turns it round), flick up = boost, flick sideways = barrel roll, shooting the same.
 - **Off a launch pad** (`docs/ROAD_PIECES.md`): the car folds to hover by itself; left stick sideways = across the arc (let go = back over the road), flicks = roll / flip. LAUNCH PADS: WHEELS STAY OUT turns the fold off.
 
