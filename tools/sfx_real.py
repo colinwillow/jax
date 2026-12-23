@@ -360,3 +360,28 @@ if GROUP == 'melee':   # her kicks / punches by what they hit + the slam landing
         save(shape(mix(ev, 1.3, 1.2), 1.3, .4, hp=90), f'slm_debris_{i}', None, target=.09)
     for i, (a, ra, b, rb) in enumerate((('splash_02.ogg', .6, 'splash_10.ogg', .5), ('splash_11.ogg', .62, 'splash_04.ogg', .7), ('splash_08.ogg', .55, 'splash_10.ogg', .42)), 1):   # into water: a slap + a big slosh, the thump under it
         save(shape(mix([(O(b), rb, .8, 0, 5, 3500, 0), (O(a), ra, .8, .01, 2.6, 6500, 0), (O('splash_13.ogg'), .6, .4, .12, 3, 5000, 0), (H(21), .6, .4, 0, 7, 900, 0)], 1.1), 1.1, .5, hp=60), f'slm_splash_{i}', None, target=.2)
+
+
+if GROUP == 'water':   # the new water (12zk_water): a car wading, a big splash, her feet, a small splash; all CC0, see audio/CREDITS.txt
+    WT = lambda f: load(os.path.join(SRC, f)); n1 = lambda x: x / (np.abs(x).max() + 1e-9); hp1 = lambda x, fc: x - lp(x, fc); nz = lambda x: x / rms(x)
+    def body(f, a=0.0):   # from the splash itself
+        x = WT(f)[int(a * FS):]; i = int(np.argmax(np.abs(x) > .35 * np.abs(x).max())); return x[max(0, i - int(.01 * FS)):]
+    def mixw(parts, T, drive):
+        N = int(T * FS); y = np.zeros(N)
+        for x, r, g, t0, dec, lo, hi in parts:
+            x = rate(x, r); x = lp(x, lo) if lo else x; x = hp1(x, hi) if hi else x; x = n1(x); k = int(t0 * FS); m = min(len(x), N - k); q = np.arange(m) / FS; y[k:k + m] += g * x[:m] * np.exp(-q * dec) * np.minimum(1, q / .004)
+        return np.tanh(y * drive)
+    # the loop: river waves (steady water moving) + slapping pushes scattered evenly, levelled, so it neither throbs nor clicks at any pitch
+    L = int(3.9 * FS); v = WT('vistula.wav'); w = FS // 2; e = np.array([np.sqrt((v[i:i + L] ** 2).mean()) / (np.abs(v[i:i + L]).max() + 1e-9) for i in range(0, len(v) - L, w)]); a, b = np.argsort(e)[::-1][[0, 3]] * w   # its steadiest stretches
+    rng = np.random.default_rng(12); s = np.zeros(int(3.4 * FS)); sl = [n1(rate(body(f), r))[:int(.6 * FS)] for f, r in (('splash_02.ogg', .55), ('splash_10.ogg', .5), ('splash_11.ogg', .6), ('bucket1.wav', .6), ('splash_08.ogg', .5))]
+    for k in range(24):
+        x = sl[k % 5] * np.linspace(1, 0, len(sl[k % 5])) * rng.uniform(.6, 1); i = int((k + rng.uniform(0, .8)) / 24 * len(s)); s[(i + np.arange(len(x))) % len(s)] += x
+    bed = loopify(.8 * nz(v[a:a + L]) + .5 * nz(rate(v[b:b + int(L * .7) + 40], .7)[:L]), .5)[:len(s)]; y = nz(bed) + .75 * nz(s); k = int(.5 * FS)
+    g = np.sqrt(np.convolve(np.pad(y ** 2, k // 2, mode='wrap'), np.ones(k) / k, 'same')[k // 2:k // 2 + len(y)]); y = np.tanh(y / g * .5)
+    save(padloop(lp(lp(hp1(y, 110), 5200), 7000)), 'water_wade', None, target=.13)
+    for i, (r, m, c, cr) in enumerate(((.82, .7, 'splash_04.ogg', .7), (.7, .85, 'splash_11.ogg', .55), (.95, .6, 'splash_08.ogg', .5)), 1):   # a car hitting water: the slap, the wall of water, what falls back
+        save(shape(mixw([(body('cannon_miss.ogg'), r, .9, 0, 1.6, 6500, 0), (WT('hit21.flac')[int(.2 * FS):], .6, .45, 0, 7, 900, 0), (body('milk.mp3'), m, .55, .03, 2.5, 5000, 0), (body(c), cr, .6, .1, 2.2, 6000, 0), (body('bucket1.wav'), .7, .4, .42, 3, 5000, 200)], 1.25, 1.6), 1.25, .55, hp=60), f'water_big_{i}', None, target=.2)
+    for i, (a, ar, b, br, t1) in enumerate((('bucket1.wav', .72, 'splash_10.ogg', .55, .1), ('splash_02.ogg', .6, 'bucket2.wav', .7, .13), ('splash_14.ogg', .5, 'splash_09.ogg', .5, .08)), 1):   # a leg going in, the water closing after it
+        save(shape(mixw([(body(a), ar, .8, 0, 7, 3800, 120), (body(b), br, .6, t1, 6, 3000, 100)], .42, 1.2), .42, .22, hp=90), f'water_step_{i}', None, target=.12)
+    for i, (a, ar, b, br) in enumerate((('splash_10.ogg', .7, 'splash_02.ogg', .8), ('bucket2.wav', .85, 'splash_09.ogg', .7), ('splash_08.ogg', .75, 'splash_10.ogg', .6)), 1):   # any small splash
+        save(shape(mixw([(body(a), ar, .8, 0, 4.5, 6000, 0), (body(b), br, .6, .02, 5, 5000, 0), (body(('milk.mp3', 'cannon_miss.ogg', 'splash_11.ogg')[i - 1]), (1.0, 1.25, .8)[i - 1], .5, .015, 4.5, 5500, 150)], .65, 1.8), .65, .35, hp=90), f'splash_{i}', None, target=.15)
