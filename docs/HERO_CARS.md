@@ -151,3 +151,10 @@ Colin wants: shield plates come off first, then panels shift and sit crooked, th
 
 ## Parked idea: RODEO's truck (Colin, Dec 23; not started, wait for his go)
 "An actual country truck, boxy, retro... but cyberpunk, our style, post-apocalyptic. Rodeo would be a good one for it. One of those big antlers on the front." So: a square old farm pickup (two-tone paint, chrome gone to rust, bench seat, open bed), a huge horn rack over the grille, and it unfolds from the seat like the other hero cars. Thoughts, not his words: the bed is the useful part (a mounted gun, a friend standing in it, cargo, slackjaws for a ride); horns that swing down to ram; a lasso / winch on the tail; exhaust stacks up behind the cab. No real brand's shapes or badges.
+
+### The real clips (GTC, same file; perf GET IN VAULT: REAL CLIPS / POSED (2797))
+- `dance_getin_vault.json` (Mixamo "Jumping", one LEFT hand planted): her body from .27 to .8 s of the clip, on the car's own path (`gtiKeys`), handed over to the seated pose between .5 and .84 of the jump. `gtcMirror` makes the right-hand version at load; the hand by the seat back is always the one that plants, held there by IK.
+- `dance_getin_sit.json` ("Stand To Sit"): only the curve of the back folding and rising is read from it (`gtcFold`), in every car.
+- Retargeted once per hero, before she needs it (`gtcReady`, 3-7 ms headless). Not there yet = the posed move of 2797. Cars with a bar over a side keep the path under it and only take the sit.
+- Read the hips BEFORE moving root: `getWorldPosition` refreshes the matrices, so `root.position.add(to).sub(hips.getWorldPosition())` sends her to the world's origin.
+- `GTI.near / low`: closer and lower. `GTI.lit`: the self-light of heroes and vehicles x 1.9 while she gets in, then it eases back.
