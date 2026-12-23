@@ -1,6 +1,6 @@
 # THE CUBE WORLD: one edge, two worlds
 
-`?sb=cubetrack` · `src/12zzu_cubeworld.js` (own file; it wraps `12zzt_cubetrack.js`, it never edits it) · frames: `images/feedback/cubeworld/`
+`?sb=cubetrack` · `src/12zzu_cubeworld.js` (the place) + `src/12zzv_cubelife.js` (what moves in it) (own files; they wrap `12zzt_cubetrack.js`, never edit it) · frames: `images/feedback/cubeworld/`
 
 **What it is.** Every side of the cube is to be its own world on one thick, cracked shell round the black hole. Built: side 1 = the rainy neon CITY, side 2 = the red-leaved COUNTRY, and the edge between them. Sides 3 and 4 are only bare shell, broken pieces and the test's own road.
 
@@ -18,14 +18,21 @@
 | `cwRoots`, `cwOldTree` | the 40 m tree at (-20, 154), its roots over the edge into the city, one up the gate | 12zr_trackassets |
 | `cwHills`, `cwLeaves` | cliffs, waterfall, arch, pools; maples, grass, ferns | 12zr maples; own rock |
 | `cwLandBuild`, `cwShellBuild` | ground cut along the cracks (`CWK`), walls down through the shell, underside, flanks | one material, `cwGMat` |
+| `cwRainMesh`, `cwLeafMesh`, `cwSteam` | rain over the city only (ends at the edge), leaves in the country's air that the car throws up, steam from five grates | 12zzv, all in shaders |
+| `CWJ` | 18 slackjaws: six under the ad, five round the BLINKLESS side, the rest at the vending machines | 12z_martjaws' way |
+| the sky | a storm over the city that clears toward the country (`CWSTORM`, added to the test's own sky); its far city is dimmed (`CWDIM`) | patched in `cwBuild` |
 | `cwRoadBuild` | the road on these two sides: tarmac, paint, kerbs, wet reflections, the glowing cracks at the crest | `cwGMat` |
 
 **Change a thing.** A crack: a line in `CWK` (`[x, s, half width]`). A tree: `T` / `up` in `cwLeaves`. A rock: a `cwRock` line in `cwHills`. The screen: `CWG`. How far the country eats into the city: `cwCo`.
+
+**Slackjaws.** Spots: `CWJ.at`, what they stare at: `CWJT`. They stand at strip places and are moved one lap on when the car is (the strip is endless). Cars, shots and blasts throw them; `cwPen` keeps them out of my walls.
+
+**The bend.** The test bends every ordinary shader by itself; mine are marked `CTFLAT` because they already do it. A new mesh with `cwPos` must be in the group before that mark is set in `cwBuild`.
 
 **Solid.** Ground = `cwGround` (no ground in a crack: you fall into the hole). Fronts, blocks, gate legs = `CW.box`; trunks, lamps = `CW.cir`; cliffs = `CW.ell`; all pushed by `cwPen`. The pink barrier walls are gone on these two sides: the kerb can be crossed. The driving code and the line of the road are untouched.
 
 **Cost.** One near and one cheap index range per piece of street; five near trees, the rest cheap; grass within 60 m.
 
-**Switches** (perf panel, VEHICLES/ROADS): CUBE WORLD ON/OFF (reloads; OFF = the plain test), CUBE WORLD CRACK LIGHT.
+**Switches** (perf panel, VEHICLES/ROADS): CUBE WORLD ON/OFF (reloads; OFF = the plain test), CUBE WORLD CRACK LIGHT, RAIN, LEAVES IN THE AIR, SLACKJAWS.
 
 **Check.** `node tools/cubeworld.mjs <dir>` (`PORT=1`, `TIMES=NIGHT,DAY,EVENING,DREAM`, `V=120:1,172:-1`, `WIDE=1`); laps: `node tools/cubetrack.mjs <dir> sim`.
