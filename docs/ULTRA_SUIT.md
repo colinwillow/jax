@@ -188,6 +188,42 @@ Colin: "transform armor", then one more level: machinery that grows over her fro
 - Pictures: `images/feedback/bigpush/armour/transform.webp`. The clips `SUITUP`, `USP.put`, `USP.off` = the clock.
 `US.hot` (0..1: transform, dash, boost, fast skating, riding) drives the core's turn and light.
 
+## The sets (Dec 23): runner, bruiser, street, and every mix
+
+A suit is put together by SLOT: `torso`, `arms`, `legs`, `feet`. Each slot takes its plates from one set; four ones = the fitted suit as it always was (nothing of the sets is loaded then).
+
+| set | idea | picture |
+|---|---|---|
+| `one` | the fitted suit | |
+| `runner` | shins, forearms, spine, fins that point back | `images/reference/bigpush/armour/runner.webp` |
+| `bruiser` | big shoulders, big fists | `bruiser.webp` |
+| `street` | road signs, hubcaps, a tyre, belts; left and right differ | `street.webp` |
+
+**THE HOOK** (the wardrobe, prizes, a level): all on `JAX` too.
+- `armourSets()` -> `{ slots: [..], sets: [{ id, name }] }`
+- `armourNow()` -> `{ torso, arms, legs, feet }`
+- `await armourPut('runner')` or `await armourPut({ arms: 'bruiser' })` (what is left out stays). She takes the old suit off and the new one on; `{ quick: true }` = at once, `{ keep: false }` = not saved. Saved in `jax.armourset`. Address: `?armour=runner`. Perf panel, HERO: ARMOUR SET.
+
+**In the wardrobe and the paint shop** (`src/12zzs_ultraward.js`): the wardrobe's tab ARMOUR has FOR: ALL / CHEST / ARMS / LEGS / BOOTS and then the sets; a tap takes the old suit away and the new one grows over her. Hooks in others' files, one line each: `uwTab` in `12zzs_dressup.js`, `uwOf` + `uwPlaces` in `12zzw_paintshop.js` (on a mix, each set answers for its own plates: what a tap picks, which sticker places there are).
+
+**A set is one table**, `tools/armour/sets/<set>.mjs` (rows as in `design.mjs`; extras are explained at the top of `runner.mjs`: `slot`, `grp` = leaves together with, `sides: [1]` = her left only, `mix` = shared between two bones, `mid`, `tint` = its own colour until she is painted, zones with `ink` = print that stays on a paint job, `ink` + `w` = a printed line w cm wide). Surfaces for things that do not hug her (`tools/armour/surf.mjs`): `shell` (a tube round a limb), `card` (a flat thing: a sign), `onLimb` (a card on a limb), `blade`.
+1. `node tools/armour/make.mjs cyanbase <set>`: the plates, the picture, and what lies under them slot by slot (`cloth.mjs cyanbase <set>` alone after clothes changed; `cloth.mjs cyanbase slots` = the same for set one).
+2. One word in `UFS.sets` (`src/12zzs_ultrasets.js`). The transform, the breaking, paint, stickers, the steps and the showroom row need nothing.
+
+Several sets share ONE picture and ONE mesh: `ufsLay` packs each used slot's plates into a 2048 sheet. Same draws and programs as set one; triangles a side LOW: runner 3,000, street 3,200, bruiser 4,300 (set one 4,600).
+
+Showroom (`?sb=showroom&piece=armour-runner`, `armour-bruiser`, `armour-street`, `armour-one`): SUIT UP, OFF, BREAK, STEP 1-3 on a copy of her (`src/12zzzz_armourshow.js`).
+
+Known weak: the bruiser's shoulders come up beside her face when both arms go straight up (the slam), and its fists touch in a tight tuck. In a tuck the street knees stand off her shins a little.
+
+## In steps (`src/12zzs_ultratier.js`, Dec 23)
+
+Step 1 = spine + boots, 2 = arms + legs, 3 = the chest: the whole suit. `armourTier(0..3, { quick })`, `armourTier()` = where she is. Each step is a piece of the transform with its own clock (`S.clk`, five groups: spine, boots, arms, legs, chest; `null` = no steps, the suit runs on `US.sec` exactly as before). A step waits for the one below it (off: above it). What is hidden under the plates follows the steps (`utLists`, the slots' lists).
+
+The suit button stays all or nothing. **GROWS WITH POWER-UPS** (perf panel, HERO; OFF by default, `?grow=1`): each timed power-up she uses = one step up, 8 s after the last one ran out she loses a step every 2.5 s. Only steps the power-ups gave are taken back.
+
+Known: the plates of set one pull all her clothes snug from step 1 on. The street set has nothing on her spine but the unit, so its first step is the boots.
+
 ## The plates
 Read them from `usParts`, or print the table from the running suit: `node docs/ultra_suit_tools/viewer.mjs docs/ultra_suit_tools/table.js`.
 Always on her: the unit (housing, turning core, 6 vertebrae, 4 claws) and the tubes.

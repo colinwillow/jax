@@ -1,0 +1,6 @@
+// tools/fxpack.mjs -- the effect styles' sheets (docs/FX_STYLES.md): images/fxsty/<style>.webp (drawn by tools/fxsty/sheet.py) -> <style>.ktx2. The channels are masks (value, colour mix, alpha), so: UASTC, linear.
+//   cd tools && npm i ;  node tools/fxpack.mjs [style ...]
+import sharp from 'sharp'; import { encodeToKTX2 } from 'ktx2-encoder'; import { readFileSync, writeFileSync, readdirSync } from 'fs'; import { join, dirname } from 'path'; import { fileURLToPath } from 'url';
+const DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'images/fxsty'), L = process.argv.slice(2), S = L.length ? L : readdirSync(DIR).filter(f => f.endsWith('.webp')).map(f => f.slice(0, -5));
+const imageDecoder = async buf => { const { data, info } = await sharp(Buffer.from(buf)).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { data: new Uint8Array(data), width: info.width, height: info.height }; };
+for (const n of S) { const src = readFileSync(join(DIR, n + '.webp')); const k = await encodeToKTX2(new Uint8Array(src), { isUASTC: true, generateMipmap: true, needSupercompression: true, isSetKTX2SRGBTransferFunc: false, isPerceptual: false, enableRDO: true, rdoQualityLevel: 1.5, imageDecoder }); writeFileSync(join(DIR, n + '.ktx2'), k); console.log(n, (k.length / 1024) | 0, 'KB'); }

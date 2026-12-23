@@ -206,7 +206,7 @@ function slamImpact(p, h = 1) { try { if (typeof arnBlast === 'function') arnBla
       touched.add(cl.sid); spawnDebris(x, y, z, (x - p.x) * rand(3, 6), rand(4, 9), (z - p.z) * rand(3, 6), cl.color, CELL * rand(.4, .7), rand(2, 4), 10, cl.fam); removeCell(cl);
     }
   if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
-  const F = SLAMFX, g = p.clone().setY(p.y + .12);
+  const F = { core: SLAMFX.core, edge: cosC('land', SLAMFX.edge), hot: cosC('land', SLAMFX.hot), dust: SLAMFX.dust }, g = p.clone().setY(p.y + .12);
   // the dust skirt (as before, wider with height)
   const nd = 14 + Math.round(k * 10); for (let q = 0; q < nd; q++) { const a = q / nd * 6.283 + rand(-.1, .1), sp = rand(5, 8) * (1 + k * .8); puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(.3, 1.2), Math.cos(a) * sp), rand(.5, .9) * (1 + k * .5), .25, .9 + k, F.dust[0], F.dust[1], false, .6, 3); }
   // the PLASMA RIPPLE: two waves of glowing blobs skimming out along the ground (the second slower + hotter), sized with height
@@ -468,7 +468,7 @@ const TRAIL = { n: SABER.trailN, sub: 5, pts: [], geo: new THREE.BufferGeometry(
   TRAIL.mesh.frustumCulled = false; scene.add(TRAIL.mesh);
   /* (957) the MELEE cosmetic slot (03e): the trail's colours (copies: SABER.col / edge also light the blade itself, which stays) */
   cosHook('melee', S => { const U = TRAIL.mesh.material.uniforms, a = cosC('melee', SABER.col.toArray()), b = cosC('melee', SABER.edge.toArray());
-    U.uCol.value = S && S.tint ? new THREE.Color().fromArray(a) : SABER.col; U.uEdge.value = S && S.tint ? new THREE.Color().fromArray(b) : SABER.edge; }); }
+    U.uCol.value = COS.U.melee.uCosK.value ? new THREE.Color().fromArray(a) : SABER.col; U.uEdge.value = COS.U.melee.uCosK.value ? new THREE.Color().fromArray(b) : SABER.edge; }); }
 // HAPTICS: navigator.vibrate where it exists (Android); on iOS Safari (no vibrate) a hidden SWITCH checkbox toggled through its label gives a tap
 const hapLabel = (() => { const l = document.createElement('label'), i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); l.appendChild(i);
   l.style.cssText = 'position:fixed;left:-99px;top:-99px;width:1px;height:1px;opacity:0;pointer-events:none'; document.body.appendChild(l); return l; })();
@@ -1378,7 +1378,7 @@ function gunLights(dt) {
   }
 }
 function longGunUpdate() { // in the right hand (as he aligned it) while a rifle is the weapon and the hand is free, else away
-  const P = player, wr = handBone(), w = weapon(), on = isLong() && wr && !(typeof uspGun === 'function' && uspGun()) && !pick.visible && !(P.throwT < THROW.end) && !QN.held && !(P.swapT < SWAP.half);
+  const P = player, wr = handBone(), w = weapon(), on = isLong() && wr && !(typeof uspGun === 'function' && uspGun()) && !pick.visible && !(P.throwT < THROW.end) && !QN.held && (!(P.swapT < SWAP.half) || unfAway()) /* (12qc) it folds shut in her hand first */;
   if (on && longGun.parent !== wr) wr.add(longGun);
   longGun.visible = !!on; for (const n in LONG) LONG[n].obj.visible = on && n === w;
   longGun.position.set(0, 0, 0); longGun.quaternion.identity(); if (on && typeof geJoint === 'function') geJoint(longGun, LONG[w] && LONG[w].bar); /* (09i GRIP EDITOR) the long gun nudged on its joint */
@@ -2400,6 +2400,7 @@ const muzzleFlash = new THREE.Group();
 { const add = (c, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
   const tri = (w, L, z0 = 0) => new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-w, 0, z0), new THREE.Vector3(w, 0, z0), new THREE.Vector3(0, 0, z0 + L)]);
   const gold = add(0xffc23a, 2.4), mag = add(0xff3ad2, 2.2), cy = add(0x36f4ff, 2.2), core = add(0xffffff, 3);
+  COS.hooks.push({ slot: 'muzzle', fn: () => { for (const [m, c, k] of [[gold, 0xffc23a, 2.4], [mag, 0xff3ad2, 2.2], [cy, 0x36f4ff, 2.2]]) m.color.set(cosC('muzzle', c)).multiplyScalar(k); } }); /* (03e) the hero's own colours */
   const spike = tri(.045, .62); for (const r of [0, Math.PI / 2]) { const m = new THREE.Mesh(spike, gold); m.rotation.z = r; muzzleFlash.add(m); }
   const blade = tri(.035, .3, .02);
   for (let k = 0; k < 6; k++) { const piv = new THREE.Group(); piv.rotation.z = k * Math.PI / 3; const m = new THREE.Mesh(blade, k % 2 ? mag : cy); m.rotation.x = -.62; m.rotation.z = Math.PI / 2; piv.add(m); muzzleFlash.add(piv); }

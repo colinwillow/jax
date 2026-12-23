@@ -1,0 +1,40 @@
+# BUILDINGS YOU CAN GO INSIDE
+
+Kind CITY PIECES. One building = one file `src/inside/<id>.js`; they share `src/inside/kit.js`. Neither is loaded until a building is asked for: only the small hook part `src/12zzz_inside.js` is in PARTS.
+Look at one: `?sb=<id>`. Showroom row: `inside-<id>` (a doll's house; OUTSIDE puts the street side on).
+
+## Add a building
+1. `INS.rooms` in `12zzz_inside.js`: `id: ['NAME', 'SUBTITLE']`. Sandbox: a row in `SANDBOXES` and `SBF` (`10_update.js`), `SBISO.list` (`00_core.js`).
+2. `src/inside/<id>.js`: `export default K => ({ id, W, D, H, atlas, build, fine, out, init, tick, lamps, floor, glows, outLamps, hit, moves })`. The arcade is the example.
+3. Views for the test tool in `tools/inside_views.mjs`.
+4. Place it anywhere: `INS.open(id, { x, y, z, q })` (q = quarter turns), `INS.kit.drop(R)`.
+
+## How it works
+- Space: the sill of the front door is 0, z goes into the house, x sideways, y 0 is the floor. Everything (solids, light, items) is written in that space; `K.world` / `K.local` translate.
+- **The paint** (docs/PAINTED_STYLE.md): `python3 tools/inside_pack.py <id>` packs a building's art (8 x 4 cells of 256) from painted masters into `textures/inside/<id>.webp`; one line per cell, so a picture is swapped there and the building's code stays as it is. In the building: `sheet: '<id>'`, `K.cell(n, x0, y0, x1, y1)`. A paint, wall, planks, tiles or shutter takes its strokes and chips from `textures/inside/surfaces.webp` (the shared `surfaces_painted`, made grey so that the thing's own colour comes through; its clear part = bare chips). `carpet: [cell, cell]` = a painted floor. `B.face(...)` = a lump that wears a painted face.
+- One shader and one painted sheet for the whole building. The kind number says what a face is: 0 paint, 1 floor, 2 wall, 5 light, 6 picture, 7 glowing picture, 8 glass (list: head of `kit.js`).
+- Light: lamps are baked with shadows into a 0.5 m 3-D grid (about 0.1 s). Lamps with `w: 1` belong to a second grid that fades in with `R.pw` (the building waking up). Daylight comes through lamps with `sky: 1`.
+- Items: up to 64 things with a power, a crack, a frame and a flash of their own, without a draw of their own.
+- Inside and outside are three meshes. Doors and holes decide which are drawn. They are hidden, never freed.
+- Outer walls carry `nc`: the camera may pass them, and they are drawn from inside only. Everything else stops the camera at once; close to a wall it rises over her shoulder.
+- `K.take` gives a machine the controls and the camera (HEARTBURN); `K.offer` shows the prompt.
+
+## Tool
+`node tools/inside.mjs <id> <outdir>` with `VIEWS`, `TIMES`, `DO`, `FLT`, `WIDE`. `... serve` stays up (one boot, 70 s): `curl -d '{"out":"dir","AGAIN":1,"VIEWS":"door,hall"}' localhost:9690` reloads the building's files and takes frames in seconds. `SWEEP: 60` puts her in 60 random spots and says where the camera ended in or behind something solid.
+
+## The buildings
+### LAST LIFE, the arcade (`?sb=arcade`)
+Paint pass after Colin's note ("atlases are very generic"): every cabinet side is one whole painting (Cyan, the dreamer, the robot with its lily, Kuro), painted marquees, screens, carpet, coin doors, dolls with stitched faces, SLEEP HARDER across the sleeping giant's shutter, the dreamer's face split by the front doors, the house sign and the murals; the small game is drawn with the painted screen's own things. Own sheet: `images/reference/bigpush/inside/arcade_sheet.webp`. Two rows of machines stand closer to the middle; the clerk leans its cheek in its hand; the view turns to the giant when it wakes (a tap ends it).
+A hall of dying machines round one giant sleeping cabinet. One machine still works: HEARTBURN (move to catch hearts, tap to shoot bombs, pull down to leave). Each heart brings some light back; fifteen wake the giant: lids, teeth fold down, the shutter rolls up, and its mouth is the way to the back door. The bored robot at the kiosk throws prizes.
+Ways out: front door, mouth (once awake), hole in the roof (balcony + double jump, or jetpack). Breaks: stools, crates, screens. Also: a dance floor that plays notes.
+Cost, phone, whole frame with her: 45 to 57 draws, 104k to 133k triangles; the building itself about 43k.
+Weak: the carpet's wet spots mirror less than in the picture; far cabinets repeat.
+
+### LOST SOCK, the laundromat (`?sb=laundry`)
+Picture: `images/reference/bigpush/inside/laundry.webp`; painted sheets: `laundry_sheet.webp`, `laundry_pile.webp`; frames: `images/feedback/bigpush/inside/laundry.jpg`. 12 m wide, 20 m deep, 9 m high outside; the whole front is one washing machine.
+- 24 washers in two rows on both sides, two painted whirls of washing that turn; some dead, some leaking foam. Hit one: the glass cracks, bursts, the water runs out, socks fly.
+- OPEN the giant machine at the end: the drum slows, the water drains, the round door swings. Walk through the turning drum (floor .41 m) into the room of all lost socks: a mountain to climb (1.86 m), its king asleep on top. Come near and it sits up and throws socks; hit it and the crown flies off.
+- THE THING TO DO: the robot on the bench has no head. The head goes round in the washer behind it. Break that window, run into the head to kick it home: within 1.9 m of the bench it hops back on (6 volts, a nod). A head that gets lost comes out of the washer again.
+- Ways out: the front door, the back door behind the mountain (4.4, 20), the roof hole over the mountain (x -1.6..1.6, z 16.2..19.2).
+- Camera: the giant's open door has a solid box a bit larger than itself, or the camera ends up behind it.
+- 45-57 draws, 125k-157k triangles, one 2048 x 1024 sheet + the shared surfaces.

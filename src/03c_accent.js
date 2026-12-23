@@ -35,7 +35,10 @@ const ACCVS = `
     #ifdef USE_INSTANCING
       acP = instanceMatrix * acP; acNo = mat3(instanceMatrix) * acNo;
     #endif
-    vAcW = uAc0.w < 0. ? transformed * length(modelMatrix[0].xyz) : (modelMatrix * acP).xyz;   /* object space: the paint rides on it, in world metres */ vAcN = uAc0.w < 0. ? objectNormal : mat3(modelMatrix) * acNo; }`;
+    vAcW = uAc0.w < 0. ? transformed * length(modelMatrix[0].xyz) : (modelMatrix * acP).xyz;   /* object space: the paint rides on it, in world metres */ vAcN = uAc0.w < 0. ? objectNormal : mat3(modelMatrix) * acNo; }
+  #ifdef USE_SKINNING
+    if (skinWeight.y < 0.) { if (uAc0.w < 0.) vAcN = normal; else vAcW = (boneMatX * vec4(transformed, 1.)).xyz; }   /* (04r) a RIGID BATCH: the mark sits where the part itself is */
+  #endif`;
 const ACCFS = `
   vec3 acGlow = vec3(0.);
   if (uAcOn > .5) { vec3 an = abs(normalize(vAcN)); vec2 q; float ax;

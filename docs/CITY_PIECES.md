@@ -8,6 +8,11 @@ Every place: floor y 0 at its mouths, mouths 6 or 12 m wide, own sandbox `?sb=<i
 | Place | Link | File | Footprint | Mouths (middle, width, heading) | Light | To find or do | Cost near the start (phone, upright; whole frame with her) | State |
 |---|---|---|---|---|---|---|---|---|
 | THE NAP YARD | `?sb=napyard` | `12zzzz_opnap` | x -9..9, z -12..11 | (0, -11.8) 6 m -z; (9.7, -5) 6 m +x | pink sign, amber pods, one acid lamp | shoot the king's clock crown: it rings, the pods stir, his chair walks off the hatch it sat on (loot) | ~65 draws, ~190k tris | look rounds done, headless only |
+| THE CAR WASH | `?sb=carwash` | `12zzzz_opwash` | x -10..10, z -17..25 | (0, -17) 12 m -z; (0, 25) 6 m +z (drive through) | acid sign, cyan inside, pink out | drive the dirty car in: the belt takes it, brushes, suds, rinse; first time clean, every time after another paint (worn, not saved) | ~65 draws, ~155k tris with the car | look rounds done, headless only |
+| THE STAIR ALLEY | `?sb=stairalley` | `12zzzz_opstair` | x -6..6, z -14..25, climbs to y 7.2 | (0, -14) 6 m -z, y 0; the top is a dead end | violet eye above, amber lanterns up the lane | shoot the eye: it goes red, the lanterns die one by one, UP IS DOWN swings upside down, it shuts, the door under it opens (loot) | ~55 draws, ~110k tris | look rounds done, headless only |
+| THE CANAL ALLEY | `?sb=canal` | `12zzzz_opcanal` | x -8..8, z -14..26; the canal bed is at y -2.5 (needs a hole in the ground) | (0, -14) 6 m -z; (-5, 26) 6 m +z, both y 0 | acid green from the leak and the arch, one orange lamp on the quay | hit the red valve: the leak stops, the canal runs empty, his living room stands there (loot); after ~25 s the pipe swells and bursts again | ~45-80 draws, ~100-170k tris | look rounds done, headless only |
+| THE ROOF LAUNDRY | `?sb=rooflaundry` | `12zzzz_oplaundry` | a roof x -8..8, z -15..13, y 0 is the roof (put it on a building about 26 m high) | no street mouth: the red stair door at (-4.7, -4.4) heading +x | teal machines, red door, a pink billboard behind | hit the red box: the clothes carousel spins up, the washing stands straight out, money flies off (loot), the man in the sling never looks up | ~50-85 draws, ~70-130k tris | look rounds done, headless only |
+| THE NOODLE LANE | `?sb=noodlelane` | `12zzzz_opnoodle` | bent: x -6..4.4, z -14..18, then x up to 12 at z 12..18 | (0, -14) 6 m -z; (12.2, 15) 6 m +x | amber bar, red lanterns, a neon bowl, magenta at the bend | ring the bell on the bar: the cook throws a bowl, it lands on a guest as a hat; three rings, three hats (loot the first three times) | ~50-70 draws, ~105-215k tris | look rounds done, headless only |
 
 The older blockout in the live city (`12zq_napyard`) is untouched; this is a new, smaller one.
 
@@ -19,3 +24,10 @@ The older blockout in the live city (`12zq_napyard`) is untouched; this is a new
 - Four times come from the street's clock (`TIME.mode`).
 - Tools: `tools/oplive.mjs` (boots once, then rebuilds a place and takes frames in seconds: use this for look rounds), `tools/opshot.mjs` (a clean boot, frames, cost).
 - `JAX.op`: `stand(x, y, z, yaw)`, `cam({cam, at, fov, her})`, `hit(x, y, z)`, `time('DAY')`, `stat()`.
+
+## Buildings you can go inside (kit: `src/inside/kit.js`, doc: `docs/INSIDE.md`)
+
+| Place | Link | File | Footprint | Mouths (middle, width, heading) | Light | To find or do | Cost near the start (phone, upright; whole frame with her) | State |
+|---|---|---|---|---|---|---|---|---|
+| LAST LIFE, THE ARCADE | `?sb=arcade` | `src/inside/arcade.js` | x -9..9, z -1..18.4, 14 m high | doors, not 6 m mouths: front (0, 0) 3.2 m -z; back (0, 18) 2.6 m +z; hole in the roof | green eyes, pink crown, amber kiosk, violet shaft through the roof | play the one machine that works; 15 hearts wake the giant, its mouth opens the way out the back | 46 to 56 draws, 97k to 130k tris | finished, headless only |
+| LOST SOCK, THE LAUNDROMAT | `?sb=laundry` | `src/inside/laundry.js` | x -6.4..6.4, z -0.8..20.4, 9 m high (washing line on the roof to 12 m) | doors: front (0, 0) 2.7 m -z; back (4.4, 20) 2.2 m +z; hole in the roof | cyan and green washers, pink lamp, amber in the hidden room | OPEN the giant machine and walk through its drum to the king of lost socks; give the robot on the bench its head back | 45 to 57 draws, 125k to 157k tris | finished, headless only |
