@@ -1626,6 +1626,7 @@ lookSet(LOOK.mode);
    SANDBOXES: one row per test level. A new sandbox = one row here (id = its ?sb= / query, name, one line of what it is). */
 const SANDBOXES = [
   { q: 'sb=neon01', name: 'NEON DISTRICT', d: 'World 1 remix · Clear the crossing, jump the pink rooftops and power the gravity launchers.' },
+  { q: 'sb=paintshop', name: 'PAINT SHOP', d: 'a garage bay: paint the hero cars. Ready-made LOOKS, two colours, prints, 96 stickers, or tap any single PIECE; MIRROR off = a lopsided one; the look is saved and driven everywhere' },
   { q: 'sb=dressup', name: 'DRESSING ROOM', d: 'dress CYAN (her BASE body): arrows beside her change each piece, colours + stickers below, RANDOM, ARMOUR closes over the outfit; the look is saved and worn in the game' },
   { q: 'sb=nightalley', name: 'NIGHT ALLEY', d: 'a dark, drizzly alley at night: street lamps you can SHOOT OUT, mist cones, rain only in the light, wet streak reflections, puddles, neon signs; perf MISC: RELIGHT LAMPS' },
   { q: 'sb=mart', name: 'THE MART', d: 'the shop behind the alley door: a walk-through blockout with its light in (fridge wall, counter, wet checker floor, the street behind the glass); perf MISC: MART BEHIND THE ALLEY DOOR' },
@@ -1727,6 +1728,7 @@ const SBF = {
   'sb=board': ['MODES', 'a seeded board landscape: nature vs machine plates'],
   'sb=beacon': ['MODES', 'clear the bases, take the crystal, arm the beacon'],
   'sb=construct': ['MODES', 'the white home hall: hub tower, ring, portal arches'],
+  'sb=paintshop': ['VEHICLES', 'the paint shop: colours, prints + stickers for the hero cars, piece by piece if you like'],
   'sb=dressup': ['CHARACTERS', 'the dressing room: try clothes on CYAN, her armour closes over them'],
   'sb=hive': ['ENEMIES', 'a wasp base: generators, core, lid'],
   'sb=cubehive': ['ENEMIES', 'the centipede\'s floating cube hive'],
