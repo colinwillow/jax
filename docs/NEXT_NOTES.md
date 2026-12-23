@@ -6,7 +6,7 @@ Take them up after the weekly reset (Dec 23, 15:00 UTC). Tick with the build num
 3. [x] CAR GUN, TOUCH: no vertical auto-aim while driving; flyers above can't be hit. It should aim up / down at targets while she shoots, as on foot.
 4. [x 2893, not yet tried on a phone / a real pad] GAMEPAD, ON FOOT: running toward the camera while shooting, she fights between facing the shot and facing the run. She should face the shot and RUN BACKWARDS.
 5. [x 2897, not yet tried on a phone / a real pad] ROLLERBLADES IN THE AIR: flipping, then jetpack or shooting: she keeps flipping. She should straighten out for both.
-6. [ ] TRACK RESCUE: the little helper that puts you back is too close to Mario Kart's. Another way: his idea is a teleporter. Also in the cube race (its drone).
+6. [x: build 2907: a teleporter, the drone is gone] TRACK RESCUE: the little helper that puts you back is too close to Mario Kart's. Another way: his idea is a teleporter. Also in the cube race (its drone).
 7. Track hives: he likes the little robots dropping things on the road ahead; shot ones drop power-ups. Keep both.
 8. LATER: shooting from the car's fold-out turret while driving.
 

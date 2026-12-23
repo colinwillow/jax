@@ -1,4 +1,4 @@
-# MOTHER: the two-sided battle mode (Colin's idea, Dec 23 2026: DESIGN ONLY, nothing built, waits for his go)
+# MOTHER: the two-sided battle mode (Colin's idea, Dec 23 2026; being built: `?sb=mother`)
 
 ## What he said
 - Hives may need another word: "hives sounds like a bigger thing"; the small ones are "a mini hive that still makes guys".
@@ -19,3 +19,14 @@
 
 ## Open
 Can the Mother be moved at all; how long a match lasts; what happens to pods when their owner dies; whether bots play the other side first (yes, proposed).
+
+# BUILT (the battle on the robot battleground, `?sb=mother`)
+
+## The Mother (12zzx_mother = her shape, 12zzx_motherplay = her life)
+Picture: `images/reference/bigpush/mother/mother_sheet.webp`. 2.8 m, metres, on the hive kit: one skinned mesh of 70 bones + one for the lights (2 draws, 20k triangles near, 5.7k far). Her style is the player's; theirs is cyan.
+- She stands in for the battleground's base (`SWM.base` / `SWM.foeBase`, same fields), so the robots' brains guard her, shoot at her and are patched up beside her.
+- She comes as a pack from the sky, unfolds in 4.5 s (`momCome`), breathes, blinks, looks at whoever hurts her, at her newest child, at you; angry when an enemy is near.
+- She makes a little walker about every 15 s (`MOMK.make`, at most `MOMK.cap` alive): she shakes, the oven opens, a cube rolls down the ramp and unfolds.
+- Damage in stages (`MOMST`, at 75 / 50 / 25 %): a shoulder hangs; plates fall off, one eye flickers, smoke; more plates, her head droops, sparks. HER PLATES ARE HER BONES: a fallen plate is the same bone let go and lies there; mended, it flies back on.
+- Death (`MOMDY`): she shakes, steam, eyes wide, plates pop off; she is still, her eyes close; she goes up in all her real parts, her head comes down last.
+- `JAX.mother`: `hurt(M, d)`, `fix(M, v)`, `die(M)`, `come(M)`, `MOM.L` = [hers, theirs], `MOM.hold` = makes none.
