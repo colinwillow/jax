@@ -312,6 +312,9 @@
 12zzx_swarm
 12zzx_swarmground
 12zzx_swarmcmd
+12zzx_rb0_robots
+12zzx_rb1_gunner
+12zzx_rb2_scout
 12zzy_cbrpath
 12zzy_cuberace
 12zzz_cbrlook
