@@ -69,3 +69,8 @@ RB shoot, LB grenade, Y in / out, R3 boost. In the mech, a Y tap gets out.
 - Character select: Y = CUSTOMIZE.
 - Wardrobe: up / down = the slot, left / right = the piece, A = into its colours, LB / RB = the tabs, LT / RT = ready-made looks, X = armour, Y = random, right stick = turn her, START = DONE.
 - Paint shop: the same, but X = undo and LT / RT = the next car or gun.
+
+### More screens (Dec 23)
+- **LOCKER:** LB / RB = the page, A on an item = try it on, A again or X = equip, right stick = turn the hero, B = back.
+- **TUNES:** LB / RB = the track before / after, A = press, left / right on VOL = louder / quieter, B = back.
+- **Score card:** A while it counts = skip. **TERRITORY, CHIP FIGHT:** A = press, B or START = the pause menu.
