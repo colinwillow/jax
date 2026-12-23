@@ -9,6 +9,7 @@ Every place: floor y 0 at its mouths, mouths 6 or 12 m wide, own sandbox `?sb=<i
 |---|---|---|---|---|---|---|---|---|
 | THE NAP YARD | `?sb=napyard` | `12zzzz_opnap` | x -9..9, z -12..11 | (0, -11.8) 6 m -z; (9.7, -5) 6 m +x | pink sign, amber pods, one acid lamp | shoot the king's clock crown: it rings, the pods stir, his chair walks off the hatch it sat on (loot) | ~65 draws, ~190k tris | look rounds done, headless only |
 | THE CAR WASH | `?sb=carwash` | `12zzzz_opwash` | x -10..10, z -17..25 | (0, -17) 12 m -z; (0, 25) 6 m +z (drive through) | acid sign, cyan inside, pink out | drive the dirty car in: the belt takes it, brushes, suds, rinse; first time clean, every time after another paint (worn, not saved) | ~65 draws, ~155k tris with the car | look rounds done, headless only |
+| THE STAIR ALLEY | `?sb=stairalley` | `12zzzz_opstair` | x -6..6, z -14..25, climbs to y 7.2 | (0, -14) 6 m -z, y 0; the top is a dead end | violet eye above, amber lanterns up the lane | shoot the eye: it goes red, the lanterns die one by one, UP IS DOWN swings upside down, it shuts, the door under it opens (loot) | ~55 draws, ~110k tris | look rounds done, headless only |
 
 The older blockout in the live city (`12zq_napyard`) is untouched; this is a new, smaller one.
 

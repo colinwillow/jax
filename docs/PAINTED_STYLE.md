@@ -2,6 +2,22 @@
 
 Colin, Dec 23, on the arcade: *"fantastic starts, but do you see the atlases that are filling these? They're very, very generic... the example images look more painted and stylized. The atlases on everything need to have more character, in our game style."*
 
+## THE DECAL KIT: one call for every picture on a wall, floor, pole or corner
+```js
+DECAL.put('nope', [x, y, z], facing, size, turn, tint, { place: 'mart' })
+DECAL.cluster(['throwup', 'crown', 'splat', 'nope'], [x, y, z], facing, size, { place: 'mart' })   // one big, the others tucked round its feet, more worn
+DECAL.place('mart', { lights: [{ p: [x, y, z], c: [r, g, b], r: metres }] })                    // your lamps light them (the 8 nearest)
+DECAL.clear('mart')                                                                              // when the place goes
+```
+- **id**: a picture, or a KIND: `'wall'`, `'floor'`, `'icon'`. **Use kinds or clusters of kinds wherever the exact picture does not matter**: today's pictures are placeholders, new ones about our own characters come into the same kit. A kind picks one that is not up nearby; a name that is gone falls back to its kind.
+- **position**: the middle, ON the surface (the kit lifts it 6 mm). **facing**: a turn round y (0 looks to +z), a normal `[x, y, z]`, or `'floor'` (its top then points to -z). **size**: metres, the longer side. **turn**: radians, anticlockwise. **tint**: `0xrrggbb` or null.
+- **options**: `wrap: r` bends it round an upright pole of radius r (position = on the pole's skin) | `edge: e` folds it over a corner, e metres right of its middle, minus = left | `torn: 0..1` (paint flakes, paper loses a corner) | `wet: 0..1` floors shine under your lamps | `long: 1.6..2.2` stretches it away from her, like real road paint | `glow: 0..1` | `flip` | `paper: true` it falls like a leaf, else it flakes | `on: thing` it comes off when that breaks (a `STREET.put` handle, anything with `.broken`, or `() => gone`) | `seed`.
+- **Cost**: one draw for a whole place, 16 triangles a decal, one program, one compressed sheet (2048 with mips, about 5.6 MB on a phone), nothing at boot. Call `DECAL.load()` under your loader so that nothing compiles in play. For something that moves: `DECAL.place('tram', { parent: itsGroup })`, positions in its own space.
+- **On floors go big**: behind her the camera is low, a 1.3 m picture lies there as a sliver. 2 m or more, with `long`, its top pointing where she walks (`turn`).
+- Later calls lie on top. `DECAL.D.twice` lists the pictures you put twice within 9 m: empty it.
+- The pictures: `wall` smiley crown heart star oops cyan nope mouth snake rat eyetv nobots ghost arrow throwup splat | `floor` go zombie nowalk hopscotch foot devilp nohotdog hand hole bike chalkbot chalkhearts coffee skid eye gum | `icon` noodles dentist laundry burger key barber tyres fishcafe pharmacy icecream games sleep donut battery fortune trophy.
+- New sheet: `tools/decals/sheets.json`, then `cd tools && npm i`, `python3 tools/decals/pack.py` (cuts, spreads the edge colour so nothing gets a halo, packs, compresses). Look: `node tools/decals/shots.mjs <outdir>` (3 s), in the game: `node tools/decals/ingame.mjs <outdir>`. Switch: Perf CITY/LOOK: DECALS.
+
 **The style picture: `images/reference/style_guide/kuro_store_painted_style.webp`.** It is the illustration style he likes most and goes along with everything. What to take from it (not the girl, not the shop):
 - ink lines with a thick and a thin side, broken here and there; shadow as flat shapes with crisp edges
 - brush strokes and paper grain you can see; a soft gradient inside a shape; bright chips along painted edges
@@ -12,13 +28,19 @@ What he means by generic: `images/reference/style_guide/generic_arcade_*_colin_n
 ## FIRST: THE PICTURES ON THINGS (this is what Colin means)
 His words when he saw plain surfaces painted first: *"the smiley face or the star or the heart, that's more what I was referring to. Think of those as stickers or graffiti or paint, surface details, surface scatter: graffiti on the sides of buildings, sidewalk marks, stickers stuck to railings, interior shop icons. Things like those need to have more of an illustrated, graffiti, painterly style."*
 
-Four painted sheets, 4 x 4 each, real transparency, in `images/reference/style_guide/sheets/` (masters, never loaded by the game):
+**COLIN'S PICK (Dec 23): THE CARVED STYLE.** `sheets/carved_icons.webp`, `carved_critters.webp`, `carved_tags.webp` (4 x 4 each, real transparency). On the first of them: *"those are dope, I particularly like this sheet, it's a good direction."*
+- **The hand:** like carved wooden masks and old game-world murals: angular, chiselled, cut corners, lopsided; patterns inside the shapes; 3 colours a picture; thick uneven dark brush ink; flat planes with one cut shadow; scratched, bleached paint, the wall showing through; one or two short pointed drips. Playful, odd, a bit of attitude.
+- **The subjects:** skulls, eyes, grins, critters, junk with a mood, abstract tags that only look like writing, strange symbols, ground marks. Mix it up; he swaps out what he does not like when he sees it in the game.
+- **OUT:** white sticker borders; crowns; anything stock; the filler words image generators write (OOPS, NOPE...). Lettering only for a real joke or name of ours, rarely. No portraits of our heroes, robots or slackjaws as street art ("we don't want it to just show the literal characters").
+- **Paint more in the same hand:** `EMBLEMS=1 bash tools/paint_sheet.sh out.png "Row 1: ..."` (transparent, uses carved_icons as the reference). New subjects each time, so no two streets wear the same set.
+
+OLD, do not use on anything new (and replace where they are in the game): the first four sheets, in `images/reference/style_guide/sheets/` (masters, never loaded by the game):
 - `stickers.webp`: melting smiley, heart with teeth, tired star, skull with gum / eyeball with wings, hot dog, cat with patch, crowned rat / bomb, brain jar, pizza, robot peace hand / frog, drooling TV, bolt, mushroom
 - `graffiti.webp`: smiley, crown, heart, star / OOPS, CYAN, NOPE, mouth / snake, rat with can, eye TV, crossed-out robot / ghost, arrow, throw-up, splat
 - `shopicons.webp`: noodles, dentist, laundry, burger / key, barber, tyres, fish cafe / pharmacy, ice cream, games, sleep / donut, battery, fortune hand, trophy
 - `groundmarks.webp`: arrow, phone zombie, no walking, hopscotch / footprint, devil P, no hot dogs, hand / tooth hole, square bicycle, chalk robot, hearts / coffee ring, skid snake, eye, gum
 
-**A plain smiley, star, heart, crown, arrow or icon drawn by code or font is out.** Use one of these, or paint your own in this style. Never the same picture twice in one view; place with intent (a cluster on a pole, one big tag on a wall, a trail of ground marks that leads somewhere), turned a little, partly torn, over an edge. Transparent pixels hold random colours: bleed the edge colour outwards before packing, or halos show.
+**A plain smiley, star, heart, crown, arrow or icon drawn by code or font is out.** Use the carved sheets, or paint your own in that hand. Never the same picture twice in one view; place with intent (a cluster on a pole, one big tag on a wall, a trail of ground marks that leads somewhere), turned a little, partly torn, over an edge. Transparent pixels hold random colours: bleed the edge colour outwards before packing, or halos show.
 
 ## Rules
 1. **No sheet drawn only by a script or a canvas** on anything new. Code may pack, tint, mask and mirror; a painting comes first.
