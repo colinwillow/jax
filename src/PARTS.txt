@@ -85,6 +85,7 @@
 07e_cover
 07f_stepglide
 08_select
+08a_faceshot
 08b_locker
 08e_chamber
 08f_places

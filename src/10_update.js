@@ -99,8 +99,9 @@ function update(dt) {
   let faceYaw = P.yaw;
   // COMBAT FACING: after aiming / shooting he keeps facing that way for COMBAT.hold s, so running between shots stays a STRAFE /
   // backpedal (side + back runs) instead of turning to run where he is going
-  if (aimNow) { faceYaw = Math.atan2(aimW.x, aimW.z); P.combatYaw = faceYaw; P.combatT = weapon() in GUNS ? 0 : COMBAT.hold; } // bullet guns: no lingering strafe
-  else if (P.combatT > 0 && isGun()) { P.combatT -= dt; faceYaw = P.combatYaw; }
+  /* FACE THE SHOT (08a): every gun keeps her on the shot for a short beat after it (the bullet guns had none: with taps she swung shot > run > shot, 170 deg each way) */
+  if (aimNow) { faceYaw = Math.atan2(aimW.x, aimW.z); P.combatYaw = faceYaw; P.combatT = faceHold(); }
+  else if (P.combatT > 0 && isGun()) { P.combatT -= dt; if (TPS.on && SHOTF.on) { P.combatYaw = tpsYaw(P); aimW.set(Math.sin(P.combatYaw), 0, Math.cos(P.combatYaw)); } faceYaw = P.combatYaw; }
   else { const ok = airTurnOK(P, wish, dt); faceYaw = P.yaw; /* (ROTATE) a swipe frame may have put her yaw back */ if (ok && wish.lengthSq() > .01) faceYaw = Math.atan2(wish.x, wish.z); } /* (build 497) in the air a swipe / flip / dash / the float never turns her: STRAFE (07b AIRFACE) */
   // THE THROW'S STRAFE LOCK (build 470, his: "When you release a grenade toss ... she turns around to FACE THE CAMERA while throwing behind her. It makes
   // no sense. She needs to stay in STRAFE while she completes the throw animation."): from the hold (RB / G / the grenade button) through the whole
@@ -112,7 +113,7 @@ function update(dt) {
   if (P.swingT < SWING.dur) faceYaw = Math.atan2(P.swingDir.x, P.swingDir.z);
   if (P.mel) faceYaw = P.mel.h;
   let dy = faceYaw - P.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-  P.yaw += dy * (1 - Math.exp(-(P.rollT > 0 ? 30 : aimNow || nadeLock ? MV.face : MV.faceRun) * dt));
+  { const st = dy * (1 - Math.exp(-(P.rollT > 0 ? 30 : aimNow || nadeLock || P.faceW > 0 ? (SHOTF.on ? SHOTF.inRate : MV.face) : MV.faceRun * faceOut(P, dy, dt)) * dt)), mx = SHOTF.on && (aimNow || P.faceW > 0) ? SHOTF.maxW * dt : 9; P.yaw += clamp(st, -mx, mx); } faceShot(P, dt); /* (08a) a shot asked for behind her back waits till she faces it */
 
   // jump / double jump (a flip) / roll
   if ((input.jump || input.swing) && (P.wrLip || P.wrPrime || P.wr)) wrLip(); /* (build 347) + on any wall run: the flick-up kick */ /* (build 276) at the top of a wall run: right flick up / a jump tap = the LIP POP; then a strike = the primed slam (07b_wallrun) */
@@ -353,9 +354,9 @@ function update(dt) {
   try { rktLockTick(dt); } catch (e) { if (!RKT2.err) { RKT2.err = 1; console.warn('rocket lock', e); } } /* (09 ROCKET FIRE: LOCK) */
   const dualL = weapon() === 'dual' && (DUAL.side === 'L' || (DUAL.side === 'A' && DUAL.next === 'L')); // (build 189) which gun fires this shot
   const GN = GUNS[weapon()], gobj = isPis() ? (dualL ? pistolL : pistol) : LONG[weapon()] && longGun; // (build 61: the auto rifle's muzzle was turned twice -- shots came from beside it)
-  if (input.firing && GN && gobj && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) {
+  if (P.fireOK && GN && gobj && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) {
     P.fireCd = GN.cd; P.recoil = GN.kick;
-    tpsSnap(P); const dir = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)));
+    tpsSnap(P); const dir = gravDir(shotDir(P));
     gobj.updateMatrixWorld(true); muzzle.copy(isPis() ? PISTOL.muzzle : LONG[weapon()].muzzle).applyMatrix4(gobj.matrixWorld); safeMuzzle(muzzle, dir, gobj === pistolL ? -1 : 1); /* never from a gun mid-draw / twirl */
     // the flash rides the gun that fired (its barrel runs along -X in the joint frame, like the pistol's)
     if (gobj !== pistolL && muzzleFlash.parent !== gobj) gobj.add(muzzleFlash); /* the left dual gun keeps its own flash */
@@ -367,10 +368,10 @@ function update(dt) {
     if (GACC.spread && gaccG(weapon())) {} /* ACCURACY BY RANGE (09): the gun's cone is applied in fireBullet, after the assist */ else if (TPS.on && TPS.tgt) xsShot(dir); /* (build 559) mouse / gamepad: the spread reticle's real spread + its bloom (09 XS) */ else if (GN.spread) dir.add(new THREE.Vector3(rand(-1, 1), rand(-.5, .5), rand(-1, 1)).multiplyScalar(GN.spread * (1 - (1 - ADS.spread) * ADS.k))).normalize();
     { const keepR = flashT; fireBullet(muzzle, dir, relShot(dir, GN, muzzle)); /* (build 820) a release shot: its hold's accuracy + damage (09 RF) */ if (dualL) { flashTL = flashT; flashSL = flashS; flashT = keepR; muzzleFlashL.rotation.z = rand(0, 6.28); } }
     if (weapon() === 'dual') DUAL.next = dualL ? 'R' : 'L';
-  } else if (input.firing && weapon() === 'homing' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) { /* (a press mid-draw waits for it: the trigger is held) */ homingFire(P); /* (09) a volley of heat-seekers */
-  } else if ((RKT2.mode === 'LOCK' ? RKTL.fire : input.firing) && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) { /* (09 ROCKET FIRE) LOCK: the lift fires */
+  } else if (P.fireOK && weapon() === 'homing' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) { /* (a press mid-draw waits for it: the trigger is held) */ homingFire(P); /* (09) a volley of heat-seekers */
+  } else if ((RKT2.mode === 'LOCK' ? RKTL.fire : P.fireOK) && weapon() === 'rpg' && P.fireCd <= 0 && P.rollT <= 0 && !swinging() && model && P.swapT >= SWAP.half * 2) { /* (09 ROCKET FIRE) LOCK: the lift fires */
     P.fireCd = .42; P.recoil = 1;
-    tpsSnap(P); const dir = gravDir(new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw)));
+    tpsSnap(P); const dir = gravDir(shotDir(P));
     launcher.updateMatrixWorld(); muzzle.set(0, 0, 1).applyMatrix4(launcher.matrixWorld); safeMuzzle(muzzle, dir); /* (his: "shoots at the ground" when fired mid-draw) */
     if (TPS.on && TPS.tgt) { if (!airPadLevel(muzzle, dir)) dir.subVectors(gravPt(TPS.tgt), muzzle).normalize(); } else { aimY(muzzle, dir); P.shotPitch = Math.asin(clamp(dir.y, -1, 1)); P.shotT = clock; } /* (build 612) the touch assist's pitch: her body aims along it (09 tpsPitch) */ // (his, build 59: the rockets still flew over the golems' heads; build 187: at the crosshair)
     if (RKT2.mode === 'RELEASE') relAim(dir, muzzle, 'rpg'); /* (build 822) a release shot flies at the reticle's lock (09 RF) */ fireRocket(muzzle, dir);

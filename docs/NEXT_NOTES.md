@@ -4,7 +4,7 @@ Take them up after the weekly reset (Dec 23, 15:00 UTC). Tick with the build num
 1. [part: fun track, two rivals + every car breaks; still no start line, places or finish, and see 10] RACE + BLOW UP THE CARS, to film footage (first): on the race track, a little race against other cars, then shoot them and they blow up. Parts exist: `carsBreakHere()` (docs/BREAKAWAY.md), the rivals of the cube race's build 2.
 2. [part: raised above the car + aims up / down by itself] CAR RETICLE further out: it sits over the car and can't be seen; it belongs well in front of the car. Check that the gamepad can move it up and down.
 3. [x] CAR GUN, TOUCH: no vertical auto-aim while driving; flyers above can't be hit. It should aim up / down at targets while she shoots, as on foot.
-4. [ ] GAMEPAD, ON FOOT: running toward the camera while shooting, she fights between facing the shot and facing the run. She should face the shot and RUN BACKWARDS.
+4. [x BUILDNO, not yet tried on a phone / a real pad] GAMEPAD, ON FOOT: running toward the camera while shooting, she fights between facing the shot and facing the run. She should face the shot and RUN BACKWARDS.
 5. [ ] ROLLERBLADES IN THE AIR: flipping, then jetpack or shooting: she keeps flipping. She should straighten out for both.
 6. [ ] TRACK RESCUE: the little helper that puts you back is too close to Mario Kart's. Another way: his idea is a teleporter. Also in the cube race (its drone).
 7. Track hives: he likes the little robots dropping things on the road ahead; shot ones drop power-ups. Keep both.
