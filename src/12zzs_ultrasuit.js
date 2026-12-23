@@ -288,11 +288,11 @@ function usClear(S, k) { const cm = S.D.cm, T = S.D.L.torso, [w, q, dir, sh, el]
 // ---- ON / OFF
 const usRide = () => (typeof BIKE !== 'undefined' && !!BIKE.ride) || (typeof JETV !== 'undefined' && !!JETV.ride) || (typeof VEH !== 'undefined' && VEH.list.some(V => V.ride));
 const usCan = () => !!(US.show && USFIT[charId] && RECS[charId] && model === RECS[charId].scene);
-function usSet(on, quick) { if (on === US.on) return; US.on = on; if (quick) US.sec = on ? US.T : 0; try { if (!quick) { SFX.mech.servo(); sfxSet('pad_latch', .35, 1.2, 1.3); } } catch (e) {} usBtn(); }
+function usSet(on, quick) { if (on === US.on) return; US.on = on; if (quick) US.sec = on ? US.T : 0; try { if (quick) USP.a = null; else uspStart(on); } catch (e) {} try { if (!quick) { SFX.mech.servo(); sfxSet('pad_latch', .35, 1.2, 1.3); } } catch (e) {} usBtn(); }
 const usLift = () => US.S && US.vis ? (US.S.fit.lift || 0) * usIO((US.sec - 1.44) / .8) : 0;   /* her boots' soles lift her */
 function usTick(dt) { if (!usCan()) { if (US.S) US.S.mesh.visible = false; US.vis = false; usBtn(); return; } const rec = RECS[charId]; if (!US.S || US.S.rec !== rec) { if (US.S) { US.S.mesh.removeFromParent(); US.S.mesh.geometry.dispose(); } US.S = usBuild(rec); if (!US.S) { US.show = false; return; } }
   const S = US.S, s0 = US.sec; let r = model, vis = true; while (r) { if (!r.visible) vis = false; if (!r.parent) break; r = r.parent; } if (S.mesh.parent !== r) r.add(S.mesh); S.mesh.visible = US.vis = vis;
-  US.sec = US.on ? Math.min(US.T, US.sec + dt) : Math.max(0, US.sec - dt * US.T / US.back); S.mesh.geometry.setDrawRange(0, US.sec > 0 ? Infinity : S.iUnit);
+  US.sec = typeof uspSec === 'function' ? uspSec(dt) /* (12zzt) with the suit-up pose: its clock */ : US.on ? Math.min(US.T, US.sec + dt) : Math.max(0, US.sec - dt * US.T / US.back); S.mesh.geometry.setDrawRange(0, US.sec > 0 ? Infinity : S.iUnit);
   { const two = isLong() || isTube() || usRide(); US.armK = damp(US.armK || 0, two ? 0 : usIO(US.sec / 1.2), 10, dt); if (US.armK > .01) usArms(S, US.armK); }
   /* the skates sit under the boots' soles, not her own */ if (typeof SKF !== 'undefined' && (US.sec > 1.8) !== !!US.sk) { US.sk = US.sec > 1.8; if (SKF.seat) SKF.seat = skfSeat(); }
   { const P = player, hot = US.sec > 0 && US.sec < US.T ? 1 : P.dashT > 0 || P.boost > 0 || (P.sk && Math.hypot(P.vel.x, P.vel.z) > 14) || usRide() ? .6 : 0; US.hot = damp(US.hot || 0, hot, 7, dt); US.spin = (US.spin + dt * (.7 + 9 * US.hot)) % (Math.PI * 2); }

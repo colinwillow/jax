@@ -5,6 +5,7 @@
 #   chip_note_1    the NOTE, C5: a soft bell with a 30 ms grace note under it (the arcade part). The game plays it at 2^(step / 12): one step of the scale per chip
 #   chip_jack_1    the TENTH: a fast C arpeggio, a slot bell ringing on, coins, a boom.   chip_super_1  the SUPER BOOST: a slam, then a jet that holds 4.5 s
 #   chip_spill_1   chips knocked off the car
+#   bal_pop_1..2  a thick rubber balloon bursts (noise + a slap; sources pop2, squeak)   bal_squeak_1  rubbed rubber   bal_crate_1  the cage lands   bal_snap_1  the string snaps, air hisses
 import subprocess, sys, os, numpy as np
 A = [a for a in sys.argv[1:3]]; SRC, OUT = A[0], A[1]; SR = 44100; TAU = 2 * np.pi
 def load(n): x = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', n, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True).stdout, np.float32).astype(np.float64); return x
@@ -38,6 +39,13 @@ for s in (0, 7, 12): put(x, bell(note(s), 1.4, .5, .5), .24, .3)
 put(x, filt(S['jack'], 120, 8500), .02, .55); put(x, fade(filt(S['coins'], 500, 8000), 1.2), .3, .4); put(x, thump(92, .5), .0, .9); save(x, 'chip_jack_1', .92, 1.3)
 x = np.zeros(int(4.7 * SR)); a = np.minimum(1, np.arange(len(x)) / SR / .02); put(x, filt(S['super'], 45, 6500), 0, .8); put(x, filt(rate(S['super2'], .82), 40, 3500), .0, .6); x *= np.interp(np.arange(len(x)) / SR, [0, .35, .9, 3.6, 4.7], [1, .85, .55, .5, 0]); put(x, thump(70, .6), 0, 1.1); save(x, 'chip_super_1', .92, 1.5)
 x = np.zeros(int(1.0 * SR)); put(x, fade(filt(S['coins'], 250, 7500), 1.0), 0, .9); put(x, thump(110, .25), 0, .7); put(x, bell(note(3), .2, .06), .0, .3); put(x, bell(note(-2), .25, .08), .09, .3); save(x, 'chip_spill_1')
+if os.path.exists(os.path.join(SRC, 'squeak.mp3')):
+    S.update({k: norm(trim(load(os.path.join(SRC, k + '.mp3')))) for k in ('pop2', 'squeak', 'crate', 'twang')}); rg = np.random.default_rng(11)
+    for i, f in enumerate((210, 175), 1):
+        x = np.zeros(int(.6 * SR)); n = int(.3 * SR); w = rg.uniform(-1, 1, n); put(x, filt(w, 300, 9000) * env(n, .0004, .012), 0, 1.5); put(x, filt(w[::-1], 150, 2200) * env(n, .001, .05), .002, 1.1); put(x, thump(f, .3), 0, 1.1)
+        for k in range(5): put(x, filt(rg.uniform(-1, 1, 1800), 500, 4000) * env(1800, .001, .008), .07 + k * .035 + .008 * k * k, .5 * .7 ** k)   # the shreds flap
+        put(x, fade(filt(S['pop2'], 200, 8000), .5), .0, .5); put(x, fade(rate(S['squeak'], 1.7), .12), .05, .16); save(x, f'bal_pop_{i}', .92, 1.6)
+    save(fade(filt(S['squeak'], 300, 5500), .9), 'bal_squeak_1', .7, 1); x = np.zeros(int(.75 * SR)); put(x, fade(filt(S['crate'], 120, 7500), .7), 0, .9); put(x, thump(120, .2), 0, .6); save(x, 'bal_crate_1'); save(fade(filt(S['twang'], 150, 7000), 1.3), 'bal_snap_1', .8, 1)
 if '--clip' in sys.argv:   # a ten-chip run at 30 m/s as the game plays it (its gains, rates, pans)
     P = {k: load(os.path.join(OUT, k + '.mp3')) for k in ('chip_hit_1', 'chip_hit_2', 'chip_hit_3', 'chip_note_1', 'chip_jack_1')}; SC = (0, 2, 4, 5, 7, 9, 11, 12, 14); L = np.zeros((int(5.2 * SR), 2)); rg = np.random.default_rng(3); t = .25
     def play(n, g, r, at, pan): x = rate(P[n], r) * g; a = (pan + 1) * np.pi / 4; i = int(at * SR); m = min(len(x), len(L) - i); L[i:i + m, 0] += x[:m] * np.cos(a) * 1.41; L[i:i + m, 1] += x[:m] * np.sin(a) * 1.41
