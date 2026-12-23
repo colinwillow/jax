@@ -1,0 +1,31 @@
+# THE PAINTED STYLE: what every surface in the game wears
+
+Colin, Dec 23, on the arcade: *"fantastic starts, but do you see the atlases that are filling these? They're very, very generic... the example images look more painted and stylized. The atlases on everything need to have more character, in our game style."*
+
+**The style picture: `images/reference/style_guide/kuro_store_painted_style.webp`.** It is the illustration style he likes most and goes along with everything. What to take from it (not the girl, not the shop):
+- ink lines with a thick and a thin side, broken here and there; shadow as flat shapes with crisp edges
+- brush strokes and paper grain you can see; a soft gradient inside a shape; bright chips along painted edges
+- cool cyan light along rims, deep darks, muted colours so that one accent pops
+
+What he means by generic: `images/reference/style_guide/generic_arcade_*_colin_note.webp`: flat colour with the same rust splotches over everything, art drawn by code, photo-like rust beside flat computer shapes.
+
+## FIRST: THE PICTURES ON THINGS (this is what Colin means)
+His words when he saw plain surfaces painted first: *"the smiley face or the star or the heart, that's more what I was referring to. Think of those as stickers or graffiti or paint, surface details, surface scatter: graffiti on the sides of buildings, sidewalk marks, stickers stuck to railings, interior shop icons. Things like those need to have more of an illustrated, graffiti, painterly style."*
+
+Four painted sheets, 4 x 4 each, real transparency, in `images/reference/style_guide/sheets/` (masters, never loaded by the game):
+- `stickers.webp`: melting smiley, heart with teeth, tired star, skull with gum / eyeball with wings, hot dog, cat with patch, crowned rat / bomb, brain jar, pizza, robot peace hand / frog, drooling TV, bolt, mushroom
+- `graffiti.webp`: smiley, crown, heart, star / OOPS, CYAN, NOPE, mouth / snake, rat with can, eye TV, crossed-out robot / ghost, arrow, throw-up, splat
+- `shopicons.webp`: noodles, dentist, laundry, burger / key, barber, tyres, fish cafe / pharmacy, ice cream, games, sleep / donut, battery, fortune hand, trophy
+- `groundmarks.webp`: arrow, phone zombie, no walking, hopscotch / footprint, devil P, no hot dogs, hand / tooth hole, square bicycle, chalk robot, hearts / coffee ring, skid snake, eye, gum
+
+**A plain smiley, star, heart, crown, arrow or icon drawn by code or font is out.** Use one of these, or paint your own in this style. Never the same picture twice in one view; place with intent (a cluster on a pole, one big tag on a wall, a trail of ground marks that leads somewhere), turned a little, partly torn, over an edge. Transparent pixels hold random colours: bleed the edge colour outwards before packing, or halos show.
+
+## Rules
+1. **No sheet drawn only by a script or a canvas** on anything new. Code may pack, tint, mask and mirror; a painting comes first.
+2. **Shared surfaces first:** `images/reference/style_guide/sheets/surfaces_painted.webp` (4 x 4): pink, teal, green, mustard metal / gunmetal, cream plastic, rusty steel, shutter / brick, concrete, planks, velvet / rubber, corrugated, tiles, hazard. Use these cells before painting another metal, so the whole game matches.
+3. **Each place or family gets ONE sheet of its own art** with real subjects and jokes: signs, side art, screens, posters, faces, dials, stickers. Example: `sheets/arcade_painted.webp`.
+4. **Paint one:** `bash tools/paint_sheet.sh out.png "Row 1: ...; Row 2: ..." <the place's concept picture>`. At most 2 sheets a piece. LOOK at it before using it; paint again when a cell is wrong. Trim about 2 % off every cell (the edges carry a dark line).
+5. **Map it so that it shows:** big readable art on big faces, one cell per face, not a tiny crop repeated. Vary by turning, mirroring and tinting. Wear goes where hands, feet and rain go: no even sprinkle of splotches, and no second layer of shader rust over a painted cell.
+6. **Do not darken it away.** Paint you cannot see at phone size is wasted: enough own light on the surface at night.
+7. **Memory:** ship at 1024 (512 for a small family), webp, one sheet per material, reused; the LOW texture budget stands.
+8. **Proof:** a frame beside the concept picture at phone size, day and night. Ask: could this surface be in his style picture?
