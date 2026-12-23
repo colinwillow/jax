@@ -5,7 +5,7 @@
 import * as THREE from 'three'; import { GLTFLoader } from '/vendor/GLTFLoader.js'; import { DRACOLoader } from '/vendor/DRACOLoader.js';
 const q = new URLSearchParams(location.search), R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(innerWidth, innerHeight); R.shadowMap.enabled = true; document.body.appendChild(R.domElement);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xffffff); scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a9a, 2.4)); const dl = new THREE.DirectionalLight(0xffffff, 1.9); dl.position.set(-2, 4, 3); scene.add(dl); const d2 = new THREE.DirectionalLight(0xffffff, 1.2); d2.position.set(2, 3, -3); scene.add(d2);
-const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .01, 50), V = window.V = { THREE, scene, cam };
+const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .01, 50), V = window.V = { THREE, scene, cam, R };
 try {
   const src = await (await fetch(q.get('src') || '/src/12zzs_ultrasuit.js?' + Date.now())).text(), fit = await (await fetch('/src/12zzs_ultrafit.js?' + Date.now())).text(), g = await new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('/vendor/draco/')).loadAsync('/models/characters/cyan_base_game.glb');
   const m = g.scene; scene.add(m); m.updateMatrixWorld(true); m.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
@@ -15,7 +15,7 @@ try {
   if ((q.get('fit') || 'FITTED') !== 'OLD') await A.ufLoad(); const S = V.S = A.usBuild({ scene: m, def: { id: 'cyanbase' } }); A.US.sec = A.US.T; scene.add(S.mesh); V.stats = A.US.stats;
   const box = new THREE.Box3(), v = new THREE.Vector3(); let sk; m.traverse(o => { if (o.isSkinnedMesh && (!sk || o.geometry.attributes.position.count > sk.geometry.attributes.position.count)) sk = o; }); for (let i = 0; i < sk.geometry.attributes.position.count; i += 3) box.expandByPoint(sk.getVertexPosition(i, v).applyMatrix4(sk.matrixWorld)); V.box = box;
   /* turn a bone about a WORLD axis */ V.turn = (n, ax, deg) => { const b = B[n], w = new THREE.Quaternion(), p = new THREE.Quaternion(); b.parent.getWorldQuaternion(p); w.setFromAxisAngle(new THREE.Vector3(...ax), deg * Math.PI / 180); b.quaternion.premultiply(p.clone().invert().multiply(w).multiply(p)); m.updateMatrixWorld(true); };
-  /* her feet as she stands in play */ if (A.US && !q.get('src')) for (const n of ['Left', 'Right']) { V.turn(n + 'Foot', [1, 0, 0], -18); V.turn(n + 'ToeBase', [1, 0, 0], 18); }
+  /* her feet are flat in the bind pose, as in play */
   /* yaw 0 = her front; y0..y1 = the part of her height shown (0 sole, 1 crown); cx = how far off the middle */
   V.view = (yaw, y0 = -.06, y1 = 1.06, cx = 0, pitch = 0) => { const h = box.max.y - box.min.y, a = yaw * Math.PI / 180, H = (y1 - y0) * h / 2, W = H * innerWidth / innerHeight, c = new THREE.Vector3(0, box.min.y + (y0 + y1) / 2 * h, 0), e = pitch * Math.PI / 180; Object.assign(cam, { left: -W, right: W, top: H, bottom: -H }); cam.updateProjectionMatrix(); c.x += Math.cos(a) * cx * h; c.z -= Math.sin(a) * cx * h; cam.position.set(c.x + Math.sin(a) * Math.cos(e) * 5, c.y + Math.sin(e) * 5, c.z + Math.cos(a) * Math.cos(e) * 5); cam.lookAt(c); R.render(scene, cam); };
   /* ?clips=x.json: her clips as the game retargets them (AnimationClip.toJSON by name, dumped from a running game). V.clip(name, 0..1) = that moment, arms held out as in the suit */
