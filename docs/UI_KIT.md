@@ -52,3 +52,10 @@ The originals are in `images/reference/bigpush/menus/`. `python3 tools/uikit_pac
 ![dressed cards](../images/feedback/bigpush/menus/cards.webp)
 
 The first call loads the art, which takes a moment. If your card must be right the first time it opens, call `uiKit()` when your sandbox is built.
+
+## The buttons on the screen
+
+`src/12zzzg_hudbtn.js` skins the play buttons (camera, music, TV, EXIT, HOVER, GET IN, weapons, bomb, the bottom row). Places, sizes and jobs belong to their own files. What you press is a cut-corner plate, what you fire is round, the bottom row stands on the screen's edge. Violet rim = there, cyan = on or ready, pink = pressed.
+A new play button: add its id to `plates`, `rounds` or `tabs` in that file. Debug panel, TITLE: BUTTONS ON THE SCREEN (`jax.hudbtn`, OLD = the thin grey circles).
+
+![the play buttons](../images/feedback/bigpush/menus/hud_buttons.webp)
