@@ -366,6 +366,7 @@
 12zzz_peelout
 12zzz_teleport
 12zzz_funrace
+12zzz_fxstyle
 12zzz_selfdestruct
 12zzz_maproads
 12zzzd_menus
