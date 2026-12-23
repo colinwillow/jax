@@ -145,7 +145,7 @@ function drFly(B, dt) { const R = B.R, sp = DEP.slow || 1; dt *= sp; const c = R
   if (G && R.lift >= 1 && (B.fireT -= dt) <= 0) { B.fireT = DRBX.fire; const from = R.gun.getWorldPosition(new THREE.Vector3()), to = G.pos.clone();
     const m = new THREE.Mesh(dpBox(.05, .05, .32, .015), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, .5, .4), toneMapped: false })); m.position.copy(from); m.lookAt(to); scene.add(m); DRBOLTS.push({ m, to, G, t: 0, B, from: from.clone() }); try { sfxSet('ui', .25, 2.4, 2.6); } catch (e) {} } }
 function boltTick(dt) { for (const b of DRBOLTS.slice()) { b.t += dt; const d = _bbA.subVectors(b.to, b.m.position), L = d.length(), step = DRBX.bolt * dt;
-  if (L <= step || b.t > 2) { scene.remove(b.m); DRBOLTS.splice(DRBOLTS.indexOf(b), 1); if (L <= step && !aimGone(b.G.C)) { depHit(b.G, 1.5, b.from, b.B); for (let q = 0; q < 5; q++) try { spark(b.to, _bbB.set(rand(-3, 3), rand(0, 3), rand(-3, 3)), .2, .07, q, [2.6, .7, .4], { drag: 3 }); } catch (e) {} } continue; }
+  if (L <= step || b.t > 2) { scene.remove(b.m); DRBOLTS.splice(DRBOLTS.indexOf(b), 1); if (L <= step && !aimGone(b.G.C)) { depHit(b.G, b.d || 1.5, b.from, b.B); for (let q = 0; q < 5; q++) try { spark(b.to, _bbB.set(rand(-3, 3), rand(0, 3), rand(-3, 3)), .2, .07, q, [2.6, .7, .4], { drag: 3 }); } catch (e) {} } continue; }
   b.m.position.addScaledVector(d.multiplyScalar(1 / L), step); } }
 // ===================================================================== MACHINE 3: THE DEFENSE TURRET from a ball (05zk's turret tower transform, launched instead of planted)
 /* the tower's own rig, built at its BALL size (a fixed .55 model of it -- a constant, never animated: the packed case fits in the ball) under the shells; its whole timeline
