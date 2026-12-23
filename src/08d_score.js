@@ -121,3 +121,5 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const row = docume
     const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'padding:3px 6px;font-size:10px'; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { if (typeof perfClose === 'function') perfClose(); } catch (er) {} fn(); }); row.appendChild(b); }
   perfRow('COSMETICS', row); }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.score = { SCORE, SCORE_EVENTS, cyScore, screen: scoreScreen, call: scoreCall }; }, 0);
+/* THE PAD + THE KEYS (08_select MNSCR): A while it counts = skip; then the highlight is on its buttons, B = LATER / CONTINUE */
+MNSCR.push({ on: () => !!SCORE.scr && SCORE.scr.root.classList.contains('on'), el: () => SCORE.scr.root, act: a => { const S = SCORE.scr; if ((a === 'ok' || a === 'back' || a === 'start') && !S.btns.children.length) { S.root.onpointerdown({ target: S.root }); return true; } return false; }, back: () => mnavTap(SCORE.scr.btns.lastElementChild) });
