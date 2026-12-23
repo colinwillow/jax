@@ -40,10 +40,10 @@ const HIVE_KINDS = {
   golem: { cap: 2, ground: 1, spawn(x, y, z, home, H) { const o = H ? H.out : null, gx = o ? o.x : x, gz = o ? o.z : z; const G = addGolem(gx, gz, 1.2); if (!G) return null; G.hiveHome = home; return G; },
     mine: (home) => golems.filter(g => g.alive && g.hiveHome === home).length },
   // (build 328) WASPS from a hive (the cube): launched out of its mouth, they keep the hive as home (they circle back to it when she is out of sight)
-  wasp: { cap: 3, spawn(x, y, z, home, H) { if (WSPCAP.on && MEMSAFE.low && wasps.reduce((n, w) => n + (w.alive ? 1 : 0), 0) >= WSPCAP.n) { WSPCAP.held++; return null; } /* (1996) WASP CAP (04 WSPCAP) */ if (!WASPGLB) { if (!HIVE.wLoad) { HIVE.wLoad = 1; gltfLoader.load(WASP.file + '?v=' + BUILD, g => { if (!WASPGLB) WASPGLB = g; }, undefined, e => console.warn('wasp', e)); } return null; }
+  wasp: { cap: 3, spawn(x, y, z, home, H) { const lil = typeof lwOn === 'function' && lwOn(); /* (12zzx_wasps) the little ones, a group for one */ if (WSPCAP.on && MEMSAFE.low && (lil ? lwCount() : wasps.reduce((n, w) => n + (w.alive ? 1 : 0), 0)) >= WSPCAP.n) { WSPCAP.held++; return null; } /* (1996) WASP CAP (04 WSPCAP) */ if (lil) return lwHive(x, y, z, home, H); if (!WASPGLB) { if (!HIVE.wLoad) { HIVE.wLoad = 1; gltfLoader.load(WASP.file + '?v=' + BUILD, g => { if (!WASPGLB) WASPGLB = g; }, undefined, e => console.warn('wasp', e)); } return null; }
       const W = spawnWasp(x, z, home); if (!W) return null; W.root.position.set(x, y, z); W.homeW = H ? H.b0.clone() : new THREE.Vector3(x, y, z); W.lastOk = W.root.position.clone();
       if (H) W.vel.copy(H.up).multiplyScalar(6); W.G.pos.copy(W.root.position); return W; },
-    mine: (home) => wasps.filter(w => w.alive && w.home === home).length },
+    mine: (home) => typeof lwOn === 'function' && lwOn() ? lwOf(home) : wasps.filter(w => w.alive && w.home === home).length },
 };
 // ---- shared materials + geometry (one set for every sector)
 const HVM = {
@@ -464,7 +464,7 @@ function hiveCube() { const hubs = [], land = CZ.c.clone().add(new THREE.Vector3
       for (let a = -2; a <= 2 && ok; a++) for (let b = -2; b <= 2 && ok; b++) for (let h = .25; h < 4; h += .5) if (cellAt(...czWorld(F, x + a, h, z + b, Q).toArray())) { ok = false; break; }
       if (ok) { hubs.push({ p: W.toArray(), up: F.n.toArray(), kind: 'wasp', k: HIVECUBE.k }); break; } } }
   const S = hiveBuild({ id: 'cube', beacon: CZ.c.toArray(), hubs, regen: HIVE.regen, noBeacon: true }); console.log('[hive] cube hives', hubs.length);
-  if (!WASPGLB && !HIVE.wLoad) { HIVE.wLoad = 1; gltfLoader.load(WASP.file + '?v=' + BUILD, g => { if (!WASPGLB) WASPGLB = g; }, undefined, e => console.warn('wasp', e)); } /* the model loads now, not at the first launch */ return S; }
+  if (!WASPGLB && !HIVE.wLoad && !(typeof lwOn === 'function' && lwOn())) { HIVE.wLoad = 1; gltfLoader.load(WASP.file + '?v=' + BUILD, g => { if (!WASPGLB) WASPGLB = g; }, undefined, e => console.warn('wasp', e)); } /* the model loads now, not at the first launch */ return S; }
 function hiveCubeRegrow() { for (const S of HIVE.live) if (S.D.id === 'cube') for (const H of S.hubs) if (!H.alive) hubRevive(H); }
 
 // ================================================================ HIVE SECTORS IN THE WORLD (build 553)

@@ -1494,7 +1494,7 @@ function aimPri(from, dir, loc) {
   const cone = (pos, k = 1) => { const dx = pos.x - P.pos.x, dz = pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d > PISTOL.assistR) return null;
     const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), fwd = dx * sy + dz * cy, lat = Math.abs(dx * cy - dz * sy);
     const off = d < 1e-3 ? 0 : Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    const easy = RF.mode === 'EASY', okA = d >= .5 && off < (easy ? PISTOL.assist * k : RF.hdeg * Math.PI / 180), okL = fwd > -.3 && lat < (easy ? 1 : AIMPRI.lat) && d < (easy ? 14 : AIMPRI.latD); if (!okA && !okL) return null; /* (build 825) EASY: the 821-822 lock-on cone */ /* (build 823) HORIZONTAL is hers: H ASSIST deg; the close-in / overhead zone is tiny */
+    const easy = RF.mode === 'EASY', okA = d >= .5 && off < (easy ? PISTOL.assist : RF.hdeg * Math.PI / 180) * (easy || k > 1.5 ? k : 1), okL = fwd > -.3 && lat < (easy ? 1 : AIMPRI.lat) * (k > 1.5 ? k : 1) && d < (easy ? 14 : AIMPRI.latD); if (!okA && !okL) return null; /* (build 825) EASY: the 821-822 lock-on cone */ /* (build 823) HORIZONTAL is hers: H ASSIST deg; the close-in / overhead zone is tiny */
     cone.off = okA ? off : Math.atan2(lat, Math.max(d, 1)); cone.d = d; return d + cone.off * 8; };
   // (build 742, his: "my downward aim wouldn't target [the hive generator] because it's not an enemy, it's not a barrel ... same with the flying motors
   // that hold up the flying hive base ... make sure everything you'd want to shoot is added to the array the vertical auto-aim picks from") ONE
@@ -1517,9 +1517,9 @@ function aimPri(from, dir, loc) {
   const onScr = pos => { const w = W(pos).project(camera); return w.z < 1 && Math.abs(w.x) < 1.08 && Math.abs(w.y) < 1.08; };
   const t1 = [];
   const ballLead = () => { if (!GF.local && XH.tgtC && XH.tgtC.name === 'ball' && typeof arnLeadDir === 'function') arnLeadDir(from, dir); }; /* (05y BALL AIM LEAD) the ball, while she is on it: the shot to its intercept point */
-  for (const C of aimCands()) { if (AIRSHOT.t12 && C.tier > 2) continue; const pos = L(C.pt()); if (cone(pos, C.tier > 1 ? 1.3 : 1) === null) continue; const d = cone.d, off = cone.off, sc = Math.hypot(d, pos.y - from.y) + off * AIMV.offK; if (!lowerOK(pos, d, C.tier)) continue; if (scrOnly && !onScr(pos)) continue; if (tp != null && Math.abs(Math.atan2(pos.y - from.y, Math.max(d, .3)) - tp) > ATP.win) continue; /* (ATP) only near the thumb's pitch */
+  for (const C of aimCands()) { if (AIRSHOT.t12 && C.tier > 2) continue; const pos = L(C.pt()); if (cone(pos, C.tier > 1 ? 1.3 : lwHeld(C) ? 1.8 : 1) === null) continue; const d = cone.d, off = cone.off, sc = Math.hypot(d, pos.y - from.y) + off * AIMV.offK + lwAim(C, off, 6, 4) /* (12zzx_wasps) in a swarm: the one nearest her line, and it stays on it */; if (!lowerOK(pos, d, C.tier)) continue; if (scrOnly && !onScr(pos)) continue; if (tp != null && Math.abs(Math.atan2(pos.y - from.y, Math.max(d, .3)) - tp) > ATP.win) continue; /* (ATP) only near the thumb's pitch */
     if (C.tier !== 1 && pick[C.tier] && sc >= pick[C.tier].sc) continue; if (seenR(pos, d, C.r)) { const q = { pos, sc, d, off, C }; if (C.tier === 1) { t1.push(q); if (!pick[1] || sc < pick[1].sc) pick[1] = q; } else pick[C.tier] = q; } }
-  { let ch = pick[1] || pick[2] || pick[3]; for (const t of [2, 3]) { const q = pick[t]; if (q && ch && q !== ch && ch.C.tier !== 1 && q.d < ch.d && q.off < ch.off) ch = q; }   /* (Dec 9) a nearer prop never steals from an enemy */ if (ch) { best = ch.pos; ty = ch.pos.y; } XH.tgtC = ch ? ch.C : null; splitPick(ch, t1, from, W); /* (build 821) the pick itself: the release shot's lock */ }
+  { let ch = pick[1] || pick[2] || pick[3]; for (const t of [2, 3]) { const q = pick[t]; if (q && ch && q !== ch && ch.C.tier !== 1 && q.d < ch.d && q.off < ch.off) ch = q; }   /* (Dec 9) a nearer prop never steals from an enemy */ if (ch) { best = ch.pos; ty = ch.pos.y; lwHold(ch.C); } XH.tgtC = ch ? ch.C : null; splitPick(ch, t1, from, W); /* (build 821) the pick itself: the release shot's lock */ }
   if (AIMT.mode === 'ENEMIES') { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); ballLead(); } return; }
   if (tp != null) { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(.3, dd); dir.normalize(); ballLead(); } return; } /* (ATP) no brick scan: the thumb's aim */
   // TIER 3: a low brick just under her shot line
@@ -2097,10 +2097,10 @@ function acfPick() { const fr = acfFrame(); if (ACF.pkT === fr) return ACF.pk; A
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw))); if (!(off < AA.hdeg * Math.PI / 180 || h < 2 || -dy > h * 1.2)) continue; /* (Dec 10) a target well BELOW her (steeper than ~50 deg) is judged by the 3-D cone round the aim line only -- looking straight down from height, its heading off her facing means nothing */
     const pitch = Math.atan2(dy, Math.max(h, .3)); let sc, up = false;
     if (upMode && pitch > .05) { if (pitch > AA.upMax * Math.PI / 180) continue; sc = dist; up = true; }
-    else { _aaT.set(dx, dy, dz).normalize(); const ang = Math.acos(clamp(_aaT.dot(_aaD), -1, 1)); if (ang > AA.cone * Math.PI / 180) continue; sc = ang * 20 + dist * .02; }
+    else { _aaT.set(dx, dy, dz).normalize(); const ang = Math.acos(clamp(_aaT.dot(_aaD), -1, 1)); if (ang > AA.cone * Math.PI / 180) continue; sc = ang * 20 + dist * .02; } sc += lwAim(C, up ? off : 0, 6, 3);
     if (C.tier > 1 && best && best.C.tier === 1) continue; const over = C.tier === 1 && best && best.C.tier > 1;   /* (Dec 9) an enemy always beats a structure */
     if ((over || sc < bs) && losClearR(from, pt, C.r || .6)) { bs = sc; best = { pt: pt.clone(), C, up, pitch }; } } } finally { if (typeof AIMH !== 'undefined') AIMH.lead = L0; }
-  ACF.pk = best; return best; }
+  if (best) lwHold(best.C); ACF.pk = best; return best; }
 // (his note on 1147: "aiming up and down is too sensitive" in the air) AIR PITCH SENS (AIRP): the pitch moves by the FINGER'S travel (its real screen y:
 // the pad base trails the thumb, so oy + y * PAD_R) x AIRP.sens of the old slope (old: 90 deg per 2 pad radii), from wherever the aim already was (a re-grip
 // inside ATP.keep carries on from the held pitch; a fresh one starts LEVEL): landing the thumb never jumps the pitch. Clamped to level .. straight down (the

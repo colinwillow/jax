@@ -315,6 +315,7 @@
 12zzw_paintshop
 12zzx_hivekit
 12zzx_hivetower
+12zzx_waspkit
 12zzx_hivewalker
 12zzx_hivebuilder
 12zzx_mother
@@ -332,6 +333,7 @@
 12zzx_podturret
 12zzx_swarmnav
 12zzx_swarm
+12zzx_wasps
 12zzx_swarmground
 12zzx_motherplay
 12zzx_swarmcmd

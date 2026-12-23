@@ -1028,7 +1028,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       /* a spawn's own model load still in flight would land AFTER ours and replace the warmed model (new textures = uploads at the next spawn): wait for it */
       bbStep('enemies'); { const tq = performance.now(); while ((spawnWasp.q || FLYER.loading) && performance.now() - tq < 8000) await wait(100); } if (typeof GWK !== 'undefined' && GWK.modelP) await Promise.race([GWK.modelP, wait(8000)]); /* (12z) the slackjaws' model, behind the cover */ setP(.2); bbStep('models');
       const get = f => new Promise(res => { const t = setTimeout(() => res(null), 9000); gltfLoader.load(f + '?v=' + BUILD, g => { clearTimeout(t); res(g); }, undefined, () => { clearTimeout(t); res(null); }); });
-      const want = [['wasp', () => WASPGLB, g => { WASPGLB = g; }, WASP.file], ['flyer', () => FLYGLB, g => { flyPrep(g); FLYGLB = g; }, FLYER.file], ['robot', () => ROBOGLB, g => { ROBOGLB = g; }, ROBOT.file],
+      const want = [...(typeof lwOn === 'function' && lwOn() ? [] : [['wasp', () => WASPGLB, g => { WASPGLB = g; }, WASP.file]]) /* the big wasp's model only with its switch on */, ['flyer', () => FLYGLB, g => { flyPrep(g); FLYGLB = g; }, FLYER.file], ['robot', () => ROBOGLB, g => { ROBOGLB = g; }, ROBOT.file],
         ['kasa', () => KASAGLB, g => { KASAGLB = g; }, KASA.file], ['green', () => GREENGLB, g => { GREENGLB = g; }, GREENP.file]];
       await Promise.all(want.map(async ([n, has, put, f]) => { if (has()) return; const g = await get(f); if (g && !has()) { try { put(g); } catch (e) { console.warn('[pload] keep', n, e); } } }));
       const zoo = new THREE.Group(); zoo.position.copy(camera.position).addScaledVector(camera.getWorldDirection(new THREE.Vector3()), 6);

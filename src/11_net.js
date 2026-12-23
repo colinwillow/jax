@@ -357,7 +357,7 @@ function netMirKill(G, push) { netAuth(() => { const X = G.robot || G.kasa || G.
 function netCull(G) { G.alive = false; const i = golems.indexOf(G); if (i >= 0) golems.splice(i, 1);
   const X = G.robot || G.kasa || G.wasp || G.flyer; if (X) { X.alive = false; X.deadT = 0; if (X.root) X.root.visible = false; } else if (G.m) scene.remove(G.m); }
 function netMirSpawn(src, e) { const [n, k, x, y, z] = e; let G = null;
-  if (k === 'r') { const R = spawnRobot(x, z); G = R && R.G; } else if (k === 'k') { const K = spawnKasa(x, z); G = K && K.G; } else if (k === 'w') { const W = spawnWasp(x, z, [x, z]); G = W && W.G; }
+  if (k === 'r') { const R = spawnRobot(x, z); G = R && R.G; } else if (k === 'k') { const K = spawnKasa(x, z); G = K && K.G; } else if (k === 'w') { const W = spawnWasp(x, z, [x, z], 1); /* 1 = this one alone, no group */ G = W && W.G; }
   else if (k === 'f') { const F = spawnFlyer(x, z, [x, z]); G = F && F.G; } else if (k === 'm' || k === 's') { G = addGolem(x, z, 0); if (G && k === 's' && typeof spiderSkin === 'function') spiderSkin(G); }
   if (G) { G.nnid = n; G.nsrc = src; NET.mir.set(src + '|' + n, G); } return G; }
 // MINE: the snapshot of the bodies I own (10 Hz) + the deaths since the last one. A body whose zone is somebody else's is culled quietly (no death:
