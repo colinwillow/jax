@@ -1,4 +1,6 @@
 # ARMOUR DUMMY (?sb=dummy)
+
+**How it feels to hit her, and how she fights back: [COMBAT_FEEL.md](COMBAT_FEEL.md)** (hit reactions, plate by plate damage, levels, switches).
 An EXPERIMENT (Colin: "a test dummy, a version of herself wearing armor, and you can shoot off the armor ... exploring what gore might look like ... it could be something you turn on"). Dev list, folder CHARACTERS. Nothing of it runs outside this sandbox.
 
 - **Three armoured fighters**: one stands, one walks, one fights back lightly (a nudge, 1 point; none in GOD mode). Under the armour: T-shirt, trousers, shoes, always whole. Chest + hip plates only shift.

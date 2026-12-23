@@ -206,7 +206,7 @@ function slamImpact(p, h = 1) { try { if (typeof arnBlast === 'function') arnBla
       touched.add(cl.sid); spawnDebris(x, y, z, (x - p.x) * rand(3, 6), rand(4, 9), (z - p.z) * rand(3, 6), cl.color, CELL * rand(.4, .7), rand(2, 4), 10, cl.fam); removeCell(cl);
     }
   if (touched.size) { collapse(touched); markHit(touched); cellsDirty(); }
-  const F = SLAMFX, g = p.clone().setY(p.y + .12);
+  const F = { core: SLAMFX.core, edge: cosC('land', SLAMFX.edge), hot: cosC('land', SLAMFX.hot), dust: SLAMFX.dust }, g = p.clone().setY(p.y + .12);
   // the dust skirt (as before, wider with height)
   const nd = 14 + Math.round(k * 10); for (let q = 0; q < nd; q++) { const a = q / nd * 6.283 + rand(-.1, .1), sp = rand(5, 8) * (1 + k * .8); puff(g, new THREE.Vector3(Math.sin(a) * sp, rand(.3, 1.2), Math.cos(a) * sp), rand(.5, .9) * (1 + k * .5), .25, .9 + k, F.dust[0], F.dust[1], false, .6, 3); }
   // the PLASMA RIPPLE: two waves of glowing blobs skimming out along the ground (the second slower + hotter), sized with height
@@ -468,7 +468,7 @@ const TRAIL = { n: SABER.trailN, sub: 5, pts: [], geo: new THREE.BufferGeometry(
   TRAIL.mesh.frustumCulled = false; scene.add(TRAIL.mesh);
   /* (957) the MELEE cosmetic slot (03e): the trail's colours (copies: SABER.col / edge also light the blade itself, which stays) */
   cosHook('melee', S => { const U = TRAIL.mesh.material.uniforms, a = cosC('melee', SABER.col.toArray()), b = cosC('melee', SABER.edge.toArray());
-    U.uCol.value = S && S.tint ? new THREE.Color().fromArray(a) : SABER.col; U.uEdge.value = S && S.tint ? new THREE.Color().fromArray(b) : SABER.edge; }); }
+    U.uCol.value = COS.U.melee.uCosK.value ? new THREE.Color().fromArray(a) : SABER.col; U.uEdge.value = COS.U.melee.uCosK.value ? new THREE.Color().fromArray(b) : SABER.edge; }); }
 // HAPTICS: navigator.vibrate where it exists (Android); on iOS Safari (no vibrate) a hidden SWITCH checkbox toggled through its label gives a tap
 const hapLabel = (() => { const l = document.createElement('label'), i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); l.appendChild(i);
   l.style.cssText = 'position:fixed;left:-99px;top:-99px;width:1px;height:1px;opacity:0;pointer-events:none'; document.body.appendChild(l); return l; })();
@@ -1494,7 +1494,7 @@ function aimPri(from, dir, loc) {
   const cone = (pos, k = 1) => { const dx = pos.x - P.pos.x, dz = pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d > PISTOL.assistR) return null;
     const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), fwd = dx * sy + dz * cy, lat = Math.abs(dx * cy - dz * sy);
     const off = d < 1e-3 ? 0 : Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    const easy = RF.mode === 'EASY', okA = d >= .5 && off < (easy ? PISTOL.assist * k : RF.hdeg * Math.PI / 180), okL = fwd > -.3 && lat < (easy ? 1 : AIMPRI.lat) && d < (easy ? 14 : AIMPRI.latD); if (!okA && !okL) return null; /* (build 825) EASY: the 821-822 lock-on cone */ /* (build 823) HORIZONTAL is hers: H ASSIST deg; the close-in / overhead zone is tiny */
+    const easy = RF.mode === 'EASY', okA = d >= .5 && off < (easy ? PISTOL.assist : RF.hdeg * Math.PI / 180) * (easy || k > 1.5 ? k : 1), okL = fwd > -.3 && lat < (easy ? 1 : AIMPRI.lat) * (k > 1.5 ? k : 1) && d < (easy ? 14 : AIMPRI.latD); if (!okA && !okL) return null; /* (build 825) EASY: the 821-822 lock-on cone */ /* (build 823) HORIZONTAL is hers: H ASSIST deg; the close-in / overhead zone is tiny */
     cone.off = okA ? off : Math.atan2(lat, Math.max(d, 1)); cone.d = d; return d + cone.off * 8; };
   // (build 742, his: "my downward aim wouldn't target [the hive generator] because it's not an enemy, it's not a barrel ... same with the flying motors
   // that hold up the flying hive base ... make sure everything you'd want to shoot is added to the array the vertical auto-aim picks from") ONE
@@ -1517,9 +1517,9 @@ function aimPri(from, dir, loc) {
   const onScr = pos => { const w = W(pos).project(camera); return w.z < 1 && Math.abs(w.x) < 1.08 && Math.abs(w.y) < 1.08; };
   const t1 = [];
   const ballLead = () => { if (!GF.local && XH.tgtC && XH.tgtC.name === 'ball' && typeof arnLeadDir === 'function') arnLeadDir(from, dir); }; /* (05y BALL AIM LEAD) the ball, while she is on it: the shot to its intercept point */
-  for (const C of aimCands()) { if (AIRSHOT.t12 && C.tier > 2) continue; const pos = L(C.pt()); if (cone(pos, C.tier > 1 ? 1.3 : 1) === null) continue; const d = cone.d, off = cone.off, sc = Math.hypot(d, pos.y - from.y) + off * AIMV.offK; if (!lowerOK(pos, d, C.tier)) continue; if (scrOnly && !onScr(pos)) continue; if (tp != null && Math.abs(Math.atan2(pos.y - from.y, Math.max(d, .3)) - tp) > ATP.win) continue; /* (ATP) only near the thumb's pitch */
+  for (const C of aimCands()) { if (AIRSHOT.t12 && C.tier > 2) continue; const pos = L(C.pt()); if (cone(pos, C.tier > 1 ? 1.3 : lwHeld(C) ? 1.8 : 1) === null) continue; const d = cone.d, off = cone.off, sc = Math.hypot(d, pos.y - from.y) + off * AIMV.offK + lwAim(C, off, 6, 4) /* (12zzx_wasps) in a swarm: the one nearest her line, and it stays on it */; if (!lowerOK(pos, d, C.tier)) continue; if (scrOnly && !onScr(pos)) continue; if (tp != null && Math.abs(Math.atan2(pos.y - from.y, Math.max(d, .3)) - tp) > ATP.win) continue; /* (ATP) only near the thumb's pitch */
     if (C.tier !== 1 && pick[C.tier] && sc >= pick[C.tier].sc) continue; if (seenR(pos, d, C.r)) { const q = { pos, sc, d, off, C }; if (C.tier === 1) { t1.push(q); if (!pick[1] || sc < pick[1].sc) pick[1] = q; } else pick[C.tier] = q; } }
-  { let ch = pick[1] || pick[2] || pick[3]; for (const t of [2, 3]) { const q = pick[t]; if (q && ch && q !== ch && ch.C.tier !== 1 && q.d < ch.d && q.off < ch.off) ch = q; }   /* (Dec 9) a nearer prop never steals from an enemy */ if (ch) { best = ch.pos; ty = ch.pos.y; } XH.tgtC = ch ? ch.C : null; splitPick(ch, t1, from, W); /* (build 821) the pick itself: the release shot's lock */ }
+  { let ch = pick[1] || pick[2] || pick[3]; for (const t of [2, 3]) { const q = pick[t]; if (q && ch && q !== ch && ch.C.tier !== 1 && q.d < ch.d && q.off < ch.off) ch = q; }   /* (Dec 9) a nearer prop never steals from an enemy */ if (ch) { best = ch.pos; ty = ch.pos.y; lwHold(ch.C); } XH.tgtC = ch ? ch.C : null; splitPick(ch, t1, from, W); /* (build 821) the pick itself: the release shot's lock */ }
   if (AIMT.mode === 'ENEMIES') { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); ballLead(); } return; }
   if (tp != null) { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(.3, dd); dir.normalize(); ballLead(); } return; } /* (ATP) no brick scan: the thumb's aim */
   // TIER 3: a low brick just under her shot line
@@ -2097,10 +2097,10 @@ function acfPick() { const fr = acfFrame(); if (ACF.pkT === fr) return ACF.pk; A
     const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw))); if (!(off < AA.hdeg * Math.PI / 180 || h < 2 || -dy > h * 1.2)) continue; /* (Dec 10) a target well BELOW her (steeper than ~50 deg) is judged by the 3-D cone round the aim line only -- looking straight down from height, its heading off her facing means nothing */
     const pitch = Math.atan2(dy, Math.max(h, .3)); let sc, up = false;
     if (upMode && pitch > .05) { if (pitch > AA.upMax * Math.PI / 180) continue; sc = dist; up = true; }
-    else { _aaT.set(dx, dy, dz).normalize(); const ang = Math.acos(clamp(_aaT.dot(_aaD), -1, 1)); if (ang > AA.cone * Math.PI / 180) continue; sc = ang * 20 + dist * .02; }
+    else { _aaT.set(dx, dy, dz).normalize(); const ang = Math.acos(clamp(_aaT.dot(_aaD), -1, 1)); if (ang > AA.cone * Math.PI / 180) continue; sc = ang * 20 + dist * .02; } sc += lwAim(C, up ? off : 0, 6, 3);
     if (C.tier > 1 && best && best.C.tier === 1) continue; const over = C.tier === 1 && best && best.C.tier > 1;   /* (Dec 9) an enemy always beats a structure */
     if ((over || sc < bs) && losClearR(from, pt, C.r || .6)) { bs = sc; best = { pt: pt.clone(), C, up, pitch }; } } } finally { if (typeof AIMH !== 'undefined') AIMH.lead = L0; }
-  ACF.pk = best; return best; }
+  if (best) lwHold(best.C); ACF.pk = best; return best; }
 // (his note on 1147: "aiming up and down is too sensitive" in the air) AIR PITCH SENS (AIRP): the pitch moves by the FINGER'S travel (its real screen y:
 // the pad base trails the thumb, so oy + y * PAD_R) x AIRP.sens of the old slope (old: 90 deg per 2 pad radii), from wherever the aim already was (a re-grip
 // inside ATP.keep carries on from the held pitch; a fresh one starts LEVEL): landing the thumb never jumps the pitch. Clamped to level .. straight down (the
@@ -2400,6 +2400,7 @@ const muzzleFlash = new THREE.Group();
 { const add = (c, k) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
   const tri = (w, L, z0 = 0) => new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-w, 0, z0), new THREE.Vector3(w, 0, z0), new THREE.Vector3(0, 0, z0 + L)]);
   const gold = add(0xffc23a, 2.4), mag = add(0xff3ad2, 2.2), cy = add(0x36f4ff, 2.2), core = add(0xffffff, 3);
+  COS.hooks.push({ slot: 'muzzle', fn: () => { for (const [m, c, k] of [[gold, 0xffc23a, 2.4], [mag, 0xff3ad2, 2.2], [cy, 0x36f4ff, 2.2]]) m.color.set(cosC('muzzle', c)).multiplyScalar(k); } }); /* (03e) the hero's own colours */
   const spike = tri(.045, .62); for (const r of [0, Math.PI / 2]) { const m = new THREE.Mesh(spike, gold); m.rotation.z = r; muzzleFlash.add(m); }
   const blade = tri(.035, .3, .02);
   for (let k = 0; k < 6; k++) { const piv = new THREE.Group(); piv.rotation.z = k * Math.PI / 3; const m = new THREE.Mesh(blade, k % 2 ? mag : cy); m.rotation.x = -.62; m.rotation.z = Math.PI / 2; piv.add(m); muzzleFlash.add(piv); }

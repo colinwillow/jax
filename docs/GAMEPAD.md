@@ -19,6 +19,7 @@ One table for every button. The same list is in the game: pause menu > CONTROLS,
 | **D-pad** | the quick bar (below) |
 | **D-pad DOWN, held** (LEFT with the bar at the left edge) | on foot beside a car, with the bar tucked: put the car away in its crate (`12zzs_carcrate`) |
 | **D-pad DOWN, held** (LEFT with the bar at the left edge) | on foot, the bar tucked, NO car beside her, and she owns thrown robots: the command view (`12zzx_swarmcmd`). In it: D-pad = step through the robots, A pick, LB all / none, X attack, Y defend, RB follow, RT send to the pin (or the enemy at it), left stick moves the view, right stick up / down zooms, B leave |
+| **L3 + R3 together** | the SUPER, when a cell sits on the hip (again while it runs = its second move). Key: U. Touch: the canister button. `docs/HERO_KITS.md` |
 | **SELECT** / **START** | big map / pause |
 
 ## On the blades
@@ -59,7 +60,7 @@ So the robot stays in both: the bar sends him out or away, the backpack decides 
 
 ## Driving and riding
 Owned by the vehicles code (`12z_drive` and friends); the on-foot buttons are off while she rides. The plan: RT gas, LT brake, X e-brake,
-RB shoot, LB grenade, Y in / out, R3 boost. In the mech, a Y tap gets out.
+RB shoot, LB grenade, Y in / out, R3 boost. In the mech, a Y tap gets out. BIG LUG (docs/MECH.md): RT gun, X claw (again = throw), R3 stomp, L3 tap = shoulder charge / held = run, A jump, held = jets.
 
 ## How it works
 - `06_audio_input` readInput reads the pad; `06b_padfoot` gpFoot is the on-foot part. Switch: perf GAMEPAD > PAD ON-FOOT BUTTONS (`jax.padfoot`); OLD brings back PAD LAYOUT + FACE BUTTONS. PAD MELEE (`jax.padmel`): UNARMED LUNGE / BLADE (the saber slash with a gun out).

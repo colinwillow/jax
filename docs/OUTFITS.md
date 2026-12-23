@@ -1,5 +1,5 @@
 # OUTFITS: real clothes on a hero's base body
-Colin, Dec 23: every character is a BASE MESH you dress; clothes are swapped piece by piece; the ARMOUR closes over them. Try it: **`?sb=dressup`** (dev list, folder CHARACTERS). First hero: CYAN / BASE (`cyanbase`).
+Colin, Dec 23: every character is a BASE MESH you dress; clothes are swapped piece by piece; the ARMOUR closes over them. Try it: **`?sb=dressup`** (dev list, folder CHARACTERS), or in her workshop `?sb=garage` (`docs/GARAGE_ROOM.md`). First hero: CYAN / BASE (`cyanbase`).
 Pictures: `images/feedback/dressup/`.
 
 **HARD RULE: her own chest and hip covers stay on her always, in every combination and state, also with nothing chosen.** `cover` in the pack marks those triangles; `ofHide` never leaves them out; `tools/outfits/body.mjs` finds them (every triangle there that is not skin colour). Nothing chosen = her body exactly as uploaded. Clothes are ordinary streetwear and sportswear.
@@ -11,7 +11,7 @@ Pictures: `images/feedback/dressup/`.
 | `tools/outfits/garments.mjs` | **THE TABLE: one row a piece** + the colours |
 | `tools/outfits/cloth.mjs`, `body.mjs`, `mesh.mjs` | how a piece is made (below) |
 | `tools/outfits/paint.mjs` | the pattern of each piece: seams, stitches, pockets, laces, in ink lines |
-| `tools/outfits/decals.mjs` | our own 36 prints (no real brand): `textures/outfits/decals.webp` (0-15) + `prints.webp` (16-31, and 32-35 = four long ones) |
+| `tools/outfits/decals_carved.py`, `decals.mjs` | our own 36 prints (no real brand): `textures/outfits/decals.webp` (0-15, cut from the CARVED sheets; do not write it with decals.mjs again) + `prints.webp` (16-31, and 32-35 = four long ones) |
 | `tools/outfits/paints.mjs` | our own 12 paint jobs, drawn as SVG: `textures/outfits/paint/<id>.webp`, 4 s |
 | `src/12zzs_ofpaint.js` | paint jobs, prints, the ready-made looks, RANDOM: all tables |
 | `tools/outfits/view.mjs` | a picture in 10 s without the game: `node tools/outfits/view.mjs shots.json out.png [columns]` (a shot = `{look, yaw, pose, vel, sec, suit}`; `sec` = seconds into the armour). With `CLIPS=/path/in/repo.json` a shot can be a moment of a real move: `{clip, at: 0..1, vel}`; the file is the game's own clips: `clip.constructor.toJSON` of `JAX.RECS.cyanbase.full` |
@@ -96,7 +96,8 @@ See them: `node tools/outfits/view.mjs tools/outfits/views/looks.json out.png 8`
 `docs/BASE_BODY.md` (for whoever makes the body), then `cd tools; node hero_import.mjs <file.glb> <id>`: checks the file, cuts every garment again on that body, prints what does not fit. Its list of bodies is `tools/outfits/heroes.json`. `node outfits/stretch.mjs out.glb` makes a test body of other proportions out of Cyan's. `HERO=<id> node outfits/fitcheck.mjs`, `BODY=... HEROID=<id> node outfits/view.mjs ...` work on it too.
 
 ## WHOLE LOOKS + THE NEW SLOTS (build 4)
-Six looks in `OFLOOKS`: EXPRESS (courier), GOO LAB (mad scientist), DOWNPOUR (rain cape), APEX (road racer), SNACK BAR (mascot), GREASE MONKEY (mechanic). Each is a dressed copy of her in the showroom, folder OUTFITS (`12zzs_looks.js`, `OFSHOW`: a new row = one line, nothing is made before it is opened). Design sheets: `images/reference/bigpush/clothes/`.
+Nine looks in `OFLOOKS`: EXPRESS (courier), GOO LAB (mad scientist), DOWNPOUR (rain cape), APEX (road racer), SNACK BAR (mascot), GREASE MONKEY (mechanic), HOT HANDS (street brawler), HIGH VOLTAGE (super hero), BUZZKILL (bee wrangler). Each is a dressed copy of her in the showroom, folder OUTFITS (`12zzs_looks.js`, `OFSHOW`: a new row = one line, nothing is made before it is opened). Design sheets: `images/reference/bigpush/clothes/`.
+- **The second three (Dec 23):** `tiger` vest, `balloons`, `ropebelt`, `wraps`, `headband`; `hero` suit, `halfcape`, `gauntlets`, `herobelt`, `eyemask`; `honeycomb`, `bloomers`, `beebelt`, `beehat` (its veil is a net of cords, so no see-through layer). Net triangles 5,893 to 5,917: nothing to spare. What hangs from a belt needs `tight: skinT(-1.2)`, or it looks through the hip plates. `fitcheck` has a limit `balloon` for trousers that are round on purpose, and skips both capes. `poke.mjs`: 943 triangles for the three over nine moves, most of it skin at the brawler's and the bee's hems and armholes in the run (46 to 64).
 - **Slots:** top, outer, bottom, one, extra (gloves), pads (knees), bag, face, head, feet. `OFQ` = where a slot lies in the picture and how big (1 or .5). Head, face, bag, pads never hide another piece (`OFSOLO`). Never on by default, and RANDOM never adds a bag, a face piece or pads.
 - **`tools/outfits/gear.mjs`** = the table for whole looks, `paint_gear.mjs` = its painters. A `raw: 1` piece has no cloth cut from her skin, only grids. Helpers: `box`, `tube`, `strap`, `hairR` (her hair's radius all round), `plate` (a dome plate over a joint), `patch`, `band`, `roll`, `tail`, `B.capP` (a point on a cap). A grid's outside: u to her left, v up = `flip: false`. If a piece comes out dull and dark, it is inside out: turn `flip`.
 - **`asis: 1`** = her own triangles are kept (gloves with real fingers).
