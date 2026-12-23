@@ -18,6 +18,9 @@
 | `cwRoots`, `cwOldTree` | the 40 m tree at (-20, 154), its roots over the edge into the city, one up the gate | 12zr_trackassets |
 | `cwHills`, `cwLeaves` | cliffs, waterfall, arch, pools; maples, grass, ferns | 12zr maples; own rock |
 | `cwLandBuild`, `cwShellBuild` | ground cut along the cracks (`CWK`), walls down through the shell, underside, flanks | one material, `cwGMat` |
+| the opening under the spire | signals + a dead-end board on a wire; beyond them the next world's moon and a far skyline (in the sky, `CWSTORM`) | `cwCity`, `cwBuild` |
+| the two arches | the high one at s = 153 stands in the gate's opening from far down the street, with a fall beside the road; the great one spans the road at s = 188 so the country fills the upper half from the crest; `cwRock` = flat faces + stepped layers | `cwHills` |
+| side 3 | broken plates, `cwShellBuild` | no colliders: the test's walls still hold her on the road there |
 | `cwRainMesh`, `cwLeafMesh`, `cwSteam` | rain over the city only (ends at the edge), leaves in the country's air that the car throws up, steam from five grates | 12zzv, all in shaders |
 | `CWJ` | 18 slackjaws: six under the ad, five round the BLINKLESS side, the rest at the vending machines | 12z_martjaws' way |
 | the sky | a storm over the city that clears toward the country (`CWSTORM`, added to the test's own sky); its far city is dimmed (`CWDIM`) | patched in `cwBuild` |
@@ -35,4 +38,8 @@
 
 **Switches** (perf panel, VEHICLES/ROADS): CUBE WORLD ON/OFF (reloads; OFF = the plain test), CUBE WORLD CRACK LIGHT, RAIN, LEAVES IN THE AIR, SLACKJAWS.
 
+CUBE EDGE CAMERA SEES MORE (OFF; x1 = a step back + the eye up at the edge: more of the new side, less road).
+
 **Check.** `node tools/cubeworld.mjs <dir>` (`PORT=1`, `TIMES=NIGHT,DAY,EVENING,DREAM`, `V=120:1,172:-1`, `WIDE=1`); laps: `node tools/cubetrack.mjs <dir> sim`.
+
+**A fall.** The hole takes the car, then the shared rescue drone (`carRescue`) sets it down at the last checkpoint with her in it (`ctFallTick`). The hero car's own "fell 40 m" rule rests meanwhile (`CT.park`).

@@ -21,7 +21,7 @@ function hdrawHome(inHand, wr, rec) { const H = HDRAW; if (!H.on || !rec || !rec
   const inNow = pisHome === wr, A = H.cur;
   /* (his: 'every grenade throw fires the put-away -- she spins the pistol and holsters it in the hand holding the bomb') a THROW never plays the put-away / draw:
      the gun just snaps to the hip for it and back after (the spin stays for real swaps). Held off while a throw is on + HDRAW.thrHold s after */
-  let thr = false; try { thr = nadeQuick() || (typeof gb !== 'undefined' && !!gb && !!(gb.stick || gb.air)) || (weapon() === 'grenade' && nadeShown) || !!player.nadePend; } catch (e) {}
+  let thr = false; try { thr = nadeQuick() || (typeof gb !== 'undefined' && !!gb && !!(gb.stick || gb.air)) || (weapon() === 'grenade' && nadeShown) || !!player.nadePend || uspGun() /* (12zzt) the suit-up pose */; } catch (e) {}
   /* (his: 'she could take the pistol out and spin it AFTER she throws') THROW PISTOL: SPIN AFTER (default) -- snapped away only while the bomb is in her hand; the moment
      it has left, the DRAW plays with the spin flourish (below). SNAP BACK -- held off HDRAW.thrHold s more: the gun just snaps back */
   if (thr) H.thrAt = clock; const hold = H.thrAfter === 'SPIN' ? thr : clock - (H.thrAt == null ? -9 : H.thrAt) < H.thrHold; if (hold) { if (A) { H.cur = null; H.thrSnaps = (H.thrSnaps || 0) + 1; } return null; }
