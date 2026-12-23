@@ -1661,7 +1661,7 @@ const SANDBOXES = [
   { q: 'sb=puzzles', name: 'PUZZLES', d: 'the puzzle kit on the bare cube faces' },
   { q: 'zone=cube', name: 'CUBE ZONE', d: 'the cube planet prototype' },
   { q: 'sb=voxel', name: 'VOXEL MESHER', d: 'the voxel mesher test' },
-  { q: 'sb=hiveball', name: 'HIVE BALL', d: 'a clean pad in the sky: throw a ball, it unfolds into your own small hive and sends out 3 flyers (STYLE = the player styles, SLOW, BREAK, +ENEMY, TIME at the top; a wall and a step to try it against)' },
+  { q: 'sb=hiveball', name: 'HIVE BALL', d: 'a clean pad in the sky: throw a ball, it unfolds into your own small hive with 3 flyers, or into the WASP TOWER with 4 wasps (KIND; STYLE = the player styles, SLOW, BREAK, +ENEMY, TIME at the top; a wall and a step to try it against)' },
   { q: 'sb=workshop', name: 'DEPLOY WORKSHOP', d: 'a clean pad in the sky, no enemies: plant a TURRET / HEALTH STATION / SHIELD PYLON and watch it unfold (FOLD UP, SLOW, REPLAY, +ENEMY at the top)' },
   { q: 'sb=gawkers', name: 'SLACKJAWS', d: 'a night corner: drooling crowds huddled round floating screens -- shoot a screen and its huddle re-flocks; hit one and it moans (12z)' },
   { q: 'sb=horde', name: 'HORDE', d: 'a clean pad in the sky: 50 small crawlers + flyers that take turns -- carve through them; perf HORDE: SPAWN 25-200 (12z_horde)' },

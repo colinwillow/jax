@@ -19,6 +19,13 @@ No scale, nothing appears: every part is inside the ball at its real size from t
 - Idle: the head turns slowly. Nothing else moves by itself.
 - Broken: the same bones let go, bounce, lie, sink. No separate debris model.
 
+## THE WASP TOWER (`src/12zzx_hivetower.js`; `hive_four_kinds.webp`, top left)
+WASP TOWER in her throwables (`wasptower`); in the sandbox: KIND. Same throw, landing, damage, paint, online and break as the hive ball.
+- It keeps 4 wasps out (the roster number of docs/HIVES.md), shot out of the middle tubes; the battery kicks back. A lost one comes forward in its tube after 2 to 3.5 s. They fight like the hive's flyers (same bolts), they do not sting.
+- The ball is cut into three bands of plates, and those plates ARE the tower: .1 the low band flares into the skirt, plates in the second colour fan out behind it | .5 legs from under it | 1.06 it lifts, the legs telescope | 1.5 + 1.92 the two storeys rise | 1.94 + 2.4 the tube rows slide out | 2.62 blades | 3.05 it wakes.
+- Idle: the top storey turns slowly from side to side. Near ~12,700 triangles, far ~5,300.
+- The model of a new kind = one file like this + a row in `HBKIND` (12zzx_hiveball).
+
 ## Paint
 `hvTex(style, foe)` paints one atlas per PLAYER STYLE (colours, print, stickers; 512 on LOW, 1024 else; the last 4 are kept). No style: our pink + lime. An enemy without a style: cyan. An enemy player WITH a style keeps their own.
 
@@ -29,7 +36,7 @@ One SkinnedMesh + one mesh for the lights: 2 draws, plus its shadow. Near ~10,00
 `hv` thrown (with the style) | `hvs` where it settles | `hvx` gone | `hvh` your hive was hit. Someone who joins later is told what stands. The other phones show the hive and its flyers circling; its fights run on the owner's phone only, so they don't see it aim or lose flyers.
 
 ## Tools
-`tools/hive/view.mjs` the model alone, seconds. `tools/hiveball.mjs <out> strip,scale,place,net,fight,break,cost` in the game, one boot (~100 s).
+`tools/hive/view.mjs` the model alone, seconds. `tools/hiveball.mjs <out> strip,scale,place,real,net,fight,break,cost [ball | tower]` in the game, one boot (~100 s).
 
 ## Weak / open
 - Cannot be folded up and taken back. Enemies don't choose it as a target (their stray shots and blasts do hurt it).
