@@ -27,6 +27,7 @@ const NBSKIN = [
   ['#locker .lkback', 'ns', 36], ['#locker .lktabs button', 'ns', 30], ['#locker .lktile', 'ns', 40], ['#locker .lkeq', 'ns', 38], ['#locker .lkredeem button', 'ns', 36], ['#locker .lkid button', 'ns', 28], ['#locker .lkcard button', 'ns', 38], ['#locker .lkacct button:not(.link)', 'ns', 40],
   ['#ssh .hd button', 'ns', 40], ['#ssh .tabs button', 'ns', 42], ['#ssh .cars button', 'ns', 36], ['#ssh .grid button', 'ns', 60], ['#ssh .use', 'ns', 54],
   ['#mus button', 'ns', 38], ['#mus .mcard', 'ns', 40], ['#cyscore button', 'ns', 42], ['#tercard button', 'ns', 36], ['#cfcard button', 'ns', 44], ['#cslwon button', 'ns', 40], ['#cslbar button', 'ns', 36],
+  ['#dumui button', 'ns', 38], ['#hvbui button', 'ns', 38],
   ['#sandboxes .sbx', 'ns', 56], ['#sandboxes .sbrc', 'ns', 40], ['#sbclose', 'ns', 40], ['#sbnav .sbbk', 'ns', 40],
 ];
 { const st = document.createElement('style'), url = s => 'url("data:image/svg+xml,' + encodeURIComponent(s) + '")', I = ' !important', K = Object.keys(NBK);
