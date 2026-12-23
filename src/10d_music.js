@@ -64,9 +64,7 @@ function musBuild() { if (MUSS.el) return MUSS.el;
   for (const k of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'touchstart']) el.addEventListener(k, e => e.stopPropagation()); /* the title under it never sees the station's touches */
   const sh = el.querySelector('.mshelf'); MUSN.forEach((T, i) => { const b = document.createElement('div'); b.className = 'mcard'; b.dataset.i = i; b.appendChild(musCover(T));
     b.insertAdjacentHTML('beforeend', '<b>' + T.t + '</b><i>' + (T.by || '') + '</i>'); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { audio(); } catch (er) {} try { sfxSet('ui', .5, 1.1, 1.2); } catch (er) {} musPick(i); }); sh.appendChild(b); });
-  addEventListener('keydown', e => { if (!el.classList.contains('on')) return; const k = e.key;
-    if (k === 'Escape' || k === 'Backspace') musClose(); else if (k === 'ArrowLeft') musPick(MUSIC.i - 1); else if (k === 'ArrowRight') musPick(MUSIC.i + 1); else if (k === ' ' || k === 'Enter') musToggle(); else return;
-    e.preventDefault(); e.stopPropagation(); }, true);
+  /* its keys and the pad: the navigator's row at the end of this file */
   return el; }
 function musDraw() { const el = MUSS.el; if (!el) return; const p = musPlaying();
   el.querySelector('.mplay').textContent = p ? 'PAUSE' : 'PLAY'; el.querySelector('.mpow').textContent = 'POWER ' + (MUSIC.on ? 'ON' : 'OFF'); el.querySelector('.mpow').classList.toggle('off', !MUSIC.on);
@@ -130,3 +128,5 @@ function musFrame(now) { const g = MUSS.g, el = MUSS.el; if (!el || !el.classLis
 { const tiles = MMS.main.tiles, at = tiles.findIndex(T => T.l === 'OPTIONS');
   tiles.splice(at < 0 ? tiles.length : at, 0, { l: 'TUNES', s: 'the boombox station', path: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zm12-2a3 3 0 1 1-3-3 3 3 0 0 1 3 3z', f: () => musOpen() }); }
 setTimeout(() => { if (window.JAX) window.JAX.music = { open: musOpen, close: musClose, MUSN, st: () => ({ on: MUSIC.on, i: MUSIC.i, src: MUSIC.el && MUSIC.el.src, paused: MUSIC.el ? MUSIC.el.paused : null, ring: RING.root ? RING.root.visible : null, items: (RING.items || []).map(T => T.l).join(','), saved: localStorage.getItem('jax.musict') }) }; }, 0);
+/* THE PAD + THE KEYS (08_select MNSCR): LB / RB = the track before / after, A on a card = play it, B or START = out */
+MNSCR.push({ q: 'button, input, .mcard', on: () => !!MUSS.el && MUSS.el.classList.contains('on'), el: () => MUSS.el, first: L => L.find(b => b.classList.contains('mplay')), back: () => { musClose(); mnavSet(null); }, lb: d => musPick(MUSIC.i + d) });
