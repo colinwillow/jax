@@ -30,6 +30,18 @@ WASP TOWER in her throwables (`wasptower`); in the sandbox: KIND. Same throw, la
 - Idle: the top storey turns slowly from side to side. Near ~11,400 triangles, far ~2,900 (`far = 2` in the model = a plain stand-in only the far version draws, for the barrels + the wasps).
 - The model of a new kind = one file like this + a row in `HBKIND` (12zzx_hiveball).
 
+## THE LITTLE WALKER (`src/12zzx_hivewalker.js`; `helper_robots_and_cubes.webp`, second row)
+LITTLE WALKER in her throwables (`littlewalker`); in the sandbox: KIND, or `?sb=hiveball&kind=walker`. Same throw, landing, damage (30), paint and break as the hives. At most 3, counted apart from the hives.
+- It does what the thrown two-legged WALKER does (05zn `WKX`: follows her, same targets, range 16, a bolt every .85 s, same pace) and hops with the same jet (05zm `SPJ`) when it cannot walk there. It claims no hex and is not solid.
+- The cube: its four corner columns ARE the shins (knees = the top corners), the bunny plate in front is the hatch over its face, the side plates are its cheeks, the disc at the back is its dish.
+- .16 legs step out one by one | 1.02 it lifts, the cheeks close in | 1.36 the hatch swings up and slides back onto its head | 1.6 the dish swings over | 2.02 antenna | 2.4 the two bars of its face. 2.6 s.
+- Walk (`hvwLive`): a planted foot stays exactly where it is; diagonal pairs step, .12 s, to where their place will be. It stops at walls and edges. The body leans half of what the feet say.
+- Idle: only the dish turns. A style's sticker replaces the bunny.
+- 23 bones. Near ~5,500 triangles, far ~2,200. Measured on LOW: near +12 draws / +11k, far +2 / +6k (rough, as below).
+- Online: `hvm` = where it is, every .4 s while it moves; the other phones walk it there. Its shots are not shown to them.
+- Not like the sheet: legs are fatter + squarer (they have to be the cube's corners), the bunny lies on the hatch instead of on a smooth dome, the eyes are our lime, not yellow.
+- Idea, not built: the sheet's icon hints at a finder (its dish points at loot or enemies).
+
 ## Dust
 `hvbDust`: small inked clouds that hug the ground, roll out and sink back, plus chips. One instanced pool (36), one draw, only while there are any.
 
@@ -43,7 +55,7 @@ One SkinnedMesh + one mesh for the lights: 2 draws, plus its shadow. Near ~12,50
 `hv` thrown (with the style) | `hvs` where it settles | `hvx` gone | `hvh` your hive was hit. Someone who joins later is told what stands. The other phones show the hive and its flyers circling; its fights run on the owner's phone only, so they don't see it aim or lose flyers.
 
 ## Tools
-`tools/hive/view.mjs` the model alone, seconds. `tools/hiveball.mjs <out> strip,scale,place,real,net,fight,break,cost [ball | tower]` in the game, one boot (~100 s).
+`tools/hive/view.mjs` the model alone, seconds. `tools/hiveball.mjs <out> strip,scale,place,real,net,fight,break,cost [ball | tower | walker]` (walker also: `walk`, and `foe` instead of `fight`) in the game, one boot (~100 s).
 
 ## Weak / open
 - Cannot be folded up and taken back. Enemies don't choose it as a target (their stray shots and blasts do hurt it).

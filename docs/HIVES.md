@@ -21,7 +21,7 @@ Every enemy kind gets its OWN style of base, with its own way to kill it.
 5. **Generator-shielded base** (built, 574): a spawn pipe with a ring shield, one ring per generator.
 
 ## Built
-- **HER OWN hive** (the ball she throws, unfolds by itself, 3 flyers for her side): docs/HIVE_BALL.md.
+- **HER OWN hive** (the ball she throws, unfolds by itself, 3 flyers for her side): docs/HIVE_BALL.md (also the WASP TOWER and the LITTLE WALKER).
 - **Roster cap** (build 575): `HIVE.roster = { flyer: 3, wasp: 4, golem: 3 }` -- a base keeps that many of its own alive, replacing each kill after
   a short build (2-3.5 s, the visible pop-out); endless while it stands, never again once it dies.
 - **WALKER base** (build 575): `?sb=hive` east of her start; in the world every walker-kind sector gets one (no generators). Door cycle: shut 4-6 s ->
