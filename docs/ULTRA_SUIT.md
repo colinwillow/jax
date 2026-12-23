@@ -1,13 +1,13 @@
 # CYAN'S ULTRA SUIT
 
-Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in. State: build BNO (no undersuit).
+Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in. State: build 2805 (no undersuit).
 Pictures: `images/feedback/ultra_suit_4_beside_sheet.jpg` (sheet B, now), `ultra_suit_4_strip.jpg` (the transform), `ultra_suit_4_worn.jpg` (in the game). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
 
 **Find it:** hero CYAN, skin BASE. The shield button in the bottom row (gamepad: quick bar, ARMOUR), or debug menu HERO: ULTRA SUIT / ULTRA SUIT LAMPS (sheet A's round pink lamps) / ULTRA SUIT TUBES 1 or 2 PER SIDE. The last two rebuild the suit and are kept (`jax.usextras`, `jax.ustubes`).
 
 ## Colin's rules
 - The body is his model exactly as uploaded. No clothing is ever added to her; her own chest and hip covers always stay on. Chest and hip plates are plain solid armour.
-- **No undersuit** (build BNO): "She needs just her undergarments because we're gonna put clothes over her. She can't have that black suit." Never put a dark layer over her body, in the transform either. Dark is fine only as part of a piece: a strap, a glove, a boot shaft.
+- **No undersuit** (build 2805): "She needs just her undergarments because we're gonna put clothes over her. She can't have that black suit." Never put a dark layer over her body, in the transform either. Dark is fine only as part of a piece: a strap, a glove, a boot shaft.
 - Rigid pieces on her bones, one mesh, one material. Nothing pokes through in run, flip, slide, aim, melee or driving.
 - He will swap in his own clothed body: fit by bones and measured sizes, nothing tied to this mesh.
 - **Damage (later, no job yet):** the armour comes off in bits. Every plate stays its own piece with its own matrix (`S.M[i]`, written in `usPose`), so shifting, tilting or throwing one off is one more matrix there. Never merge two plates.
@@ -59,7 +59,7 @@ Everything else is her body or her clothes. Clothes lie between the skin and the
 | ankle, foot | boot shaft, ankle spike, ankle cuff, boot, soles, toe | 1.6; 3 |
 | head | ear, band, crown, nape, crest | |
 **Always worn** (`S.P[0 .. S.nUnit)`, drawn with the suit off too): the back unit, its vertebrae, core and claws, the tubes. Her ankles have no always-worn piece of ours.
-Gone since build BNO: yoke, bib, neck, flank, belly, waist, back rib, loin, hip sleeve, seat sleeve, sleeve, fore sleeve, thigh sleeve, knee pit, shin sleeve, garter, waist plate, thigh hose. New: chest strap, rib strap, shoulder strap, thigh strap, boot shaft.
+Gone since build 2805: yoke, bib, neck, flank, belly, waist, back rib, loin, hip sleeve, seat sleeve, sleeve, fore sleeve, thigh sleeve, knee pit, shin sleeve, garter, waist plate, thigh hose. New: chest strap, rib strap, shoulder strap, thigh strap, boot shaft.
 `belt`, `belt back` and `tail cover` follow the pelvis alone, or their halves part in a run.
 
 ## How it is posed
