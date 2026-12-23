@@ -16,6 +16,8 @@ Three design sheets, `images/reference/bigpush/mech/`. Each was turned into a bl
 | `src/12zzx_lugwalk.js` | the walk: feet, hips, weight, jump, stomp. Knows only a floor. No input, no sound |
 | `src/12zzx_lug.js` | the game: boarding, controls, fight, damage, camera, sandbox, showroom |
 
+The marks on our own paint: a carved skull (`images/lug/skull.webp`, cut from `style_guide/sheets/carved_icons.webp`) on the gun shoulder and the crate. No crowns.
+
 ## Controls
 What she does on foot, in the big version.
 | | touch | pad |

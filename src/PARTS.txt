@@ -16,6 +16,7 @@
 03d_graffiti
 03d_faction
 03d_arrival
+03e_carved
 03e_cosmetic
 03f_account
 03g_styfx
@@ -356,6 +357,8 @@
 12zzx_rb1_gunner
 12zzx_rb2_scout
 12zzx_rb3_shielder
+12zzx_rb4_manylegs
+12zzx_rb5_minedog
 12zzy_cbrpath
 12zzy_cuberace
 12zzz_cbrlook
@@ -363,6 +366,8 @@
 12zzzz_cbrworld
 12zzzz_cbrplaces
 12zzzz_cbrsky
+12zzzz_cbrlife
+12zzzz_cbrhud
 12zzzz_unseen
 12zzzzz_carsall
 12zzzzz_fleet

@@ -11,7 +11,7 @@ Pictures: `images/feedback/dressup/`.
 | `tools/outfits/garments.mjs` | **THE TABLE: one row a piece** + the colours |
 | `tools/outfits/cloth.mjs`, `body.mjs`, `mesh.mjs` | how a piece is made (below) |
 | `tools/outfits/paint.mjs` | the pattern of each piece: seams, stitches, pockets, laces, in ink lines |
-| `tools/outfits/decals.mjs` | our own 36 prints (no real brand): `textures/outfits/decals.webp` (0-15) + `prints.webp` (16-31, and 32-35 = four long ones) |
+| `tools/outfits/decals_carved.py`, `decals.mjs` | our own 36 prints (no real brand): `textures/outfits/decals.webp` (0-15, cut from the CARVED sheets; do not write it with decals.mjs again) + `prints.webp` (16-31, and 32-35 = four long ones) |
 | `tools/outfits/paints.mjs` | our own 12 paint jobs, drawn as SVG: `textures/outfits/paint/<id>.webp`, 4 s |
 | `src/12zzs_ofpaint.js` | paint jobs, prints, the ready-made looks, RANDOM: all tables |
 | `tools/outfits/view.mjs` | a picture in 10 s without the game: `node tools/outfits/view.mjs shots.json out.png [columns]` (a shot = `{look, yaw, pose, vel, sec, suit}`; `sec` = seconds into the armour). With `CLIPS=/path/in/repo.json` a shot can be a moment of a real move: `{clip, at: 0..1, vel}`; the file is the game's own clips: `clip.constructor.toJSON` of `JAX.RECS.cyanbase.full` |
