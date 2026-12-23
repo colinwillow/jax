@@ -23,6 +23,7 @@
 04b_flyer
 04c_eblocks
 04d_octo
+04r_rigid
 04e_encounter
 04f_threehit
 04g_aflyer
@@ -342,6 +343,7 @@
 12zzx_rb0_robots
 12zzx_rb1_gunner
 12zzx_rb2_scout
+12zzx_rb3_shielder
 12zzy_cbrpath
 12zzy_cuberace
 12zzz_cbrlook
@@ -356,10 +358,12 @@
 12zzz_peelout
 12zzz_teleport
 12zzz_funrace
+12zzz_selfdestruct
 12zzz_maproads
 12zzzd_menus
 12zzze_room
 12zzzf_cardskin
+12zzzg_hudbtn
 12zzz_street
 12zzz_decals
 12zzzd_carparts
@@ -390,3 +394,4 @@
 12zzx_piecelook
 12zzx_pieces
 13h_hazards
+13i_platforms
