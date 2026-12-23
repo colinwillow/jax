@@ -29,3 +29,6 @@ Everything it knows that the code does not say goes in its area's doc in `docs/`
 - Look: subtle self-light on everything; right at day, evening, night and dream; no glow balls, no flat 2-D rings, no camera shake, no CSS filters. Enemies cyan, ours pink. Laser sounds only for energy weapons.
 - iPhone: at most 16 textures per shader, no non-constant uniform array indexing, no "free it and rebuild it" memory tricks. LOW budget in the street: 160 draws / 220k triangles.
 - Short tests, one headless browser at a time.
+
+## Motions: we have nearly all of Mixamo
+Colin's `retarget-anims` repo holds about 2,300 Mixamo motions (`library/CATALOG.md` = searchable list, `library/clips/<Stem>.glb`). Never say a motion is missing and never ask him to download one before that list has been searched. If you can't reach the repo, send the orchestrator the Mixamo name or a description; it converts the clip with `tools/dance/lib2dance.mjs` into `models/characters/dance_<key>.json` (played on every hero through 07 `danceSrc` / `danceAttach`). Pick a clip by looking at what its hands, hips and feet do over time, not by its name.

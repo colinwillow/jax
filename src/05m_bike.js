@@ -925,7 +925,7 @@ function jkSolidFn(lx, hx, lz, hz) { if (GF.local) return p => solidAt(p); const
   return p => { for (const g of G) if (g.alive && g.drop <= 0 && Math.hypot(p.x - g.pos.x, p.z - g.pos.z) < (g.r || .55) && p.y > g.pos.y && p.y < g.pos.y + (g.h || 1.4)) return true;
     if (p.y <= 0 && !ugAir(p.x, p.y, p.z)) return true; if (GF.kind === 'cube' && gfInBody(p)) return true;
     if (cellAt(p.x, p.y, p.z)) return true; if (typeof arnSolid === 'function' && arnSolid(p)) return true; if (typeof conSolid === 'function' && conSolid(p)) return true; if (craneAt(p)) return true;
-    if (typeof FRX !== 'undefined' && FRX.on && frxAt(p)) return true; if (hiveSolid(p)) return true;
+    if (typeof FRX !== 'undefined' && FRX.on && frxAt(p)) return true; if (hiveSolid(p) || roadSolid(p.x, p.y, p.z)) return true;
     for (const b of S) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true;
     for (const b of B) if (Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .5 && Math.abs(p.y - b.pos.y) < .6) return true; return false; }; }
 function jkClear(x0, z0, dx, dz, u0, u1, hw, ys = [.3, 1.2, 2.2]) { const P = new THREE.Vector3();
