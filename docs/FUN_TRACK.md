@@ -67,6 +67,7 @@ A motorised RING GATE stands on the lip of jump 2. Through it, in .45 s, wings +
 - **Wings**: `FLKS` has one row per car (where the root leaves the body, sizes, angles, jets, tail fins). Heroes with their own row wear their own atlas (their doors are the wing roots): cyan, kuro, mammoth, `_` for the rest. Buggy, Rambler, truck, bike share one painted kit. Built when she gets in.
 - **Rings**: instanced (6 to 8 draws), simple blocks past 105 m, solid to shots + grenades (`rdSolidP`), not to cars.
 - **While she flies** rock, walls and road past about 400 to 560 m are not drawn (`FLKV`): she sees more of the lap from up there than any place on the road does.
+- **The next ring** (`q.ht`, per block, into the shader through the kit's unused `aCh`): its own panels, teeth and engines burn; later ones wait dark. **The sea** (`12zzv_flightsea.js`): whitecaps and a clearer view only while she flies (`FLSEA.cap`), nine rock stacks to fly past (solid: she is thrown off, shots stop), a wake and spray below 14 m. She may go down to the water early on; near the end there is no way back up. `FLY.help` is 1: hands off she does not make it, a shaky hand does.
 - **Switches** (debug panel, VEHICLES): FLYING, STICK UP: CLIMBS / DIVES; help, speed, turn, climb, how long a ring lasts, camera distance.
 
 Scripted flights (landed / flown), LOW headless: a good pilot 8.6 to 8.8 s with every ring, every vehicle; shaky + .3 s late 11.5 s; hands off about 10 s, misses three; flying 14 m beside the rings 10 s; stick held up = sinks, drone; held left = drone.

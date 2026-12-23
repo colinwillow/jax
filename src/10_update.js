@@ -476,7 +476,7 @@ function update(dt) {
       launcher.rotation.set(Math.PI / 2 - P.recoil * .2, P.yaw, 0, 'YXZ');
       launcher.position.copy(_v).addScaledVector(right, RPG.out).add(new THREE.Vector3(0, -.25, 0)).addScaledVector(new THREE.Vector3(fx, 0, fz), .15);
     }
-    launcher.visible = P.rollT <= 0 && isTube() && !swinging() && !nadeQuick(); HOMING.pod.visible = weapon() === 'homing' && !(typeof ARZ !== 'undefined' && ARZ.on); /* (12qb) the new hive is one model */
+    launcher.visible = P.rollT <= 0 && isTube() && !(typeof uspGun === 'function' && uspGun()) && !swinging() && !nadeQuick(); HOMING.pod.visible = weapon() === 'homing' && !(typeof ARZ !== 'undefined' && ARZ.on); /* (12qb) the new hive is one model */
     pick.visible = P.swingT < SWING.dur + .05 || !!P.slam || P.slamAfter > 0 || (!!P.mel && !P.mel.sm && MEL.style === 'SWORD');
     { const arm = armSaberTick(dt); /* (build 194) his ARM saber replaces the hand saber */ const has = saberMount(RECS[charId]) || arm; if (SABERM.root) SABERM.root.visible = has && !arm && MEL.style === 'SWORD' && !!P.mel && !P.mel.sm && !selecting; // (build 168) his saber, left hand, only while swinging
       pickParts.visible = MEL.style !== 'SWORD'; swordParts.visible = MEL.style === 'SWORD' && !has; }
@@ -489,6 +489,7 @@ function update(dt) {
     try { rlaTick(dt); } catch (e) { if (!RLA.err) { RLA.err = 1; console.warn('reload anim', e); } } /* (09h) RELOAD ANIM: the arms + head over the aim layers, before the guns are placed from the hands */
     try { hbArmPose(dt); } catch (e) { if (!HBA.err++) console.warn('helper hand', e); }
     try { if (typeof reachPose === 'function') reachPose(dt); } catch (e) { if (!RCH.err++) console.warn('reach pose', e); } /* (12m) REACH + GRAB: lean, tiptoe, head look, the hand IK onto the item */ /* (05w) THE HAND SUMMON: her free hand out, palm up, while the helper robot unfolds from / folds into it */
+    try { if (typeof uspPose === 'function') uspPose(dt); } catch (e) { if (!USP.err++) console.warn('suit-up pose', e); } /* (12zzt) THE SUIT-UP POSE: over the arm layers, before the guns are placed */
     P.handK = damp(P.handK || 0, P.holdUp && !P.posedRpg ? 0 : 1, HANDK.rate, dt); // his RPG pose holds it IN HAND, exactly as he placed it
     const wr = handBone();
     if (P.handK > .001 && wr) {
