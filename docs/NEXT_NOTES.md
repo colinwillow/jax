@@ -16,7 +16,7 @@ Take them up after the weekly reset (Dec 23, 15:00 UTC). Tick with the build num
 11. [x] GAMEPAD: right stick held UP in the car also shoots. It must not on a pad (RB shoots).
 12. [ ] LANDING UPSIDE DOWN: a car flipped in the air no longer lands itself upright. It can land on its roof, and a button press flips it back over (as in Rocket League). It must NOT roll from plain driving: the wobble that never tips over is loved.
 13. [ ] PEEL OUT: LT + RT held together = wheels spin, tail slides, smoke. Today it only reverses.
-14. [x: build BUILDNO] AIR FLIPS + BARREL ROLLS look cheesy, too fast: a boost up first, hang, then one slower, weighty flip, then the landing. Side rolls are a bit better than front / back.
+14. [x: build 2891] AIR FLIPS + BARREL ROLLS look cheesy, too fast: a boost up first, hang, then one slower, weighty flip, then the landing. Side rolls are a bit better than front / back.
 15. Stick UP = wheelie is fine; stick DOWN stays the e-brake.
 16. [ ] NEW MOTORCYCLES (he sends concept images in the morning: WAIT for them): the current one isn't cyberpunk or custom enough. Build a few out of our own separate pieces, like the hero cars, so they really transform and break apart, with guns on them. Do no more work on the old motorcycle.
 17. [ ] GLOWING WAVE CRESTS (Dec 23, an idea, waits for his go): "the water still looks like water, but then you could have cresting glowing foam at certain parts", for certain NIGHT scenes. Picture: images/reference/water/glowing_wave_crest.webp (a thin, broken, blue-white line of light along a breaking wave, a soft glow under it on the water, everything else dark and real). The neon grid water is OUT: he prefers real, glossy water. Only the crest / foam glows, never the whole surface.
