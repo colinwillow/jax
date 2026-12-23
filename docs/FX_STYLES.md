@@ -52,7 +52,7 @@ fxsEquip('melee', 'ink')  // one slot; 'hero' takes it back. Kept on this device
 const v = await fxsPreview({ hero: 'kuro', slot: 'dash', parent: group });   // or { style: 'ink', colours: ['ff2038', 'fff0f4'] }; size: 1 = as in the game
 v.tick(dt); v.play('blast'); v.dispose();
 ```
-The preview loops by itself, faces +z with its floor at y 0, and works outside a game (locker, garage). Slots: dash, slide, melee, land, blast, jetfeet, jetpack, boost, drift, muzzle.
+The preview loops by itself, its floor is at y 0, dash / slide / boost run along x (look at it from +z), and it works outside a game (locker, garage). Slots: dash, slide, melee, land, blast, jetfeet, jetpack, boost, drift, muzzle.
 These are not in COS.items and not in the loadout the server knows: that needs a server change first.
 
 ## 5. Seeing it
@@ -64,3 +64,14 @@ These are not in COS.items and not in the loadout the server knows: that needs a
 1. Drawing functions in `tools/fxsty/styles.py` (`<name>_dash`, `_swipe`, ...) and its row in STYLES.
 2. `python3 tools/fxsty/sheet.py <name>`, then `node tools/fxpack.mjs <name>`. Look at every frame (`LOOK=<dir>` writes a coloured picture).
 3. A row in FXST (12zzz_fxstyle.js: frames a second, how its chips fall) and a hero in HEROFX.set (03e).
+
+## 7. Measured (headless, LOW; the ON / OFF numbers on the branch before it was merged into build 2957) and what is open
+- Sheets: one in play; another style worn = the old sheet is freed 6 s later (checked).
+- Styles ON against OFF, the same steps: slide 7.06 m, dash 5.82 m, melee lunge 5.65 m, the same number of frames busy each; the most draws in a frame 77-82 ON, 80-86 OFF.
+- A style in play: 1 draw, at most 20 cards seen at once in the picture runs (the pool holds 72).
+- Tried with the real thing: a thrown plain grenade (trail + blast), the hero car's boost and drift, the preview of all ten slots, two Showroom rows, the story city's boot.
+- Not checked: a real iPhone, a gamepad, evening and dream light, the time overdraw costs on a phone, jets and skates and muzzle flash in play (only in the preview), a melee hit on a real enemy, other players online (they still show the old drawings).
+- Plasma, cluster and vortex bombs keep their own blasts; only their trail follows the style.
+- Weak drawings: the glitch blast's middle is a plain white block; the paper blast thins out early.
+- All sheets are drawn by code; one generated picture was tried and not used.
+- Next: rail grind has no sparks yet; single pieces as drops need the server to know them.

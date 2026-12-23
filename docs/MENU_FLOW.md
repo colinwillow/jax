@@ -191,3 +191,8 @@ The navigator used to know only the title, the PLAY pages and the two cards; the
 - **The room**: each phone films its own hero on the title stage (four small frames, everything the hero wears) and sends that, so nobody loads anybody else's model. A platform is blue when somebody is in, green when they are ready, red when they left, shut when it is open.
 - Joining a friend's code lands in the room; the host starts for everyone. If the game is already running, the button says DROP IN. If the host leaves, the next player owns the room.
 - Test with two players and a local relay: `node tools/roomtest.mjs outdir` (needs `pip install websockets`).
+
+### The heroes in the room (Dec 23)
+Each player films their own hero on the title stage, in the clothes and paint she wears there: eight steps of her dance (0-7), then READY (8-9: the moment in the dance where her hands are highest and she faces us). `roomLit` lends the stage's lights for the frame, `roomPose` puts a clip on her bones and takes it off again, and nothing is filmed while she is still materialising (that grid was what made them look grey). About 16 KB a frame, sent once to each friend. `#mnback` shows the place behind a page that leaves the top of the phone free.
+
+![the room](../images/feedback/bigpush/menus/room_heroes.webp)
