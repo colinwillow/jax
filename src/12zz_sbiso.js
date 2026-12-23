@@ -18,10 +18,12 @@ function sbIsoPlace() { if (!SBISO.on) return; sbIsoClear();   /* (again: the ar
   try { if (RARM.lab && RARM.on) { armLabBuild(); const c = ALAB.at; player.pos.set(c.x - .5, c.y + .1, c.z + 4.5); player.vel.set(0, 0, 0); player.yaw = camYaw = Math.PI; }   /* (the bench was built behind the title, then the start put her in the street) */
     if (DRV.sb && !DRV.built) drvBuild(); else if (RD.sb && !RD.built) rdBuild('sb');
     if ((DRV.sb || RD.sb) && TRK.on && !TRK.built) { if (!TRK.root) tkModel(); TRK.built = true; } } catch (e) { SBISO.err = 'place ' + String(e && e.message || e); console.warn('[sbiso] place', e); } }   /* (TRK.built: their own ticks park it next frame, still covered) */
-/* OFF THE EDGE (Dec 23): with no city under it, the street plane (y 0) is a floor nobody can see. A sandbox with no rescue of its own, or whose rescue is slower: on foot, down there, she
-   goes back to where she first stood. Sandboxes that stand low themselves (first footing under 40 m) are left alone */
-function sbIsoKeep() { const P = player, H = SBISO.home; if (selecting || !P || (typeof PLOAD !== 'undefined' && PLOAD.on)) return; if (!H) { if (P.grounded && P.pos.y > 40 && !BIKE.ride) SBISO.home = { p: P.pos.clone(), yaw: P.yaw }; return; }
-  if (P.pos.y > 3 || GF.kind !== 'flat' || BIKE.ride || JETV.ride || TRK.ride || VEH.list.some(T => T.ride)) return; P.pos.copy(H.p); P.pos.y += .1; P.vel.set(0, 0, 0); P.yaw = camYaw = H.yaw; P.safe = H.p.clone(); P.padTo = null; SBISO.back++; }
+/* OFF THE EDGE (Dec 23): with no city under it, the street plane (y 0) is a floor nobody can see. A sandbox with no rescue of its own, or a slower one: on foot, down there, she goes back to
+   where she first stood. A sandbox that stands low itself (World 1's kits, the stadium): only from the empty hub's square, or more than 450 m from where she began */
+function sbIsoKeep() { const P = player, H = SBISO.home; if (selecting || !P || !model || PLOAD.on || WARMUP.hold) return; const inHub = P.pos.y < 40 && Math.abs(P.pos.x) < 220 && Math.abs(P.pos.z) < 220;
+  if (!H) { if (P.grounded && !inHub) SBISO.home = { p: P.pos.clone(), yaw: P.yaw }; return; }
+  if (P.pos.y > 3 || GF.kind !== 'flat' || BIKE.ride || JETV.ride || TRK.ride || VEH.list.some(T => T.ride)) return; if (H.p.y <= 40 && !(inHub || Math.hypot(P.pos.x - H.p.x, P.pos.z - H.p.z) > 450)) return;
+  P.pos.copy(H.p); P.pos.y += .1; P.vel.set(0, 0, 0); P.yaw = camYaw = H.yaw; P.safe = H.p.clone(); P.padTo = null; SBISO.back++; }
 if (SBISO.on) update = (f => function () { const r = f.apply(this, arguments); try { sbIsoKeep(); } catch (e) { SBISO.err = 'keep ' + String(e && e.message || e); } return r; })(update);
 if (SBISO.on) { QUIET.r = 1e9; HIVE.built = 1; setTimeout(sbIsoClear, 0); }
 setTimeout(() => { if (window.JAX) { window.JAX.sbiso = () => ({ on: SBISO.on, sb: SBISO.sb, gone: SBISO.gone.length, box: SBISO.box, back: SBISO.back, err: SBISO.err, what: [...new Set(SBISO.gone)].slice(0, 40) });
