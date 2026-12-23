@@ -271,6 +271,7 @@
 12zzt_funtrack
 12zzv_flight
 12zzv_flightkit
+12zzv_flightsea
 12zzu_breakaway
 12zzv_breaksuit
 12zzu_cubeworld
