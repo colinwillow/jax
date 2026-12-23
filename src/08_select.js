@@ -2186,12 +2186,14 @@ function twHoloBuild() { twSilImgs(); const G = new THREE.Group(); TW.root.add(G
     const ringM = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(2), toneMapped: false, transparent: true }), coneM = new THREE.MeshBasicMaterial({ color: col, map: coneT, toneMapped: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, opacity: .25 });
     const puck = new THREE.Mesh(puckG, puckM.clone()); P.add(puck, new THREE.Mesh(ringG, ringM), new THREE.Mesh(coneG, coneM), card); TW.holos.push({ P, card, hU, ringM, coneM, puckM: puck.material, def }); }); }
 TW.holoCh = (() => { try { return localStorage.getItem('jax.tholoch') || 'ON'; } catch (e) { return 'ON'; } })(); /* (chamber calm pass) TW HOLO IN CHAMBER: the other heroes' silhouettes while the chamber shows in PORTRAIT -- HIDE / DIM / ON */
+/* (Dec 23) a side hologram wholly past the picture's side is not drawn (an upright phone: three draws each, twice a frame; a tall thin thing's round culling ball still reached in). .42 m a side: the widest part is .26 */
+function twInPic(P) { const v = P.getWorldPosition(_tgcX).applyMatrix4(camera.matrixWorldInverse), d = -v.z; return d < .1 || (Math.abs(v.x) - .42) * camera.projectionMatrix.elements[0] / d < 1; }
 function twHoloTick(dt) { const H = TW.holos; if (!H) return; const chP = typeof CHB !== 'undefined' && CHB.live && innerHeight >= innerWidth ? TW.holoCh : 'ON', dk = chP === 'DIM' ? .3 : 1, dz = chP === 'DIM' ? -1.6 : 0;
   TW.holoG.visible = TW.holoOn && chP !== 'HIDE'; if (!TW.holoG.visible) return; const st = twStepAng(), t = performance.now() / 1000, Rz = TW.R * .75;
   { const h0 = selRoot.getWorldPosition(_tgcX).clone(), r0 = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), a0 = h0.clone().project(camera), b0 = h0.clone().add(r0).project(camera), ppm = Math.abs(b0.x - a0.x) * innerWidth / 2;
     TW.Rx = clamp(Math.min(.34 * innerWidth, .55 * innerHeight) / Math.max(1, ppm * Math.sin(st)), .9, 3.4); }
   H.forEach((h, i) => { const a = i * st - TW.theta, s = Math.sin(a), c = Math.cos(a), near = Math.abs(Math.atan2(s, c)); h.P.position.set(s * TW.Rx, 0, (c - 1) * Rz - .35 * (1 - c) + dz);
-    const f = .25 + .75 * THREE.MathUtils.smoothstep(c, -.3, .95), front = 1 - THREE.MathUtils.smoothstep(near, .25, .7), k = f * (1 - front) * dk; h.P.visible = c > -.35 && k > .02;
+    const f = .25 + .75 * THREE.MathUtils.smoothstep(c, -.3, .95), front = 1 - THREE.MathUtils.smoothstep(near, .25, .7), k = f * (1 - front) * dk; h.P.visible = c > -.35 && k > .02 && twInPic(h.P);
     h.hU.uOp.value = .62 * k * (.93 + .07 * Math.sin(t * 23 + i * 5)); h.hU.uT.value = t + i * 1.7; h.ringM.opacity = k; h.coneM.opacity = .22 * k; h.puckM.opacity = Math.min(1, k * 1.6); h.P.scale.setScalar(.85);
     if (TW.sil[h.def.id] && h.hU.map.value !== TW.sil[h.def.id]) h.hU.map.value = TW.sil[h.def.id];
     h.card.lookAt(camera.position.x, h.card.getWorldPosition(_tgcX).y, camera.position.z); }); }

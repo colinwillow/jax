@@ -184,7 +184,9 @@ function robotLinksDraw() { robotLinks(); let n = 0; const a = new THREE.Vector3
   for (const R of robots) { if (!R.alive || !R.rs) continue; const k = ROBOT.S / 4.5;
     for (const [x, y] of ROBOLINK) { if (R.sec[x].off || R.sec[y].off || n >= 64) continue; R.J[x].getWorldPosition(a); R.J[y].getWorldPosition(b); d.subVectors(b, a); const L = d.length(); if (L < .05) continue;
       q.setFromUnitVectors(_up, d.multiplyScalar(1 / L)); M.compose(a, q, S.set(.11 * k, L * .55, .11 * k)); RLINK.sleeve.setMatrixAt(n, M); M.compose(a, q, S.set(.055 * k, L, .055 * k)); RLINK.rod.setMatrixAt(n, M); n++; } }
-  for (const m of [RLINK.sleeve, RLINK.rod]) { m.count = n; m.instanceMatrix.needsUpdate = true; } }
+  /* (Dec 23) a ball round the links there are: robots out of the picture no longer send theirs (2 x 1,440 triangles a frame before) */
+  if (n) { const S0 = RLINK.ball || (RLINK.ball = new THREE.Sphere()), B = (RLINK.box || (RLINK.box = new THREE.Box3())).makeEmpty(); for (let i = 0; i < n; i++) { RLINK.sleeve.getMatrixAt(i, M); B.expandByPoint(a.setFromMatrixPosition(M)); } B.getBoundingSphere(S0); S0.radius += ROBOT.S; }
+  for (const m of [RLINK.sleeve, RLINK.rod]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (n) m.boundingSphere = RLINK.ball; m.frustumCulled = n > 0; } }
 function robotPlay(R, k, fade = .14) { if (!R.acts || R.cur === k && ['idle', 'run'].includes(k)) return; const a = R.acts[k], p = R.acts[R.cur]; a.reset().setEffectiveWeight(1).play(); if (p && p !== a) a.crossFadeFrom(p, fade, false); R.cur = k; R.clipT = 0; }
 let ROBOGLB = null;
 function robotSection(c) { // c = [x, y, z] part centre (model units) -> the joint it rides

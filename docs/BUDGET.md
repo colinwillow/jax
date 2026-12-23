@@ -306,7 +306,7 @@ three re-computes every object's matrices at the start of each `render(scene)`; 
 A sandbox that floats names itself in `SBISO.list` (src/00_core.js). Then the city under it is not built, streamed, ticked or spawned, and the hub's hand-made pieces leave the
 scene before the loader warms anything (src/12zz_sbiso.js). Switch: perf PERFORMANCE > SANDBOX ALONE (`jax.sbiso`, next load). `JAX.cityState()` says what of the city exists.
 Colin, Dec 23: "falling through the floor, there's an entire city being built under the sandbox." Fourteen more float alone since then: arena, armlab, cuberace, world1, w1parts, w1props, w1street, cubebase,
-cubepaint, puzzles, voxel, board, ckit, zone=cube (dummy too, once it has its page). `SBISO.city` names those that stand IN the city: they use its streets, its ground or its chunk builder.
+cubepaint, puzzles, voxel, board, ckit, zone=cube, dummy. `SBISO.city` names those that stand IN the city: they use its streets, its ground or its chunk builder.
 **Every sandbox is in one of the two; `tools/check.sh` fails if not.**
 - Built low but far out (the stadium, World 1's kits): only the hub's own square (220 m each way) is cleared.
 - Off the edge: the street plane (y 0) is still a floor, now one nobody can see. On foot down there she goes back to where she first stood (`sbIsoKeep`, `JAX.sbiso().back`), if the sandbox was not quicker.
@@ -328,7 +328,7 @@ Measured with `node tools/sbprobe.mjs drive,horde,workshop` (headless: counts ar
 
 `node tools/hidden.mjs arena,city,menu [--v] [--walk] [--iso | --city] [--cpu]`: about 100 s a page, one page at a time. It turns the view once round with an occlusion query on every draw. One line a page:
 
-- **no pixel**: went to the GPU and never showed a pixel in that turn (`empty` = a draw of 0 triangles). It is measured from one spot: a thing behind a wall counts too, so read the names (`--v`) before taking anything out.
+- **no pixel** (in the menus it waits for the title's warm-up, which draws everything on purpose): went to the GPU and never showed a pixel in that turn (`empty` = a draw of 0 triangles). It is measured from one spot: a thing behind a wall counts too, so read the names (`--v`) before taking anything out.
 - **below**: its top more than 60 m under her, no pixel. **tex unseen**: on the GPU, used by nothing that showed (pickups and guns waiting for their turn are in there too).
 - **CITY**: what `JAX.cityState()` finds, hives, colliders, and what stands over 150 m away. `--iso` / `--city`: the page as if it were / were not on the list. `--walk`: walk, jump, off the edge, back?
 
@@ -351,3 +351,25 @@ Dec 23, `now <- before` for the sandboxes that joined the list. iPhone 13 uprigh
 | ckit | 92 <- 98 | 74.7 <- 106.4 | 112 <- 115 | 9.5 <- 12.4 | 1423 <- 2269 | 0 |
 
 \* Before, these two started her in the city street by mistake, so their "before" is the street's picture: World 1's star dome took the name of its sky object, and the arm lab was built after she was placed.
+
+### Work nobody sees, on every page (src/12zzzz_unseen.js, Dec 23)
+
+- **Empty pools**: a pool with nothing in it (draw range or instance count 0) is not sent to the GPU, 15 draws a frame in the city. Each still goes through once every 2 s, so its program stays built. Not in the menus or under the play loader. Perf PERFORMANCE: EMPTY POOLS (`jax.emptypools`), debug `JAX.unseen`.
+- **Arm cables**: 7,392 triangles, drawn with no arm in the world. Hidden then; back under the play loader. IDLE ARM CABLES (`jax.idlearm`). A chamber screen has arms, so they are still drawn there.
+- **Arrival platform**: over 40 m away AND outside the picture its mesh is not skinned; its clock runs on. ARRIVAL RESTS (`jax.arrrest`).
+- **Off the picture, not drawn**: the octo (4.3k triangles), jet pickups (2.3k each), the robots' link rods (2 x 1.4k), the hero wheel's side holograms past the screen's side. Their balls were measured against the posed mesh: a reaching octo fills 70 % of its ball at most.
+- Left alone on purpose: the city built behind the title (PLAY needs it at once), textures waiting on the GPU (40 to 60 MB; freeing and loading again crashes iPhones), side holograms that LOOK hidden (four of the eight do show between the chamber's struts, and others come round when the wheel turns).
+
+`now <- before`, same machine and settings as above. The script ms did NOT change: switching it all on and off inside one run gave 13.1 ms on, 13.0 off (cube track) and 16.0 on, 15.8 off (drive lot), so the differences in that column are noise. The triangles move with the enemies.
+
+| page | draws | k tris | draws without a pixel | texture MB | script ms |
+|---|---|---|---|---|---|
+| START screen | 128 <- 136 | 117 <- 117.3 | 38.8 <- 46.4 | 52 <- 53 | 36.8 <- 35.7 |
+| hero wheel | 129 <- 138 | 117.1 <- 117.4 | 38.5 <- 44 | 52 <- 53 | 26.3 <- 30.0 |
+| ring menu | 169 <- 177 | 123.2 <- 123.3 | 43.5 <- 53 | 54 <- 54 | 26.6 <- 27.7 |
+| city, LOW | 149 <- 162 | 229.2 <- 240.4 | 45.7 <- 59 | 144 <- 143 | 22.8 <- 23.2 |
+| night alley | 84 <- 95 | 106 <- 106 | 39.8 <- 51.2 | 160 <- 159 | 13.7 <- 18.2 |
+| street | 98 <- 111 | 137.1 <- 140.8 | 26 <- 38 | 154 <- 154 | 21.2 <- 22.6 |
+| fun track | 122 <- 122 | 147.5 <- 147.3 | 21.2 <- 19.8 | 136 <- 136 | 29.2 <- 28.6 |
+| drive lot | 114 <- 126 | 155.1 <- 154.8 | 26.9 <- 38.3 | 141 <- 141 | 33.5 <- 25.4 |
+| cube track | 67 <- 83 | 184.5 <- 183.5 | 13.3 <- 29.8 | 136 <- 136 | 14.9 <- 11.5 |
