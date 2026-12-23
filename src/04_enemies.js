@@ -427,8 +427,8 @@ const hudStack = document.createElement('div'); hudStack.id = 'hudstack'; const 
 const HUDTINT = { opts: ['violet', 'cyan', 'steel', 'original'], cur: (() => { try { return localStorage.getItem('jax.hudtint') || 'violet'; } catch (e) { return 'violet'; } })() };
 /* (785, his: "the pink is annoying" -> "remake all the UI elements in WHITE, then waves of stuff light up when you hit things / get hit / power up") TOP HUD
    TINT: WHITE (default; frosted glass, his art baked offline to *_w.webp) / NEUTRAL (gunmetal, *_n.webp) / PINK (his neon as painted = the LIT layer, 11b hudPulse) */
-const HUDNEU = { t: (() => { try { const v = localStorage.getItem('jax.thudtint'); return ['white', 'neutral', 'pink'].includes(v) ? v : 'white'; } catch (e) { return 'white'; } })() };
-const hudNeu = src => HUDNEU.t === 'pink' ? src : src.replace(/\.webp$/, HUDNEU.t === 'white' ? '_w.webp' : '_n.webp');
+const HUDNEU = { t: (() => { try { const v = localStorage.getItem('jax.thudtint'); return ['white', 'neutral', 'pink'].includes(v) ? v : 'white'; } catch (e) { return 'white'; } })(), paint: (() => { try { return localStorage.getItem('jax.hudbtn') !== 'OLD'; } catch (e) { return true; } })() /* the kit's painted set (*_p.webp, tools/hud_painted.py) in place of WHITE; 12zzzg's switch sets it */ };
+const hudNeu = src => HUDNEU.t === 'pink' ? src : src.replace(/\.webp$/, HUDNEU.t === 'white' ? (HUDNEU.paint ? '_p.webp' : '_w.webp') : '_n.webp');
 function hudTintSrc() { { const A = HUDART.sets[HUDART.cur]; if (A && A.src) return hudNeu(A.src) + '?v=' + BUILD; } if (HUDART.cur === 'v3') return './images/ui/hud_stack_v3.webp?v=' + BUILD; /* (511) v3 as he painted it: HUD TINT is for v2 only */ return './images/ui/hud_stack' + (HUDTINT.cur === 'original' ? '' : '_' + HUDTINT.cur) + '.webp?v=' + BUILD; }
 hudStackImg.src = hudTintSrc(); hudStack.appendChild(hudStackImg); document.body.appendChild(hudStack);
 // (build 500, his: "this should have a transparent background, you shouldn't have to be removing the middle ... it looks horrible"): his art's windows are

@@ -101,3 +101,11 @@ Looked at upright at phone size, in the game's own DREAM light, mostly standing 
 - ARMOUR. Light runner: larger forearm fins, the sheet's lime slash. Street: signs and hubcap a third bigger and brighter. All four: play SUIT UP on arrival (name the move UNFOLD).
 - EFFECTS. Give spray and ink their own outlines (cloud with drips / one dry brush stroke). Ink: a thicker pale rim, black vanishes in the dark. Show her shoes or a runner's shape at the start of a dash.
 - The title's `compileAsync` never finishes at desktop quality in the headless browser (same in build 2900). Not seen on a real machine. A time limit there would be cheap insurance.
+
+## What's left (stopped after step 2 and one review round, build 2988; the slot was needed elsewhere)
+1. **The rows not looked at yet** (about 100). Open each at phone size beside its sheet in `images/reference/bigpush/`: `node tools/showroom.mjs <out> <ids|all> up`. About 16 seconds a piece, a minute and more to boot.
+2. **Look again at what got notes**: the Courier's legs (`look-express side,up`) first, then every NOT YET above. The track rows' pale grey is only a plain stand-in material in the showroom (their worker's word); see `docs/TRACK_PIECES.md`.
+3. **Moves.** Only the hero car, rambler, mech, spider, Kuro's car and two hives were watched move by move: `MV="FOLD,BREAK" FR=3 node tools/showroom.mjs <out> <ids> moves`.
+4. **Never tested**: TURNTABLE, gamepad, mouse and pinch, the lift's sounds, a real phone, the room at desktop quality (the headless browser gets past the title only with `jax.twarm` = SYNC, which `DESK=1` sets, and then didn't finish loading in the time given). The last change, low pieces rising on the second deck too, was not looked at.
+5. **The room**: a roof or a taller wall behind the big pieces; the sky shows above it.
+
