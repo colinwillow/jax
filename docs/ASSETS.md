@@ -88,6 +88,28 @@ All break (9 to 16 hits; a blast takes 9) into the very parts you saw; the parts
 
 The shelter's solid leaves its floor open: she can stand in it. The jet leaves the hydrant on its right (+x).
 
+### Family 3: shop fronts (`shop`; same picture, row 2)
+**One origin for all: the FOOT OF THE WALL**, back at z 0, a bay 6 m wide. Stack them by calling several with the same x, y, z, turn: `shutter` + `awning` + `teeth` is a dentist who is closed. They need a wall behind them.
+| id | what | size w x h x d (m) | what it does | hit | tris near / far |
+|---|---|---|---|---|---|
+| shutter | roller shutter, half open and crooked | 6 x 3.6 x .75 | somebody looks out from under it; it slams when she comes near | flies up: you see who lives there; slams again | 3.8k / .9k |
+| heads | window with three robot heads for sale | 6 x 3.6 x .9 | all three follow her and mutter | heads jump and spin, panes fall out | 5.6k / 2.0k |
+| slide | sliding door, a REAL opening (2.1 x 2.6 m) | 3.7 x 3.5 x .7 | an eye on a stalk sees her at 2.9 m and lets her in (its solid goes away) | leaves shudder, jams for half a second | 3.5k / .8k |
+| awning | eight sagging cloths, one torn | 5.8 wide, from 2.4 to 3.35 m up, 1.6 out | cloth waves; she can land on it | a wave runs along from where it was hit | 3.3k / .9k |
+| teeth | dentist sign with false teeth | 4.3 wide, from 3.55 to 5 m up | the teeth chatter | bites, a tooth flies | 3.9k / .9k |
+| sock | sock shop sign, a sock as long as she is | 4 wide, from 2.9 to 4.8 m up | sways, turns | the sock kicks | 3.3k / 1.0k |
+| puffer | a lamp that is a blowfish | 1.5 wide, hangs 2.5 to 3.5 m up, 1.6 out | breathes, looks after her | blows itself up, spins, spits water | 3.6k / .9k |
+
+### Family 4: roof things (`roof`; same picture, row 3)
+| id | what | size w x h x d (m) | what it does | hit | tris near / far |
+|---|---|---|---|---|---|
+| tank | wooden water tank on crooked legs | 3.0 x 5.3 x 3.0 | the tap drips | water runs out of the very hole you made (three at once, 5 s); broken: a flood | 4.1k / 1.6k |
+| ac | air conditioner, one fan is ill | 2.3 x 1.55 x 1.0 | fans turn, one stalls | stops, coughs smoke, runs backwards; a grille flies | 3.4k / 1.1k |
+| dish | satellite dish | 2.3 x 2.9 x 2.0 | turns after her within 14 m, else searches | spins round, hangs its head 2.6 s | 2.5k / .7k |
+| aerial | aerials and a pigeon | 1.9 x 4.1 x 1.9 | the pigeon flies a round when she comes near and sits down again | the mast whips, the pigeon flies | 3.6k / .7k |
+| duct | elbow duct with a face and a spinning hat | 1.5 x 2.9 x 1.7 | steams, blinks, looks after her | burps green, the hat takes off and lands | 3.9k / .8k |
+| line | washing line, very big underpants | 4.7 x 2.7 x .8 | the wash moves in the wind | that piece turns over the line, a sock flies away | 3.9k / 1.4k |
+
 ### Making more (for whoever goes on)
 - A type = `parts`, each modelled round its own pivot with the alley's `naaKit` + the helpers in `core.js` (`K.b` box, `K.t` turned, `K.hose`, `K.decal`, `K.vent`, `K.wheel`). Then `init / tick / hit / broke` move parts with `S.pose(part, dx, dy, dz, rx, ry, rz)`, `S.size`, `S.eject(part, velocity)`. At most 48 parts.
 - Decals: `python3 tools/street/sheet.py sheet<N> <4x4 picture.png> 16 names`. Wear: `images/street/wear.webp`.
