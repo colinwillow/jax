@@ -1,5 +1,5 @@
 # OUTFITS: real clothes on a hero's base body
-Colin, Dec 23: every character is a BASE MESH you dress; clothes are swapped piece by piece; the ARMOUR closes over them. Try it: **`?sb=dressup`** (dev list, folder CHARACTERS). First hero: CYAN / BASE (`cyanbase`).
+Colin, Dec 23: every character is a BASE MESH you dress; clothes are swapped piece by piece; the ARMOUR closes over them. Try it: **`?sb=dressup`** (dev list, folder CHARACTERS), or in her workshop `?sb=garage` (`docs/GARAGE_ROOM.md`). First hero: CYAN / BASE (`cyanbase`).
 Pictures: `images/feedback/dressup/`.
 
 **HARD RULE: her own chest and hip covers stay on her always, in every combination and state, also with nothing chosen.** `cover` in the pack marks those triangles; `ofHide` never leaves them out; `tools/outfits/body.mjs` finds them (every triangle there that is not skin colour). Nothing chosen = her body exactly as uploaded. Clothes are ordinary streetwear and sportswear.
@@ -93,7 +93,20 @@ Only for clothes, and tinted by the piece's three colours: draw it in pure RED (
 See them: `node tools/outfits/view.mjs tools/outfits/views/looks.json out.png 8` (`look: 3` = ready-made look 3, `look: { rnd: 7 }` = a throw of the dice, `look: { $: 1, .. }` = colours by name).
 
 ## A new hero
-Her base body on the Mixamo bones with her own covers in the texture, then `make.mjs <hero>` and a row in `OF.heroes`. The cuts are given in her own joints and centimetres, not in numbers of this body. Not tried on a second body yet.
+`docs/BASE_BODY.md` (for whoever makes the body), then `cd tools; node hero_import.mjs <file.glb> <id>`: checks the file, cuts every garment again on that body, prints what does not fit. Its list of bodies is `tools/outfits/heroes.json`. `node outfits/stretch.mjs out.glb` makes a test body of other proportions out of Cyan's. `HERO=<id> node outfits/fitcheck.mjs`, `BODY=... HEROID=<id> node outfits/view.mjs ...` work on it too.
+
+## WHOLE LOOKS + THE NEW SLOTS (build 4)
+Six looks in `OFLOOKS`: EXPRESS (courier), GOO LAB (mad scientist), DOWNPOUR (rain cape), APEX (road racer), SNACK BAR (mascot), GREASE MONKEY (mechanic). Each is a dressed copy of her in the showroom, folder OUTFITS (`12zzs_looks.js`, `OFSHOW`: a new row = one line, nothing is made before it is opened). Design sheets: `images/reference/bigpush/clothes/`.
+- **Slots:** top, outer, bottom, one, extra (gloves), pads (knees), bag, face, head, feet. `OFQ` = where a slot lies in the picture and how big (1 or .5). Head, face, bag, pads never hide another piece (`OFSOLO`). Never on by default, and RANDOM never adds a bag, a face piece or pads.
+- **`tools/outfits/gear.mjs`** = the table for whole looks, `paint_gear.mjs` = its painters. A `raw: 1` piece has no cloth cut from her skin, only grids. Helpers: `box`, `tube`, `strap`, `hairR` (her hair's radius all round), `plate` (a dome plate over a joint), `patch`, `band`, `roll`, `tail`, `B.capP` (a point on a cap). A grid's outside: u to her left, v up = `flip: false`. If a piece comes out dull and dark, it is inside out: turn `flip`.
+- **`asis: 1`** = her own triangles are kept (gloves with real fingers).
+- **`fold: [z0, k]`** = a bag that folds flat on her back in a roll, a slide, on a seat (`ofFold`).
+- **`cape: [y0, y1]`** = flies from the shoulders (`ofCape`): 12 springs round her, wind, turns and falls; only outwards from where it was sewn.
+- **`ofOver`** lifts a strap or a belt over whatever is worn under it.
+- `ITEMS=a,b node outfits/make.mjs cyanbase` makes only those (seconds; a NEW piece must be named). All of them: two minutes, four at a time, so run it in the background.
+- `poke.mjs`: `ONLY=RACER,CAPE`, `PAGES=2`. `fitcheck.mjs`: `LOOSE` = 'wide' for what is wide on purpose.
+- LOW: her clothes are one picture of 768 x 1152; the phones' texture cap is lifted for that one upload (`ofPut`), or three rows of slots came out at a third of their size.
+- Two pieces may not have two colours of one name: the looks find a colour by its name.
 
 ## Wearing it (`ofPut(rec, look)`)
 A look (its fields: PAINT JOBS + PRINTS above) is saved in `jax.outfit.<hero>`, worn in the game when that hero is played. **Nothing saved yet = the default outfit** (`OFDEF`: cropped tee, cut-off shorts, high-tops); a saved look may leave any place empty. Perf panel, HERO: OUTFITS on / off.

@@ -2,7 +2,7 @@
 
 Colin, Dec 23: "These textures could be used to customize your car .. dual colours and choose decals, or literally customize each individual piece, or maybe it's symmetrical." "Have the guns customizable too." "The armour customizable as well."
 
-Play it: `?sb=paintshop` (dev list, folder VEHICLES).
+Play it: `?sb=paintshop` (dev list, folder VEHICLES), or in her workshop: `?sb=garage&kind=car` (`docs/GARAGE_ROOM.md`; there the cars also have a PARTS tab and the robots a station).
 
 ## The data (one format for cars, guns, clothes, armour: `src/12zzr_paints.js`)
 
