@@ -228,6 +228,8 @@
 12zzn_carwater
 12zzo_hills
 12zzp_getinout
+12zzq_racebanner
+12zzr_minigunarm
 12zz_sbiso
 12z_alleypuzzle
 12xh_smash
