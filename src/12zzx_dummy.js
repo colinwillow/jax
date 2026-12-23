@@ -83,7 +83,7 @@ function dumTick(T, dt) { dumClips(T); const P = player, far = Math.hypot(P.pos.
   if (T.dead) { T.deadT += dt; if (T.kd && T.kd.ph === 'lie') T.kd.t = 0; if (T.deadT > 1.5 && T.kd && T.kd.ph === 'lie') { dumGone(T); return; } }
   else if (T.headT) { if ((T.headT -= dt) <= 0) dumDie(T, null, 'head'); }
   else if (T.crawl) { T.crawl += dt; dumRest(T, 'crawl'); if (T.crawl > .5) { turn(Math.atan2(P.pos.x - T.pos.x, P.pos.z - T.pos.z), .9); if (far > .9) go(.3); } if (T.crawl > 6.5) { dumFinish(T, null, 'self'); return; } }
-  else if (HFL.on && FBK.lv && T.role === 'fights') fbkTick(T, dt, turn, go, far); /* 12zzx_hitfeel2 */
+  else if (!T.kd && HFL.on && FBK.lv && T.role === 'fights') fbkTick(T, dt, turn, go, far); /* 12zzx_hitfeel2 */
   else if (!T.kd && T.quiet < .55 && DUM.n.hits) dumRest(T, 'calm'); /* under fire she stands and takes it */
   else if (!T.kd && (T.curT || 0) <= 0) { const O = DUM.O;
     if (T.role === 'walks') { const x = O.x + 2.1 * T.dir; if ((x - T.pos.x) * T.dir < .15) T.dir *= -1; dumRest(T, 'walk'); const a = turn(Math.atan2(O.x + 2.1 * T.dir - T.pos.x, O.z + T.at[1] - T.pos.z), 3.4); if (a < .7) go(1.15); }
