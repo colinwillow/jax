@@ -163,8 +163,15 @@ Colin wants: shield plates come off first, then panels shift and sit crooked, th
 - The camera stays on her side (`GTI.side`, `near`, `look`), then goes round behind; a hero car's slow arc runs on the same side.
 - `JAX.getIn.at = s` holds the move at a moment (for pictures).
 
-## Parked idea: RODEO's truck (Colin, Dec 23; not started, wait for his go)
-"An actual country truck, boxy, retro... but cyberpunk, our style, post-apocalyptic. Rodeo would be a good one for it. One of those big antlers on the front." So: a square old farm pickup (two-tone paint, chrome gone to rust, bench seat, open bed), a huge horn rack over the grille, and it unfolds from the seat like the other hero cars. Thoughts, not his words: the bed is the useful part (a mounted gun, a friend standing in it, cargo, slackjaws for a ride); horns that swing down to ram; a lasso / winch on the tail; exhaust stacks up behind the cab. No real brand's shapes or badges.
+## RODEO's truck (`src/12zzr_rodeotruck.js`, built Dec 23)
+Colin's words: "An actual country truck, boxy, retro... but cyberpunk, our style, post-apocalyptic. One of those big antlers on the front."
+- Sheet `images/reference/bigpush/vehicles/rodeo_truck.webp`, paint `tools/herocar_rodeo.py` (+ `_ink` for the paint shop), contact sheet `images/feedback/bigpush/vehicles/rodeo_truck.jpg`.
+- Only a list of parts and sizes on the shared hero car: 138 parts, 20.5k triangles near, 9.9k far, no draws of its own. The mud flaps swing in the small live mesh (`RTF`, `RTS`). The boost flames come out of the two stacks (`geo.pipe`).
+- A child part can hang on one named part: set `L[i].upP`. Parts named `tusk` or `splitter` slam on last.
+- The crate of EVERY hero car had its tail and its grille sticking out: both ends now fold inwards (`hcBase`).
+- She has no wings of her own for flying yet (she gets the plain set), and no shield plates in `?sb=breakaway`.
+- Checks: `tools/vehicles/view.mjs` (5 s, no game), `tools/vehicles/show.mjs` (the showroom piece + paint), `HERO=rodeo node tools/carbreak.mjs <out> mine` (she breaks, blows up, comes back), `tools/herocar_shots.mjs ... rodeo pad`. That last one's "folded back" step fails for every hero since cars stay whole by default: old test, not the car.
+- `src/12zzr_vehshow.js`: `vshCar('<hero>')` makes any hero car a showroom piece (UNFOLD, FOLD, BREAK).
 
 ### The real clips (GTC, same file; perf GET IN VAULT: REAL CLIPS / POSED (2797))
 - `dance_getin_vault.json` (Mixamo "Jumping", one LEFT hand planted): her body from .27 to .8 s of the clip, on the car's own path (`gtiKeys`), handed over to the seated pose between .5 and .84 of the jump. `gtcMirror` makes the right-hand version at load; the hand by the seat back is always the one that plants, held there by IK.
