@@ -59,13 +59,13 @@ function dsnTick(dt) { if (!AC || AC.state !== 'running' || selecting) { if (DSN
     if (n.rev) { dsnSet(n.rev.s.playbackRate, n.vo.base * (.5 + .82 * rp) * jit, t, .04); dsnSet(n.rev.g.gain, E * Math.min(1, Math.max(0, rp - .12) * 2.2) * (.62 + .38 * n.load) * duck * shift * (gnd ? .86 : 1.05), t, n.shT > 0 ? .02 : .06); }
     dsnSet(n.lp.frequency, 900 + (n.vo.top - 900) * Math.min(1, .25 * rp + .75 * n.load * Math.min(1, rp + .25)), t, .06);   /* on the gas it opens, off it it closes down */
     if (boost && !n.was && DSND.g.eng) { DSND.stats.boosts = (DSND.stats.boosts || 0) + 1; sfxSet('drv_ignite', .7 * Vv, .96, 1.05); } n.was = boost;
-    n.jk += ((boost ? 1 : 0) - n.jk) * (1 - Math.exp(-dt * (boost ? 7 : 2.6))); if (n.jet) { dsnSet(n.jet.g.gain, E / n.vo.vol * 3 * n.jk * n.jk, t, .04); dsnSet(n.jet.s.playbackRate, .72 + .42 * n.jk + .1 * Math.min(1, k), t, .06); } dsnSet(n.jl.frequency, 380 + 4600 * Math.pow(n.jk, 1.5), t, .05);   /* the JET: it opens + climbs in ~.3 s, closes + sinks over ~.8 */
+    const hov = V.hv && V.hv.live ? V.hv.u * .3 : 0;   /* afloat: the jet's low hum all the time */ n.jk += ((boost ? 1 : hov) - n.jk) * (1 - Math.exp(-dt * (boost ? 7 : 2.6))); if (n.jet) { dsnSet(n.jet.g.gain, E / n.vo.vol * 3 * n.jk * n.jk, t, .04); dsnSet(n.jet.s.playbackRate, .72 + .42 * n.jk + .1 * Math.min(1, k), t, .06); } dsnSet(n.jl.frequency, 380 + 4600 * Math.pow(n.jk, 1.5), t, .05);   /* the JET: it opens + climbs in ~.3 s, closes + sinks over ~.8 */
     const s = dsnSurf(V), T = DSND.g.tyre ? Vv : 0, slip = Math.abs(V._vl || 0), hb = !!V.hbOn, drift = !!V.drift;
     let sq = 0; if (gnd && !s && sp > 3) sq = Math.min(1, Math.max(0, (slip - 2.5) / 8) + (hb ? .35 : 0) + (drift ? .3 : 0)) * Math.min(1, sp / 8);
     dsnSet(n.sq.g.gain, T * .16 * sq, t, .04); dsnSet(n.sq2.g.gain, T * .06 * sq, t, .04); dsnSet(n.sq.bf.frequency, 1000 + 300 * sq + 60 * Math.random(), t, .02);
     const dirt = gnd && s === 'dirt' ? Math.min(1, sp / 15) * .7 + Math.min(.4, slip / 12) : 0; if (n.grit) { dsnSet(n.grit.g.gain, T * .5 * dirt, t, .06); dsnSet(n.grit.s.playbackRate, .7 + .5 * Math.min(1, sp / 20), t, .08); }
     const grass = gnd && s === 'grass' ? Math.min(1, sp / 14) : 0; dsnSet(n.grass.g.gain, T * grass * (.025 + .035 * Math.random()), t, .02);
-    const wet = s === 'wet' ? Math.min(1, sp / 18) : 0; dsnSet(n.spray.g.gain, T * .07 * wet, t, .08); }
+    const wet = Math.max(s === 'wet' ? Math.min(1, sp / 18) : 0, V.hv && V.hv.live ? (V.hv.wt || 0) * (.3 + .7 * Math.min(1, sp / 18)) : 0);   /* + the hiss under a car on the water */ dsnSet(n.spray.g.gain, T * .07 * wet, t, .08); }
   if (DSND.g.susp) for (const V of L) dsnSusp(V, dt); }
 function dsnSusp(V, dt) { const S = DSND.st.get(V) || { vy: 0, gnd: true, sp: 0, kT: 0, wT: -9 }; DSND.st.set(V, S); const near = V.ride || (typeof player !== 'undefined' && V.pos.distanceTo(player.pos) < 30);
   const vy = V.vel.y, sp = Math.hypot(V.vel.x, V.vel.z), gnd = dsnGrounded(V), now = performance.now(), at = V.pos, Vv = DSND.vol;
