@@ -12,6 +12,16 @@ His pictures: `images/reference/vehicles/hero_cars/`. Code: `src/12zzm_herocar.j
 - Parked and more than 29 m away it draws without ink shells, tyre lugs and small bits (16.8k to 8.4k triangles, perf VEHICLES: HERO CAR FAR AWAY).
 - The seat rises for small heroes, so every head is at the same height above the bonnet and the rear plate.
 
+## The starts (perf VEHICLES: HERO CAR START; one clock, `HC.sec`)
+| clock | what stands there |
+|---|---|
+| -2.2 | CRATE: a closed crate, 46 cm. -2.2 to -1: lid flips back, walls drop open, the base grows out, the seat's back swings up, the walls fold up as the base's skirts |
+| -1 | SEAT: the seat on its small folded base, on the ground. -1 to 0: floor + sills slide out, nose + tail come out like drawers and spread, the wheels swing out flat, stand up, swell, and lift it |
+| 0 | CHASSIS: the bare chassis |
+| 0 to `S.end` (2.7) | the show below |
+
+Getting out folds it back to its start form. With SEAT or CRATE the gas works once it stands on its wheels. The hero's folded parts are only drawn once the nose + tail are out (-.5).
+
 ## The show (seconds; 2.4 s in all, perf VEHICLES: HERO CAR UNFOLD TIME; she can drive off at once, the rest locks on the way)
 A hero's own list of parts is plain (what folds where). `hcShow` turns it into the show: it stretches the steps, cuts the big plates into panels, adds the engine, struts and latches. Its numbers: `HCSH`.
 | when | what |
