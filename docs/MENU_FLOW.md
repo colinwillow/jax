@@ -179,3 +179,14 @@ Next worker: a new box of buttons = one `NBSKIN` row (the look) + one `MNSCR` ro
 
 The navigator used to know only the title, the PLAY pages and the two cards; the DEV list was open on top and it walked the page behind. A screen that is a box of buttons now adds one row to `MNSCR` (is it open, its box, what B does) and gets the highlight, A / B, the arrow keys, Enter / Esc and the right stick.
 - Test: `node tools/menushot.mjs --out=dir --vp=390x844 --serve=9777`, then post steps (`press('down')`, `shot('x')`). It drives a pretend gamepad and boots once.
+
+## The new menus (debug panel, TITLE: MENUS, off by default)
+
+![old and new](../images/feedback/bigpush/menus/menus_new.webp)
+
+- One look for every page: the painted metal frame, brush-letter titles from the UI kit (`docs/UI_KIT.md`), the panel buttons. Pages unfold on a hinge in .32 s and take taps from the first frame. Sounds stay under 900 Hz.
+- `src/12zzzd_menus.js`: PLAY cards, SETUP, OPTIONS, pause, controls as key caps, the end card. `src/12zzze_room.js`: JOIN, looking for a match, the room. All of it sits behind `jax.menus` = NEW; anything else is the page as it was.
+- **PLAY cards move**: the focused one (on a phone, the ones in view take turns) plays a film of its mode, `images/modes/strip/<id>.webp`. Make them with `node tools/menustrip.mjs alley,roads --raw=dir`, then `python3 tools/menustrip.py dir`. A mode with no film keeps its picture.
+- **The room**: each phone films its own hero on the title stage (four small frames, everything the hero wears) and sends that, so nobody loads anybody else's model. A platform is blue when somebody is in, green when they are ready, red when they left, shut when it is open.
+- Joining a friend's code lands in the room; the host starts for everyone. If the game is already running, the button says DROP IN. If the host leaves, the next player owns the room.
+- Test with two players and a local relay: `node tools/roomtest.mjs outdir` (needs `pip install websockets`).
