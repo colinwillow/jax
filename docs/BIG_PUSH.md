@@ -39,6 +39,7 @@ Colin: "The alley was a really good little chunk of the city. I want to build th
 ## Sharing the house (about 25 workers push to main)
 - Work in YOUR OWN new files. Touch a shared file only with a one-line hook, and pull right before you do.
 - Push finished steps, not every try: about one push every two hours or per finished piece. Commit locally as often as you like.
+- **ALWAYS PUSH WITH `bash tools/ship.sh "message"`** (after `git add` of your own files). It merges, stops on a conflict or a merge marker, bumps, checks and pushes. Two broken merges reached main when commands were chained by hand; one broken file is a black screen for everybody.
 - Push refused: merge `origin/main`, look at every conflict by hand, `bash tools/bump.sh`, `bash tools/check.sh`, push. Never `git add -A` over a conflict, never force-push, never `git stash`.
 - check.sh red because of someone else: don't paper over it; tell the orchestrator which commit.
 - Nothing may change how today's game plays, looks or loads outside your piece. New things sit in their own sandbox, or behind a switch in the debug panel.
