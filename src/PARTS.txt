@@ -23,6 +23,7 @@
 04b_flyer
 04c_eblocks
 04d_octo
+04r_rigid
 04e_encounter
 04f_threehit
 04g_aflyer
@@ -323,6 +324,9 @@
 12zzx_hivebuilder
 12zzx_mother
 12zzx_hiveball
+12zzx_lugkit
+12zzx_lugwalk
+12zzx_lug
 12zzx_podlife
 12zzx_hivegarage
 12zzx_hiveeggs
@@ -342,10 +346,14 @@
 12zzx_rb0_robots
 12zzx_rb1_gunner
 12zzx_rb2_scout
+12zzx_rb3_shielder
 12zzy_cbrpath
 12zzy_cuberace
 12zzz_cbrlook
 12zzzz_cbrrace
+12zzzz_cbrworld
+12zzzz_cbrplaces
+12zzzz_cbrsky
 12zzzz_unseen
 12zzzzz_carsall
 12zzzzz_fleet
@@ -353,11 +361,14 @@
 12zzz_peelout
 12zzz_teleport
 12zzz_funrace
+12zzz_selfdestruct
 12zzz_maproads
 12zzzd_menus
 12zzze_room
 12zzzf_cardskin
+12zzzg_hudbtn
 12zzz_street
+12zzz_decals
 12zzzd_carparts
 12zzzd_garageroom
 12zzze_garage
@@ -387,3 +398,4 @@
 12zzx_piecelook
 12zzx_pieces
 13h_hazards
+13i_platforms
