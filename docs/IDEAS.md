@@ -4,6 +4,8 @@ Nothing here is built, and nothing gets built until Colin picks it. I wrote a hu
 
 Every idea says the same things in the same order: the line that sells it, thirty seconds of play, what we have and what is missing, how big it is, and what could go wrong. "A day" means one worker's day to a version you can judge.
 
+The top ten also have a sketch and a build plan each, in `docs/IDEAS_PLANS.md`.
+
 Start with the top ten, about three minutes read aloud. The rest can wait.
 
 ## The top ten

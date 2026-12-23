@@ -7,7 +7,7 @@ const L=new GLTFLoader();const dr=new DRACOLoader();dr.setDecoderPath('/vendor/d
 const gl=await L.loadAsync('/models/characters/cyan_base_game.glb');const model=new THREE.Group();model.add(gl.scene);scene.add(model);gl.scene.updateMatrixWorld(true);
 {let h;gl.scene.traverse(o=>{if(o.isBone&&/Head$/.test(o.name))h=o});const y=h.getWorldPosition(new THREE.Vector3()).y;gl.scene.scale.multiplyScalar(1.42/y);gl.scene.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(gl.scene);window.minY=b.min.y;}
 gl.scene.traverse(o=>{if(o.isMesh)o.frustumCulled=false});
-let src=await(await fetch('/src/12zzs_ultrasuit.js')).text();src=src.slice(0,src.indexOf("if (typeof HUDL"));
+let src=await(await fetch('/src/12zzs_ultrasuit.js')).text();src=src.slice(0,src.indexOf("if (typeof HUDL"));src+=';'+await(await fetch('/src/12zzs_ultragrow.js')).text();
 const rec={scene:gl.scene,def:{id:'cyanbase'}};
 const US=new Function('THREE','BUILD','charId','RECS','model','selecting','SFX','sfxSet','glowPatch','hitPatch','const HFEET={old:false,sfx:""},player={vel:{x:0,z:0}},damp=(a,b,l,d)=>a+(b-a)*(1-Math.exp(-l*d)),isLong=()=>true,isTube=()=>false;'+src+';return Object.assign(US,{usTick,usSet,usBuild,usR,usAt,usPoke});')(THREE,1,'cyanbase',{cyanbase:rec},gl.scene,false,{mech:{servo(){},lever(){}}},()=>{},()=>{},()=>{});
 window.US=US;window.rec=rec;window.THREE=THREE;const B={};gl.scene.traverse(o=>{if(o.isBone)B[o.name.replace('mixamorig_','')]=o});window.B=B;
