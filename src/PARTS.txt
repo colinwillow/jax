@@ -242,6 +242,7 @@
 12zzm_herocar
 12zzm_hs
 12zzm_hs_stretch
+12zzm_hs_van
 12zzn_carwater
 12zzo_hills
 12zzp_getinout
@@ -416,6 +417,7 @@
 12zzzz_opcanal
 12zzzz_oplaundry
 12zzzz_opnoodle
+12zzzz_opscrap
 12zzzzz_showpieces
 12zzzzz_showroom
 12zzzz_drop
