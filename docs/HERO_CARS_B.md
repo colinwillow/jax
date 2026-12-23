@@ -18,3 +18,17 @@ See one: play that hero in `?sb=drive&car=hero`, or `?sb=showroom&piece=<hero>-c
 
 ## STRETCH: the tail
 The tail is a weight on wheels with its own heading in the world (`HSLM` in `12zzm_hs_stretch.js`): `grip` + `mu` = how the road holds it (`muB` on boost or handbrake), `k` + `c` = how the joint pulls it straight, `max` = where the bellows stop it. It feels walls and finds the road under its own axles. The road feels his front wheels wider apart than they are drawn (`geo.track`), or he would roll over.
+
+## Open on STRETCH
+- 9 m long: it meets kerbs and walls easily, and at full lock a fast bend can lift its wheels for a moment.
+- The tail lamps are small at phone size.
+- The plan's six passengers are not in; only the driver sits in it.
+- Not checked: a real iPhone, online play, the city with traffic, the tail's end against a wall (built, never tested by itself), DREAM light in the drive lot.
+
+## Handover (Dec 23): paused after STRETCH, nothing half-built
+- **Next: KILO, THE ROLLER** (6.4 x 2.8 x 3.4 m, a steel drum in front, two tyres behind; flattens robots, wrecks and block walls, flat robots stay on the drum for a turn or two). Not started. Its drawing is in `lineup2.webp`.
+- **Not ours:** BUG, THE EGG is made by the vehicles worker as its flyer. GRIM, THE CHOPPER waits for Colin's own motorcycle pictures.
+- **After that**, by the size table: BUNNY, HONEY, FUSE, HAVOC, SEVEN, then PEACHES, R0-H4, MOUSSA, RELIC, ROACH.
+- Pictures: 2 of the 4 allowed are used.
+- Testing: `tools/hs_shots.mjs` hides the page's panels; start it with `UI=1` for the paint shop, whose camera is aimed by them. `JAX.hs.mob(x, z)` puts an enemy at a place in the car's own frame. In the showroom, step a piece with `JAX.show.S.P.tick(.05)`: the software renderer is too slow to wait for a move.
+- `python3 tools/herocar_crate.py` always with a car's name: without one it writes everybody's textures again.
