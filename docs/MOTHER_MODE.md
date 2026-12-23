@@ -38,6 +38,14 @@ Everything about a match is in `MMG` (`JAX.mothergame.MMG`; in the file `MGM`), 
 - **The wheel**: stand at the Mother or a pod, hold interact (right thumb still / G / the pad's Y), slide to one and let go, or tap it, or 1 to 4. `mtgBuy(side, thing, 'guns' | 'armour' | 'oven' | 'arm')`; it unfolds in 2 to 2.6 s and works only then. Guns shoot by themselves, armour takes 40 to 45 % off, an oven makes more walkers, the arm mends her (or the pod and the robots beside it).
 - **Two equal sides**: in this mode both sides' bolts can be dodged and cost a hero 1; robots flee home only from their own half, and mend slowly there unless their Mother has the arm; wasps guard their own pod; walkers go for hives before wasps.
 - **The rival** is a 12_bots hero with `mtgBrain`: it builds up, then PUSHES with its robots (`MTGLV.push`), or at once when the other hero is down; it walks to what it buys and holds as long as she does. It knows and gets nothing extra. Easy / medium / hard change aim, dawdling and how often it pushes.
-- **The match**: 8 chips, a Mother and two pods each. Theirs broken = won. After 5:00 both OVERHEAT (they lose health, faster and faster, `MTGR.burn`): it always ends before about 9 minutes.
+- **The match**: 8 chips, a Mother and two pods each. Theirs broken = won. After 5:00 both OVERHEAT (they lose health, faster and faster, `MTGR.burn`): with nobody hitting anybody that ends at 8:08, the longest a match can take.
 - **Measured by itself**: `JAX.mothergame.MMG.auto = 'medium'; JAX.mothergame.start('medium')` puts a second bot on her side; `JAX.mothergame.step(1/60)` runs it; `MMG.log` has one line per match.
 - **Online later**: all that changes a match goes through mtgThrow, mtgBuy, mtgTake, momHurt, momKid. Those five go to the owner of the match.
+
+### Measured (medium against medium, both sides played by the machine, builds 2980 to 2988)
+| | ended | who | Mothers' health at the end | chips earned | K.O.s | robots broken | idle |
+|---|---|---|---|---|---|---|---|
+| old overheat | 9:49 | hers | 97 / 0 | 467 / 423 | 14 / 22 | 33 / 45 | 18 % |
+| overheat now | 8:08 | theirs | 0 / 1 | 230 / 230 | 6 / 10 | 26 / 36 | 16 % |
+
+Two finished matches only. What they show: two equal machines hardly reach each other's Mother (4 to 100 of 420 health by fighting), so the overheat decides; the second bot hoards chips (177 left over once). Easy and hard have not been measured, nor has a person played.

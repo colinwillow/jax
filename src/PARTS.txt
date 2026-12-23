@@ -243,6 +243,7 @@
 12zzm_hs
 12zzm_hs_stretch
 12zzm_hs_van
+12zzm_hs_flat
 12zzn_carwater
 12zzo_hills
 12zzp_getinout
@@ -392,6 +393,7 @@
 12zzz_suphavoc
 12zzz_supstretch
 12zzz_supmammoth
+12zzz_supkilo
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
@@ -445,3 +447,5 @@
 13h_hazards
 13i_platforms
 13j_markers
+14a_goalkit
+14b_goalshow
