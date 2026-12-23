@@ -293,6 +293,7 @@
 12zzs_ultragrow
 12zzs_ultrafit
 12zzs_ultrasets
+12zzs_ultraward
 12zzt_suitup
 12zzs_outfit
 12zzs_ofpaint
