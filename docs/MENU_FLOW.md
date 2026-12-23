@@ -130,3 +130,52 @@ Add `setupSum` text for a new mode (the line under START), then point its card a
   - HORDE, W1 GRAVITY CUBE and GRAVITY ORBIT: no goal or end.
   - NEON DISTRICT: not checked; it never finished booting headless.
 - **Testing:** headless Chromium (swiftshader) runs at about 2 fps, so bots look slow there. Judge pace on a phone.
+
+## Every screen and its buttons (Dec 23)
+
+Colin: "some of the menu buttons are like the old button style ... some of them aren't even image buttons at all."
+
+**The one style** is the PANEL art (`images/ui/menu/panel/*`: pink corner, cyan edge, hash marks). `src/08l_neonbtn.js` redraws its frame as lines, so it fits any size and stays sharp, with live text on it.
+- A new button: class `nb` (one big action) or `ns` (small). An old screen: one row in `NBSKIN`. Nothing else draws a button frame.
+- Colours mean one thing everywhere: cyan = a button, pink edge = the main one, pink fill = chosen, acid green = where the gamepad is, grey = not yet.
+
+Before = what was there on build 2857, looked at 1600x900 and 390x844. "Plain" = HTML boxes, no art.
+
+| Screen | Before | Now |
+| --- | --- | --- |
+| Character select | SELECT (graffiti art), arrows (art) | the same + CUSTOMIZE |
+| Main ring | a MIX: graffiti plates, panel art, OUTFITS as painted text | panel art on every block (switch: MENU LABELS) |
+| DEV list, folders | plain | one style |
+| Wardrobe | plain, arrows scattered round her | one style, one panel |
+| Paint shop | plain | one style, the same foot row |
+| PLAY cards, SETUP pages | plain (cards are pictures) | one style; PLAY opens with the highlight on the first world |
+| ONLINE, CO-OP, PRIVATE, HOST, JOIN, ROBUGS, YOUR ROOM | plain tiles | one style |
+| LOCKER | plain; closing it opened the old plain list | one style; closing it goes back to the ring |
+| OPTIONS card, pause card, RESTART, controls | plain; OPTIONS listed an old pad layout | one style; OPTIONS shows the same pad list as CONTROLS |
+| TUNES (music station) | plain, no gamepad at all | one style, gamepad |
+| Score card after a run | plain, no gamepad | one style, gamepad |
+| TERRITORY and CHIP FIGHT cards, the slots' prize | plain; TERRITORY had no gamepad, CHIP FIGHT's A always started | one style, gamepad |
+| Sound shop, match-end card | plain | one style |
+| Debug panel | plain | stays plain; works by gamepad |
+
+### The gamepad pass (Dec 23, a pretend gamepad in headless Chromium)
+
+Entered, used and left by gamepad only: character select, ring and sub-rings, DEV list, wardrobe, paint shop, PLAY, SHOOTOUT setup, JOIN (the pad picks the letters), YOUR ROOM, LOCKER, OPTIONS, TUNES, score card, pause card, CONTROLS, sound shop, TERRITORY card, CHIP FIGHT card, match-end card, debug panel (title).
+
+Needs something else:
+- Text: signing in to an account, the LOCKER's code box, the DEV list's search. The pad lights the field; the letters need a keyboard.
+- CHIP FIGHT's slots: FIGHT on the bar at the top is touch or mouse only. By pad: START, RESTART.
+- The slots' prize card, the crate opening and the boombox's own panel in the game were not tried.
+
+Next worker: a new box of buttons = one `NBSKIN` row (the look) + one `MNSCR` row (the pad), nothing else. B on a card with no way back opens the pause menu, which hides the card (`body.paused`).
+
+## CUSTOMIZE (Dec 23; `src/12zzzc_customize.js`)
+
+- The button sits beside SELECT; Y on a gamepad. It opens the dressing room for the hero on show. A hero without clothes shows it grey, SOON. A hero gets it by having a body in `OF.heroes`.
+- The foot of the wardrobe and of the paint shop is the same row: CLOTHES, PAINT ARMOUR, PAINT CAR, PAINT GUNS, DONE. DONE comes back to the character select with that hero picked, wearing it.
+- `body.czroom` hides everything on the page except the room, the cards and the loading picture, so no game HUD can show up in there, also one added later. No pad or key input reaches the game in a room.
+
+## Screens and the gamepad (`MNSCR` in `src/08_select.js`)
+
+The navigator used to know only the title, the PLAY pages and the two cards; the DEV list was open on top and it walked the page behind. A screen that is a box of buttons now adds one row to `MNSCR` (is it open, its box, what B does) and gets the highlight, A / B, the arrow keys, Enter / Esc and the right stick.
+- Test: `node tools/menushot.mjs --out=dir --vp=390x844 --serve=9777`, then post steps (`press('down')`, `shot('x')`). It drives a pretend gamepad and boots once.

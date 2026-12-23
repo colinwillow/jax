@@ -23,7 +23,7 @@ The tools need `cd tools && npm i` (gltf-transform, draco, sharp).
 ## How a piece is made
 1. **Cut** out of her welded body along lines (heights, planes, a slanted neck), so a hem is a clean edge.
 2. **Remeshed** evenly, pushed out along smoothed normals. `ease` = how far it stands off.
-3. **Draped:** cloth hangs straight down from the widest place above it (`drape`), so a tee falls from the chest, instead of sticking to her. **Trousers (`hang`)** hang round one straight line from the crotch to the ankle, not round her leg's own bends: the outline of the leg + ease, then a taut line over the bulges down to the hem (`r` = how wide), and `gather` draws it in to a cuff. Their triangles are laid out on the hanging shape, not on her thin ankle.
+3. **THE CUT (`cutT`, `fit` in cloth.mjs):** a top follows HER outline at every height + the ease of that zone: `cutT([shoulders, chest, waist, hips], { front, side, back })`, ease in cm, front / side / back = how fast the cloth may come in under the chest (cm per cm). The waist is the narrowest place, nothing stands further out than the chest. **Never give a garment a radius of its own** (see What failed). **Trousers (`hang`)** hang round one straight line from the crotch to the ankle: her outline + `ease`, `follow` = how much of her own shape they keep (jeans .55, cargos .35, hazard suit 0), the rest a taut line down to the hem (`r` = how wide), and `gather` draws it in to a cuff. A skirt flares only below her hips (`flare`).
 4. **Folds** are real shape + painted ink, placed where cloth pulls: armpit, waist, crotch, back of the knee, ankle. Few, left and right never the same; a wide fold gets a heavy line, a small one a thin line.
 5. Hems get a **lip** (thickness). Weights are copied from the skin under it.
 6. Laid **flat like a sewing pattern** and painted: one grey picture a piece. R = light, G = trim, B = thread. Colours come at run time. An armhole's trim is measured on the flat pattern from its real edge (`rimD`).
@@ -140,7 +140,17 @@ Arrows beside her at the height of each piece; the panel changes the piece last 
 - Weak: laces soft; the jumpsuit's zip and waist seam waver a little up close; a fleck of glove at the thumb under the armour; a limb can cross hanging cloth for a moment in a roll; the short denim can show at the front of the long tee in a deep stride; the coat's skirt stands a little off the open front.
 - Pictures in the repo: always clothed, no low angles under the skirt.
 
+## THE CUT, checked (Dec 23, Colin: "sculpted as though there's a giant belly")
+- `cd tools && node outfits/fitcheck.mjs` (3 s): ease per zone from the front and the side, waist narrower than chest and hips, no belly line past the chest, no trouser leg bowing out. Fails with exit 1. Limits: `LIM`, `LEG`. Run it after every `make.mjs`.
+- `OLD=<another checkout> node tools/outfits/sheet.mjs out.png`: every garment front + side with her outline over it, old beside new.
+- `node tools/outfits/poke.mjs [another checkout]`: skin or an under layer through the cloth over nine moments of moves, in triangles. It also counts what turns at a hem, so compare two checkouts; it is not zero.
+- **Layers in order:** a jacket is drawn as if 1.5 cm nearer, a top .5 cm (`aSway` below 0, uniform `ofLay`), so two flat triangles that cross at a hem never show. Off while the armour is on, or a jacket looks through a plate.
+- Skirts are evened out over 7 cm of height (`roll`) and widen only below the hip (`flare`), or there is a corner at her hip. Pockets on an open jacket start past the opening's angle at the WAIST (46 deg), not at the chest, or they stick out over the edge.
+- The clothes of the OLD feet (`cyanbase_old*`) still have the old barrel cut.
+
 ## What failed
+- **Tops with a radius of their own** (`prof`: jackets 17.4 to 22.6 cm all round, tees 15.5 to 20.5, from the chest to the hem) and a drape that never came back in: her waist is 7.5 cm to the side, so 10 to 14 cm of air = the belly. There is no cloth simulation; the shape was asked for.
+- `hangR` read the under side of a sleeve as the coat's waist: the belt stood 6 cm off. It leaves points near the arm out now.
 - A high-top as one flat-sided block round her raised heel: a boot without an ankle. Now the upper hugs the heel, the collar is low, and a midsole in the third colour climbs under it (`sole(k, side, rise)`, `rings(low)` in `garments.mjs`).
 - Radii in the tools: `X.DT.torso.D` is in cm, `tor.R` in world units. Mixing them put a coat 19 units away.
 - The same leg thickness for every skirt: it blew up everything narrower than the dress. Hence each point's own distance.
@@ -155,3 +165,6 @@ Arrows beside her at the height of each piece; the panel changes the piece last 
 - Trims by the distance to the cut's plane: they jumped at the armpit.
 - The skirt lifted by the thighs only: in a slide the seat came through it.
 - `glowPatch` on the clothes: hot pink glowed. Left out on purpose.
+
+## The wardrobe's panel (Dec 23)
+One panel (right; upright: under her): a row per slot with its piece between two arrows, the tabs, what the lit slot can have, RANDOM / ARMOUR / her move, then the rooms and DONE. It is opened by CUSTOMIZE on the character select. See MENU_FLOW.md; frames come from `08l_neonbtn.js`. A new slot = one row in `DRSROW`; the panel follows.
