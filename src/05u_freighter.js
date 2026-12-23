@@ -121,7 +121,7 @@ function sfCargoTick(dt) { SF.rebAcc = (SF.rebAcc || 0) + dt * SFC.rate; let bud
     while (budget > 0) { let best = -1, by = 99; for (let c = 0; c < SFC.N * SFC.N; c++) { const L = P.cols[c].length; if (L < P.orig[c].length && L < by) { by = L; best = c; } } if (best < 0) break;
       P.cols[best].push(P.orig[best][by]); P.flash[best * 16 + by] = SF.t; budget--; any = true; SFC.rebuilt++; }
     if (any) { sfPalBoxes(P); changed = true; } if (budget <= 0) break; }
-  if (changed) { sfBoxList(); SF.cargoDirty = true; try { sfxSet('clang', .08, 1.6, 1.8); } catch (e) {} }
+  if (changed) { sfBoxList(); SF.cargoDirty = true; /* no clink when the cargo streams in */ }
   if (SF.cargoDirty || SF.pal.some(P => P.flash.some(t => t !== undefined && SF.t - t < SFC.flashT + .05))) sfCargoDraw(); }
 // ---- THE JETS (pass 2, his: "they read as unclear and look UPSIDE DOWN ... nozzles point down, with housings, glow inside the bell, a heat shimmer / exhaust, no
 // glow balls"): four nacelles on pylons under the hull. Each: a ribbed housing (collar + band + intake grille), a BELL nozzle (a lathe that flares DOWN, dark

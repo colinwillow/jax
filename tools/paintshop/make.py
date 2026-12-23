@@ -7,6 +7,7 @@
 import sys, glob, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
+from scipy import ndimage
 R = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')) + '/'; C = R + 'images/reference/clothes/'; what = sys.argv[1:] or ['paints', 'stickers', 'cars']
 INK = (16, 10, 22)
 
@@ -29,8 +30,12 @@ if 'stickers' in what:
     os.makedirs(R + 'textures/stickers', exist_ok=True)
     for f in sorted(glob.glob(C + 'stickers/*.webp')):
         im = Image.open(f).convert('RGBA'); n = im.width // 4; q = 256 if 'big' in f else 208; o = Image.new('RGBA', (q * 4, q * 4))
+        # a drawing may hang over its square (a drip): every shape goes whole to the square its middle is in
+        A = np.asarray(im); lb, m = ndimage.label(A[..., 3] > 24, np.ones((3, 3))); cen = ndimage.center_of_mass(lb > 0, lb, range(1, m + 1)); ar = np.bincount(lb.ravel()); lb = np.where((ar < n * n * .002)[lb] & ((np.arange(im.height)[:, None] % n < n * .1) | (np.arange(im.height)[:, None] % n > n * .9)), 0, lb)   # (a loose drop at the border belongs to nobody)
+        at = np.array([-1] + [min(3, int(y // n)) * 4 + min(3, int(x // n)) for y, x in cen]); at = at[ndimage.maximum_filter(lb, 5)]
+        own = lambda i: Image.fromarray(np.where((at == i)[..., None], A, 0).astype('uint8'), 'RGBA')
         for i in range(16):
-            c = im.crop((i % 4 * n, i // 4 * n, i % 4 * n + n, i // 4 * n + n)); b = c.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox(); c = c.crop(b); k = (q - 8) / max(c.size); c = c.resize((max(1, round(c.width * k)), max(1, round(c.height * k))), Image.LANCZOS)
+            c = own(i); b = c.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox(); c = c.crop(b); k = (q - 8) / max(c.size); c = c.resize((max(1, round(c.width * k)), max(1, round(c.height * k))), Image.LANCZOS)
             o.paste(c, (i % 4 * q + (q - c.width) // 2, i // 4 * q + (q - c.height) // 2))
         p = R + 'textures/stickers/' + os.path.basename(f); o.save(p, quality=82, alpha_quality=90, method=6); print(os.path.basename(f), o.size, os.path.getsize(p) // 1024, 'KB')
 
@@ -104,6 +109,8 @@ def car(k):
     put('rear', o)
     if k == 'mammoth':   # the round shield: bolts on its rim
         w, h = 256, 208; put('shield', over(over(shade(w, h, .1, .12), wear(w, h, 4, .95)), lines(w, h, lambda d, q: bolts(d, q, [(128 + np.cos(a) * 112, 104 + np.sin(a) * 90) for a in np.arange(12) / 12 * 6.283], 5))))
+    else:   # the crate's four walls: bolts + two dark chevrons
+        w, h = 256, 208; put('shield', over(over(shade(w, h, .1, .12), wear(w, h, 4, .95)), lines(w, h, lambda d, q: ([d.polygon([(a * q, (b + o) * q) for a, b in ((74, 60), (128, 88), (182, 60), (182, 84), (128, 112), (74, 84))], fill=INK + (150,)) for o in (0, 40)], bolts(d, q, [(18, 18), (w - 18, 18), (18, h - 18), (w - 18, h - 18)], 4)))))
     for n in ('tube', 'tusk', 'fur', 'white', 'belt'): c = cell(A, n); put(n, light(c, None, .9, .5))
     c = cell(A, 'seat'); put('seat', light(c, np.percentile(lum(c), 70), .92, .35))
     # the wheel: the tyre stays as it is, only the rim takes paint
@@ -111,3 +118,12 @@ def car(k):
     im = Image.fromarray((O.clip(0, 1) * 255).round().astype('uint8'), 'RGBA'); f = R + f'textures/vehicles/herocar_{k}_ink.webp'; im.save(f, quality=84, alpha_quality=88, method=6); print(k, os.path.getsize(f) // 1024, 'KB'); return im
 if 'cars' in what:
     for k in P: car(k)
+if 'thumbs' in what:   # the menu's little pictures: 24 prints 6 x 4, 96 stickers 16 x 6 (a row = a sheet), in the order of PAINTS / STICKERS in src/12zzr_paints.js
+    import re; J = open(R + 'src/12zzr_paints.js', encoding='utf8').read(); keys = lambda n: re.findall(r"(\w+): '", re.search(r'const ' + n + r' = \{(.*?)\};', J, re.S).group(1)); q = 112; T = Image.new('RGB', (q * 6, q * 4))
+    for i, k in enumerate(keys('PAINTS')): im = Image.open(R + f'textures/paints/{k}.webp').convert('RGB'); s = 330; T.paste(im.crop((60, 60, 60 + s, 60 + s)).resize((q, q), Image.LANCZOS), (i % 6 * q, i // 6 * q))
+    T.save(R + 'textures/paints/thumbs.webp', quality=76, method=6); q = 88; T = Image.new('RGBA', (q * 16, q * 6), (0, 0, 0, 0))
+    for r, k in enumerate(keys('STICKERS')):
+        im = Image.open(R + f'textures/stickers/{k}.webp').convert('RGBA'); c = im.width // 4
+        for n in range(16): T.paste(im.crop((n % 4 * c, n // 4 * c, n % 4 * c + c, n // 4 * c + c)).resize((q - 4, q - 4), Image.LANCZOS), (n * q + 2, r * q + 2))
+    T.save(R + 'textures/stickers/thumbs.webp', quality=76, alpha_quality=70, method=6)
+    for f in ('paints', 'stickers'): print(f, os.path.getsize(R + f'textures/{f}/thumbs.webp') // 1024, 'KB')

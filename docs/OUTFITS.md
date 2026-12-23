@@ -78,8 +78,10 @@ A look (its fields: PAINT JOBS + PRINTS above) is saved in `jax.outfit.<hero>`, 
 - Her clothes are put on inside her load, so nobody sees her before them. The download is tried 4 times; if it fails for good, she is replaced by the hero in `OFALT` (`OF.fell` says so). Only a player who saved an EMPTY look has just her base covers.
 - Tests: `BLOCK='models/outfits' node tools/outfits/game.mjs ...` makes those downloads fail; `JAXDIR=/other/checkout/` serves another tree.
 
+**Taken out:** `OFGONE` (12zzs_outfit) = pieces that are in the files but nowhere in the game: wardrobe, looks, RANDOM, prizes, and a saved look drops them. Today the snapback (Colin: "looks stupid"). The head slot stays for hats and helmets to come; nobody wears anything on the head unless the player picks it.
+
 ## Cost
-The 24 ready-made looks: 3,200 to 8,000 triangles, 1,000 to 2,800 of her skin hidden, so **+2,100 to 5,250** (budget 6,000; the most is LONG COAT + cargos + gloves). One draw + her x-ray twin + a shadow. Dressing takes 65-200 ms on a desk computer.
+The 26 ready-made looks: **+2,100 to 5,350** triangles net (budget 6,000; the most is LONG COAT + cargos + gloves). One draw + her x-ray twin + a shadow. Dressing takes 65-200 ms on a desk computer.
 
 ## Checked (build 2)
 Four outfits in the kick, hurricane kick, slam, slide, roll and run (`2_moves.jpg`); in the normal city, her car, on skates (standing, rolling, in the air) and in the SMASHBALL arena (`2_everywhere_city_car_skates_ball.jpg`); the city by day, evening and night (`2_in_game_day_evening_night.jpg`, taken with the first trousers and shoes); the armour over jeans and cargos (`2_armour_over_loose_legs.jpg`) and over the dress (`2_armour_over_dress.jpg`); the LOW picture size.
@@ -90,23 +92,25 @@ Known: legs and arms can still cross the skirt for a moment in a roll; laces are
 Arrows beside her at the height of each piece; the panel changes the piece last touched: COLOUR, PAINT (BODY / its second material; ITS COLOURS / MY COLOURS for a shared print), PRINTS (tap a place, tap a print; SIZE, TURN; the crossed one = none), LOOKS (the ready-made ones). The rows scroll sideways. RANDOM; ARMOUR; IDLE / RUN / MELEE / SLIDE are the real moves held on the spot. Dragging turns the camera and the set together, so she never has to turn. No guns in the room. Opening it picks CYAN / BASE as the hero.
 
 ## HANDOVER (after build 3, for the next worker)
-**Where it stands.** 19 pieces on CYAN / BASE. Build 1: nobody is undressed in play. Build 2: paint jobs, prints, two materials, looks. Build 3: BAGGY HOODIE, FIELD JACKET, ROAD CREW VEST, LONG COAT (slot outer), LONG TEE, LOPSIDED TOP, RING FIGHTER WRAP (top), HAZARD SUIT HALF DOWN (bottom), FINGERLESS GLOVES (extra); 24 ready-made looks. No shop, drops or prices for paint and prints yet (12zzw_chipslots gives whole pieces and one sticker, `d`, which goes on top of the prints).
+**Where it stands.** 21 pieces on CYAN / BASE (the snapback is made but taken out, `OFGONE`). Build 1: nobody is undressed in play. Build 2: paint jobs, prints, two materials, looks. Build 3: BAGGY HOODIE, FIELD JACKET, ROAD CREW VEST, LONG COAT (slot outer), LONG TEE, LOPSIDED TOP, RING FIGHTER WRAP (top), HAZARD SUIT HALF DOWN (bottom), FINGERLESS GLOVES (extra), JUMPSUIT (one: neck to ankle, made to go under the armour), LOW RUNNERS (feet); the high-tops slimmed; 26 ready-made looks. No shop, drops or prices for paint and prints yet (12zzw_chipslots gives whole pieces and one sticker, `d`, which goes on top of the prints).
 
 **A new shape, in short**
+0. `full: <height>` = a suit that covers torso and legs, with the waist seam there.
 1. A row in `garments.mjs`: cuts, drape, folds, trims, print places. Jackets start from `jk(hem, sleeve, gathered)`; sewn-on parts are grids: `hood`, `collar`, `lapel`, `band`, `knot`, `flare`, `tail`, `patch`. `hangR` reads the finished cloth, so a sewn-on part starts exactly on it. `fine: .5` = smaller triangles towards the wrist (else a wide cuff has four corners).
 2. A painter with the same name in `paint.mjs` (`o.z` = second material). Colours of its own in `PAL`; every piece also gets the 8 sets.
 3. `cd tools && node outfits/make.mjs cyanbase` (30 s for all), look with `view.mjs`, a look in `OFLOOKS`.
 
 **Tools for looking** (first `cd tools && npm i`; `node_modules` must not be committed, and `bump.sh` wants it gone)
-- `node tools/outfits/view.mjs tools/outfits/views/eight.json out.png 8`: 8 outfits front + back in 20 s. Also `looks.json` + `looks3.json` (the 24 looks), `paint.json`, `random.json`, `trousers.json`, `armour.json`; moves: `CLIPS=/tools/outfits/views/clips.json node tools/outfits/view.mjs tools/outfits/views/moves.json out.png 8`.
+- `node tools/outfits/view.mjs tools/outfits/views/eight.json out.png 8`: 8 outfits front + back in 20 s. Also `looks.json` + `looks3.json` (the 26 looks), `shoes.json`, `paint.json`, `random.json`, `trousers.json`, `armour.json`; moves: `CLIPS=/tools/outfits/views/clips.json node tools/outfits/view.mjs tools/outfits/views/moves.json out.png 8`.
 - `tools/outfits/game.mjs`: the real game, headless. `Q='go=1' SUIT_OUT=<dir> RAPIER=<folder with node_modules/@dimforge/rapier3d-compat> node tools/outfits/game.mjs 7961 '{"jax.char":"cyanbase"}'`; then POST JS to `localhost:7961/`, `/shot/x.png`, `/log`, `/quit`. It takes 2 to 4 minutes to load: wait until `#load` is gone. `JAX.ofPut(rec, look)`, `JAX.camHook = cam => ..`, `JAX.usSet(true)`, `JAX.ultraSuit.hold = 1.2`, `JAX.veh.spawn('hero')` then `.on('hero')`, a pointerdown on `#skbtn` = skates.
 
 **Open**
 - Not checked: a real phone, frame rate, bike + jet, the room at night.
-- Weak: laces soft; the high top is tall (it hides a heel that stands 11 cm up); a limb can cross hanging cloth for a moment in a roll; the short denim can show at the front of the long tee in a deep stride; the coat's skirt stands a little off the open front.
+- Weak: laces soft; the shoes are platforms (her heel stands 12 cm up in the model and in every clip); the jumpsuit's zip and waist seam waver a little up close; a fleck of glove at the thumb under the armour; a limb can cross hanging cloth for a moment in a roll; the short denim can show at the front of the long tee in a deep stride; the coat's skirt stands a little off the open front.
 - Pictures in the repo: always clothed, no low angles under the skirt.
 
 ## What failed
+- A high-top as one flat-sided block round her raised heel: a boot without an ankle. Now the upper hugs the heel, the collar is low, and a midsole in the third colour climbs under it (`sole(k, side, rise)`, `rings(low)` in `garments.mjs`).
 - Radii in the tools: `X.DT.torso.D` is in cm, `tor.R` in world units. Mixing them put a coat 19 units away.
 - The same leg thickness for every skirt: it blew up everything narrower than the dress. Hence each point's own distance.
 - Two layers pulled to the same `tight` place under the armour: flecks. A jacket rests 4 mm further out, a glove 8 mm further in, anything that hangs 4.5 cm further in (else its fold draws a line over the hip plates).
