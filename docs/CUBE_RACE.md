@@ -59,4 +59,10 @@ The design sheet: `images/reference/bigpush/cuberace/six_faces.webp`. Old / befo
 - Switch: perf panel, VEHICLES/ROADS, CUBE RACE WORLD (reloads).
 - Tools, all on one open page (`node tools/live/page.mjs <repo> 9811 cuberace`): `tools/cuberace/hot.mjs` sends the three files in without a reload (2 s), `shots.sh` stills from the driver's eye, `tour.sh` a free camera on a face, `fall.sh` a fall in stills, `cost.sh` draws + triangles round the lap, `lap.sh` the autopilot's lap, `race.sh` a whole race from the grid + the card (45 s).
 - Trap: a shader that does not compile draws nothing and says nothing (error checks are off in the game). `hot.mjs` turns them on.
+- Trap: `hot.mjs` before build 2971 left the page's first world in under the new one, so every cost read double. Measure costs on a cold page.
 
+**Daylight**: each place has its own day sky (`CBWS`: `l` low, `h` high, `d` the clouds), the evening is made from the same two. **Marks** (`CBW.marks`): the builder looks for the free spot that is dead ahead of the most metres of high road and puts up a drill mast (quarry), a wreck's mast (sea) or a flare stack (sump).
+
+**Costs**, upright 390 x 844, LOW, cold page, 50 places round the lap: day mean 63 draws / 125k triangles, worst 88 / 196k (l 70); night mean 64 / 125k, worst 86 / 189k (l 70). Limits 160 / 220k.
+
+**Left to do**: never seen on a real phone or driven with a pad. A pickup hangs in front of the shortcut's first board for a moment. In a fall a chunk of the heart can still pass close to the lens. The pumpjack, the excavator and the water wheel are seen from few places on the road.
