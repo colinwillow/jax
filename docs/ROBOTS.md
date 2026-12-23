@@ -40,3 +40,17 @@ Pictures: `images/feedback/bigpush/robots/`.
 ## Open
 - Not checked: online with two players, DREAM, a real phone, a gamepad.
 - Next, sheets are drawn (`images/reference/bigpush/robots/helpers_two.webp`, `enemies.webp`): repair crab, jammer; cyan crawler and the slow brute.
+
+## Handover, Dec 24 2026 (paused after the mine dog, build 2973)
+**Next, in this order:** repair crab, jammer (both in `images/reference/bigpush/robots/helpers_two.webp`), then the enemies' cyan crawler and the slow brute that comes apart leg by leg (`enemies.webp`, `foeOnly`, docs/WRECKS.md; `l.off` in `rbPods` is there for lost legs, never used yet).
+
+**Repair crab: no code yet, only this plan.** Files: `12zzx_rb6_repaircrab.js`.
+- Shape: a toolbox with a handle on top. Its two side plates hang down over the folded legs (clean cube sides) and swing up into the eaves of a wide shell; two eyes on stalks rise out of the front; gear mark `m2` on the front plate.
+- Legs: six, `rbPods` + `rbTrot`, knees pointing up, in two groups of three.
+- Arms: two links to a hand whose place and turn are given in the body's space (solved like a leg). Left a big wrench, folded flat on the back; right a small claw with a welding tip, folded on top.
+- Acts: goes to the most damaged of her own machines near it, welds (sparks, wrench taps), about 5 % of its health a second (a first guess; the pods' repair arm, `12zzx_podarm.js`, already heals in place: compare them). Hangs back in a fight, hits what comes within 1.6 m with the wrench. Walks sideways.
+
+**Not checked, all robots:** online, DREAM, a real phone, a gamepad, robots retreating, a full fight in the city.
+**Not checked, shield carrier:** the wall opening on ATTACK or DEFEND, bot bullets, the other side's swarm bolts.
+**Not checked, mine dog:** the showroom after the last fix to its legs, the merged build beyond check.sh, DEFEND against a real enemy, shot down on the run, its blast on the big mech after `RBDX.dmg` went from 22 to 30 (before: about 27 of 200 a dog).
+**Not checked, little walker:** its new look in the showroom.
