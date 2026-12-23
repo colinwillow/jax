@@ -298,6 +298,8 @@
 12zzw_wrecks
 12zzw_wreckspider
 12zzw_wreckyard
+12zzx_dummy
+12zzx_dumgore
 12zzw_paintshop
 12zzy_cbrpath
 12zzy_cuberace
