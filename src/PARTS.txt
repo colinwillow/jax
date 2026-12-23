@@ -243,6 +243,7 @@
 12zzm_hs
 12zzm_hs_stretch
 12zzm_hs_van
+12zzm_hs_flat
 12zzn_carwater
 12zzo_hills
 12zzp_getinout
