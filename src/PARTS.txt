@@ -267,5 +267,6 @@
 12zzs_ultrasuit
 12zzt_funtrack
 12zzv_flight
+12zzv_flightkit
 12zzu_breakaway
 12zzv_breaksuit
