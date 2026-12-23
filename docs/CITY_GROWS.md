@@ -22,7 +22,7 @@ The model is what Colin played and liked, alley > mart > city: **each space lead
 | # | space | what it is | how it leads on |
 |---|---|---|---|
 | - | THE FOOD PIT (being built) | wake the tree | its top bough reaches the flyover; from there you look down on the Nap Yard |
-| 1 | THE NAP YARD | capsule beds stacked round a court, roaming SIT PRO chairs full of sleepers | wake a chair: it carries you over the roofs to the Stack |
+| 1 | THE NAP YARD (blockout, docs/NAPYARD.md) | capsule beds stacked round a court, roaming SIT PRO chairs full of sleepers | wake a chair: it carries you over the roofs to the Stack |
 | 2 | THE STACK | shacks piled up to the underside of the flyover, a market on every floor | climb through it; its back door drops you at the Car Wash |
 | 3 | THE CAR WASH | a long neon drive-through tunnel under the flyover | pick your paint; the far end lets you out onto Trinity |
 | 4 | THE RESERVOIR | Trinity's lake, drained, boats in the mud | fill it: the boats become bridges to the Drive-In |

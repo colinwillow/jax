@@ -97,12 +97,13 @@ def cyan(im):
         x, y, w, h = boxes[c]; a = np.asarray(im.crop((x, y, x + w, y + h))).astype(float); l = a.mean(-1, keepdims=True); warm = np.clip((a[..., :1] - a[..., 2:]) / 60, 0, 1); im.paste(Image.fromarray(np.clip((l * np.array(t) * (1 - warm) + a * warm) * k + 6, 0, 255).astype(np.uint8)), (x, y))
     # the doors: his 01 paper, teal tag + warning triangle on worn lilac white; the right door has the same things laid out the other way round, never mirrored
     poster = rect(G, 808, 466, 862, 557, 92, 124); poster = gain(poster, 1.1, 4); teal = gain(rect(S, 818, 250, 858, 291, 70, 56), 1.05, 4); tri = gain(persp(S, [(1429, 441), (1504, 426), (1479, 508), (1394, 503)], 84, 84), 1.05, 4)
+    n01 = np.asarray(S.crop((1412, 918, 1522, 1000)).convert('L')).astype(int); n01 = Image.fromarray(((n01 < 110) * 255).astype(np.uint8)).resize((176, 131), Image.LANCZOS)
     def door(left):
-        A = worn(448, 224, WH, WR, 74); d = ImageDraw.Draw(A); X = lambda x, w: x if left else 448 - x - w
-        for x in (14, 292): d.line([(X(x, 0), 6), (X(x, 0), 200)], fill='#1b1626', width=4)
-        d.line([(0, 58), (448, 58)], fill='#8f82a6', width=3); d.line([(0, 200), (448, 200)], fill='#1b1626', width=4)
-        A.paste(teal, (X(52, 70), 8)); A.paste(poster, (X(86, 92), 70)); A.paste(tri, (X(194, 84), 88)); d.rounded_rectangle([X(232, 46), 24, X(232, 46) + 46, 42], 6, fill='#1b1626'); d.rounded_rectangle([X(236, 38), 27, X(236, 38) + 38, 34], 4, fill='#8f82a6')
-        for x, y, l in ((30, 90, 20), (58, 120, 14), (196, 72, 26), (270, 180, 18)): d.line([(X(x, l), y), (X(x, l) + l, y - 7)], fill=P, width=5)
+        A = worn(448, 224, WH, WR, 90); d = ImageDraw.Draw(A); X = lambda x, w: x if left else 448 - x - w
+        for x, y, w, h, c in ((372, 128, 52, 20, TL), (24, 150, 40, 16, TL), (300, 178, 54, 14, '#e8dcee')): d.polygon([(X(x, w), y + 5), (X(x, w) + w, y), (X(x, w) + w - 8, y + h), (X(x, w) + 7, y + h - 3)], fill=c)
+        d.rounded_rectangle([5, 4, 442, 208], 14, outline='#1b1626', width=5); d.line([(8, 52), (440, 52)], fill='#8f82a6', width=3)
+        A.paste(teal.resize((104, 58)), (X(84, 104), 8)); A.paste(Image.new('RGB', n01.size, '#ff2f8a'), (X(84, 176), 68), n01); d.rectangle([X(282, 100) - 5, 60, X(282, 100) + 105, 160], fill='#233246'); A.paste(tri.resize((92, 88)), (X(286, 92), 66)); d.rounded_rectangle([X(330, 78), 18, X(330, 78) + 78, 42], 8, fill='#1b1626'); d.rounded_rectangle([X(338, 62), 23, X(338, 62) + 62, 33], 5, fill='#8f82a6')
+        for x, y, l in ((26, 84, 30), (220, 34, 34), (268, 26, 24), (40, 108, 20), (398, 88, 22), (270, 186, 22)): d.line([(X(x, l), y), (X(x, l) + l, y - 9)], fill=P, width=6)
         return A
     paste(im, 'doorL', door(True)); paste(im, 'doorR', door(False))
     # the horned skull, taken from the sheet's own mark as a stencil
@@ -117,10 +118,12 @@ def cyan(im):
     paste(im, 'seat', gain(persp(S, [(1434, 281), (1512, 281), (1512, 392), (1402, 398)], 128, 128), 1.05, 4)); T = Image.open(OUT % 'plain').convert('RGB').crop((896, 128, 1024, 224)); a = np.asarray(T).astype(float); l = a.mean(-1, keepdims=True); paste(im, 'tread', Image.fromarray(np.clip(l * np.array([.72, .68, .84]) + 4, 0, 255).astype(np.uint8)))
     paste(im, 'wheel', wheel('#77708a', '#b9b2c6', '#e6e0ec', '#565068', '#9a93aa', nsp=8, ri=.62, holes=True)); paste(im, 'cover', gain(persp(S, [(1429, 441), (1504, 426), (1479, 508), (1394, 503)], 128, 128), 1.0, 2)); paste(im, 'xlamp', gain(rect(S, 541, 272, 588, 319, 128, 128), 1.0, 0))
     paste(im, 'charm', gain(rect(S, 1160, 876, 1216, 924, 64, 80), 1.05, 4)); paste(im, 'hub', gain(rect(S, 614, 886, 656, 928, 80, 80), 1.2, 4)); T = text(112, 56, 'CYAN', '#17141c', '#cfc3d6', 30); ImageDraw.Draw(T).rectangle([1, 1, 110, 54], outline='#8a5a38', width=2); paste(im, 'numpl', T)
-    paste(im, 'plain', worn(256, 160, WH, WR, 64)); A = worn(256, 160, TL, TR, 100); d = ImageDraw.Draw(A)
+    W = worn(256, 160, WH, WR, 84); d = ImageDraw.Draw(W)
+    for q, c in (([(150, 14), (196, 8), (190, 34), (146, 38)], TL), ([(62, 20), (96, 12), (90, 20), (64, 30)], P), ([(100, 30), (132, 20), (128, 28), (104, 40)], P), ([(18, 52), (44, 46), (40, 66), (20, 70)], P), ([(214, 30), (240, 22), (236, 32), (216, 40)], P), ([(206, 70), (240, 64), (236, 84), (208, 88)], TL)): d.polygon(q, fill=c)
+    paste(im, 'plain', W); A = worn(256, 160, TL, TR, 100); d = ImageDraw.Draw(A)
     for x in range(12, 256, 46): d.ellipse([x, 10, x + 11, 21], fill='#0b0910'); d.ellipse([x + 2, 11, x + 8, 17], fill='#7fd0ce')
     paste(im, 'arch', A); paste(im, 'lug', gain(rect(G, 974, 416, 1060, 480, 256, 160), 1.25, 6)); paste(im, 'tank', gain(rect(G, 934, 491, 1006, 572, 224, 160), 1.25, 6)); paste(im, 'fin', gain(rect(S, 1027, 884, 1088, 968, 128, 96), 1.05, 3)); paste(im, 'can', gain(rect(S, 1144, 869, 1232, 928, 256, 160), 1.0, 2))
-    paste(im, 'cloth', gain(persp(S, [(1000, 176), (1190, 232), (1130, 316), (1022, 226)], 224, 224), 1.0, 0)); paste(im, 'rad', gain(persp(S, [(350, 367), (453, 364), (458, 435), (348, 435)], 192, 160), 1.1, 4)); paste(im, 'char', worn(224, 160, VI, VR, 40)); paste(im, 'belt', worn(128, 96, '#7a5036', ['#2c1a14', '#573422', '#a8744c'], 18))
+    paste(im, 'cloth', gain(persp(S, [(1000, 176), (1190, 232), (1130, 316), (1022, 226)], 224, 224), 1.0, 0).convert('RGB', (1, 0, 0, 0, 0, .74, 0, 0, 0, 0, 1.05, 0))); paste(im, 'rad', gain(persp(S, [(350, 367), (453, 364), (458, 435), (348, 435)], 192, 160), 1.1, 4)); paste(im, 'char', worn(224, 160, VI, VR, 40)); paste(im, 'belt', worn(128, 96, '#7a5036', ['#2c1a14', '#573422', '#a8744c'], 18))
     D = worn(192, 128, '#2c2638', VR, 12); D.paste(gain(rect(S, 690, 838, 764, 870, 72, 50), 1.1, 4), (6, 36)); D.paste(gain(rect(S, 700, 881, 764, 921, 72, 50), 1.1, 4), (84, 36)); d = ImageDraw.Draw(D)
     for y in (40, 66): d.ellipse([162, y, 184, y + 22], fill='#0b0910', outline=P, width=3); d.line([(173, y + 11), (180, y + 6)], fill='#ffd8ec', width=2)
     paste(im, 'dash', D)

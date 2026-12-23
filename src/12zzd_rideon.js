@@ -51,7 +51,7 @@ vehOff = (f => function (V, P) { if (!V.ride) return; const v = V.vel.clone().mu
 tkOff = (f => function (P, crash) { const T = TRK; if (!T.ride) return; const v = T.vel.clone().multiplyScalar(.4); if (RON.on) ronSnap(!T.board); const r = f.apply(this, arguments); if (RON.on && !crash) { ronOut(P, v); if (TKG.on) ronClear(T, P, TKG.outV); } return r; })(tkOff);
 function ronAfter(P, dt) { if (RON.roll) { if (drvRiding() || P.kd) RON.roll = 0; else if (P.grounded && P.air < .02) { RON.roll = 0; if (Math.hypot(P.vel.x, P.vel.z) > 4 && typeof landRoll === 'function') { landRoll(P, P.vel); RON.rolls = (RON.rolls || 0) + 1; } } } }
 truckPost = (f => function (cam, P, dt) { const r = f.apply(this, arguments); try {
-    if (RON.on) { const b = (T, J, pose) => { if (T.ride && T.board && !(T.D && T.D.closed)) ronBlend(pose, ronSm((T.board.t / J - .55) / .45)); }; b(TRK, TKG.t, () => tkPose(P)); for (const V of VEH.list) b(V, .52, () => vehPose(V)); }
+    if (RON.on) { const b = (T, J, pose) => { if (T.ride && T.board && !T.board.sd && !(T.D && T.D.closed)) ronBlend(pose, ronSm((T.board.t / J - .55) / .45)); }; b(TRK, TKG.t, () => tkPose(P)); for (const V of VEH.list) b(V, .52, () => vehPose(V)); }
     if (RON.offT >= 0) { RON.offT += dt; const w = 1 - ronSm(RON.offT / RON.offDur), S = RON.snap, bn = bkBones(); if (w <= 0 || !S || !bn || drvRiding()) { RON.offT = -1; RON.snap = null; } else { Object.values(bn).filter(Boolean).forEach((b, i) => { const q = b.quaternion.clone(); b.quaternion.copy(S.q[i]).slerp(q, 1 - w); }); root.updateMatrixWorld(true); } }
     ronHint(); if (VEH.pr) rideBtnWire(VEH.pr); } catch (e) { if (!RON.err) { RON.err = 1; console.warn('ride on post', e); } } return r; })(truckPost);
 /* the one-time hint */

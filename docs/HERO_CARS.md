@@ -82,3 +82,9 @@ Never two part sounds within 45 ms. Every part that locks also knocks the spring
 
 ## Later: a weapon on the back
 Every hero car has a mount behind the cage (`hcMount`: a flat plate on a bar, four latches). Colin's idea: "everybody has a custom weapon, and when you get a power-up it builds itself" (CYAN's = the reactor on his sheet). Not built.
+
+## CYAN's car (`hcCyan`)
+- Off the sheet's side view: wheelbase : tyre 2.8, length : height 2.2; the cab far forward, the body lifted. Art: `python3 tools/herocar_sheet.py cyan`.
+- THE SCARF (`live: 'scarf'`, `hcCloth`, numbers in `HCCL`): points in the world tied to the cage at `at`; the air drags them, so it streams with speed, whips up in a jump and lies over the mount when parked. `cl` in the hero's row = what it lies on (cage, mount, boot).
+- A door plate needs 10 columns (`plate(..., 10, 5)`): the show cuts it in three and wants a middle one.
+- The hover nozzles are hidden while the wheels are down (`HCSH.hv`): 9 draws driving.
