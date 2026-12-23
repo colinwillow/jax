@@ -20,15 +20,29 @@ His pictures: `images/reference/vehicles/hero_cars/`. Code: `src/12zzm_herocar.j
 | .42 - .82 | bonnet up, its sides fold down, the face folds down | flat in the nose box |
 | .5 - .92 | tail sides, shield, luggage | flat in the tail box; luggage in the hole under it |
 | .56 - .9 | bumper, its ends, skid plate | pushed back under the nose |
+| .54 - 1.0 (KURO) | pipe frame slides out of the nose, the turbo tank and the red hose grow onto it | under the nose |
+| .56 - .92 (KURO) | tail plate, side pipes, dash with its pink strip | flat in the tail box; against the floor; under the cowl |
 | .8 - 1.2 | tusks swing round, fur puffs out, mirrors, antenna, pink lights | turned back under the nose |
 
 ## Per hero
 | hero | set | parts of their own |
 |---|---|---|
 | MAMMOTH | `hcMammoth` | mammoth mural doors, 34 face, white bumper + bull bar + skid plate, two tusks, fur roll, mammoth-head shield at the back, luggage, roof lamps, pink light bars |
+| KURO | `hcKuro` | 28 doors with stickers + graffiti, low sloping nose with lamps, scoop, radiator + turbo tank + red hose on a pipe frame in front, side pipes, two pink cans, nets in the side openings, a pale dash with a pink strip (her black head stands against it from behind), tail plate + spoiler, four mirrors |
 | everyone else | `hcPlain` | plain worn plates, round lamps, white bumper |
 
 A new hero: paint the sheet, add a row to `tools/herocar_atlas.py`, write `hc<Name>()` from the shared pieces (`hcLids`, `hcCage`, `hcDoor`, `hcNose`, `hcTail`, `hcMirror`) and add it to `HCSETS`.
 
+## The sounds (all recorded, CC0, already in the game; heard within 30 m)
+| moment | sound |
+|---|---|
+| it starts, and half way | `SFX.mech.servo` |
+| a big part locks (`thud` .7 and up) | `pad_latch` + a low `clang` |
+| a middle part (.3 - .7) | `imp_metal` |
+| a small part | a high, quiet `clang` |
+| everything is locked / folded | `SFX.mech.lever` |
+
+Never two part sounds within 45 ms. Every part that locks also knocks the springs down (`hcThud`; capped, so they never bottom out).
+
 ## Checking
-`node tools/herocar_shots.mjs <out prefix> ['sb=drive&car=hero'] [hero] [full|park]`: every step as a picture, the draws, the errors.
+`node tools/herocar_shots.mjs <out prefix> ['sb=drive&car=hero'] [hero] [full|ride|park]`: every step as a picture, the draws, the errors.

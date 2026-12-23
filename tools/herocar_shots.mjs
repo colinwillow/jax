@@ -1,4 +1,4 @@
-// HERO CAR SHOTS: node tools/herocar_shots.mjs <outprefix> ['sb=drive&car=hero'] [mammoth] [full|park]: boots it as an iPhone 13, prints the car's state + its draws, pictures of every step (~1-2 min)
+// HERO CAR SHOTS: node tools/herocar_shots.mjs <outprefix> ['sb=drive&car=hero'] [mammoth] [full|ride|park]: boots it as an iPhone 13, prints the car's state + its draws, pictures of every step (~1-2 min)
 import { createRequire } from 'module'; import http from 'http'; import fs from 'fs'; import path from 'path'; const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const [,, out = '/tmp/hc', q = 'sb=drive&car=hero', ch = 'mammoth', mode = 'full'] = process.argv, R = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), W = ms => new Promise(r => setTimeout(r, ms));
 const T = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', wasm: 'application/wasm', svg: 'image/svg+xml' };
@@ -6,11 +6,12 @@ const srv = http.createServer((rq, r) => { const u = decodeURIComponent(rq.url.s
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), dev = { ...devices['iPhone 13'] }; delete dev.defaultBrowserType;
 const ctx = await b.newContext({ ...dev, viewport: { width: 422, height: 195 }, deviceScaleFactor: 1 }), p = await ctx.newPage(), errs = [];
 p.on('pageerror', e => errs.push(e.message.slice(0, 200))); p.on('console', m => { if (m.type() === 'warning' && /hero|vehicle|roads|drive/i.test(m.text())) errs.push('warn ' + m.text().slice(0, 200)); });
-await p.addInitScript(c => { for (const [k, v] of Object.entries({ 'jax.alive': 'ok', 'jax.crashes': '0', 'jax.god': '1', 'jax.char': c })) try { localStorage.setItem(k, v); } catch (e) {} }, ch);
+await p.addInitScript(c => { for (const [k, v] of Object.entries({ 'jax.alive': 'ok', 'jax.crashes': '0', 'jax.god': '1', 'jax.char': c, 'jax.herocarfold': 'ON' })) try { localStorage.setItem(k, v); } catch (e) {} }, ch);
 try { const t0 = Date.now(), lap = n => console.log(n, ((Date.now() - t0) / 1000).toFixed(0) + ' s'); await p.goto(`http://localhost:${srv.address().port}/?${q}&noacct&x=${Date.now()}`);
   await p.waitForFunction(() => window.JAX && JAX.PLOAD && JAX.PLOAD.ms > 0, null, { timeout: 200000 }); await p.waitForFunction(() => JAX.heroCar && JAX.heroCar.HC.V, null, { timeout: 40000 }); await W(5000); lap('booted');
   await p.setViewportSize({ width: 1100, height: 560 }); await W(1500); const S = n => p.screenshot({ path: `${out}_${n}.png`, timeout: 60000 }), st = async () => console.log(JSON.stringify(await p.evaluate(() => { const H = JAX.heroCar.HC, V = H.V, P = JAX.player.pos, r = v => +v.toFixed(2); return { id: H.id, sec: r(H.sec), end: r(H.S.end), ride: V.ride, car: [V.pos.x, V.pos.y, V.pos.z].map(r), her: [P.x, P.y, P.z].map(r), speed: r(V.speed), hub: V.wheels.map(w => r(V.mountY - w.s)), lift: H.lift, stats: H.stats, err: H.err, tris: H.S.tris }; })));
   await p.addStyleTag({ content: 'body > *:not(canvas):not(:has(canvas)) { display: none !important; }' }); await st(); await S('0park');
+  if (mode === 'ride') { await p.evaluate(() => { JAX.veh.on('hero'); }); await p.waitForFunction(() => { const H = JAX.heroCar.HC; return H.sec >= H.S.end; }, null, { timeout: 30000 }); await W(3500); await S('1chase'); await p.evaluate(() => JAX.heroCar.cam([2.6, 1.2, 4.2], [0, .7, 0])); await W(1200); await S('2front'); await st(); }
   if (mode === 'full') { const cam = (o, l) => p.evaluate(([o, l]) => JAX.heroCar.cam(o, l), [o, l]);
     await cam([3.6, 1.3, 5], [0, .35, .1]); await W(1000); await S('1bare'); await p.evaluate(() => { JAX.veh.on('hero'); }); await W(500);
     for (const [i, s] of [.3, .5, .7, .9].entries()) { await p.evaluate(s => JAX.heroCar.at(s), s); await W(500); await S('2open' + i); }
