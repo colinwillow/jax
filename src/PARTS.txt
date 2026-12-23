@@ -380,3 +380,4 @@
 12zzx_piecelook
 12zzx_pieces
 13h_hazards
+13i_platforms
