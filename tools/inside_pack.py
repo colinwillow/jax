@@ -10,6 +10,7 @@ SHEETS = { 'arcade': [
   *[(A2, 4, i) for i in range(8, 12)], (AP, 4, 13, .10, .05, .90, .97), (MU, 3, 4), (MU, 3, 8), (MU, 3, 7),
   *[(A2, 4, i) for i in range(12, 16)], (ST, 4, 9), (ST, 4, 10), (ST, 4, 14), (ST, 4, 7)],
  'laundry': [*[(LA, 4, i) for i in range(16)], (ST, 4, 8), (ST, 4, 14), (ST, 4, 13), (ST, 4, 0), (MU, 3, 6), (ST, 4, 12), (LA, 4, 1, 'big'), None, (ST, 4, 9), (MU, 3, 8), (MU, 3, 7), None, (B + 'laundry_pile.webp', 0, 0, 'wide')],
+ 'chop': [(B + 'chop_car.webp', 0, 0, 'wide'), None, *[(B + 'chop_sheet.webp', 4, i) for i in range(2, 16)], (ST, 4, 11), (ST, 4, 1), (ST, 4, 14), (MU, 3, 5), (ST, 4, 8), (ST, 4, 13), (MU, 3, 6), (ST, 4, 5)],
  'tubes': [*[(TU, 4, i) for i in range(16)], (ST, 4, 8), (ST, 4, 14), (ST, 4, 11), (MU, 3, 5), (MU, 3, 6), (ST, 4, 12), (ST, 4, 1), (ST, 4, 13), (ST, 4, 6), (ST, 4, 5)] }
 def cut(f, n, i, x0=0, y0=0, x1=1, y1=1):
     im = Image.open(f); im = im.convert('RGBA'); c = im.width / n; x, y = i % n * c, i // n * c; t = .018
