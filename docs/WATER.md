@@ -8,6 +8,7 @@ Code: `src/12zk_water.js`. Switch: VEHICLES/ROADS > WATER REACTION. Debug: `JAX.
 
 - `waterHeightAt(x, z)`: the surface's height there now, waves included, or `null` on dry ground.
 - `waterDepthAt(x, z)`: metres, 0 = dry.
+- `waterDeepAt(x, z)`: metres, but 0 for puddles too: only the lake and the flooded dip.
 - `waterPush(x, z, radius, force)`: push it down (force in m/s; minus = up). Safe on dry ground.
 - `waterSplash(x, z, power)`: a push plus thrown sheets and the sound, power 0 to 1.5.
 
