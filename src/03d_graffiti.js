@@ -6,7 +6,7 @@
 //     colour = mix(colour, g.rgb, g.a);
 // Three loose layers of marks (big, middle, small), each its own cell, tilt, size + tint by the seed; a tint too close to the wall under it turns white or charcoal. No arrays, one texture, 3 reads.
 const GRAF = { tex: { value: null }, state: 0,
-  load() { if (GRAF.tex.value) return GRAF.tex; const t = new THREE.TextureLoader().load('./textures/graffiti_atlas.webp?v=' + BUILD, () => { GRAF.state = 2; }, undefined, e => { GRAF.state = 3; console.warn('graffiti sheet', e); }); t.format = THREE.RedFormat; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; GRAF.tex.value = t; GRAF.state = 1; return GRAF.tex; },
+  load() { if (GRAF.tex.value) return GRAF.tex; const t = new THREE.TextureLoader().load('./textures/graffiti_atlas' + CARVED.old + '.webp?v=' + BUILD, () => { GRAF.state = 2; }, undefined, e => { GRAF.state = 3; console.warn('graffiti sheet', e); }); t.format = THREE.RedFormat; t.colorSpace = THREE.NoColorSpace; t.anisotropy = 4; GRAF.tex.value = t; GRAF.state = 1; return GRAF.tex; },
   uniforms(sh) { GRAF.load(); sh.uniforms.uGraf = GRAF.tex; },
   glsl: `uniform sampler2D uGraf;
 float grafH(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
