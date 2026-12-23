@@ -54,3 +54,10 @@ Pictures: `images/feedback/bigpush/robots/`.
 **Not checked, shield carrier:** the wall opening on ATTACK or DEFEND, bot bullets, the other side's swarm bolts.
 **Not checked, mine dog:** the showroom after the last fix to its legs, the merged build beyond check.sh, DEFEND against a real enemy, shot down on the run, its blast on the big mech after `RBDX.dmg` went from 22 to 30 (before: about 27 of 200 a dog).
 **Not checked, little walker:** its new look in the showroom.
+
+**Showroom review of the first two (from the showroom check, upright, LOW, DREAM, standing only: no errors, 2 draws each), not acted on yet:**
+- Scout: the thruster flames are flat pink drips with a hard edge: two or three crossed ragged tongues that flicker, or only hot nozzles with a few sparks.
+- Scout: no face at phone size: one big dark lens with a lit rim.
+- Gunner: nearly all one pink: some bare dark metal and worn edges on the shins and shoulders.
+
+The wasps are not on this list: the hives worker makes them.
