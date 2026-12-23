@@ -381,6 +381,12 @@
 12zzzzz_eggfly
 12zzz_nightroad
 12zzz_peelout
+12zzzzz_twoside
+12zzzzz_tsriver
+12zzzzz_tsbridge
+12zzzzz_tsways
+12zzzzz_tscourt
+12zzzzz_tsland
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
