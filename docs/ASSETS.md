@@ -111,6 +111,24 @@ Eleven to fourteen metres, each a shape to steer by. They answer when hit and ne
 
 Contact sheet: `images/feedback/bigpush/assets/landmarks.webp` (last row: the far versions).
 
+## 7. HAZARDS (`src/13h_hazards.js`)
+Each warns before it hurts and has one red lamp. A shot jams it for 4 s (lamp out, sparks, harmless), more shots break it. They hurt only her, not enemies.
+```js
+asPlace('flamevent', x, y, z, turn, { time: 4, off: .5 });   // time = the length of its round in s, off = where in it it starts (0..1): two vents with 0 and .5 take turns
+asPlace('zapgate', x, y, z, turn, { on: 'power' });          // runs only while the wire says yes; add not: true for the other way round
+asPlace('sawtrack', x, y, z, turn, { dmg: 0 });              // only throws her. dmg 2 of her 10 is the default; jam: s
+```
+| id | size | tris | what it does |
+|---|---|---|---|
+| `wreckball` | 4.2 wide, 5.6 high | 4.2k / 2k | the ball swings along z, `time` 3.4 there and back; throws her far |
+| `sawtrack` | 7 m along x, blade 1.3 high | 2.8k / 1.3k | runs to and fro; jump it. `time` 3.6 |
+| `flamevent` | 1.8 across, flame 3.6 | 1.9k / 1k | hiss and a small flame .9 s, then fire 1.3 s. `tilt: 1.57` = out of a wall along +z |
+| `zapgate` | 4.4 wide, 3.3 high, gap 2.9 | 4.5k / 2.1k | sparks .7 s, then bolts 1.7 s |
+| `spikeplate` | 2.5 square | 1.4k / .7k | clicks under her, .45 s later the spikes; `time: s` = also by itself |
+| `fistbox` | 1.9 x 2.1 x 1.7 | 3.7k / 1.6k | the lid rattles .6 s, then a glove 3.4 m along +z. `see: true` = also when she stands in front |
+
+Contact sheet: `images/feedback/bigpush/assets/hazards.webp`.
+
 ## Making a new one
 `asDef('id', {...})` with `build(M)`: `M.b(name, parent, [x, y, z])` = a moving part, `M.k(part, k => k.box(...))` = its shape in its own space. See the head of 13a. Then:
 - `node tools/assets/studio.mjs <outdir> <id,id|all> [t=1,2 yaw=.5 night=1 far=1 move=NAME parts=1]`: beside a 1.7 m figure, in seconds.
