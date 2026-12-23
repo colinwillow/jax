@@ -239,7 +239,7 @@ document.body.appendChild(gogBtn);
 gogBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); gogSet(!GOG.on); });
 for (const ev of ['touchstart', 'touchmove', 'touchend']) gogBtn.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
 addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat && !selecting) gogSet(!GOG.on); });
-setInterval(() => { try { const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(p => p && p.connected) : null; const b = !!(gp && gp.buttons[12] && gp.buttons[12].pressed);   /* D-pad UP */
+setInterval(() => { try { const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(p => p && p.connected) : null; const b = !!(gp && gp.buttons[12] && gp.buttons[12].pressed && !qbOwns());   /* D-pad UP (the quick bar has the D-pad on foot, 12zzl) */
   if (b && !GOG.pad) gogSet(!GOG.on); GOG.pad = b; } catch (e) {} }, 50);
 // perf panel: the button + the range
 setTimeout(() => { const b = document.createElement('button'), lbl = () => b.textContent = 'GOGGLES BUTTON ' + (GOG.btn ? 'ON' : 'OFF'); lbl();
