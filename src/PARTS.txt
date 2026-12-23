@@ -251,9 +251,14 @@
 12xj_shootout
 12z_pitjaws
 12z_tramjaws
+12zq_napyard
+12zq_napplay
 12xk_daywarm
 12zk_water
 12zzl_quickbar
 12z_jawcars
 12zk_watersnd
+12zzt_cubetrack
 12zzz_modes
+12zzs_powerups
+12zzs_ultrasuit

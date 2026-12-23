@@ -28,3 +28,5 @@ Colin's layout. The same in the buggy, the rambler, the 4x4, their hover forms a
 - Jet: only Y (in and out) is changed.
 
 How it works: 06 `readPad` reads the pad once. While she rides, 12zzm keeps the buttons and gives the on-foot code a pad with nothing pressed, so on-foot buttons cannot fire from the seat and nothing on foot changes.
+
+While a track power-up is held (docs/TRACK_POWERUPS.md), a fresh press of B uses it; R3 is still the boost.

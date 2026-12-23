@@ -382,7 +382,7 @@ function update(dt) {
 
   // drive the model
   gravPoseIn(); // (build 240) off the flat world: her body is posed in her own frame (00b)
-  root.position.copy(P.pos); root.position.y += P.stepDy || 0; /* (07f STEP GLIDE) */ try { root.position.y += surfLift(P, dt); } catch (e) {} if (P.sk || (typeof cskOn === 'function' && cskOn())) root.position.y += (BLADES.lift + (typeof skLift === 'function' ? skLift() : 0)) * Math.min(1, (typeof SKFD !== 'undefined' ? SKFD.k : 1)); /* (05z WHEEL CONTACT) + her own learned correction */ /* (05z) on blades: her soles ride the skates' height (her root sits inside the tilt: on a wall this lifts off the wall) */ /* (05, 1403) her feet on the drawn sidewalk (no collider under it) */
+  root.position.copy(P.pos); root.position.y += P.stepDy || 0; /* (07f STEP GLIDE) */ try { root.position.y += surfLift(P, dt); } catch (e) {} if (P.sk || (typeof cskOn === 'function' && cskOn())) root.position.y += (BLADES.lift + (typeof skLift === 'function' ? skLift() : 0)) * Math.min(1, (typeof SKFD !== 'undefined' ? SKFD.k : 1)); /* (05z WHEEL CONTACT) + her own learned correction */ try { root.position.y += usLift(); } catch (e) {} /* (12zzs) the suit's boots */ /* (05z) on blades: her soles ride the skates' height (her root sits inside the tilt: on a wall this lifts off the wall) */ /* (05, 1403) her feet on the drawn sidewalk (no collider under it) */
   if (!(P.kd && P.kd.ph === 'fly')) brIdle(); else if (brTick(P, dt)) { /* (1133) BLAST RECOVER: mashed out of the launch -- the flip takes over */ }
   if (P.kd) {
     const K = P.kd; K.t += dt;
@@ -455,6 +455,7 @@ function update(dt) {
   fland(P, dt);   /* (FLIP LAND) the landing's height carried, not snapped */   /* (05zt LAND ROLL) her skin on the floor -- AFTER animate: this frame's pose (a frame late, the tuck opening read 19 cm into the floor) */
   wrIK(dt); /* (build 359) the wall PERCH: feet + hands solved onto the face, after the clips (07b) */ try { plantTick(dt); } catch (e) { if (!PLANT.err) { PLANT.err = 1; console.warn('plant', e); } } /* (07b) IDLE FEET PLANT: standing, both soles flush */
   try { if (DEP.plant) depPlantIK(); } catch (e) { if (!DEP.err++) console.warn('plant', e); } /* (05zk) HER PLANT: the kneel + both hands on the case */
+  if (typeof usTick === 'function') try { usTick(dt); } catch (e) { if (!US.err) { US.err = String(e && e.stack || e); console.error('ultra suit', e); } } /* (12zzs) the ultra suit */
   if (!selecting) grIK(dt); /* (974) THE GRIND STANCE: side-on, crouched, feet on the rail, arms out (07c) */
   if (!selecting) coverTick(P, dt); /* SMART AUTO-COVER (07e): a pose layer only -- his moves are never touched */
 
@@ -1630,6 +1631,7 @@ const SANDBOXES = [
   { q: 'sb=drive', name: 'DRIVE LOT', d: 'FUN DRIVING step 1: a walled lot over the city -- the truck + the bike, a cone slalom, a hairpin post, kerbed islands, a dirt patch with mud puddles, tarmac puddles, a cone drift circle; SHIFT / pad LB / the DRIFT hex = handbrake; perf VEHICLES: DRIVE' },
   { q: 'sb=drive&car=hero', name: 'TRANSFORMING CAR', d: 'the bare chassis right in front of her in the drive lot: get in and it unfolds into that hero\'s own car (MAMMOTH has his; the others a plain body for now); get out and it folds back; perf VEHICLES: HERO CAR' },
   { q: 'sb=street', name: 'CITY STREETS', d: 'Colin\'s OVERDRIVE layout as the city: two-lane streets, the elevated freeway, six ramps + bends, blocks, the tower; every car at the start line' },
+  { q: 'sb=cubetrack', name: 'CUBE TRACK', d: 'a driving test: one road right round a see-through cube, over its big round edges; off the road = into the black hole in the middle, then back at the last checkpoint; perf VEHICLES/ROADS: CUBE TRACK' },
   { q: 'sb=roads', name: 'ROAD KIT', d: 'THE ROAD KIT piece 1: a spline road high over the city at night -- lanes, painted lines, pink / white kerbs, banking (camber) + elevation, its edges blended into rolling ground; the truck + the bike at the start; perf VEHICLES/ROADS' },
   { q: 'sb=bike', name: 'MOTORCYCLE', d: 'the bike track: an oval with banked turns, quarter-pipes, a loop, crates to smash, golems' },
   { q: 'sb=hive', name: 'HIVE BASE', d: 'a wasp base: generators, the core, the lid' },
@@ -1729,6 +1731,7 @@ const SBF = {
   'sb=drive&car=hero': ['VEHICLES', 'get in: a bare chassis unfolds into that hero\'s own car'],
   'sb=drive': ['VEHICLES', 'the drive lot: drift feel, puddles, dirt, cones'],
   'sb=street': ['VEHICLES', 'the city streets: his OVERDRIVE layout, a lit freeway over them, the tower'],
+  'sb=cubetrack': ['VEHICLES', 'a road right round a see-through cube, over its edges; a black hole in the middle'],
   'sb=roads': ['VEHICLES', 'the road kit: a banked spline loop to drive + skate'],
   'sb=bike': ['VEHICLES', 'the bike track: banked turns, pipes, a loop'],
   'sb=nature': ['NATURE & LOOK', 'BACK TO NATURE: plant seeds, green the storm city'],
