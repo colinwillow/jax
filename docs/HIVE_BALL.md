@@ -118,3 +118,5 @@ One SkinnedMesh + one mesh for the lights: 2 draws, plus its shadow. Near ~12,50
 ## Weak / open
 - Cannot be folded up and taken back. Enemies don't choose it as a target (their stray shots and blasts do hurt it).
 - Ideas, not built: pick it up again with a hold; enemies go for it; flyers bring loot; a second throw on it = a repair or an upgrade.
+
+The wasps themselves, theirs and the tower's: docs/WASPS.md
