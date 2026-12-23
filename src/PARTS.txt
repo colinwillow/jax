@@ -327,6 +327,7 @@
 12zzx_rb0_robots
 12zzx_rb1_gunner
 12zzx_rb2_scout
+12zzx_rb3_shielder
 12zzy_cbrpath
 12zzy_cuberace
 12zzz_cbrlook
