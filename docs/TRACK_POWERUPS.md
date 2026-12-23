@@ -1,7 +1,9 @@
-# Track power-ups + hives (`src/12zzs_powerups.js`, debug `JAX.powerups`; `src/12zzs_trackhives.js`, debug `JAX.trackHives`)
+# Track power-ups, hives, chips
+
+`src/12zzs_powerups.js` (`JAX.powerups`), `src/12zzs_trackhives.js` (`JAX.trackHives`), `src/12zzs_chips.js` (`JAX.trackChips`).
 
 - **Clutch** = the pickup: a pink spindle between three bone fangs. Drive through: the plates break off and fly into the car. Back after 6 s. Taken while one is already held = +35 % boost.
-- **Scrap chips** = trails; each adds 5 % boost (`TPU.chip`), the bell climbs with a run of them.
+- **Scrap chips** = trails; each adds 5 % boost (`TPU.chip`). See Chips.
 - One held at a time, never the same twice running:
   - `over` OVERDRIVE, 3.2 s: two turbines; top speed x1.42 on top of the boost, the tank stays full, runs enemies over.
   - `wasp` WASPS: 3 seeking rockets, faster than any car; with nothing to seek they follow the road.
@@ -10,6 +12,14 @@
 - **Use**: the round button left of the grenade button, `E`, pad `B` (only while one is held; `R3` always boosts).
 - One mast + one head per ride, `TPU.at[id] = { p: [x, y, z] foot, r: rise, s: size }`. A new car needs a line there (else the buggy's). The unfold is in `tpPose`: each stage has its own part of 0..1. The parts are modelled OPEN; `uMv`: x = swing folded, y = spin, z = rise, w = slide folded.
 - Switches: VEHICLES > TRACK POWER-UPS, GIVE A POWER-UP.
+
+## Chips
+
+- A row of ten slots under the boost gauge. Every chip = one step up the C major scale over a slap of metal; the tenth = the jackpot and a **SUPER BOOST**, kept until used, 3 at most (a fourth fills the tank). The next ten start a tone higher, twice, then back.
+- **SUPER BOOST**: the next boost she STARTS is it, whatever the input (flick, B / R3, the bike's). It works on an empty tank. 4.5 s, buggy 61 m/s (a boost: about 46), magenta flame, pink wake, its own roar. The brake ends it. Never together with OVERDRIVE. Switch VEHICLES > SUPER BOOST: THE NEXT BOOST / TAP THE CHIP ROW / Q; the row and Q work in both.
+- **Spill**: a guard's nip drops 3; a blast that isn't hers, the speed gone at once (a wall, a stomper) or the rescue drone drops 5. They fly ahead of the car, can be caught for 3 s. Stored supers are never lost.
+- Trails on the closed lap (`tcpAuto`): ten through every real bend, leaning in to the inside edge; up a ramp's edge and over the gap; a weave on long empty straights. Switch: VEHICLES > TRACK CHIPS (OFF = the old chips and sound).
+- Sounds: `tools/sfx_chips.py` (sources in `audio/AUDIO.md`). A ten-chip run: `images/feedback/trackchips/ten_chip_run.mp3`.
 
 ## Hives
 
@@ -33,6 +43,7 @@
 | `y` | metres over the normal height; `Y` = a fixed world height instead |
 | `n`, `gap` | how many, metres between (pick 3 x 3.2, chip 8 x 4) |
 | `u1`, `y1` | chip: side / height at the end |
+| `um`, `ym` | chip: how far the middle bows out sideways / up (a trail through a bend, an arc) |
 | `h`, `kk` | hive: `'side'` (default) / `'over'` / `'on'`; its scale (1.8 / 1.7 / 1.55). `n` = guards (3). `side` with no `u` = 4 m off the road's right edge |
 
 No `put` = `tpAuto`: a row about every 230 m on the straightest bit near, chips along the inside of bends, chips + one clutch on the arc over every gap. Then `thvAuto` adds hives, on the closed road named `loop` only: on straights, in clear sight from 60 m back, never near a jump or on the bridge.
