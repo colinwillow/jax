@@ -1272,7 +1272,7 @@ function buildLevel() {
   ORIG.clear(); SIDHIT.clear(); rebuildQ.clear(); inFlight.clear(); rain.length = 0; recording = true;
   for (const b of barrels) scene.remove(b.m); barrels.length = 0;
   for (const ch of [...chunks.values()]) unloadChunk(ch); chunks.clear();
-  if (SBISO.on) { recording = false; cellsDirty(); return; }   /* (00 SBISO) a sandbox floating on its own: no hub under it */
+  if (SBISO.on) { cubeZoneBuild(); puzzleBuild(); /* (a floating cube is its own cells) */ recording = false; cellsDirty(); return; }   /* (00 SBISO) a sandbox floating on its own: no hub under it */
   // (build 607) the old sandbox's toys (the brick house, the collapse tower, the tunnel wall, the crate stacks, the stone bridge, the office block,
   // the keep, the pillar row) are retired: THE PLUS's centre. THE DAIS: a 1 m disc of breakable cells (HUB.R) under the arrival platform -- a tiled top
   // with a gold rim, carried on a stone ring (hollow inside: blast through the floor and you drop half a metre), a half-metre step at each avenue's mouth

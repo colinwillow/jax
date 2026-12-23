@@ -17,7 +17,7 @@ One table for every button. The same list is in the game: pause menu > CONTROLS,
 | **L3** | tap = dodge, held = sprint |
 | **R3** | tap = slide, held = the rocket jump's charge; in the air = aim forward / down / up; down the scope = zoom |
 | **D-pad** | the quick bar (below) |
-| **D-pad DOWN, held** (LEFT with the bar at the left edge) | on foot beside a hero car, with the bar tucked: put the car away in its crate (`12zzs_carcrate`) |
+| **D-pad DOWN, held** (LEFT with the bar at the left edge) | on foot beside a car, with the bar tucked: put the car away in its crate (`12zzs_carcrate`) |
 | **SELECT** / **START** | big map / pause |
 
 ## On the blades

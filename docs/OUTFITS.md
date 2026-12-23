@@ -50,6 +50,17 @@ Colin: she was rigged "like the position they would be in high heels", so shoes 
 - The idle foot plant (07b `hlfData`) counted her shoes as part of her foot, so she stood 2.3 cm over the floor in shoes. It reads her skin only now.
 - `node tools/feet/measure.mjs x.glb` (from tools/) prints any hero's foot numbers.
 
+## HER HIPS AND HER STANCE (Dec 23; all the Cyans)
+Colin: "she's being held in place by her hips and her feet go out and then come back". Two causes, both in how a clip reached her, not in her rig: she needs no new rig.
+- **The hips' travel was thrown away.** `stripRootXZ` (07) keeps a sway under `ROOTM.sway` = .25, meant as metres; the Cyans' clips are in centimetres, so everything over 2.5 mm was pinned. `idle2` (the weight shift) lost 18 cm and its feet slid 17. Heroes in `HIPT.ids` are measured in metres now and their sideways / forward travel goes by their leg length; the height still goes by the hips' height over the floor (from her rest height she sank 8 cm in rolls and knockdowns).
+- **The suit-up take's hips were turned back** by more than half (`USPF.hips` .45, now 1). His hunch comes out in the spine only.
+- **FEET STAY PUT** (`footLock`, 07b): while she stands each sole has a place and a heading, held by a two-bone leg IK. Where the clip wants a foot more than 6 cm away she takes a step (.24 s), one foot at a time. The suit-up steps into its wide stance and holds it (`loose`).
+- **Skates:** `skcAlign` tipped the whole skater back by 2.3 deg to match her head (off under 15 deg now), and `skcBalance` tips the pelvis forward in the poses whose weight hangs behind the skate (daffy, one foot back, swizzle, the plain idles).
+- Walk: one cycle per 1.65 m (`TIER.len.walkC`), what the clip covers on her legs.
+- Switches: HERO: HIP TRAVEL (CYANS), PLAYER & MOVES: FEET STAY PUT (CYANS).
+- Checks: `node feet/clips.mjs <hero> [clips]` (no game, 2 s: hips' turn + travel, source against hers, foot drift, side view), `node feet/live.mjs <hero> [query]` (the game). `OLD=1` on the first = before.
+- **Not solved:** jogging and running still slip, as the stride length is set by feel (`TIER.len` 2.5 / 3.4 m; the clips cover 3.9 / 2.5 m on her legs). Kicks: the takes' own feet slide 8 to 32 cm.
+
 Skirts, soles, sneaker uppers, pockets and the cap are grids of our own (`grids`).
 
 ## A new piece = one row in `garments.mjs`
