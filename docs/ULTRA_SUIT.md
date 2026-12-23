@@ -1,12 +1,13 @@
 # CYAN'S ULTRA SUIT
 
-Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in. State: build 2800 (third pass, the look).
-Pictures: `images/feedback/ultra_suit_3_beside_sheet.jpg` (before, sheet B, now), `ultra_suit_3_strip.jpg` (the transform), `ultra_suit_3_worn.jpg`, `ultra_suit_3_night.jpg` (in the game). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
+Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in. State: build BNO (no undersuit).
+Pictures: `images/feedback/ultra_suit_4_beside_sheet.jpg` (sheet B, now), `ultra_suit_4_strip.jpg` (the transform), `ultra_suit_4_worn.jpg` (in the game). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
 
 **Find it:** hero CYAN, skin BASE. The shield button in the bottom row (gamepad: quick bar, ARMOUR), or debug menu HERO: ULTRA SUIT / ULTRA SUIT LAMPS (sheet A's round pink lamps) / ULTRA SUIT TUBES 1 or 2 PER SIDE. The last two rebuild the suit and are kept (`jax.usextras`, `jax.ustubes`).
 
 ## Colin's rules
 - The body is his model exactly as uploaded. No clothing is ever added to her; her own chest and hip covers always stay on. Chest and hip plates are plain solid armour.
+- **No undersuit** (build BNO): "She needs just her undergarments because we're gonna put clothes over her. She can't have that black suit." Never put a dark layer over her body, in the transform either. Dark is fine only as part of a piece: a strap, a glove, a boot shaft.
 - Rigid pieces on her bones, one mesh, one material. Nothing pokes through in run, flip, slide, aim, melee or driving.
 - He will swap in his own clothed body: fit by bones and measured sizes, nothing tied to this mesh.
 - **Damage (later, no job yet):** the armour comes off in bits. Every plate stays its own piece with its own matrix (`S.M[i]`, written in `usPose`), so shifting, tilting or throwing one off is one more matrix there. Never merge two plates.
@@ -27,7 +28,7 @@ Pictures: `images/feedback/ultra_suit_3_beside_sheet.jpg` (before, sheet B, now)
 2. **A limb** (`USLIMB`) = [bone it rides on, from, to, which way is 0 deg, bones whose skin counts]. Extra names on the same measure but another bone: `mid` = torso on Spine1, `low` = Spine, `hip` = Hips, `seatL` = the seat on her thigh, `toe` = the foot on the toe bone. Fingers: `Index1` .. `Thumb3`.
 3. **A place** = limb, `t` (0..1 along it, may go past the ends), degrees round it (0 front, 90 her outer side, 180 back), `pad` (cm off the skin).
 4. **`pan(limb, corners, o)`** makes a plate from its corners: `[[deg, [t of each row, top to bottom], pad or [pad of each row]], ..]`. So an outline has real points and notches, and a plate can flare. Flat facets between the corners and a chamfer in cm all round. `o`: `cell`, `th`, `bev`, `rnd` (0..1 how round its section is), `box` = its own radius, `sm` = smooth, `s` = small (LOW leaves its chamfer out).
-5. **`ring`** = a closed sleeve of the undersuit, no thickness. **`slab`** = a small block on a limb. **`clasp`** = an outer plate that travels + two wings that swing shut. **`pop` / `lamp`** = a small part that slides out of its plate after that has locked.
+5. **`loop`** = a strap all the way round a limb, with an edge. **`ring`** = a closed tube without thickness (glove, fingers). **`slab`** = a small block on a limb. **`clasp`** = an outer plate that travels + two wings that swing shut. **`pop` / `lamp`** = a small part that slides out of its plate after that has locked.
 6. **`piston`** = two parts, each on its own bone, that look at each other (`p.rod`, `usRod`): the rod slides as she bends. Behind each knee, behind each heel.
 7. **A vent flap** = a pop with `vent: { ax, open, k }`: it turns by `US.vent[k]` (`usVent`).
 8. **`add(name, group, [leaves, locks], limb, [t, deg], way, kit, {both})`** puts it in the list. `both: false` = one in the middle; else the left is modelled and the right is its mirror.
@@ -38,8 +39,28 @@ Pictures: `images/feedback/ultra_suit_3_beside_sheet.jpg` (before, sheet B, now)
 **Another body:** same bone names + one row in `USFIT`, id = the hero's (`pad` m more room everywhere, `arm` = degrees each hanging arm is held out, `sole` = the soles' thickness when built, `lift` = how far they raise her, `heel` = how much flatter her foot stands in play than in the bind pose, deg).
 
 ## The look (build 2800, from sheet B)
-Big: hip shield, calf guard, gauntlet, toe cap. Medium: knee, thigh shield, cuffs, shoulder cap. Small: lamps, clips, pistons, flaps. Pink stays clean (light rim, deep underside, one cut line); dark is the undersuit and the gaps; bone-white only on the claws, the calf flaps and the piston rods. The game's grade pushes pink to red, so the atlas pink is painted more magenta than it should look.
+Big: hip shield, calf guard, gauntlet, toe cap. Medium: knee, thigh shield, cuffs, shoulder cap. Small: lamps, clips, pistons, flaps. Pink stays clean (light rim, deep underside, one cut line); dark is straps, gloves, the boots' shafts and edges; bone-white only on the claws, the calf flaps and the piston rods. The game's grade pushes pink to red, so the atlas pink is painted more magenta than it should look.
 Idle life: the core breathes, the calf vents open every 5 s (and stay open while she is quick), the tubes swing.
+
+## What each piece covers (for the clothes under it)
+Everything else is her body or her clothes. Clothes lie between the skin and the plates; a plate's inner face is `pad` cm off the skin (its row), most .4 to 2.
+| region | pieces | inner face, cm off the skin |
+|---|---|---|
+| neck | collar, gorget | 1; 1.5 |
+| chest, front | breast, strap (over the shoulder), sternum, rib plate | .5 to 1.2; 1.5; 1.4 to 2.6; 1.4 |
+| chest, side + back | chest strap, rib strap, back strap, back pad | .4 to .8; .7; 2; 2 |
+| belly, small of the back | nothing | |
+| hips | belt, belt back, hip cover, hip skirt, tail cover | 1.7 to 2 (hip cover 1.2 to 1.6, tail cover 1 to 2.4) |
+| upper arm | shoulder, shoulder tier, shoulder strap, arm band | 1 to 4; 1.2; .5; .5 to 1.3 |
+| forearm | gauntlet, fore light, cuff | .6 to 4; 1; 1.1 to 2.9 |
+| hand | glove, hand, fingers | .2 to .6 |
+| thigh | hip shield, thigh shield, thigh strap | 1 to 2.8; strap .5 |
+| knee, shin, calf | knee, calf guard, calf vent, greave top, greave | 1.2 to 5.6; .6 to 3 |
+| ankle, foot | boot shaft, ankle spike, ankle cuff, boot, soles, toe | 1.6; 3 |
+| head | ear, band, crown, nape, crest | |
+**Always worn** (`S.P[0 .. S.nUnit)`, drawn with the suit off too): the back unit, its vertebrae, core and claws, the tubes. Her ankles have no always-worn piece of ours.
+Gone since build BNO: yoke, bib, neck, flank, belly, waist, back rib, loin, hip sleeve, seat sleeve, sleeve, fore sleeve, thigh sleeve, knee pit, shin sleeve, garter, waist plate, thigh hose. New: chest strap, rib strap, shoulder strap, thigh strap, boot shaft.
+`belt`, `belt back` and `tail cover` follow the pelvis alone, or their halves part in a run.
 
 ## How it is posed
 Every part is one bone of a small skeleton of its own. The renderer asks that skeleton to update after all her pose layers, and `usPose` then reads her final bones and writes the parts, so a plate never lags. The mesh sits on the scene root, not under her model.
@@ -48,7 +69,7 @@ The boots are built level, for her standing foot, then turned back into the bind
 The mesh is on her sharp layer (`hiRoots`, 10) and writes her x-ray stencil. Without that it draws at the world's lower resolution, and the x-ray ghost of her far leg flashes over it for one frame every half second.
 
 ## The timeline (2.6 s out, 1.6 s back)
-`US.sec` runs 0..2.6, faster on the way back; everything is a function of it. A plate flies from `leaves` to `locks`: out of the unit, along its `way` (stops on live bones), the last 18 % drops hard onto its seat. When it locks, its group's seams flash (`US.flash[g]`). Dark ribbed sleeves come first, pink plates land on them.
+`US.sec` runs 0..2.6, faster on the way back; everything is a function of it. A plate flies from `leaves` to `locks`: out of the unit, along its `way` (stops on live bones), the last 18 % drops hard onto its seat. When it locks, its group's seams flash (`US.flash[g]`).
 Order: spine and yoke .4-.6 s, chest .9, belly and belt 1.1, arms 1.0-1.6, hands 1.6-2.0, hips and thighs 1.2-1.6, knees 1.75, shins 1.95, boots 2.2-2.45, helmet 1.4-1.95, lamps and aerials after their plate, end 2.6.
 `US.hot` (0..1: transform, dash, boost, fast skating, riding) drives the core's turn and light.
 
@@ -57,7 +78,7 @@ Read them from `usParts`, or print the table from the running suit: `node docs/u
 Always on her: the unit (housing, turning core, 6 vertebrae, 4 claws) and the tubes.
 
 ## The atlas
-1024 px, cells listed in `USA` in 512ths (the script uses the same numbers). `pink`, `pink1` (a line across), `pink2` (a seam down), `knee`, `dark`, `under` (the undersuit), `strip` / `fore` (dark with a long light), `abs` (scales), `sole`, `hip` (the shield's lamp), `lens` (the core), `lampP` / `lampT`, `rib` (tubes); `bone`, `mech`, `hose`, `vent` = painted tiles of the super cannon; `cPink` .. `cSteel` = flat colours. The outer 5 % of a cell lies on the chamfer. What is bright teal glows by itself (`glowPatch`).
+1024 px, cells listed in `USA` in 512ths (the script uses the same numbers). `pink`, `pink1` (a line across), `pink2` (a seam down), `knee`, `dark`, `under` (not used now), `strip` / `fore` (dark with a long light), `abs` (scales), `sole`, `hip` (the shield's lamp), `lens` (the core), `lampP` / `lampT`, `rib` (tubes); `bone`, `mech`, `hose`, `vent` = painted tiles of the super cannon; `cPink` .. `cSteel` = flat colours. The outer 5 % of a cell lies on the chamfer. What is bright teal glows by itself (`glowPatch`).
 
 ## Cost (headless)
 | | triangles | draws |
@@ -77,7 +98,7 @@ Pictures go to `SUIT_OUT` (default `/tmp/suit`). One browser at a time.
 
 ## The overlap test, and why it over-counts
 `overlap.js` plays all 60 clips, 6 moments each, and calls `usPoke`. `belt: 4 clips; x 2.1` = her skin is 2.1 cm outside that plate. `arm in breast ... -13.7` = a point of an arm plate is 13.7 cm inside the breast plate.
-- Skin through a plate is reliable: worst 4 cm (hip cover, melee_05), 3.6 (thigh, katana_jump_attack), the rest under 3.
+- Skin through a plate is reliable: worst 4 cm (hip cover, melee_05), the rest under 1.
 - Arm in body counts the thick arm plates only (gauntlet, cuff, band), and still treats a body plate as solid to the spine. Now: forearm in waist 0 clips (was 7, to -11.9), in the hip skirt 3 (was 10, to -13.4), worst left -4.3 (flip). Upper arm in breast 27 clips, mostly 3 to 6 cm (katana_spin 11): in the pictures that is the band tucked in at the armpit.
 
 ## What failed
