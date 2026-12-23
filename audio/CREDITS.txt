@@ -164,3 +164,8 @@ The water (12zk_watersnd + 06 splash; built by tools/sfx_real.py water; all reco
 - water_big: "Ocean splash" cannon_miss by Thimras (CC0): https://opengameart.org/content/ocean-splash ; "Milk carton spill" by Traceletz (CC0): https://opengameart.org/content/milk-carton-spill-sound-made-by-dropping-a-gallon-of-milk-full-of-water-in-my-bath-tub-and ;
   "37 hits/punches" hit21 (independent.nu, CC0): https://opengameart.org/content/37-hitspunches
 - water_step, splash: "Water splash and sand footsteps" splash1 / splash2 (a bucket of water) by Peludo (CC0): https://opengameart.org/content/water-splash-and-sand-footsteps ; "40 CC0 water / splash / slime SFX" by rubberduck (CC0): https://opengameart.org/content/40-cc0-water-splash-slime-sfx
+
+Four quiet gaps (06 chime, spark_dry, imp_plastic; built by tools/sfx_real.py gaps; CC0)
+- chime_1: "Bell dings/chimes" bell_ding3 (public domain / CC0): https://opengameart.org/content/bell-dingschimes
+- spark_1..3: "Electricity sound effects" (a small Tesla generator) by BMacZero (CC0): https://opengameart.org/content/electricity-sound-effects-0 ; "Electricity game sound pack" snaploop (CC0): https://opengameart.org/content/electricity-game-sound-pack
+- imp_plastic_1..3: "202 more sound effects" Plastic_07..11 (CC0): https://opengameart.org/content/202-more-sound-effects
