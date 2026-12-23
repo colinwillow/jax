@@ -978,13 +978,21 @@ function cellRot(m) { if (!m || m.userData.rotP) return; m.userData.rotP = 1; co
    enemy (their glowPatch, o.self) + the helper robot (05w), x ESL.k (perf LOOK: ENEMY SELF-LIT on / off + level). One uniform, inside the patch each of
    them already has: no new shader program per enemy (the variant changes, the count does not). Their glow keys stay brighter on top. */
 const ESL = { on: (() => { try { return localStorage.getItem('jax.esl') !== '0'; } catch (e) { return true; } })(), k: (() => { try { return +localStorage.getItem('jax.eslk') || 1.25; } catch (e) { return 1.25; } })() };
-const ESLU = { uELum: { get value() { return ESL.on && typeof HLU !== 'undefined' ? ESL.k * HLU.uHLum.value : 0; } } };
+/* (Dec 23, Colin on STRETCH + his limousine by night: "neither him nor the limousine have self illumination... everything has a little bit of self illumination
+   everywhere, so it looks illustrated and a little flat, kind of toon shaded") the self-light was a SHARE of the paint, so dark paint got next to nothing.
+   DARK PAINT LIFT: the share grows as the paint gets darker (c x lum^-g: the gawkers' formula, 12z, which he passed; + .03 so black ink and black hair stay black), one uniform for heroes, their gear,
+   enemies, robots, vehicles, guns and the asset kits. 0 = the old flat share. Perf LOOK: DARK PAINT LIFT (jax.dpl). */
+const SDLIFT = { g: (() => { try { const v = localStorage.getItem('jax.dpl'); return v == null ? .6 : +v || 0; } catch (e) { return .6; } })() }, uSDLIFT = { get value() { return SDLIFT.g; } };
+const SDLGLSL = 'pow(dot(diffuseColor.rgb, vec3(.3, .59, .11)) + .03, -uSDLIFT)';
+const ESLU = { uSDLIFT, uELum: { get value() { return ESL.on && typeof HLU !== 'undefined' ? ESL.k * HLU.uHLum.value : 0; } } };
 /* (Dec 10, his: "the VEHICLES need a subtle glow" -- the bike, the jet) VEHICLE SELF-LIT: the same term, its own switch (glowPatch o.self = 'veh'); the same shader code, so their programs are shared too */
 const VSL = { on: (() => { try { return localStorage.getItem('jax.vsl') !== '0'; } catch (e) { return true; } })() };
-const VESLU = { uELum: { get value() { return VSL.on && typeof HLU !== 'undefined' ? ESL.k * HLU.uHLum.value : 0; } } };
+const VESLU = { uSDLIFT, uELum: { get value() { return VSL.on && typeof HLU !== 'undefined' ? ESL.k * HLU.uHLum.value : 0; } } };
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'ENEMY SELF-LIT: ' + (ESL.on ? 'ON' : 'OFF'); l();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ESL.on = !ESL.on; try { localStorage.setItem('jax.esl', ESL.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('LOOK', b);
   { const v = document.createElement('button'), lv = () => v.textContent = 'VEHICLE SELF-LIT: ' + (VSL.on ? 'ON' : 'OFF'); lv(); v.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); VSL.on = !VSL.on; try { localStorage.setItem('jax.vsl', VSL.on ? '1' : '0'); } catch (er) {} lv(); }); perfRow('LOOK', v); }
+  if (window.JAX) window.JAX.sdlift = SDLIFT;
+  if (typeof perfStep === 'function') perfStep('DARK PAINT LIFT (own light on dark paint; 0 = old)', () => SDLIFT.g, v => { SDLIFT.g = v; try { localStorage.setItem('jax.dpl', v); } catch (e) {} }, .06, 0, .9, v => (+v).toFixed(2));
   if (typeof perfStep === 'function') perfStep('ENEMY SELF-LIT LEVEL (x the hero\'s)', () => ESL.k, v => { ESL.k = v; try { localStorage.setItem('jax.eslk', v); } catch (e) {} }, .05, 0, 3, v => 'x' + (+v).toFixed(2)); }, 0);
 const GLOWFOLD = { on: (() => { try { return localStorage.getItem('jax.glowfold') !== '0'; } catch (e) { return true; } })() };
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'GLOW FOLD: ' + (GLOWFOLD.on ? 'ON (the glow keys as uniforms: materials share programs)' : 'OFF (each material its own baked numbers)') + ' -- next load'; lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GLOWFOLD.on = !GLOWFOLD.on; try { localStorage.setItem('jax.glowfold', GLOWFOLD.on ? '1' : '0'); } catch (er) {} lb(); }); perfRow('MISC', b); }, 1700);
@@ -995,7 +1003,7 @@ function glowPatch(m, o) {
      now they are this material's uniforms (uGlK = kC, vC, kM, vM; uGlK2 = kW, kR, kP) and the white / red / paint keys are always in, x 0 when unused -- the
      programs only differ in what really changes the code (cells, pulse, self-lit). GLOW FOLD OFF = the old baked constants (next load). */
   const F = GLOWFOLD.on, GU = { uGlK: { value: new THREE.Vector4(o.kC || 0, o.vC || .7, o.kM || 0, o.vM || .9) }, uGlK2: { value: new THREE.Vector4(o.kW || 0, o.kR || 0, o.kP || 0, 0) } };
-  const key = F ? `g2|${o.cells ? 1 : 0}|${o.pulse ? 1 : 0}${o.self ? '|esl' : ''}` : `g|${o.kC || 0}|${o.vC || 0}|${o.kM || 0}|${o.vM || 0}|${o.kP || 0}|${o.cells ? 1 : 0}|${o.pulse ? 1 : 0}${o.self ? '|esl' : ''}${o.kW ? '|w' + o.kW : ''}${o.kR ? '|r' + o.kR : ''}`;
+  const key = F ? `g2|${o.cells ? 1 : 0}|${o.pulse ? 1 : 0}${o.self ? '|esl2' : ''}` : `g|${o.kC || 0}|${o.vC || 0}|${o.kM || 0}|${o.vM || 0}|${o.kP || 0}|${o.cells ? 1 : 0}|${o.pulse ? 1 : 0}${o.self ? '|esl2' : ''}${o.kW ? '|w' + o.kW : ''}${o.kR ? '|r' + o.kR : ''}`;
   const N = (v, d) => F ? null : (v || d).toFixed(2), kC = F ? 'uGlK.x' : N(o.kC, 0), vC = F ? 'uGlK.y' : N(o.vC, .7), kM = F ? 'uGlK.z' : N(o.kM, 0), vM = F ? 'uGlK.w' : N(o.vM, .9), kW = F ? 'uGlK2.x' : (o.kW ? o.kW.toFixed(2) : null), kR = F ? 'uGlK2.y' : (o.kR ? o.kR.toFixed(2) : null), kP = F ? 'uGlK2.z' : (o.kP ? o.kP.toFixed(2) : null);
   m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); Object.assign(sh.uniforms, GLOWU, (o.kP || F) ? HPAINT : {}); if (F) Object.assign(sh.uniforms, GU); if (o.pulse) sh.uniforms.uGlowPulse = o.pulse; if (o.self) Object.assign(sh.uniforms, o.self === 'veh' ? VESLU : ESLU);
     if (o.cells) sh.vertexShader = 'varying vec2 vGUv; varying float vGSeed; varying float vGTop;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -1015,7 +1023,7 @@ function glowPatch(m, o) {
           float band = smoothstep(262., 280., hue) * (1. - smoothstep(330., 342., hue)) * smoothstep(.22, .38, sat) * smoothstep(.28, .45, mx);   // pink / magenta / violet: armour, not skin
           totalEmissiveRadiance += diffuseColor.rgb * band * ${kP} * uHPaint; }` : ''} }
       ${o.cells ? `totalEmissiveRadiance += gGlow * ${GLOW.cellK.toFixed(2)};` : ''}`);
-    if (o.self) sh.fragmentShader = 'uniform float uELum;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uELum; /* ENEMY SELF-LIT: the hero\'s albedo self-light */\n#include <opaque_fragment>'); };
+    if (o.self) sh.fragmentShader = 'uniform float uELum;' + (/uniform float[^;]*\buSDLIFT\b/.test(sh.fragmentShader) ? '' : ' uniform float uSDLIFT;') + '\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * uELum * ' + SDLGLSL + '; /* ENEMY SELF-LIT: the hero\'s albedo self-light */\n#include <opaque_fragment>'); };
   m.customProgramCacheKey = function () { return (pk ? pk.call(this) : '') + key; }; m.needsUpdate = true;
 }
 const FAMCOL = { stone: 0x5b5162, moss: 0x5f6a3c, tile: 0xb59fa3, orange: 0xe0961c, crate0: 0x6a5f7a, crate1: 0x6a5f7a, crate2: 0x6a5f7a, crate3: 0x6a5f7a, pj0: 0x56525e, pj1: 0x5d6a78, pj2: 0x6a4a66, pj3: 0xc08a20, pj4: 0x3a7c88, pj5: 0x3c3944, pj6: 0x5d5a68, pj7: 0x3a3842, pj8: 0x45424f, pj9: 0x6a4a66, pj10: 0x8a6a20 }; // debris / rain colour per family
