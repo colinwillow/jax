@@ -417,7 +417,7 @@ function hpdLand(D) { HPD.n.landed++; const p = D.m.position; let pl = null;
 function hpdBuild(D) { const site = D.p1.clone(), up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion().setFromAxisAngle(up, D.yaw1), blocks = hpdHiveBlocks(), M = hpdMats(), K = typeof CBK !== 'undefined' && CBK.flyer ? CBK.flyer : { h: 3 };
   const f = new THREE.Vector3(Math.sin(D.yaw1), 0, Math.cos(D.yaw1)), side = new THREE.Vector3(f.z, 0, -f.x); if (player && side.dot(_bbA.subVectors(player.pos, site)) > 0) side.negate();   /* (the kit pile on the far side from her: she sees the build) */
   D.job = bldJob({ pieces: blocks.map(b => ({ p: site.clone().add(new THREE.Vector3(b[0], b[1], b[2]).applyQuaternion(q)), q: q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(up, b[7] || 0)), s: new THREE.Vector3(b[3], b[4], b[5]) })),
-    up, site, side, robot: false, h: K.h || 3, col: [M.col.r * 3, M.col.g * 3, M.col.b * 3], onDone: J => hpdDone(D, J, blocks) });
+    up, site, side, robot: BDR.on, from: D.m.position.clone().setY(D.m.position.y + .3), h: K.h || 3, col: [M.col.r * 3, M.col.g * 3, M.col.b * 3], onDone: J => hpdDone(D, J, blocks) });
   if (D.job.meshes) D.job.meshes.forEach((m, k) => { m.material.color.setHex(blocks[k][6] ? 0x9affb0 : k % 3 ? 0x8e98a6 : 0x6f7a88); m.material.metalness = .55; m.material.roughness = .38; }); }   /* (lighter than the deploy shell: it reads at night) */
 function hpdDone(D, J, blocks) { const M = hpdMats(); const i = BLD.jobs.indexOf(J); if (i >= 0) BLD.jobs.splice(i, 1);   /* (off the builder's list: its sweep no longer repaints the glow) */
   const mn = new THREE.Vector3(1e9, 1e9, 1e9), mx = new THREE.Vector3(-1e9, -1e9, -1e9);
@@ -446,7 +446,7 @@ function hpdTick(D, dt) { const m = D.m, P = m.position, U = m.userData; D.t += 
   if (D.st === 'slide') { const u = Math.min(1, D.t / .4), e = u * u * (3 - 2 * u); P.lerpVectors(D.p0, D.p1, e); P.y += Math.sin(u * Math.PI) * .35; m.rotation.y += (D.yaw1 - m.rotation.y) * Math.min(1, dt * 12);
     if (u >= 1) { P.copy(D.p1); m.rotation.y = D.yaw1; D.st = 'open'; D.t = 0; try { sfxSet('clang', .4, .8, .9); } catch (e) {} } return; }
   if (D.st === 'open') { const u = Math.min(1, D.t / .45), e = 1 + 2.7 * (u - 1) ** 3 + 1.7 * (u - 1) ** 2; U.hinge.rotation.x = -e * 1.9;
-    if (u >= 1) { D.st = 'bots'; D.t = 0; for (let i = 0; i < HPD.bots; i++) { const b = { m: hpdBotMesh(), t: -i * .12, k: null }; b.m.position.copy(P).addScaledVector(_bbUp, .1); scene.add(b.m); D.bots.push(b); } try { sfxSet('ui', .4, 1.5, 1.7); } catch (e) {} } return; }
+    if (u >= 1) { D.st = 'bots'; D.t = 0; for (let i = 0; i < (BDR.on ? 0 : HPD.bots); i++) { const b = { m: hpdBotMesh(), t: -i * .12, k: null }; b.m.position.copy(P).addScaledVector(_bbUp, .1); scene.add(b.m); D.bots.push(b); } try { sfxSet('ui', .4, 1.5, 1.7); } catch (e) {} } return; }
   if (D.st === 'bots') { hpdBots(D, dt); if (D.t > .75) { D.st = 'build'; D.t = 0; hpdBuild(D); } return; }
   if (D.st === 'build') { hpdBots(D, dt); return; }   /* (hpdDone, from the job, moves it on) */
   if (D.st === 'home') { if (D.glow) { D.job.meshes.forEach((m, k) => { if (D.glow[k][6]) m.material = hpdMats().glow; }); D.glow = null; }   /* (a frame after the job's last repaint) */

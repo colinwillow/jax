@@ -1,6 +1,6 @@
 # She faces the shot (on foot, and in the air on skates)
 
-Two of Colin's notes (NEXT_NOTES 4 and 5), builds 2893 and BUILDNO.
+Two of Colin's notes (NEXT_NOTES 4 and 5), builds 2893 and 2897.
 
 ## 1. On foot: `src/08a_faceshot.js`
 While she shoots, her hips and chest face the shot and her legs run the way she travels: forward, sideways, backwards. After the last shot she stays on it for a beat, then makes one eased turn into the run. Pad, mouse and touch, and rolling on skates (`S.strafe` in 05z).
