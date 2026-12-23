@@ -50,7 +50,7 @@ A hero's own list of parts is plain (what folds where). `hcShow` turns it into t
 | hero | set | parts of their own |
 |---|---|---|
 | MAMMOTH | `hcMammoth` | mammoth mural doors, 34 face, white bumper + bull bar + skid plate, two tusks, fur roll, mammoth-head shield at the back, luggage, roof lamps, pink light bars |
-| KURO | `hcKuro` | 28 doors with stickers + graffiti, low sloping nose with lamps, scoop, radiator + turbo tank + red hose on a pipe frame in front, side pipes, two pink cans, nets in the side openings, a pale dash with a pink strip (her black head stands against it from behind), tail plate + spoiler, four mirrors |
+| KURO | `hcKuro` | (his sheet `kuro_sheet_02.webp`) low wide 80s hatchback cut open: eyes across the bonnet, scoop, square pink headlights, three lamps with a glowing X, intercooler + two fat pipes, tube bumper, splitter with fins, demon + 28 doors, bolt-on flared arches (`hcArch`), side pipes with a canister, small wing, spare with the horned skull, plate, pink exhaust rings, tank + luggage, two aerials, skyline screen, a skull that swings under the mirror. Road tyres on deep pink rims, the back pair 1.2 wide (`road`, `rearW` in `HCSETS`) |
 | everyone else | `hcPlain` | plain worn plates, round lamps, white bumper |
 
 A new hero: paint the sheet, add a row to `tools/herocar_atlas.py`, write `hc<Name>()` from the shared pieces (`hcLids`, `hcCage`, `hcDoor`, `hcNose`, `hcTail`, `hcMirror`) and add it to `HCSETS`.
@@ -68,3 +68,9 @@ Never two part sounds within 45 ms. Every part that locks also knocks the spring
 
 ## Checking
 `node tools/herocar_shots.mjs <out prefix> ['sb=drive&car=hero'] [hero] [full|ride|park|pad|slide]`: every step as a picture, the draws, the errors. `pad` = a pretend gamepad: in, gas, boost, e-brake, hop, jets, flip, brake, out. `slide` = a slide tackle into it, the seat, wide + tall screen.
+
+## Per-hero wheels + what is alive
+- `HCSETS.<hero>.road` = road tyres (`hcWheelGeo(R, W, true)`), else the mud tyres; `rearW` = how much wider the back pair is. `hcOwn(id)` swaps them with the hero.
+- `hcLive` is ONE small mesh written every frame within 26 m: the steering wheel with the hero's hub, and what hangs or flies (`live: 'skull'`, hung at `at`): a pendulum pulled by what the car does. It takes the place of the old steering wheel mesh, so a hero car stays at 9 draws.
+- KURO's atlas: `python3 tools/herocar_sheet.py kuro` (cuts the drawings out of his sheet, draws the rest).
+- Main city: the new vehicles are off there (`VEH.on`: only the drive, roads and street sandboxes), so the crate can not be thrown there yet.
