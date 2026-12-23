@@ -84,3 +84,13 @@ Perf VEHICLES/ROADS: **TRACK SIZE** (next load; `?rds=1|2|3` for a test). One tr
 - Kit facts that bite: a point's flags hold from it to the NEXT point; `GP` = no road there; `BR` = a deck (no ground pulled up); `RD.G` children are cut into squares, so nothing may look for "the" road mesh; the mirror draws layer 9 again; road tiles past `RD.ribD` are a flat copy named 'far road'.
 - Measure upright (390 x 844): the landscape default reads differently. The puddle mirror makes readings swing by about 25 draws / 9k triangles.
 - Waiting for Colin from before: the road outside the mart at night (bright or darker), the Nap Yard as the next space, the old city below, the two new city loops.
+
+## NIGHT: the road's own lights (`src/12zzz_nightroad.js`)
+
+Race track, fun track, drive lot; never the city. Colin: "at night it's kinda hard to see".
+
+- **Lines**: a white one down each edge (a slow pulse runs along it the way she drives), the pink one down the middle over the dashes. In the road's shader, on the finished colour, so puddles and the look's dark steps can't dim them. Never thinner than a pixel. Broken on the mud and across a junction.
+- **Kerbs** burn in their own red and white: the flat far ones (road shader) and the modelled near ones (kerb shader).
+- **Markers**: one instanced mesh (48 at most, ~50 triangles each), every 6 m on both sides. A hatch comes up, the mast swings up, the blade slides out and lights; pink left, white right; on a bend's outside it breaks into an arrow. On walls they stand on the top, on the lake they float along the buoys' line.
+- **How much**: `NRD.U.uNr`: night 1, dream .72, evening .6, day 0. Perf VEHICLES/ROADS: ROAD LIGHTS AT NIGHT, ROAD LIGHTS BRIGHTNESS. Debug `JAX.nightRoad`.
+- Cost upright, night, on against off: -8 to +2 draws, -22k to +0k triangles (the old night line mesh is not drawn any more).
