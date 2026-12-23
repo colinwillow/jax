@@ -273,6 +273,8 @@
 12zzs_balloons
 12zzr_paints
 12zzr_carpaint
+12zzr_rodeotruck
+12zzr_vehshow
 12zzr_gunpaint
 12zzs_ultrasuit
 12zzs_ultrafit
@@ -321,5 +323,11 @@
 12zzz_nightroad
 12zzz_peelout
 12zzz_funrace
+12zzzd_carparts
 12zzzd_garageroom
 12zzze_garage
+12zzzf_garagebots
+12zzzg_garageshow
+12zzzh_garageloads
+12zzzzz_showpieces
+12zzzzz_showroom
