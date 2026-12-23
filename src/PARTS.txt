@@ -293,3 +293,6 @@
 12zzw_wreckspider
 12zzw_wreckyard
 12zzw_paintshop
+12zzy_cbrpath
+12zzy_cuberace
+12zzz_cbrlook
