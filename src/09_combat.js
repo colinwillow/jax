@@ -1245,7 +1245,7 @@ const laserDot = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color:
 for (const m of [laserCore, laserHalo, laserDot]) { m.visible = false; m.frustumCulled = false; scene.add(m); }
 const _gp = new THREE.Vector3(), _gd = new THREE.Vector3(), _lp = new THREE.Vector3();
 function laserTouch(p) { // the first thing a laser point is inside: blocks, solid boxes, golems, barrels, the ground (no side effects)
-  if (p.y <= 0 || cellAt(p.x, p.y, p.z) || craneAt(p) || hiveAt(p)) return true; if (typeof FRX !== 'undefined' && FRX.on && frxAt(p)) return true;
+  if (p.y <= 0 || cellAt(p.x, p.y, p.z) || craneAt(p) || hiveAt(p) || roadSolid(p.x, p.y, p.z)) return true; if (typeof FRX !== 'undefined' && FRX.on && frxAt(p)) return true;
   for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true;
   for (const G of golems) if (G.alive && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .5) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.5)) return true;
   for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .45 && Math.abs(p.y - b.pos.y) < .6) return true;
@@ -1395,7 +1395,7 @@ const ASSIST = { below: .9 /* (build 742) was .3: standing on a pile above a gen
 function wSolid(p) { const l = GF.local; GF.local = false; try {
   if (GF.orb) { for (const b of GF.orb.bodies) if (orbDist(b, p) < 0) return true; } /* (build 6xx) the orbit cubes: their real ROUNDED shape (their STATIC boxes are skipped below) */
   else if (GF.kind === 'cube') { if (gfInBody(p)) return true; }
-  if ((GF.kind === 'flat' || (GF.orb && GF.orb.own === 'world')) && p.y <= 0 && !ugAir(p.x, p.y, p.z)) return true; if (cellAt(p.x, p.y, p.z)) return true; if (typeof FRX !== 'undefined' && FRX.on && frxAt(p)) return true;
+  if ((GF.kind === 'flat' || (GF.orb && GF.orb.own === 'world')) && p.y <= 0 && !ugAir(p.x, p.y, p.z)) return true; if (cellAt(p.x, p.y, p.z)) return true; if (typeof FRX !== 'undefined' && FRX.on && frxAt(p)) return true; if (roadSolid(p.x, p.y, p.z)) return true;
   for (const b of STATIC) if (!(GF.orb && b.czI !== undefined) && p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true; return false; } finally { GF.local = l; } }
 const _ls = new THREE.Vector3();
 function losClear(a, b) { const d = a.distanceTo(b) - ASSIST.near; for (let t = .3; t < d; t += ASSIST.step) { _ls.copy(b).sub(a).normalize().multiplyScalar(t).add(a); if (wSolid(_ls)) return false; } return true; }
@@ -2583,7 +2583,7 @@ function bulletHit(p, dir, dmg = PISTOL.dmg) {
   for (const G of (BHN.gl || golems)) if (G.alive && G.drop <= 0 && (p.x - G.pos.x) ** 2 + (p.z - G.pos.z) ** 2 < (G.r || .6) ** 2 && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.6)) { hurtGolem(G, dmg, dir.clone(), p.clone()); enemyHitFx(G, dmg, dir, p, !G.alive); return G.robot || G.mech ? 'robot' : 'golem'; } // (build 180) a mech rings as metal
   { const R = propAt(p, 0, BHN.pr || PROPS); if (R) { hurtProp(R, dmg, dir, p.clone()); return R.kind === 'set' ? 'stone' : 'block_wood'; } }
   { const vh = voxShot(p, dir); if (vh) return vh; } /* (build 250) the voxel sandbox (02b) */
-  if (p.y <= 0 && !ugAir(p.x, p.y, p.z)) return 'ground';
+  if (p.y <= 0 && !ugAir(p.x, p.y, p.z)) return 'ground'; if (roadSolid(p.x, p.y, p.z)) return 'stone'; /* (12z) a road stops every shot */
   if (GF.kind === 'cube') { if (gfInBody(p) && !cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)))) return 'stone'; } /* the cube's body takes the shot (an impact you see); (build 334) it is painted STONE: it sounds like it */
   const cl = cells.get(key(Math.floor(p.x / CELL), Math.floor(p.y / CELL), Math.floor(p.z / CELL)));
   if (cl) {

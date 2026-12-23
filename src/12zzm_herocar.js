@@ -343,12 +343,12 @@ const HC = { on: (() => { try { return localStorage.getItem('jax.herocar') !== '
   body: (() => { try { return localStorage.getItem('jax.herocarbody') || 'AUTO'; } catch (e) { return 'AUTO'; } })(), T: 2.4, back: 1.35, wait: .05, headY: 1.3, V: null, S: null, id: '', sets: {}, tex: {}, mat: null, mesh: null, glow: null, rig: null, wg: null, wgs: {}, alive: {}, live: null, liveA: null, cloth: { on: false, p: null, q: null, r: null, t: 0, x: 0, y: 0, z: 0 }, sway: { a: new THREE.Vector3(), v: new THREE.Vector3(), s: new THREE.Vector3(), x: 0, z: 0, wx: 0, wz: 0 }, sec: 0, want: 0, hold: 0, dust: 0, fly: null, lift: {}, seatY: 0, park: null, err: 0, stats: { opens: 0, folds: 0, buildMs: 0, poseMs: 0 },
   lod: (() => { try { return localStorage.getItem('jax.herocarfar') !== 'OFF'; } catch (e) { return true; } })(), far: false, first: /[?&]car=hero\b/.test(location.search) };
 try { const t = parseFloat(localStorage.getItem('jax.herocarT2')); if (t >= .5 && t <= 4) HC.T = t; } catch (e) {}
-const hcLo = () => HC.open ? 0 : HC.start === 'SEAT' ? -1 : HC.start === 'CRATE' ? -2.2 : 0;
+const hcLo = () => HC.open ? 0 : HC.start === 'SEAT' || HC.parked /* (12zzt) */ ? -1 : HC.start === 'CRATE' ? -2.2 : 0;
 /* how far the seat still sits below its place (the base is on the ground) */
 const hcDrop = () => HC.S ? HCBX.drop * (1 - hcHard((HC.sec + .62) / .52)) : 0;
 /* the seat rises for a small hero while the base builds, not before */
 const hcUp = () => HC.seatY * hcIO((HC.sec + .95) / .6);
-const hcId = () => { const c = HC.body !== 'AUTO' ? HC.body.toLowerCase() : charId; return HCSETS[c] ? c : '_'; };
+const hcId = () => { const c = HC.body !== 'AUTO' ? HC.body.toLowerCase() : charId; if (HCSETS[c]) return c; for (const k in HVAR.g) if (HVAR.g[k].includes(c)) for (const q of HVAR.g[k]) if (HCSETS[q]) return q; return '_'; };   /* a hero's other looks drive the same car (CYANIDE's id is 'cyanb', her car is filed under 'cyan': she got the plain one) */
 function hcTex(k) { if (HC.tex[k]) return HC.tex[k]; const t = HC.tex[k] = new THREE.TextureLoader().load('./textures/vehicles/herocar_' + k + '.webp?v=' + BUILD); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 /* this hero's own wheels (KURO: road tyres on deep rims, fatter at the back) + live parts */
 function hcOwn(id) { const D = HCSETS[id], B = hcSize(D), k = (D.road ? 'road' : 'mud') + B.R, G = HC.wgs[k] || (HC.wgs[k] = hcWheelGeo(B.R, .5, !!D.road)); HC.wg = G; hcOwnSize(HC.V); HC.mat.roughness = D.rough || .55; if (HC.V) for (const W of HC.V.wheels) W.g.traverse(o => { if (o.isMesh && o.material === HC.mat) { o.geometry = G; o.scale.x = W.front ? 1 : D.rearW || 1; } });
@@ -412,7 +412,7 @@ ajDraw = (f => function (T, dt) { const r = f.apply(this, arguments); if (T.id =
 const hcHov = V => !!(V.hv && V.hv.live);
 /* it only folds into hover once most of it is built */
 hvToggle = (f => function (V, on, force) { if (V && V.id === 'hero' && !force && HC.sec < HC.S.end * .55) return false; return f.apply(this, arguments); })(hvToggle);
-function hcTick(dt) { const V = HC.V; if (hcSpk.n > 0) { if (hcSpk.f > 0) hcSpk.f = 0; else { armSparksTick(dt); hcSpk.f = 0; } hcSpk.n -= dt * 30; } if (!V || !V.root) return; V.root.visible = HC.on || V.ride; if (!V.root.visible) return; if (HC.fly) hcFlyTick(dt); const S = HC.S, near = camera.position.distanceToSquared(V.pos) < 45 * 45; for (const k in HC.rig) HC.rig[k].visible = near && HC.sec > -.3;
+function hcTick(dt) { const V = HC.V; if (hcSpk.n > 0) { if (hcSpk.f > 0) hcSpk.f = 0; else { armSparksTick(dt); hcSpk.f = 0; } hcSpk.n -= dt * 30; } if (!V || !V.root) return; V.root.visible = (HC.on && VEH.on) || V.ride; if (!V.root.visible) return; if (HC.fly) hcFlyTick(dt); const S = HC.S, near = camera.position.distanceToSquared(V.pos) < 45 * 45; for (const k in HC.rig) HC.rig[k].visible = near && HC.sec > -.3;
   hcFar(!V.ride && HC.sec === 0 && HC.lod && camera.position.distanceToSquared(V.pos) > (HC.far ? 26 * 26 : 29 * 29));
   HCSH.hv = V.hv ? V.hv.u : 0; if (V.hv && V.hv.jets) for (const j of V.hv.jets) j.g.visible = HCSH.hv > .01;   /* the nozzles sit unseen in the wheels while it drives: 4 draws saved */ const want = V.ride || HC.force || (HC.want && hcHov(V)) /* out of it while afloat: first the wheels, then the car folds */ ? 1 : 0; if (want !== HC.want) { HC.want = want; if (want) { HCSH.t0 = Math.max(-1, HC.sec); HC.open = false; } HC.hold = want ? HC.wait : .4; if (want) HC.stats.opens++; else HC.stats.folds++; } if (HC.hold > 0) { HC.hold -= dt; if (HC.hold <= 0) hcMotor(V, .4); }
   const lo = hcLo(); if (!want && HC.sec <= Math.max(lo, 0) && !V.board && hcId() !== HC.id) hcUse(hcId());

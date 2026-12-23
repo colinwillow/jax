@@ -1,6 +1,8 @@
 # The gamepad while driving
 
 Colin's layout. The same in the buggy, the rambler, the 4x4, their hover forms and, where it fits, the motorcycle. Code: `src/12zzm_carpad.js`. Switch: VEHICLES > GAMEPAD IN CARS (NEW / OLD).
+How the cars work, touch and the city: `docs/DRIVING.md`.
+
 
 | Button | On the ground | In the air |
 |---|---|---|

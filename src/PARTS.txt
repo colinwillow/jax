@@ -231,6 +231,7 @@
 12zzq_racebanner
 12zzr_minigunarm
 12zzs_sidein
+12zzt_citycars
 12zz_sbiso
 12z_alleypuzzle
 12xh_smash
@@ -261,4 +262,8 @@
 12zzt_cubetrack
 12zzz_modes
 12zzs_powerups
+12zzs_trackhives
 12zzs_ultrasuit
+12zzt_funtrack
+12zzu_breakaway
+12zzv_breaksuit

@@ -8,7 +8,12 @@ Page: `?sb=cubetrack` (dev menu, VEHICLES). Code: `src/12zzt_cubetrack.js` only.
 - The WORLD turns under a car that keeps thinking up is up. The road over four faces + four round edges unrolls to a flat strip: x across, z along (`s`), y height. All physics runs on that strip; each frame only the drawn cube (`CT.g`) is moved + turned so the road under the car lies on it (`ctPlace`). Jumps, boost, jets, e-brake and walking need nothing of their own.
 - `s` grows without end, every road question is periodic in `CT.P`; a put-back brings it to the first lap again.
 - Every override (floor, body box, barriers, vehicles' air / marks / orient, draw) sits in an `if (CT.on)` block: other pages keep the normal code.
-- Things away from the car on a turned part of the road are bent onto it by `ctBend`.
+- The old per-object `ctBend(o, p)` is gone (build 2792): everything loose is bent at draw time, see the next lines. The one map is `ctMap(x, s, y)` (strip -> cube) with `ctAng(s)`.
+- Grenades, shots, mines, dropped guns, debris land on the road (shared `roadSolid`, 12z_roads); the windows are SOLID GLASS. Off the road `ctLoose` pulls grenades + guns into the hole, they never go off down there.
+- Loose things live on the FLAT strip and are bent over the edges as they are drawn: `gl.shaderSource` is wrapped on this page only and every vertex shader gets `ctGlsl` as a last step; the cube's own materials say `CTFLAT` and are skipped. A new mesh put into `CT.g` needs that define + `userData.ctFlat`.
+- Cars at the start: HER OWN transforming car stands nearest (`hcSpawn`, also `CT.car`), the buggy is parked past the gate. A hero's other looks share one car (`hcId`, 12zzm). Test: `HERO=cyanb node tools/cubetrack.mjs <out> mycar`.
+- The bend's numbers go up once a frame (`ctBendSet`, buffer binding 0) and off again after the scene; `Frustum.intersectsObject` is wrapped so nothing is culled by its flat place. Not bent: w = 1 (screen quads, shadow passes), the sky. Not while a car falls (`CT.fall`).
+- The super cannon's beam is straight on the strip, so it follows the road over an edge by the same bend (`docs/WEAPONS.md` 3f).
 - Camera (`ctCam`): the car's own, tipped about the car by the angle the road turns in the next `CT.look` seconds. The WHOLE angle is eased (critically damped), on the car's clock. Portrait looks down by the full tip.
 - Fall: `ctFallStart` / `ctFallTick` / `ctBack` (last checkpoint). A lap counts only with all 8 checkpoints in order.
 - The road is the list `CTL` (face, along, x). Tuning: perf panel, VEHICLES/ROADS, the CUBE TRACK steps (also AUTOPILOT).
@@ -19,7 +24,7 @@ Page: `?sb=cubetrack` (dev menu, VEHICLES). Code: `src/12zzt_cubetrack.js` only.
 ## Later: the ball (a layered road round a sphere) and the six-sided race
 - Those roads do not unroll flat, so the strip has to become a free path: at every `l` a point, a forward and its OWN up (a frame that turns along the road). Physics can still run on a flat strip per car (across, along `l`, height); only `ctPlace` / `ctMap` / `ctBend` change, to read that frame. A bend then has to push on the car as a side force, because the strip itself is straight.
 - Gravity comes from the piece nearest along the car's OWN lap position (search only a few metres round its last `l`), never the nearest in space, so a layer above or below cannot grab it. Off the road the hole pulls. A drop onto a lower layer: test the fall against the other layers, and accept it only where the ordered checkpoints allow it (a designed shortcut); else it is a fall.
-- Other cars / things near her: each in its own strip place, drawn through the path's frame (as `ctBend` does now).
+- Other cars / things near her: each in its own strip place, drawn through the path's frame (as `ctGlsl` does now).
 
 ## Traps
 - Her body on foot uses `rdOverlaps`, not `groundUnder`: both are overridden.
@@ -27,8 +32,10 @@ Page: `?sb=cubetrack` (dev menu, VEHICLES). Code: `src/12zzt_cubetrack.js` only.
 - Scratch vars are named `_cub*` (`_ct*` belongs to another part).
 
 ## Open
-- The rescue drone (ROAD KIT worker's, to be shared): `ctBack` is a plain put-back with a blink until then.
+- The rescue drone is ready, not used here yet: `carRescue(T, { spot: () => ({ pos, yaw }), dark, onDone })` (12zzt_funtrack, build 2793; `FT.safe(T)` while it runs). To do: call it from `ctBack`, which is still a plain put-back with a blink. Its target is read once, so put the strip back to the first lap first.
 - The hole's black middle stays just under the picture on the windows in landscape; its swirl shows.
-- Grenades / shots do not hit the road here (`solidAt` asks for `RD.on`).
+- Tests: `node tools/roadthrow.mjs cubetrack`, `node tools/cubetrack.mjs <out> loose`.
 - Driving is on the OUTSIDE of the cube: the other sides' road is seen below through the cube, never overhead.
 - Never tried on a phone: feel, frame rate, nausea.
+- A beam or shot aimed at the sky past an edge arcs over with the road (Colin's call if that is wanted); the beam's perf step 0 does not switch it off.
+- Not measured: the bend's cost on a phone (a few more lines in every vertex shader, this page only). Not tested: mines (BURRS) here (power-ups do not run on this page), where debris comes to rest.
