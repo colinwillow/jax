@@ -340,6 +340,7 @@
 12zzzz_opshapes
 12zzzz_oppeople
 12zzzz_opnap
+12zzz_inside
 12zzzzz_showpieces
 12zzzzz_showroom
 12zzzz_drop
@@ -347,3 +348,4 @@
 13b_works
 13c_puzzle
 13d_toys
+13e_plants
