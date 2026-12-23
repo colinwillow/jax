@@ -2,6 +2,8 @@
 
 Read `docs/WORKERS.md` first; this adds to it. Colin has a lot of allowance to use in a day and a half. His words: "When I've done this in the past it made levels and worlds and they were absolutely horrendous. So a much more refined, modular way: assets, localized pieces of levels, dynamics, armor, weapons, vehicles, transform effects, that we can piece together later." "Set it to go, set it to loop, do optimization passes."
 
+**EVERY SURFACE IS PAINTED (Colin, Dec 23: "the atlases are very, very generic"): read docs/PAINTED_STYLE.md before you texture anything.** No sheet drawn only by a script; use the shared painted surfaces, paint one art sheet per place with `tools/paint_sheet.sh`.
+
 ## The one rule
 **ONE SMALL PIECE, FINISHED, then the next.** Never a world, a story, a whole level or a new system nobody asked for. A piece stands on its own, looks finished from the player's camera, moves, sounds, breaks, and can be placed anywhere later.
 

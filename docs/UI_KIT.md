@@ -44,3 +44,11 @@ They stretch in the middle only, so any width and height from about 110 x 90 wor
 ## Changing the art
 
 The originals are in `images/reference/bigpush/menus/`. `python3 tools/uikit_pack.py` packs the sheet again and writes the cut list into the module.
+
+## Cards from before the kit
+
+`src/12zzzf_cardskin.js` dresses territory, cube paint, chip fight, the slots' prize, the run score and the match's end. Their own files keep their markup and logic. A new card does not go there: build it with `uiCard()`.
+
+![dressed cards](../images/feedback/bigpush/menus/cards.webp)
+
+The first call loads the art, which takes a moment. If your card must be right the first time it opens, call `uiKit()` when your sandbox is built.
