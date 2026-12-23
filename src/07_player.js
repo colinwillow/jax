@@ -182,8 +182,8 @@ const CHARS_ALL = [ /* (1371) the FULL list: a hidden hero can still lend its cl
   // (CYAN 03) his cyan_skin_03 ('the full monty'): a Mixamo rig (full fingers, no clips, 1 skin / mesh / 2K WebP texture) like MINIMAL -- weapon joints baked in
   // (tools/addweapjoints.py, weighted to nothing; re-seated at load on the fist axis), CYANIDE CLASSIC's clips + stance poses retargeted, a Cyan skin (HVAR) after MINIMAL
   { id: 'cyan3', name: 'CYAN 03', lampMount: 'head', holGap: .085, armClip: { pose_pistol: [0, 5, 'yaw'], run_r: [0, 16], hithead1: [0, 24], hithead2: [0, 16], hurricane_kick: [0, 16, 'yaw'] }, armOut: [3, 8], /* (measured, every clip: armAuto stalled at 0 on the right -- the rifle-stance idle she never plays stays -0.8 cm at any spread -- so her standing / run / hit clips held the right arm ~2 cm closer than ULTRA's) */ danceArm: [18, 14], /* (the title dance: her left hand cleared her bulky hip plate, groove -2.8 cm) */ file: './models/characters/cyan_skin_03.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, leanFix: 10, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
-  // (CYAN BASE, Dec 23) his models/cyan_bare.glb (untouched) -> tools/cyanbase/rig.mjs: the body UNDER the coming ultra suit. A Mixamo rig on CYAN 03's frame, a plain dark
-  // bodysuit painted over the thin coverings, weapon joints + the suit's SOCKETS (socket_back / _ear / _shoulder / _forearm / _thigh / _shin). Hair rigid on the head, as every Cyan skin
+  // (CYAN BASE, Dec 23) his models/cyan_bare.glb -> tools/cyanbase/rig.mjs: the body UNDER the ultra suit. His mesh + texture exactly as uploaded (its own chest + hip covers); a Mixamo rig on
+  // CYAN 03's frame, weapon joints + the suit's SOCKETS (socket_back / _ear / _shoulder / _forearm / _thigh / _shin). Hair rigid on the head, as every Cyan skin
   { id: 'cyanbase', name: 'BASE', lampMount: 'head', lampHead: { side: .13, up: .1, fwd: .01 }, skSole: .019, armClip: { throw: [6, 10], flip: [6, 0] }, /* (measured, every clip) */ danceArm: [16, 8], /* (title groove: her left hand brushed her side) */ file: './models/characters/cyan_base_game.glb?v=' + BUILD, clipsFrom: 'cyber', poses: './models/characters/cybergirl_poses.glb?v=' + BUILD, headY: 1.517, titleLift: 30, leanFix: 10, voice: 'cyanide', ownIdle: true, kd: { backFrom: .2, backTo: 1.15, bellyFrom: .65, bellyTo: 1.95, speed: 1.2 } },
   // (build 303) THE NEW HERO (his cyber_girl_outfit_03 -> tools/mixamo/pack.sh): his mixamorig rig scaled to CYANIDE's height with the scale APPLIED,
   // every clip + his three stance poses baked on (for now retargeted from CYANIDE -- the Mixamo set fitted to HER body replaces them: mixamo_set.js
@@ -1541,7 +1541,7 @@ const HERO_GLOW = {
               // the stock magenta floor lit 6.4 % of the atlas, this one ~1.4 %)
     { hue: [300, 308, 335, 342], sat: [.66, .74], val: [.95, .975], k: .9, pulse: .25 },
     HAIRKEY() ],
-  cyanbase: [ // her HAIR + the ear discs' cyan (the hair key), the ear pieces' pink rings + the pink line on each leg of the bodysuit; her pink eyes (sat ~.5) stay out
+  cyanbase: [ // her HAIR + the ear discs' cyan (the hair key), the ear pieces' pink rings; her pink eyes (sat ~.5) stay out
     { hue: [322, 329, 350, 356], sat: [.6, .7], val: [.5, .64], k: 1.1, pulse: .25 },
     { ...HAIRKEY(), hk: .5 } ],   /* her painted hair is 1.4x as bright as CYANIDE's (value .81 vs .57): at full strength it washed out white */
   cyberx: [   // (build 714) CYANIDE X: her small cyan lights (chest gem, thigh / shin slits -- her teal HAIR sits below these sat / val floors) + her brightest magenta lights
