@@ -3,6 +3,8 @@
 # across two parts, or a part cut mid-statement, fails here instead of blanking the page.
 set -e; cd "$(dirname "$0")/.."
 # (a syntax error used to print and still exit 0: `set -e` skips a failing command in an && list. It fails the gate now.)
+# merge markers left in a shipped file = a blank page: stop here
+if grep -nE '^(<<<<<<< |=======$|>>>>>>> )' "$(dirname "$0")/../index.html" "$(dirname "$0")"/../src/*.js "$(dirname "$0")/../src/PARTS.txt"; then echo 'CHECK: MERGE MARKERS'; exit 1; fi
 for p in $(cat src/PARTS.txt); do cat "src/$p.js"; done | node --input-type=module --check || { echo "check FAIL: syntax (above)"; exit 1; }
 echo "check ok ($(cat src/PARTS.txt | wc -l) parts)"
 # (build 893) index.html's PARTS array must be src/PARTS.txt exactly (same parts, same order): on 891 a part was in PARTS.txt but not in index.html,
