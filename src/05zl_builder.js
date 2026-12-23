@@ -78,6 +78,6 @@ function bldDraw(J) { if (!J.meshes) return; J.pieces.forEach((k, i) => { const 
     const h = k.P.p.clone().sub(J.site).dot(J.up), H = J.o.h || 3, band = J.st === 'sweep' ? Math.max(0, 1 - Math.abs(h / H - J.sweep) * 5) : 0; if (m.material.emissive) m.material.emissive.setRGB(.6 * band, 1.6 * band, 2 * band); }); }
 /* sweep brightness for a caller that draws its own pieces: 0..1 for a piece at height frac f */
 function bldSweepK(J, f) { return J && J.st === 'sweep' ? Math.max(0, 1 - Math.abs(f - J.sweep) * 5) : 0; }
-update = (up => function (dt) { const r = up.apply(this, arguments); try { if (!selecting && BLD.jobs.length) { for (const J of BLD.jobs.slice()) { bldTick(J, dt); if (J.done && !J.meshes) BLD.jobs.splice(BLD.jobs.indexOf(J), 1); } } } catch (e) { if (!BLD.err++) console.warn('builder', e); } return r; })(update);
-setTimeout(() => { if (window.JAX) window.JAX.bld = { BLD, job: o => bldJob(o), cancel: J => bldCancel(J) };
+update = (up => function (dt) { const r = up.apply(this, arguments); try { if (!selecting && BLD.jobs.length && !BLD.hold) { for (const J of BLD.jobs.slice()) { bldTick(J, dt); if (J.done && !J.meshes) BLD.jobs.splice(BLD.jobs.indexOf(J), 1); } } } catch (e) { if (!BLD.err++) console.warn('builder', e); } return r; })(update);
+setTimeout(() => { if (window.JAX) window.JAX.bld = { BLD, job: o => bldJob(o), cancel: J => bldCancel(J), tick: (J, dt) => { bldTick(J, dt); if (J.done && !J.meshes) BLD.jobs.splice(BLD.jobs.indexOf(J), 1); } };
   if (typeof perfStep === 'function') perfStep('BUILDER SPEED (the robot builder, x)', () => BLD.speed, v => { BLD.speed = +(+v).toFixed(2); try { localStorage.setItem('jax.bldspd', BLD.speed); } catch (e) {} }, .1, .3, 3, v => 'x' + (+v).toFixed(1), 'DEBUG'); }, 0);

@@ -305,6 +305,7 @@
 12zzx_hivekit
 12zzx_hivetower
 12zzx_hivewalker
+12zzx_hivebuilder
 12zzx_hiveball
 12zzy_cbrpath
 12zzy_cuberace
