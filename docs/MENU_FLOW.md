@@ -28,3 +28,22 @@ Colin: "the hero + mode screen is confusing. Like Rocket League: your pick is re
 **Buttons fold into other buttons.** It extends the ring's space-station deploy.
 
 **Trick-shot variations on the gun toss:** behind the back, around the head. Phase 1 keeps a plain back-and-forth toss.
+
+## The mode menu (builds 2771 + next; src/12zzz_modes.js)
+
+Colin: "a real mode menu, so friends can explore the game from the link."
+
+- **PLAY** (first on the ring, was QUICK PLAY) opens a picture-card page: EXPLORE, DRIVE, FIGHT, SPORT.
+  - Each card is a real capture, `images/modes/<id>.webp` (640x360), loaded only when the page opens.
+  - The list is `MODES.LIST`: one row per card.
+  - From the hero screen: SELECT, PLAY, a card. NIGHT ALLEY is marked START HERE.
+- **SETUP** is one shared page for modes with choices (`SETUP.shoot`, `SETUP.arena`).
+  - Big chips; the last choice is saved in `jax.setup.<mode>`; START works at once.
+  - It shows only options the mode really supports. Its `go()` builds the URL, so ONLINE can reuse the same rows later.
+- **SHOOTOUT** is an offline match against bots, in the city with no robots.
+  - URL: `?go=1&norob=1&fight=1v1|2v2|ffa4&rules=stock|time&lives&min&ai`.
+  - STOCK: team lives are pooled (FFA: your own), and a bot out of lives stays down.
+  - TIME: most KOs wins.
+- **SMASHBALL** match rules (`?sb=arena&win=goals|time&lim=N`) add the end card on top of 05yb / 05yg. The bots and the goal sequence are untouched.
+- **BACK TO MENU** is in every pause and on every end card. It loads `?menu=play`, which opens PLAY once the title is up.
+- Perf TITLE: PLAY MENU, CARDS or OLD.
