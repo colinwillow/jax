@@ -47,7 +47,7 @@ setTimeout(() => setInterval(() => { try { gpHints(); } catch (e) {} }, 250), 10
 function gpCardText() { const row = a => a.map(([k, v]) => '<b>' + k + '</b> ' + v).join(' · ');
   if (!GPFOOT.on) return '<br><b>GAMEPAD (old layout)</b> &nbsp;' + row(Object.entries(gpMapNow()).filter(([k]) => /^(A|B|X|Y|LB|RB|LT|RT|L3|R3)$/.test(k)));
   return '<br><b>GAMEPAD, ON FOOT</b> &nbsp;left stick: move · right stick: look · ' + row([['RT', 'shoot'], ['LT', 'aim'], ['A', 'jump (hold: jet)'], ['X', 'melee (air + stick down: slam)'], ['Y', 'interact'], ['B', 'next weapon (hold: put it away)'], ['RB', 'reload (again: the timed tap)'], ['LB', 'grenade (hold: aim)'],
-      ['L3', 'dodge (hold: sprint)'], ['R3', 'slide (hold: rocket jump)'], ['D-PAD UP', 'goggles (hold: throwables)'], ['SELECT', 'map'], ['START', 'this menu']])
+      ['L3', 'dodge (hold: sprint)'], ['R3', 'slide (hold: rocket jump)'], qbCard(), ['SELECT', 'map'], ['START', 'this menu']])
     + '<br><b>ON THE BLADES</b> &nbsp;the same, and ' + row([['L3', 'hold: boost']]); }
 setTimeout(() => { if (window.JAX) window.JAX.padfoot = { GPFOOT, GP, find: () => { const T = gpIxFind(); return T ? T[0] : null; }, card: gpCardText,
   test: { gun: g => { const D = lootDrop('weapon', player.pos.clone().add(new THREE.Vector3(Math.sin(player.yaw) * .8, .3, Math.cos(player.yaw) * .8)), g); D.v.set(0, 0, 0); return !!D; }, slots: () => LOAD.slots.slice(), mag: n => { AR.mag[weapon()] = n; }, ar: () => AR.st && { w: AR.st.w, tried: AR.st.tried } } }; }, 50);

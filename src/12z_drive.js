@@ -383,7 +383,7 @@ const DRVW = { q: new THREE.Quaternion(), ax: new THREE.Vector3(0, Math.sin(1), 
 function drvWheelTick(dt) { const T = typeof TRK !== 'undefined' ? TRK : null; if (!T || !T.wheelPt || !T.root) return; const sw = T.wheelPt;
   if (!DRVW.spoke) { DRVW.spoke = true; const m = sw.material; sw.add(new THREE.Mesh(new THREE.BoxGeometry(.36, .035, .03), m)); sw.add(new THREE.Mesh(bkBox(.06, .05, .045, 0, .19, 0, DRVC.KC), BKM.glow)); }
   if (!DRVW.base && T.gripL) DRVW.base = T.gripL.map(v => v.clone());
-  const a = DRV.on && T.ride ? (T._wd !== undefined && T.drift ? T._wd / Math.max(.1, DRV.steerMax) : tkInput().steer) * DRV.swTurn : 0; sw.rotation.z += (a - sw.rotation.z) * Math.min(1, 14 * dt);
+  const a = DRV.on && T.ride ? (T._wd !== undefined && T.drift ? T._wd / Math.max(.1, DRV.steerMax) : T._stV || 0) * DRV.swTurn : 0;   /* (as 12zv vehWheelTurn: never the stick again, it is eaten by now) */ sw.rotation.z += (a - sw.rotation.z) * Math.min(1, 14 * dt);
   if (DRVW.base) { DRVW.q.setFromAxisAngle(DRVW.ax, clamp(sw.rotation.z, -1.3, 1.3)); for (let i = 0; i < 2; i++) T.gripL[i].copy(DRVW.base[i]).sub(DRVW.c).applyQuaternion(DRVW.q).add(DRVW.c); } }
 function drvBoostTick(dt) { const T = typeof TRK !== 'undefined' ? TRK : null; if (!T || !T.root) return; const on = !!(T.ride && T.boosting);
   if (on && !DRVW.wasB && DRV.on) { DRV.stats.boosts++; T.pv += DRV.boostKick; const f = _dvA.set(Math.sin(T.yaw), 0, Math.cos(T.yaw)); T.vel.addScaledVector(f, DRV.boostPunch); DRVW.fovK = 1;

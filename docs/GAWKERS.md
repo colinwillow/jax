@@ -122,3 +122,10 @@ Running through them costs her speed by how many bellies press on her (`GWK.slow
 - They live in the tram's FRAME: their places are the car's, the mesh's matrix is `TRM.m`, and for the crowd's brain she and the camera are put into that frame for the call. No ground or wall of the street is asked. A shot or blast is turned into the frame and tested there.
 - They lean with the car's speed changes and bends, and give way when she pushes through. At every stop one walks out, looks round and goes back in before the doors shut (`tjwTrip`). Hit, they rock and stagger; they never fall or fly.
 - Light: the car's two ceiling tubes. Perf DEBUG: TRAM SLACKJAWS ON / OFF. Debug: `JAX.tramjaws`.
+
+## Cars (`src/12z_jawcars.js`)
+
+- Every ride's own boxes (`carAll` / `carBox`, and the bike) against every slackjaw on the ground: the alley, the mart, the pit. Not the tram's riders.
+- Under 4 m/s (`JCR.slow`): it shoulders them aside, they shuffle and go on staring. Faster: they tumble over it, knock over the ones behind, get up and go back to the nearest screen. Never hurt.
+- The car: each body takes 4.5 % of its speed (the bike 10 %), a soft dip of the nose, a thud (`sfxMelHit`). No camera shake.
+- Perf DEBUG: SLACKJAWS REACT TO CARS ON / OFF. Debug: `JAX.jawcars`.
