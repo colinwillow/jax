@@ -50,9 +50,9 @@ WRECKS on / off, chance (.5), seconds (4), cap (6). Kept in `jax.wrecks`, `jax.w
 `node tools/wreck.mjs <outprefix> <modes> [DAY|EVENING|NIGHT|DREAM]`, modes in one list: `strip:knL:crawl` (one robot from the shot to the finish), `kinds`, `hits` (real bullets at each part), `ends` (every way to finish one), `mix` (share of real kills that leave a cripple), `cap`, `cost`, `spider:h1:drag` (h = whole leg, k = from the knee; drag, circle, stilt, flip), `shoot` (real bullets at spiders), `horde`, `look` / `look:night` (portrait before + after: leg, head, arm, walker), `goo`, `city` (the normal game), `cityprogs` (shader programs before and after the first kills: 2 and 2; the `cost` / `city` counter renders to the canvas and so makes 2 more by itself). In the console: `JAX.wreck`.
 
 ## Cost (headless, LOW, Dec 23)
-- Normal city, 6 cripples and 10 pieces: +4 draws, +33k triangles, .9 ms of game code per tick on the slow test machine.
-- Worst case, all 12 of a mob downed at once with 62 pieces: +2 draws, +65k triangles. The same mob alive: +227 draws, +81k. The same mob blown up the old way: about +148 draws, +18k.
-- 5.3k (mech) and 5.6k (spider) triangles per wreck; a living spider is 4.5k.
+- Normal city, 6 cripples + 11 pieces, the same frame with and without them: +3 draws, +20k triangles (was +33k before the low model), .8 ms of game code per tick on the slow test machine.
+- 2.9k triangles per wreck of either kind (stumps included; the bodies went 3.8k -> 1.9k and 4.5k -> 1.9k). The same 12 robots alive: about +230 draws, +77k triangles.
+- `cityprogs`: no new wreck shader at the first kills.
 
 ## Another enemy
 Cut its model into named parts, list its joints (`k`, parent, child, `piv`, `n` = the way out of the child), hand both to `wkBake`, and add its falls to `wkAct`.
