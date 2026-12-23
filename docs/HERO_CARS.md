@@ -141,3 +141,6 @@ Colin wants: shield plates come off first, then panels shift and sit crooked, th
 - Far away (over 29 m) the car draws the short list: small bits are not there.
 
 **Rule for every new car:** a new panel = its own `hcP` with its pivot at its real hinge or bolts, a closed back side (`hcFlank`, `plate` have one), no two panels in one kit, and nothing important hanging on a panel that can go.
+
+## Parked idea: RODEO's truck (Colin, Dec 23; not started, wait for his go)
+"An actual country truck, boxy, retro... but cyberpunk, our style, post-apocalyptic. Rodeo would be a good one for it. One of those big antlers on the front." So: a square old farm pickup (two-tone paint, chrome gone to rust, bench seat, open bed), a huge horn rack over the grille, and it unfolds from the seat like the other hero cars. Thoughts, not his words: the bed is the useful part (a mounted gun, a friend standing in it, cargo, slackjaws for a ride); horns that swing down to ram; a lasso / winch on the tail; exhaust stacks up behind the cab. No real brand's shapes or badges.
