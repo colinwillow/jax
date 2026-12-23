@@ -23,9 +23,11 @@ No scale, nothing appears: every part is inside the ball at its real size from t
 
 ## THE WASP TOWER (`src/12zzx_hivetower.js`; `hive_four_kinds.webp`, top left)
 WASP TOWER in her throwables (`wasptower`); in the sandbox: KIND. Same throw, landing, damage, paint, online and break as the hive ball.
-- It keeps 4 wasps out (the roster number of docs/HIVES.md), shot out of the middle tubes; the battery kicks back. A lost one comes forward in its tube after 2 to 3.5 s. They fight like the hive's flyers (same bolts), they do not sting.
-- The ball is cut into three bands of plates, and those plates ARE the tower: .1 the low band flares into the skirt, plates in the second colour fan out behind it | .5 legs from under it | 1.06 it lifts, the legs telescope | 1.5 + 1.92 the two storeys rise | 1.94 + 2.4 the tube rows slide out | 2.62 blades | 3.05 it wakes.
-- Idle: the top storey turns slowly from side to side. Near ~12,800 triangles, far ~5,200.
+- It keeps 4 wasps out (the roster number of docs/HIVES.md), one from the middle tube of each battery; the battery kicks back. A lost one comes forward in its tube after 2 to 3.5 s. They fight like the hive's flyers (same bolts), they do not sting.
+- The look: three bands of 8 flat thick slabs (`HVTB`), every second one lying deeper so they overlap like roof tiles, slanted lower edges, each tier narrower at its top. One main colour, three slabs + one blade in the second; two marks (skirt front, skirt back). Clasps + straps stand proud.
+- The slabs of the ball ARE the tower: .1 the low band flares into the skirt | .5 legs from under it | 1.06 it lifts, 1.3 the striped core comes down out of the skirt with its hoses, a steel brace from it to each shin | 1.5 + 1.92 the two storeys rise | 1.88 + 2.32 the batteries (3 fat round barrels each) slide out sideways and swing to the front corners | 2.62 blades | 3.05 it wakes.
+- Folded, the batteries lie sideways, two per storey: four per storey do not fit in the ball. So the back shows slabs, no barrels.
+- Idle: the top storey turns slowly from side to side. Near ~11,400 triangles, far ~2,900 (`far = 2` in the model = a plain stand-in only the far version draws, for the barrels + the wasps).
 - The model of a new kind = one file like this + a row in `HBKIND` (12zzx_hiveball).
 
 ## Dust
