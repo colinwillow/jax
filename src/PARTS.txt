@@ -279,6 +279,7 @@
 12zzv_flightsea
 12zzx_launch
 12zzx_laptimer
+12zzx_funlean
 12zzu_breakaway
 12zzv_breaksuit
 12zzu_cubeworld
