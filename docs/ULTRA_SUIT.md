@@ -1,7 +1,7 @@
 # CYAN'S ULTRA SUIT
 
-Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in. State: build 2785 (second pass).
-Pictures: `images/feedback/ultra_suit_2_strip.jpg` (the transform), `ultra_suit_2_worn.jpg` (in the game). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
+Armour that transforms from her bare body: rigid plates slide out of a round unit on her back, run over her limbs in a wave, lock with a flash on their seams, and fold back in. State: build BUILDNO (third pass, the look).
+Pictures: `images/feedback/ultra_suit_3_beside_sheet.jpg` (before, sheet B, now), `ultra_suit_3_strip.jpg` (the transform), `ultra_suit_3_worn.jpg`, `ultra_suit_3_night.jpg` (in the game). Colin's sheets: `images/reference/characters/cyan_ultra_suit/` (`b_*` = B, the base; the others = A: its shoulder caps, hip shields, lamps; `back_unit.webp` = the unit).
 
 **Find it:** hero CYAN, skin BASE. The shield button in the bottom row (gamepad: quick bar, ARMOUR), or debug menu HERO: ULTRA SUIT / ULTRA SUIT LAMPS (sheet A's round pink lamps) / ULTRA SUIT TUBES 1 or 2 PER SIDE. The last two rebuild the suit and are kept (`jax.usextras`, `jax.ustubes`).
 
@@ -24,19 +24,28 @@ Pictures: `images/feedback/ultra_suit_2_strip.jpg` (the transform), `ultra_suit_
 
 ## How a plate is made
 1. **`usMeasure`** reads her bones in the bind pose and, for each limb, how far her skin reaches from the limb's middle line: 10 steps along x 24 ways round. `usR(limb, t, deg)` gives that radius.
-2. **A limb** (`USLIMB`) = [bone it rides on, from, to, which way is 0 deg, bones whose skin counts]. Extra names on the same measure but another bone: `mid` = torso on Spine1, `low` = Spine, `hip` = Hips, `seatL` = the seat on her thigh, `toe` = the foot on the toe bone.
+2. **A limb** (`USLIMB`) = [bone it rides on, from, to, which way is 0 deg, bones whose skin counts]. Extra names on the same measure but another bone: `mid` = torso on Spine1, `low` = Spine, `hip` = Hips, `seatL` = the seat on her thigh, `toe` = the foot on the toe bone. Fingers: `Index1` .. `Thumb3`.
 3. **A place** = limb, `t` (0..1 along it, may go past the ends), degrees round it (0 front, 90 her outer side, 180 back), `pad` (cm off the skin).
-4. **`shell(limb, degA, degB, t0, t1, o)`** makes a curved plate over that patch. `t0` / `t1` may be functions of `u` (0..1 across), which is how an edge gets its shape. `o`: `cell` (atlas), `pad`, `th` thickness, `bev` rim, `bulge`, `top` / `bot` flare, `nu` / `nv` grid, `box` = its own radius in cm in place of her skin's (breast, hip cover, helmet).
-5. **`add(name, group, [leaves, locks], limb, [t, deg], way, kit, {both})`** puts it in the list. `both: false` = one in the middle; else the left is modelled and the right is its mirror.
-6. **`clasp`** = an outer plate that travels + two wings hinged on its edges that swing shut round the limb. **`pop` / `lamp`** = a small part that slides out of its plate after that has locked.
-7. Boots: `usBoot` (hulls through cross sections, width measured from her foot). Unit: `usUnit`. Tubes: `usTubes`, 12 ribs each on a springy bend.
+4. **`pan(limb, corners, o)`** makes a plate from its corners: `[[deg, [t of each row, top to bottom], pad or [pad of each row]], ..]`. So an outline has real points and notches, and a plate can flare. Flat facets between the corners and a chamfer in cm all round. `o`: `cell`, `th`, `bev`, `rnd` (0..1 how round its section is), `box` = its own radius, `sm` = smooth, `s` = small (LOW leaves its chamfer out).
+5. **`ring`** = a closed sleeve of the undersuit, no thickness. **`slab`** = a small block on a limb. **`clasp`** = an outer plate that travels + two wings that swing shut. **`pop` / `lamp`** = a small part that slides out of its plate after that has locked.
+6. **`piston`** = two parts, each on its own bone, that look at each other (`p.rod`, `usRod`): the rod slides as she bends. Behind each knee, behind each heel.
+7. **A vent flap** = a pop with `vent: { ax, open, k }`: it turns by `US.vent[k]` (`usVent`).
+8. **`add(name, group, [leaves, locks], limb, [t, deg], way, kit, {both})`** puts it in the list. `both: false` = one in the middle; else the left is modelled and the right is its mirror.
+9. Boots: `usBoot`, `USKit.loft` through cross sections that keep clear of her foot's points. Unit: `usUnit`. Tubes: `usTubes`.
 
-**Kit (`USKit`):** `plate`, `turned` (turned solids), `quad`, `tri`, `join`. Faces are wound so they look out; a new solid that looks hollow is wound the wrong way.
-**Another body:** same bone names + one row in `USFIT`, id = the hero's (`pad` m more room everywhere, `arm` = degrees each hanging arm is held out, `sole` m).
+**The table's row** (for damage): as before, plus `rod` (no limb, no `stops`, placed by `usRod`) and `pop.vent`. Every part still has its own matrix `S.M[i]`.
+**Kit:** a new solid that looks hollow is wound the wrong way.
+**Another body:** same bone names + one row in `USFIT`, id = the hero's (`pad` m more room everywhere, `arm` = degrees each hanging arm is held out, `sole` = the soles' thickness when built, `lift` = how far they raise her, `heel` = how much flatter her foot stands in play than in the bind pose, deg).
+
+## The look (build BUILDNO, from sheet B)
+Big: hip shield, calf guard, gauntlet, toe cap. Medium: knee, thigh shield, cuffs, shoulder cap. Small: lamps, clips, pistons, flaps. Pink stays clean (light rim, deep underside, one cut line); dark is the undersuit and the gaps; bone-white only on the claws, the calf flaps and the piston rods. The game's grade pushes pink to red, so the atlas pink is painted more magenta than it should look.
+Idle life: the core breathes, the calf vents open every 5 s (and stay open while she is quick), the tubes swing.
 
 ## How it is posed
 Every part is one bone of a small skeleton of its own. The renderer asks that skeleton to update after all her pose layers, and `usPose` then reads her final bones and writes the parts, so a plate never lags. The mesh sits on the scene root, not under her model.
-A limb plate follows one bone. A body plate follows the mean of the bones that move the skin under it (`S.mix`), still as one stiff piece. `usArms` holds her hanging arms out 11 degrees; it is off for two-handed guns and vehicles.
+A limb plate follows one bone. A body plate follows the mean of the bones that move the skin under it (`S.mix`), still as one stiff piece. `usArms` holds her hanging arms out 11 degrees, then `usClear` turns an arm out when its forearm goes into her waist (sword swings), by how deep it is. Both are off for two-handed guns and vehicles.
+The boots are built level, for her standing foot, then turned back into the bind pose by `heel`. `usLift()` is added to her root AND to the floor the idle foot plant uses (07b `plantTick`), or the plant puts her bare skin on the floor and the soles under it.
+The mesh is on her sharp layer (`hiRoots`, 10) and writes her x-ray stencil. Without that it draws at the world's lower resolution, and the x-ray ghost of her far leg flashes over it for one frame every half second.
 
 ## The timeline (2.6 s out, 1.6 s back)
 `US.sec` runs 0..2.6, faster on the way back; everything is a function of it. A plate flies from `leaves` to `locks`: out of the unit, along its `way` (stops on live bones), the last 18 % drops hard onto its seat. When it locks, its group's seams flash (`US.flash[g]`). Dark ribbed sleeves come first, pink plates land on them.
@@ -44,111 +53,32 @@ Order: spine and yoke .4-.6 s, chest .9, belly and belt 1.1, arms 1.0-1.6, hands
 `US.hot` (0..1: transform, dash, boost, fast skating, riding) drives the core's turn and light.
 
 ## The plates
-Made from the running suit (`table.js`). Group = seams that flash together. Triangles are for one piece.
-
-| plate | group | leaves-locks s | limb | place | pieces | tris |
-|---|---|---|---|---|---|---|
-| spine 0 | 1 | 0-0.36 | mid | t 0.55, 180 deg | 1 | 56 |
-| spine 1 | 1 | 0.07-0.44 | low | t 0.66, 180 deg | 1 | 56 |
-| spine 2 | 1 | 0.14-0.52 | low | t 0.77, 180 deg | 1 | 56 |
-| yoke | 2 | 0.08-0.58 | torso | t 0.1, 165 deg | 2 | 104 |
-| strap | 2 | 0.14-0.74 | torso | t 0.1, 50 deg | 2 | 88 |
-| gorget | 2 | 0.3-0.84 | torso | t 0.1, 0 deg | 1 | 88 |
-| gem | 2 | 0.84-1.05 | torso | pop on gorget | 1 | 40 |
-| neck | 2 | 0.2-0.8 | neck | t 0.5, 180 deg | 1 | 168 |
-| breast | 3 | 0.18-0.92 | torso | t 0.33, 32 deg | 2 | 176 |
-| flank | 3 | 0.26-0.84 | torso | t 0.42, 118 deg | 2 | 148 |
-| belly | 4 | 0.34-1 | mid | t 0.55, 45 deg | 2 | 136 |
-| waist | 4 | 0.42-1.08 | low | t 0.72, 45 deg | 2 | 136 |
-| back rib | 4 | 0.3-0.82 | mid | t 0.55, 130 deg | 2 | 104 |
-| loin | 4 | 0.36-0.94 | low | t 0.72, 130 deg | 2 | 104 |
-| rib plate 0 | 4 | 0.5-1.06 | mid | t 0.55, 58 deg | 2 | 68 |
-| rib plate 1 | 4 | 0.58-1.14 | low | t 0.69, 58 deg | 2 | 68 |
-| sternum | 4 | 0.6-1.12 | mid | t 0.55, 0 deg | 1 | 88 |
-| belt | 5 | 0.42-1.1 | hip | t 0.85, 40 deg | 2 | 92 |
-| belt back | 5 | 0.36-0.9 | hip | t 0.8, 140 deg | 2 | 92 |
-| hip cover | 5 | 0.6-1.22 | seat | t 0.3, 0 deg | 1 | 108 |
-| buckle | 5 | 1.22-1.42 | seat | pop on hip cover | 1 | 40 |
-| hip skirt | 5 | 0.56-1.2 | seatL | t 0.2, 40 deg | 2 | 128 |
-| tail cover | 5 | 0.5-1.05 | seat | t 0.3, 145 deg | 2 | 176 |
-| sleeve | 7 | 0.34-0.98 | arm | t 0.4, 90 deg | 2 | 188 |
-| shoulder | 6 | 0.24-0.9 | arm | t 0.1, 80 deg | 2 | 168 |
-| shoulder lamp | 6 | 0.9-1.12 | arm | pop on shoulder | 2 | 50 |
-| arm band | 7 | 0.42-1.12 | arm | t 0.54, 90 deg | 2 | 104 |
-| elbow | 7 | 0.5-1.24 | arm | t 0.9, 90 deg | 2 | 104 |
-| elbow lamp | 7 | 1.24-1.44 | arm | pop on elbow | 2 | 40 |
-| fore sleeve | 8 | 0.5-1.3 | fore | t 0.4, 90 deg | 2 | 188 |
-| forearm | 8 | 0.56-1.45 | fore | t 0.4, 90 deg | 2 | 148 |
-| forearm front | 8 | 1.15-1.45 | fore | wing on forearm | 2 | 108 |
-| forearm back | 8 | 1.15-1.45 | fore | wing on forearm | 2 | 108 |
-| elbow fin | 8 | 1.45-1.66 | fore | pop on forearm | 2 | 32 |
-| cuff | 8 | 0.74-1.58 | fore | t 0.88, 90 deg | 2 | 80 |
-| cuff front | 8 | 1.28-1.58 | fore | wing on cuff | 2 | 80 |
-| cuff back | 8 | 1.28-1.58 | fore | wing on cuff | 2 | 80 |
-| glove | 9 | 0.86-1.64 | hand | t 0.4, 90 deg | 2 | 120 |
-| hand | 9 | 0.95-1.72 | hand | t 0.45, 90 deg | 2 | 88 |
-| hand lamp | 9 | 1.72-1.88 | hand | pop on hand | 2 | 40 |
-| finger (4 fingers x 2) | 9 | 1.1-1.76, last 1.3-2.01 | Index1 .. Pinky2 | t 0.5, 90 deg | 16 | 56 |
-| thigh sleeve | 11 | 0.52-1.34 | thigh | t 0.3, 90 deg | 2 | 272 |
-| hip plate | 10 | 0.5-1.2 | thigh | t 0.16, 96 deg | 2 | 176 |
-| hip lamp | 10 | 1.2-1.42 | thigh | pop on hip plate | 2 | 50 |
-| hip light | 10 | 1.3-1.5 | thigh | pop on hip plate | 2 | 40 |
-| thigh | 11 | 0.66-1.6 | thigh | t 0.57, 90 deg | 2 | 176 |
-| thigh front | 11 | 1.3-1.6 | thigh | wing on thigh | 2 | 128 |
-| thigh back | 11 | 1.3-1.6 | thigh | wing on thigh | 2 | 128 |
-| knee sleeve | 12 | 0.8-1.66 | shin | t 0.1, 0 deg | 2 | 136 |
-| knee | 12 | 0.95-1.75 | shin | t 0.03, 0 deg | 2 | 128 |
-| knee lamp | 12 | 1.75-1.95 | shin | pop on knee | 2 | 40 |
-| knee joint | 12 | 1.8-2 | shin | pop on knee | 2 | 40 |
-| knee joint in | 12 | 1.8-2 | shin | pop on knee | 2 | 40 |
-| shin | 13 | 1-1.95 | shin | t 0.49, 0 deg | 2 | 176 |
-| shin front | 13 | 1.65-1.95 | shin | wing on shin | 2 | 128 |
-| shin back | 13 | 1.65-1.95 | shin | wing on shin | 2 | 128 |
-| calf fin | 13 | 1.3-2.1 | shin | t 0.3, 180 deg | 2 | 72 |
-| ankle sleeve | 14 | 1.1-2.02 | shin | t 0.85, 0 deg | 2 | 168 |
-| ankle | 14 | 1.22-2.12 | shin | t 0.85, 0 deg | 2 | 92 |
-| ankle front | 14 | 1.82-2.12 | shin | wing on ankle | 2 | 92 |
-| ankle back | 14 | 1.82-2.12 | shin | wing on ankle | 2 | 92 |
-| ankle light | 14 | 2.12-2.3 | shin | pop on ankle | 2 | 40 |
-| boot | 14 | 1.36-2.2 | foot | t 0.3, 0 deg | 2 | 44 |
-| boot heel | 14 | 1.5-2.36 | foot | t 0, 0 deg | 2 | 32 |
-| boot sole | 14 | 1.44-2.28 | foot | t 0.4, 0 deg | 2 | 30 |
-| toe | 14 | 1.56-2.44 | toe | t 0.5, 0 deg | 2 | 44 |
-| toe sole | 14 | 1.5-2.4 | toe | t 0.5, 0 deg | 2 | 30 |
-| ear | 15 | 0.62-1.42 | head | t 0, 0 deg | 2 | 120 |
-| aerial | 15 | 1.95-2.25 | head | pop on ear | 2 | 66 |
-| head band | 15 | 0.7-1.55 | head | t 0.25, -90 deg | 2 | 136 |
-| crown | 15 | 0.86-1.72 | head | t 0.25, -120 deg | 2 | 148 |
-| nape | 15 | 0.96-1.86 | head | t 0.25, -150 deg | 2 | 148 |
-| crest | 15 | 1.04-1.94 | head | t 0.5, -132 deg | 1 | 104 |
-| head lamp | 15 | 1.94-2.14 | head | pop on crest | 1 | 40 |
-
+Read them from `usParts`, or print the table from the running suit: `node docs/ultra_suit_tools/viewer.mjs docs/ultra_suit_tools/table.js`.
 Always on her: the unit (housing, turning core, 6 vertebrae, 4 claws) and the tubes.
 
 ## The atlas
-1024 px, cells listed in `USA` in 512ths (the script uses the same numbers). `pink` = insets and a cut line, `plain` = solid with one break, `dark` = segments, `lit` = pink round a light strip, `strip` = dark with a long light, `under` = the ribbed sleeves, `rib` = tubes, `lens` = the core, `lampP` / `lampT` = pink / teal lamps, `cPink cDeep cDark cBlack cGlow cWhite cInk` = flat colours. What is bright teal glows by itself (`glowPatch`); pink barely does (`kM` .06: more washes the plates out).
+1024 px, cells listed in `USA` in 512ths (the script uses the same numbers). `pink`, `pink1` (a line across), `pink2` (a seam down), `knee`, `dark`, `under` (the undersuit), `strip` / `fore` (dark with a long light), `abs` (scales), `sole`, `hip` (the shield's lamp), `lens` (the core), `lampP` / `lampT`, `rib` (tubes); `bone`, `mech`, `hose`, `vent` = painted tiles of the super cannon; `cPink` .. `cSteel` = flat colours. The outer 5 % of a cell lies on the chamfer. What is bright teal glows by itself (`glowPatch`).
 
-## Cost (build 2785, headless)
+## Cost (headless)
 | | triangles | draws |
 |---|---|---|
-| folded (unit + tubes) | 2,192 | 1, +1 shadow |
-| armour on | 16,904 (151 plates) | 1, +1 shadow |
-| two tubes a side, lamps off | 18,038 | 1, +1 shadow |
-
-Build about 160 ms, once, in software rendering. LOW uses a coarser grid (`US.lo`). Its count was about 10k for the first pass and has NOT been measured since; the target is 10k.
+| folded (unit + tubes) | 2,192 (LOW 1,749) | 1, +1 shadow |
+| armour on (204 parts + the unit) | 13,399 (was 16,904) | 1, +1 shadow |
+| armour on, LOW | 11,064 | 1, +1 shadow |
 
 ## Tools (`docs/ultra_suit_tools/`)
 Pictures go to `SUIT_OUT` (default `/tmp/suit`). One browser at a time.
-- **Viewer, seconds:** `node docs/ultra_suit_tools/viewer.mjs docs/ultra_suit_tools/views.js && python3 docs/ultra_suit_tools/sheet.py` gives `us/A.png` (all round), `T.png` (8 steps, front and back), `C.png` (close-ups). It runs the real part file on her real body, without the game's light. `table.js` in place of `views.js` prints the plate table.
+- **Beside the sheet, 3 s:** `node tools/ultrasuit_view.mjs out.png` (front, side, back in the bind pose; `lo` = LOW; other views `yaw,y0,y1,cx,pitch`), then `python3 tools/ultrasuit_beside.py out.jpg out.png [before.png]`.
+- **Any clip, 3 s:** the same tool with `clips=/x.json name@0..1@yaw ..`. x.json = her clips dumped once from a running game: `const o={};for(const [n,c] of Object.entries(JAX.RECS.cyanbase.full))o[n]=c.constructor.toJSON(c);return JSON.stringify(o)` (17 MB, do not commit). The overlap test over all 60 clips runs there in 4 s: `V.clip` + `V.A.usPoke` in `eval=`.
+- **The game loads her clips faster with drawing off:** `JAX.renderer.render = () => {}` for a few seconds.
+- **The old viewer:** `node docs/ultra_suit_tools/viewer.mjs docs/ultra_suit_tools/views.js && python3 docs/ultra_suit_tools/sheet.py` gives `us/A.png` (all round), `T.png` (8 steps, front and back), `C.png` (close-ups). It runs the real part file on her real body, without the game's light. `table.js` in place of `views.js` prints the plate table.
 - **Game, 2-5 min to load:** `npm i --prefix /tmp/suit/rap @dimforge/rapier3d-compat` once, then `node docs/ultra_suit_tools/game.mjs 7961 '{"jax.char":"cyanbase"}' &`. POST JavaScript to `localhost:7961`, or call `/shot/su/x.png`, `/log`, `/reload`, `/quit`. `bash docs/ultra_suit_tools/game_shots.sh` = the 8 steps, the poses and the overlap test; about 20 min, so run it in the background.
 - `JAX.ultraSuit.hold = 1.25` holds one moment, `null` lets go.
 
 ## The overlap test, and why it over-counts
 `overlap.js` plays all 60 clips, 6 moments each, and calls `usPoke`. `belt: 4 clips; x 2.1` = her skin is 2.1 cm outside that plate. `arm in breast ... -13.7` = a point of an arm plate is 13.7 cm inside the breast plate.
-- Skin through a plate is reliable: worst 4 cm (hip cover, melee_05), the rest under 3.
-- **Arm in body over-counts.** It leaves out only the shoulder cap, so the skin-tight sleeve counts, and that sits in the armpit where any arm overlaps the chest. It also treats a plate as solid all the way to the spine, so depth is not what the eye sees. It gives 67 clip/side cases, worst -13.7 (chop). That can't be compared with the first pass (71, -12.9), which had no sleeve. No clash shows in the idle, run, aim and sword pictures; that is not proof for the other clips.
-- To make it useful: skip `sleeve` and `fore sleeve`, and count only points less than about 4 cm deep and in front of the plate's own edge.
-- **Real:** forearms go into waist and hip skirt in sword swings (katana_jump_attack -11.9, katana_slash_1 -11).
+- Skin through a plate is reliable: worst 4 cm (hip cover, melee_05), 3.6 (thigh, katana_jump_attack), the rest under 3.
+- Arm in body counts the thick arm plates only (gauntlet, cuff, band), and still treats a body plate as solid to the spine. Now: forearm in waist 0 clips (was 7, to -11.9), in the hip skirt 3 (was 10, to -13.4), worst left -4.3 (flip). Upper arm in breast 27 clips, mostly 3 to 6 cm (katana_spin 11): in the pictures that is the band tucked in at the armpit.
 
 ## What failed
 - A painted bodysuit and clothes on her: Colin threw them out.
@@ -157,13 +87,10 @@ Pictures go to `SUIT_OUT` (default `/tmp/suit`). One browser at a time.
 - Closed arm bands: thick metal between arm and chest. Sleeve and band are open on the inside now.
 - A bright flash at the end hid the boots; only the seams light now (`.35`, teal, on the rim).
 - A helmet that follows her hair's outline looks lumpy: it keeps a round line (`hair`), and loose ends come out under it.
-- Nearly all flat pink in big smooth plates: the first pass's main fault, better but not solved.
+- Camouflage blotches on the pink (second pass): it read as dirt. Clean plates, dark only in the gaps.
 
 ## Open
-1. **The look pass (Colin's bar: the SUPER CANNON, `src/12qa_cannon.js`, `docs/WEAPONS.md` 3f + 3g).** Not started, nothing half-done in the code. Bone-white and dark violet metal with chipped pink, layered plates with mechanism in the gaps, hoses, pistons, vents, big / medium / small shapes, a strong silhouette. Pink stays hers. Idle life: small vents, the core breathing, seams brighter on boost.
-   Ideas, untested: build the atlas from the cannon's painted tiles (`textures/super_cannon.webp`) + our lamps and core; give `plate` corner points in place of an even grid, so outlines get sharp notches; lay a smaller second plate on each big one in the same kit (same piece, no extra bone); pistons behind the knees as two parts that aim at each other, posed like the tube ribs.
-2. Boots: plain blocks, the furthest from the sheets.
-3. Skin still shows behind the knees, at the inner elbow and upper arm, the collarbones, and a strip at the top of the inner thigh.
-4. Forearms in sword swings (above).
-5. A far version, more sound, timing after Colin's notes.
-6. **Never checked:** a real phone, LOW, night, the slide, skates under the boots, the core speeding up in play. Seated in the hero car was seen with the first pass only.
+1. Skin that still shows: tops of the shoulders and collarbones (bare on sheet B too), the armpit at the back when an arm is up, the inner thigh in a slide.
+2. LOW is 1k over the 10k target.
+3. A far version, more sound, timing after Colin's notes.
+4. **Never checked:** a real phone, skates under these boots, seated in a car, evening and dream light, the 60-clip test inside the game (it ran in the viewer).
