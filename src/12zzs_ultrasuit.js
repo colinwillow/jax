@@ -24,7 +24,7 @@ for (const f of ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb']) USLIMB[f + 3] = [
 const usBone = n => n.replace(/^Left/, 'Right').replace(/_L$/, '_R');
 
 /* her bones in the bind pose + how thick she is round every limb: 10 steps along x 24 ways round, the most any of her points reaches there. Both sides together, so the suit is even */
-function usMeasure(rec) { let mesh = null; rec.scene.traverse(o => { if (o.isSkinnedMesh && !o.userData.xray && (!mesh || o.geometry.attributes.position.count > mesh.geometry.attributes.position.count)) mesh = o; }); if (!mesh) return null;
+function usMeasure(rec) { let mesh = null; rec.scene.traverse(o => { if (o.isSkinnedMesh && !o.userData.outfit && !o.userData.xray && (!mesh || o.geometry.attributes.position.count > mesh.geometry.attributes.position.count)) mesh = o; }); if (!mesh) return null;
   const sk = mesh.skeleton, B = {}, inv = {}, nm = o => o.name.replace(/^mixamorig[_:]?/, ''); sk.bones.forEach((b, i) => { B[nm(b)] = b; inv[nm(b)] = sk.boneInverses[i].clone().multiply(mesh.bindMatrix); });
   const at = {}; for (const k in inv) at[k] = new THREE.Vector3().setFromMatrixPosition(inv[k].clone().invert());
   /* the ear sockets (or 9 cm out from the head joint on a body without them) */ const cm = 1 / 100 * (at.Head.y - Math.min(at.LeftToeBase.y, at.RightToeBase.y)) / 1.5;
@@ -221,7 +221,7 @@ function usUnit(D, cm) { const T = D.L.torso, t = .33, r = usR(T, t, 180), c = u
 
 // ---- THE BUILD: one buffer, one skeleton
 const USN = 12;   /* ribs in a tube */
-function usBuild(rec) { const t0 = performance.now(), D = usMeasure(rec); if (!D) return null; const fit = USFIT[rec.def.id] || USFIT.cyanbase, cm = D.cm; { let y = 1e9; rec.scene.traverse(o => { if (o.isSkinnedMesh && !o.userData.xray) { o.geometry.computeBoundingBox(); y = Math.min(y, o.geometry.boundingBox.min.y); } }); D.sole = y; }
+function usBuild(rec) { const t0 = performance.now(), D = usMeasure(rec); if (!D) return null; const fit = USFIT[rec.def.id] || USFIT.cyanbase, cm = D.cm; { let y = 1e9; rec.scene.traverse(o => { if (o.isSkinnedMesh && !o.userData.outfit && !o.userData.xray) { o.geometry.computeBoundingBox(); y = Math.min(y, o.geometry.boundingBox.min.y); } }); D.sole = y; }
   for (const [k, b] of [['hip', 'Hips'], ['low', 'Spine'], ['mid', 'Spine1']]) D.L[k] = { ...D.L.torso, k, bone: b }; D.L.seatL = { ...D.L.seat, k: 'seatL', bone: 'LeftUpLeg' }; D.L.toe = { ...D.L.foot, k: 'toe', bone: 'LeftToeBase' };
   const S = { D, P: [], fit, rec }, unit = usUnit(D, cm); for (const u of unit) S.P.push({ ...u, bone: u.vert > .64 ? 'Spine' : u.vert > .5 ? 'Spine1' : 'Spine2', side: 1 }); S.tubes = []; for (let two = 0; two < US.tubes; two++) for (const s of [1, -1]) { S.tubes.push([s, two, S.P.length]); for (let i = 0; i < USN; i++) { const k = new USKit(); k.turned(new THREE.Vector3(0, -.56, 0), new THREE.Vector3(0, 1, 0), [[1.45 * cm, 0], [1.95 * cm, .16], [1.95 * cm, .8], [1.45 * cm, 1.0], [1.4 * cm, 1.14]], ['cDark', 'rib', 'cDeep', 'cBlack'], null, US.lo ? 5 : 7, new THREE.Vector3(0, 0, 1)); S.P.push({ name: 'tube', tube: s, i, kit: k, c: new THREE.Vector3(), side: 1 }); } }
   S.nUnit = S.P.length; const list = usParts(D, fit); for (const p of list) for (const s of p.both ? [1, -1] : [1]) S.P.push({ ...p, side: s, src: p });
