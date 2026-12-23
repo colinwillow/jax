@@ -122,3 +122,11 @@ On now: `?sb=cubetrack`, `?sb=funtrack` (end of the file: standing cars + two RI
 - **Caps**: a piece exists once per car, 150 lying about in all; asleep they cost nothing; a parked car nobody touches runs no springs.
 - **Perf panel, VEHICLES**: CARS BREAK HERE ON / OFF, SECONDS UNDER THE BEAM, BACK AFTER, PIECES STAY. Debug: `JAX.fry` (`list() blow(i) hurt(i, 0..1) back(i)`). Check: `node tools/carbreak.mjs <outdir> beam:_kuro|mine:hero|touch|cost [DAY|NIGHT]`.
 - **Limits**: the empty cars cannot be driven (the buggy can). The cannon does not fire from a seat: the cars' gun layout has the pistol only.
+
+## EVERY CAR (Dec 23, src/12zzzzz_carsall.js)
+Colin: "The vehicles I can't shoot them or blow them up. I'm on the race track." The race track (`sb=roads`), the drive lot (`sb=drive`) and the city street (`sb=street`) now call `carsBreakHere` for the hero car + the buggy; the race track also parks one more hero car to shoot.
+The 4x4 and the rambler have no loose parts, so they take damage in `XB` (40 points: a grenade is ~15, a car round 2), burst into the panels of `crfCut`, and come back whole where they were parked after 4 s. A car somebody is riding is never hurt here (`xbLive`). The motorcycle doesn't break (it is being replaced).
+Rounds from a car fly 210 m/s (7 m a frame at 30 fps): hit tests must step along the path, a fixed 8 steps misses the car.
+### The car gun (src/12zz_carbody.js)
+The crosshair sits `CARF.up` (.3) of the way from the middle of the screen to the top, clear of the car. `carLean`: what stands near the crosshair's line left / right (golems, cars) is hit at its own height, up or down, never through a wall; left / right stays hers.
+On a pad the right stick held up no longer shoots; RB does.

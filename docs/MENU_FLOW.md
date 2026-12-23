@@ -143,7 +143,7 @@ Before = what was there on build 2857, looked at 1600x900 and 390x844. "Plain" =
 
 | Screen | Before | Now |
 | --- | --- | --- |
-| Character select | SELECT (graffiti art), arrows (art) | the same + CUSTOMIZE |
+| Character select | SELECT (graffiti art), arrows (art) | the same |
 | Main ring | a MIX: graffiti plates, panel art, OUTFITS as painted text | panel art on every block (switch: MENU LABELS) |
 | DEV list, folders | plain | one style |
 | Wardrobe | plain, arrows scattered round her | one style, one panel |
@@ -171,7 +171,7 @@ Next worker: a new box of buttons = one `NBSKIN` row (the look) + one `MNSCR` ro
 
 ## CUSTOMIZE (Dec 23; `src/12zzzc_customize.js`)
 
-- The button sits beside SELECT; Y on a gamepad. It opens the dressing room for the hero on show. A hero without clothes shows it grey, SOON. A hero gets it by having a body in `OF.heroes`.
+- The button is a panel right above PLAY, on the screen AFTER the character is picked (Colin, Dec 23: beside SELECT it pushed SELECT off centre and didn't match). Y on a gamepad, or up then A. SELECT stands alone in the centre. The OUTFITS tile is gone (the same room). It opens the dressing room for the hero on show. A hero without clothes shows it grey, SOON. A hero gets it by having a body in `OF.heroes`.
 - The foot of the wardrobe and of the paint shop is the same row: CLOTHES, PAINT ARMOUR, PAINT CAR, PAINT GUNS, DONE. DONE comes back to the character select with that hero picked, wearing it.
 - `body.czroom` hides everything on the page except the room, the cards and the loading picture, so no game HUD can show up in there, also one added later. No pad or key input reaches the game in a room.
 

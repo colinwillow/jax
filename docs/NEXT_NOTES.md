@@ -2,8 +2,8 @@
 Take them up after the weekly reset (Dec 23, 15:00 UTC). Tick with the build number.
 
 1. [part: fun track, two rivals + every car breaks; still no start line, places or finish, and see 10] RACE + BLOW UP THE CARS, to film footage (first): on the race track, a little race against other cars, then shoot them and they blow up. Parts exist: `carsBreakHere()` (docs/BREAKAWAY.md), the rivals of the cube race's build 2.
-2. [ ] CAR RETICLE further out: it sits over the car and can't be seen; it belongs well in front of the car. Check that the gamepad can move it up and down.
-3. [ ] CAR GUN, TOUCH: no vertical auto-aim while driving; flyers above can't be hit. It should aim up / down at targets while she shoots, as on foot.
+2. [part: raised above the car + aims up / down by itself] CAR RETICLE further out: it sits over the car and can't be seen; it belongs well in front of the car. Check that the gamepad can move it up and down.
+3. [x] CAR GUN, TOUCH: no vertical auto-aim while driving; flyers above can't be hit. It should aim up / down at targets while she shoots, as on foot.
 4. [ ] GAMEPAD, ON FOOT: running toward the camera while shooting, she fights between facing the shot and facing the run. She should face the shot and RUN BACKWARDS.
 5. [ ] ROLLERBLADES IN THE AIR: flipping, then jetpack or shooting: she keeps flipping. She should straighten out for both.
 6. [ ] TRACK RESCUE: the little helper that puts you back is too close to Mario Kart's. Another way: his idea is a teleporter. Also in the cube race (its drone).
@@ -12,8 +12,8 @@ Take them up after the weekly reset (Dec 23, 15:00 UTC). Tick with the build num
 
 ## Second round (same night, on the fun track with a gamepad), also for the morning
 9. [ ] NIGHT RACES (first of these, "kinda hard to see" at night, he likes them): the road's edges light up. Glowing white lines, red + white kerbs that glow, a pink line, small lit markers every 10-30 ft that pop up / unfold or float beside the road at night. No glow balls; cheap (instanced, emissive).
-10. [ ] CAR GUN IS USELESS (with 2 + 3, urgent): RB while driving hits nothing: the shots seem blocked by his own car or go too low. The crosshair belongs ABOVE the car and out in front of it; bullets must never hit the car she sits in.
-11. [ ] GAMEPAD: right stick held UP in the car also shoots. It must not on a pad (RB shoots).
+10. [x] CAR GUN IS USELESS (with 2 + 3, urgent): RB while driving hits nothing: the shots seem blocked by his own car or go too low. The crosshair belongs ABOVE the car and out in front of it; bullets must never hit the car she sits in.
+11. [x] GAMEPAD: right stick held UP in the car also shoots. It must not on a pad (RB shoots).
 12. [ ] LANDING UPSIDE DOWN: a car flipped in the air no longer lands itself upright. It can land on its roof, and a button press flips it back over (as in Rocket League). It must NOT roll from plain driving: the wobble that never tips over is loved.
 13. [ ] PEEL OUT: LT + RT held together = wheels spin, tail slides, smoke. Today it only reverses.
 14. [ ] AIR FLIPS + BARREL ROLLS look cheesy, too fast: a boost up first, hang, then one slower, weighty flip, then the landing. Side rolls are a bit better than front / back.
