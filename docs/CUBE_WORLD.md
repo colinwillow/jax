@@ -42,4 +42,4 @@ CUBE EDGE CAMERA SEES MORE (x1 by default, kept in `jax.cubeover`; OFF = the cam
 
 **Check.** `node tools/cubeworld.mjs <dir>` (`PORT=1`, `TIMES=NIGHT,DAY,EVENING,DREAM`, `V=120:1,172:-1`, `WIDE=1`); laps: `node tools/cubetrack.mjs <dir> sim`.
 
-**A fall.** The hole takes the car, then the shared rescue drone (`carRescue`) sets it down at the last checkpoint with her in it (`ctFallTick`). The hero car's own "fell 40 m" rule rests meanwhile (`CT.park`).
+**A fall.** The hole takes the car, then the shared teleporter (`carRescue`, 12zzz_teleport, only its second half) builds it at the last checkpoint with her in it (`ctFallTick`). The hero car's own "fell 40 m" rule rests meanwhile (`CT.park`).
