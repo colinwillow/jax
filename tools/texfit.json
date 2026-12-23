@@ -12,7 +12,7 @@
       "8 prints a row: 256 px each"
     ],
     [
-      "^textures/characters/armour_cyanbase(_ink)?\\.webp$",
+      "^textures/characters/armour_cyanbase(_old)?(_ink)?\\.webp$",
       2048
     ],
     [

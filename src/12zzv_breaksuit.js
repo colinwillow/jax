@@ -7,9 +7,9 @@ const BSU = { sb: BRK.sb || /[?&]sb=dummy\b/.test(location.search), T: null, ste
 const BSUP = { tough: 1, need: 3, chunk: 5, brk: .75, throw: 1, big: 1.3, pad: .15, blast: 1, heal: true, healT: 6, healV: .8 }; try { Object.assign(BSUP, JSON.parse(localStorage.getItem('jax.bsu') || '{}')); } catch (e) {}
 const bsuSave = () => { try { localStorage.setItem('jax.bsu', JSON.stringify(BSUP)); } catch (e) {} };
 /* LAYERS: 1 = the plates; a plate row with `tier: 2` (3, ...) lies on top and goes first: nothing here has to change for it. Under the plates is her body with its own covers (Colin: no undersuit). 0 = the dark shells under them (BSUUNDER: spared until the plate on top is gone) and the parts that never move (BSUDARK: her spine). The gloves come off after the hand's plate (Colin) */
-const BSUUNDER = /^(hip cover|hip skirt|tail cover|thigh base|calf shell|glove)$/;
-const BSUDARK = /^spine( \d)?$/, BSUJOIN = [[/^finger/, 'hand'], [/^(boot |toe|heel |buckle )/, 'boot'], [/^knee (piston|link)/, 'knee'], [/^chest strap/, 'breast'], [/^rib strap/, 'rib plate'], [/^shoulder strap/, 'shoulder'], [/^thigh strap/, 'thigh shield']];   /* a strap leaves with the plate it holds */
-const BSUKEEP = /^(breast|belt|hip cover|tail cover)/;
+const BSUUNDER = /^(hip cover|hip skirt|tail cover|thigh base|calf shell|glove)$/ /* (hip + tail cover: only the OLD shapes have them; the fitted suit has her clothes there) */;
+const BSUDARK = /^spine( \d)?$/, BSUJOIN = [[/^clasp/, 'belt'], [/^finger/, 'hand'], [/^(boot |toe|heel |buckle )/, 'boot'], [/^knee (piston|link)/, 'knee'], [/^chest strap/, 'breast'], [/^rib strap/, 'rib plate'], [/^shoulder strap/, 'shoulder'], [/^thigh strap/, 'thigh shield']];   /* a strap leaves with the plate it holds */
+const BSUKEEP = /^(breast|belt|clasp|side shield|hip skirt|hip cover|tail cover)/;
 /* what covers her chest + hips, by PLACE, so a renamed or reshaped plate is still kept (names above only add to it) */ const bsuCover = p => BSUKEEP.test(p.name) || /^(seat|hip)$/.test(p.limb) || (p.limb === 'torso' && p.seat && p.seat[0] > .18 && p.seat[0] < .5 && Math.abs(p.seat[1]) < 75);
 const _bsA = new THREE.Vector3(), _bsB = new THREE.Vector3(), _bsC = new THREE.Vector3(), _bsD = new THREE.Vector3(), _bsQ = new THREE.Quaternion(), _bsW = new THREE.Matrix4(), _bsM = new THREE.Matrix4(), _bsN = new THREE.Matrix4(), _bsO = new THREE.Matrix4(), _bs1 = new THREE.Vector3(1, 1, 1);
 

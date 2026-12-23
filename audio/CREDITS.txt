@@ -169,3 +169,6 @@ Four quiet gaps (06 chime, spark_dry, imp_plastic; built by tools/sfx_real.py ga
 - chime_1: "Bell dings/chimes" bell_ding3 (public domain / CC0): https://opengameart.org/content/bell-dingschimes
 - spark_1..3: "Electricity sound effects" (a small Tesla generator) by BMacZero (CC0): https://opengameart.org/content/electricity-sound-effects-0 ; "Electricity game sound pack" snaploop (CC0): https://opengameart.org/content/electricity-game-sound-pack
 - imp_plastic_1..3: "202 more sound effects" Plastic_07..11 (CC0): https://opengameart.org/content/202-more-sound-effects
+
+SOUND SHOP (audio/opt/, tools/sfx_soundshop.py): ps_* = the optional pistol shots, and knock_soft_* cut and shaped from sound effects generated for this game with ElevenLabs (text to sound effects);
+eng_* = the optional car engines, computed from nothing by the script (no source recordings).
