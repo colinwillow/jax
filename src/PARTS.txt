@@ -394,6 +394,7 @@
 12zzzz_opwash
 12zzzz_opstair
 12zzzz_opcanal
+12zzzz_oplaundry
 12zzzzz_showpieces
 12zzzzz_showroom
 12zzzz_drop
