@@ -425,6 +425,7 @@
 12zzzz_oplaundry
 12zzzz_opnoodle
 12zzzz_opscrap
+12zzzz_opplay
 12zzzzz_showpieces
 12zzzzz_showroom
 12zzzz_drop
