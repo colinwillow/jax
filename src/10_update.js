@@ -1608,7 +1608,7 @@ function dbudFog() { if (!DBUD.act || DBUD.D >= DBUD.far || !scene.fog) return; 
 setTimeout(() => { if (window.JAX) window.JAX.DBUD = DBUD; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'LOW DRAW BUDGET: ' + (DBUD.on ? 'ON (LOW: ' + DBUD.budget + ' draws; now ' + Math.round(DBUD.avg) + ', view ' + Math.round(DBUD.D) + ' m, ' + DBUD.nH + ' chunks in the fog' + (DBUD.act ? '' : ', idle here') + ')' : 'OFF'); l(); setInterval(l, 1000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); DBUD.on = !DBUD.on; l(); try { localStorage.setItem('jax.dbud', DBUD.on ? '1' : '0'); } catch (er) {} }); perfRow('LOOK', b);
   if (typeof perfStep === 'function') perfStep('LOW DRAW BUDGET (draws)', () => DBUD.budget, v => { DBUD.budget = v; try { localStorage.setItem('jax.dbudn', v); } catch (e) {} }, 20, 120, 500, v => v + ' draws', 'LOOK'); }, 0);
-function lookRender(sc, dt) { if (sc === scene) hiresTick(); if (sc === scene && typeof SKPK !== 'undefined' && SKPK.cam) skpCam(); if (sc === scene && HXW_READY && HXW.on && HXW.plan) { ground.visible = false; try { for (const S of WSH.list) S.group.visible = false; } catch (e) {} }   /* (12p) the islands are the ground: no flat plane / line sheet at y 0 over the cliffs + clouds */ if (sc === scene && HXW_READY && HXW.cam) { const o = HXW.cam; camera.position.set(o[0], o[1], o[2]); camera.lookAt(o[3], o[4], o[5]); if (o[6] && camera.fov !== o[6]) { camera.fov = o[6]; camera.updateProjectionMatrix(); } } if (sc === scene && CGR_READY && CGR.cam) { const o = CGR.cam; camera.position.set(o[0], o[1], o[2]); camera.lookAt(o[3], o[4], o[5]); if (o[6] && camera.fov !== o[6]) { camera.fov = o[6]; camera.updateProjectionMatrix(); } }
+function lookRender(sc, dt) { if (sc === scene) { shardRanges(); hiresTick(); } if (sc === scene && typeof SKPK !== 'undefined' && SKPK.cam) skpCam(); if (sc === scene && HXW_READY && HXW.on && HXW.plan) { ground.visible = false; try { for (const S of WSH.list) S.group.visible = false; } catch (e) {} }   /* (12p) the islands are the ground: no flat plane / line sheet at y 0 over the cliffs + clouds */ if (sc === scene && HXW_READY && HXW.cam) { const o = HXW.cam; camera.position.set(o[0], o[1], o[2]); camera.lookAt(o[3], o[4], o[5]); if (o[6] && camera.fov !== o[6]) { camera.fov = o[6]; camera.updateProjectionMatrix(); } } if (sc === scene && CGR_READY && CGR.cam) { const o = CGR.cam; camera.position.set(o[0], o[1], o[2]); camera.lookAt(o[3], o[4], o[5]); if (o[6] && camera.fov !== o[6]) { camera.fov = o[6]; camera.updateProjectionMatrix(); } }
   if (NEWOBJ.length) newObjPatch(sc);
   lookSweep -= dt; if (lookSweep <= 0) { lookSweep = .5; if (sc === scene) lookGiSweep(sc); else kSweep(sc); xraySweep(); for (const id in RECS) { const R = RECS[id], x = R.xray; if (x) x.visible = !selecting; if (R.scene && (selecting || R.xrayOn !== true)) { R.xrayOn = !selecting; R.scene.traverse(o => { if (o.userData.xray) o.visible = !selecting; }); } } /* (1218) the twin MESHES themselves: on the PLAY STORY ring (and every title screen) her x-ray still showed -- the hero build's material patch gave the twins a material other than rec.xray */ /* (1178) no X-RAY silhouette on the title: his soles dip under the chamber deck and showed as glowing blue feet */ if (SHMODE.chars) shadowSweep(); }
   // (heat pass) the GI field lies on the ground (its light fades with height over ~1.6 m): with her far above it -- the cube planet, 300 m up -- nothing
@@ -1628,11 +1628,13 @@ lookSet(LOOK.mode);
 /* (792, his: "any test stuff -- a SANDBOX button on the start screen, all our sandboxes / test levels / new dynamics in there, so we can always find it")
    SANDBOXES: one row per test level. A new sandbox = one row here (id = its ?sb= / query, name, one line of what it is). */
 const SANDBOXES = [
+  { q: 'sb=drop', name: 'THE DROP', d: 'open a crate: four crates from common to rare, seven kinds of things inside. Tap = skip, hold = faster; OPEN 5 / 10, SLOW, the ODDS' },
   { q: 'sb=showroom', name: 'SHOWROOM', d: 'every new piece alone on a lift: arrows = the next one, buttons = its moves, drag = turn, pinch = zoom, all four times of day, TURNTABLE, CLEAN (no buttons)' },
   { q: 'sb=neon01', name: 'NEON DISTRICT', d: 'World 1 remix · Clear the crossing, jump the pink rooftops and power the gravity launchers.' },
   { q: 'sb=sounds', name: 'SOUND SHOP', d: 'pick the pistol shot + the car engine: tap = hear it, USE THIS = saved for the whole game (the engine per car)' },
   { q: 'sb=paintshop', name: 'PAINT SHOP', d: 'a garage bay: paint the hero cars. Ready-made LOOKS, two colours, prints, 96 stickers, or tap any single PIECE; MIRROR off = a lopsided one; the look is saved and driven everywhere' },
   { q: 'sb=dressup', name: 'DRESSING ROOM', d: 'dress CYAN (her BASE body): arrows beside her change each piece, colours + stickers below, RANDOM, ARMOUR closes over the outfit; the look is saved and worn in the game' },
+  { q: 'sb=napyard', name: 'THE NAP YARD', d: 'city piece: a court of stacked sleeping pods round a king asleep in a chair on spider legs. SHOOT the clocks of his crown (docs/CITY_PIECES.md)' },
   { q: 'sb=nightalley', name: 'NIGHT ALLEY', d: 'a dark, drizzly alley at night: street lamps you can SHOOT OUT, mist cones, rain only in the light, wet streak reflections, puddles, neon signs; perf MISC: RELIGHT LAMPS' },
   { q: 'sb=mart', name: 'THE MART', d: 'the shop behind the alley door: a walk-through blockout with its light in (fridge wall, counter, wet checker floor, the street behind the glass); perf MISC: MART BEHIND THE ALLEY DOOR' },
   { q: 'sb=neonwater', name: 'NEON WATER', d: 'the future ocean: a neon-grid sea (waves in the shader), rings where you land / skate / shoot, blasts push a big ring + a glitch; perf MISC: WATER STYLE neon grid / real / mix' },
@@ -1663,6 +1665,7 @@ const SANDBOXES = [
   { q: 'sb=puzzles', name: 'PUZZLES', d: 'the puzzle kit on the bare cube faces' },
   { q: 'zone=cube', name: 'CUBE ZONE', d: 'the cube planet prototype' },
   { q: 'sb=voxel', name: 'VOXEL MESHER', d: 'the voxel mesher test' },
+  { q: 'sb=mother', name: 'MOTHER', d: 'two big machines that make little robots, one on each side: guard yours, break theirs; the same ground as the robot battleground' },
   { q: 'sb=swarm', name: 'ROBOT BATTLEGROUND', d: 'your little walkers, flyers and wasps against an enemy base 64 m away: watch them attack, retreat, get patched up and go back; buttons RESET, DUMMIES (stand / move / fight back), HOW MANY, AUTO RESET; every throwable is unlimited' },
   { q: 'sb=hiveball', name: 'HIVE BALL', d: 'a clean pad in the sky: throw a ball, it unfolds into your own small hive with 3 flyers, or into the WASP TOWER with 4 wasps (KIND; STYLE = the player styles, SLOW, BREAK, +ENEMY, TIME at the top; a wall and a step to try it against)' },
   { q: 'sb=workshop', name: 'DEPLOY WORKSHOP', d: 'a clean pad in the sky, no enemies: plant a TURRET / HEALTH STATION / SHIELD PYLON and watch it unfold (FOLD UP, SLOW, REPLAY, +ENEMY at the top)' },
@@ -1710,6 +1713,7 @@ const SBFOLDERS = [['WORLD 1', 'the World 1 sector and its pieces + kits'], ['CI
   ['CHARACTERS', 'dress a hero, look at a hero, shoot the armour off one'], ['ENEMIES', 'one enemy or base, alone'], ['VEHICLES', 'ride + fly'], ['NATURE & LOOK', 'nature, water, the start-screen set'], ['MECHANICS', 'one move or mechanic on a clean pad, tools'],
   ['ARCHIVE', 'old prototypes and tests']];
 const SBF = {
+  'sb=drop': ['CHARACTERS', 'open a crate: scrap box, tool case, vault drum, Big Bite'],
   'sb=showroom': ['MECHANICS', 'every new piece alone on a lift, its moves, all four times of day'],
   'sb=world1': ['WORLD 1', 'the whole Sector 01 blockout: drop in, first street, first spider fight'],
   'sb=w1core': ['WORLD 1', 'piece 1: the 60 m core tower -- climb it, light its beams'],
@@ -1764,9 +1768,11 @@ const SBF = {
   'sb=nature': ['NATURE & LOOK', 'BACK TO NATURE: plant seeds, green the storm city'],
   'sb=mart': ['NATURE & LOOK', 'the shop behind the alley door (blockout)'],
   'sb=neonwater': ['NATURE & LOOK', 'the neon-grid future ocean'],
+  'sb=napyard': ['CITY', 'city piece: stacked pods, a king asleep in a walking chair'],
   'sb=nightalley': ['NATURE & LOOK', 'a dark drizzly alley: shoot-out lamps, wet streaks'],
   'sb=chamber': ['NATURE & LOOK', 'the start-screen assembly chamber set'],
   'sb=sigilpad': ['MECHANICS', 'the turning sigil platform: land, it dips + expands'],
+  'sb=mother': ['MODES', 'two Mothers, one a side: guard yours, break theirs'],
   'sb=swarm': ['MECHANICS', 'your thrown robots against an enemy base: attack, defend, follow'],
   'sb=hiveball': ['MECHANICS', 'throw a ball: it unfolds into your own small hive'],
   'sb=workshop': ['MECHANICS', 'deployables: turret, health station, shield pylon'],
