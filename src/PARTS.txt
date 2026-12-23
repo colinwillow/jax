@@ -327,6 +327,11 @@
 12zzz_teleport
 12zzz_funrace
 12zzz_maproads
+12zzz_street
+12zzzz_opkit
+12zzzz_opshapes
+12zzzz_oppeople
+12zzzz_opnap
 12zzzzz_showpieces
 12zzzzz_showroom
 13a_assetkit
