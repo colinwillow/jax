@@ -28,7 +28,7 @@ Files: `src/12zzw_chiparena.js` (the place, `CFA`), `src/12zzw_chipfight.js` (ch
 
 One instanced mesh (the track chip's shape + paint) draws all: ground, air, backs. The notes are the track's (`chip_note` up the scale, `chip_jack` on every tenth); 12 or more in one go end with the drawer (`cv_tally`) and a big +N. Pulled chips land .034 s apart, so a scoop pays out one by one.
 
-On the back: up to 39 chips lying flat in one, two, then three columns.
+On the back: one slim tower, up to 26 chips.
 
 ## Bots
 
@@ -52,14 +52,21 @@ One machine, **BIG MEH** (a face; its eyes wake up for a pull), and the bored ro
 |---|---|---|
 | three 7s | 1 % | 100 |
 | three skulls | 5 % | 30 |
-| three splats | 12 % | 15 |
-| three crosses | 25 % | 8 |
-| three shirts | 12 % | a prize (a duplicate: 10 chips) |
+| three crowns | 12 % | 15 |
+| three bolts | 25 % | 8 |
+| three lucky cats | 12 % | a prize (a duplicate: 10 chips) |
 | no two alike | 45 % | 3 |
 
 A pull costs 10. On average 7.7 chips come back, plus the prize; with every prize owned, 8.85.
 
 **Wallet.** What you banked in a round is added to it, kept on the device: `jax.chipfight.wallet`. Won things: `jax.chipfight.prizes`.
 **Prizes.** The 16 stickers and every colour that is not a piece's first one, for CYAN / BASE. WEAR IT writes them into her saved look (`jax.outfit.cyanbase`), the one the dressing room uses. The dressing room itself is not locked: everything there is still free to try.
-Debug: `JAX.chipfight.slots` { open, give(n), force(row of the odds), deal(n) = simulate n pulls }. Perf panel, CHIP FIGHT: SLOTS: GO THERE, SLOTS: 100 TEST CHIPS.
+Debug: `JAX.chipfight.slots` { open, give(n), force(row of the odds), show(prize id) = its card, deal(n) = simulate n pulls }. Perf panel, CHIP FIGHT: SLOTS: GO THERE, SLOTS: 100 TEST CHIPS.
 
+## The look of a chip (build 3)
+**What was wrong:** the first builds borrowed the track's scrap chip, a bitten-off armour washer: nine jagged corners in bone white. The ink pass only traced that ragged shape; the CRT filter was not the cause (looked at one chip filling the screen, filter on and off).
+**Now** (`CFCHIP`, `cfChipMat`): an 18-sided disc, thick, drawn wholly in its shader, so there is no picture, mip or alpha edge: coloured rim, six light blocks, thin even ink, one skull. Pink 1, green 5, cyan 25, gold 100. 72 triangles, one draw for all.
+**Carried** (`CFTW`, `cfBacks`): one slim tower from the back unit past the shoulder, 26 chips at most, green / cyan / gold towards the top as she gets richer. It hangs on a spring: leans when she runs, whips over when she is hit. The others carry their number over it (`cfTag`).
+**Stickers** on the cabinets (`CFK`), the reels and the room come from the shared table (`12zzr_paints`).
+**Prize card:** clothes are shown on a turning CYAN, eight frames made once by `tools/outfits/prizes.mjs` (`textures/chipfight/`, 1.1 MB in all, about 35 KB fetched per prize). Run it again when a garment changes.
+**At the machine:** she steps to the left of the tray for a pull, the pile lies a moment and then comes to her; the odds fold to one button after the first pull (a tap opens them).
