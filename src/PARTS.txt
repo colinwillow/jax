@@ -23,6 +23,7 @@
 04b_flyer
 04c_eblocks
 04d_octo
+04r_rigid
 04e_encounter
 04f_threehit
 04g_aflyer

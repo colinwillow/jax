@@ -44,11 +44,20 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    filled part is sent to the card. `JAX.shardCheck()` compares every face with the plain formula.
 4. **The title's floor test looks at the floor near her.** It cast a ray through 604 stage pieces for her shadow and boots; it now keeps the
    triangles within 2 m of her. `JAX.selFloor` has both ways (`down`, `ray`).
+5. **Walkers, hives and nests: one draw a material, not one a part** (`src/04r_rigid.js`). A walker was 19 draws, a beacon about 60, a nest about 30.
+   Their parts are now the bones of one mesh; they move, hide, get repainted and break off as before. Hive fight, moving: **350 > 192 draws** (same code,
+   switch off / on). City, moving: 178 > 135. `JAX.rigid.check()`: every part within .015 mm of its old place. Perf PERFORMANCE: RIGID BATCH (`jax.rigid`), live.
+   For your own many-part thing: `rigidBatch(group)` once it is built (opaque plain meshes; parts may move freely after).
+   The first try moved the hive's painted marks: passes that read a vertex before its bone need the part's place (the weights carry a mark, see the file).
+
+## A picture pair of the SAME moment
+
+`--shots=<dir> --ab="<js>"` stops the world and takes every view with a switch off, then on. Always LOOK at the pictures: two black ones also differ by 0.
 
 ## Open, biggest first
 
 - 116 to 180 MB of arrays held by JS (`tools/heapwho.mjs` names the holders).
-- The hive fight while moving: 353 draws.
+- Shader programs: 336 at jack-in at build 2898 (LOW budget 250): `check.sh --progs` is red, and was before the push. Many are the same program under two names.
 - Title: a canvas or video sent to the card every frame. About 1200 files are asked for on the title.
 - `03b_warp` `_col` / `_rebuild`, `10b_weather` `wxTop`, `solidAt`, `updateGolems`, `clothTick`, `getParameters`: garbage every frame.
 - `hlaySolve` solves the HUD places again every time, `groundUnder` for far cars, `streetGrid` about 28 draws.
