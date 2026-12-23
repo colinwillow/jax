@@ -1551,7 +1551,9 @@ function hxBehind() { const F = HIRES.FX, on = HBOX.behind && KL.boxCrop && KL.h
       if (bs) { _hxS.copy(bs).applyMatrix4(o.matrixWorld); _hxV.copy(_hxS.center).applyMatrix4(camera.matrixWorldInverse); behind = -_hxV.z - _hxS.radius > HBOX.zMax; } }
     if (behind) { if (o.layers.isEnabled(F)) o.layers.disable(F); off++; } else if (!o.layers.isEnabled(F)) o.layers.enable(F); }
   HBOX.off = off; }
-function heroBoxCalc(roots) { if (!KL.boxCrop) { KL.heroBox = null; HBOX.zMax = 0; return; } _hxB.makeEmpty(); for (const r of roots) r.traverseVisible(hxAdd);
+/* her box is her first pose: a long stride from the side put the back foot outside it (cut off in a straight line), so where her hands and feet really are counts too */
+let _hxL = { m: null, l: [] }; function hxLimbs() { if (_hxL.m !== model) { _hxL = { m: model, l: [] }; model.traverse(o => { if (o.isBone && /(Foot|ToeBase|Hand)$/.test(o.name)) _hxL.l.push(o); }); } return _hxL.l; }
+function heroBoxCalc(roots) { if (!KL.boxCrop) { KL.heroBox = null; HBOX.zMax = 0; return; } _hxB.makeEmpty(); for (const r of roots) r.traverseVisible(hxAdd); if (!_hxB.isEmpty() && model && model.visible) for (const l of hxLimbs()) _hxB.expandByPoint(_hxV.setFromMatrixPosition(l.matrixWorld));
   if (_hxB.isEmpty()) { KL.heroBox = [-1, -1, -1, -1]; HBOX.zMax = 0; return; } _hxB.expandByScalar(HBOX.m); camera.updateMatrixWorld();
   let x0 = 1, y0 = 1, x1 = -1, y1 = -1, zM = 0; const a = _hxB.min, b = _hxB.max, nr = camera.near || .1;
   for (let i = 0; i < 8; i++) { _hxV.set(i & 1 ? b.x : a.x, i & 2 ? b.y : a.y, i & 4 ? b.z : a.z).applyMatrix4(camera.matrixWorldInverse); if (_hxV.z > -nr) { KL.heroBox = null; HBOX.zMax = 0; return; } zM = Math.max(zM, -_hxV.z);

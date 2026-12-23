@@ -37,7 +37,7 @@ Dev menu VEHICLES > FUN TRACK (`?sb=funtrack`, the same as `?sb=roads&fun=1`). C
 | bike, no boost | 4:34 | clears every jump at 24 m/s, by little |
 
 The same car varies by up to 8 s a run (stompers, bounces). Loop entry: 20 m/s or more goes round, 12 m/s peels off.
-Cost upright, 24 spots round the lap: 107 to 172 draws, 127k to 244k triangles; four spots over 230k (samples 239, 396, 554, 869). The ground is the biggest single item, then rock and walls.
+Cost: see below.
 
 ## What was tried and dropped
 
@@ -60,9 +60,41 @@ Cost upright, 24 spots round the lap: 107 to 172 draws, 127k to 244k triangles; 
 - The spur has to leave the lap on the straight, before the bank begins, or the lap's outer edge stands over it like a wall.
 - Test: `tools/live/fun_launch.js`.
 
+## Lap timer + checkpoints
+
+`12zzx_laptimer.js`. Nine gates (`FTT.at`, the start line first), none inside a shortcut's stretch, so every shortcut counts. The next one is lit.
+
+- The lap starts at the line. Each gate shows the split against the best lap of that vehicle (kept on the phone, one best per vehicle).
+- Pass a later gate, or go round the outside of one, and the drone takes her back to just before the one she missed; the clock runs on.
+- Changing vehicle voids the lap.
+- On screen: one line in the gap between the health frame and the map, in place of the sandbox title. `FT.lap = { t, last, best, cp, cps }`.
+- Switch: VEHICLES > LAP TIMER + CHECKPOINTS; next to it, forget the best laps. Test: `tools/live/fun_timer.js`.
+
+## Cost
+
+Upright (390x844), LOW, limit 160 draws / 220k triangles. 104 spots round the lap and the mountain run-up: worst 159 draws, 216k. Frames: `images/feedback/funtrack/b6_budget.jpg`.
+
+| | before | after |
+|---|---|---|
+| sample 239 | 171 / 236k | 155 / 210k |
+| sample 396 | 154 / 246k | 130 / 187k |
+| sample 554 | 162 / 245k | 144 / 201k |
+| run-up to the mountain pad | 168 / 240k | 152 / 212k |
+
+`12zzx_funlean.js`, only on this page (`FTN.on = 0` = as before):
+
+- **Kerbs**: 260 triangles a block out to 36 m; past 15 m (and always in the puddle mirror) 12 a block, from the same points. It has to stop just inside the dark joints, or they smear into black gaps.
+- **Grass** past 11 m: every other patch, never the ones at the road's edge.
+- **Empty effect pools**: ten of them were sent to the GPU with nothing in them, twice on an effect frame. About 20 draws, on every page, not only here.
+- **Checkpoint gates**: from far off only the next one; none behind the camera.
+- **The flight's rings**: on wheels, only from the two stretches they can be seen from (`FTN.rings`; move the flight and measure again).
+- **Parked cars** past 22 m: parts under 35 cm wait.
+- The frame swings: the puddle mirror and the effects' half-size pass each run every other frame, so one reading can miss 40k triangles. `tools/live/fun_cost.js` takes the worst of 8.
+- Tried, no use: hiding what stands behind a hill. At sample 554 one block of 47 was hidden.
+
 ## Open
 
-- **Next**: lap timer, checkpoints that stop skipping, a corkscrew, waves on the lake, more hazards, then the look (the loop, stompers and gates are plain shapes in our colours).
+- **Next**: a corkscrew, waves on the lake, more hazards, then the look (the loop, stompers and gates are plain shapes in our colours).
 - Not tried: a real phone, boost over the jumps, evening and dream, several cars at once, getting out of a car on the loop or the lake, on foot round the loop (she can walk through its ribbon).
 - After the lake the truck and hero car sometimes still hover when they reach jump 3 (they cross it either way).
 - Triangles: the four spots above.
