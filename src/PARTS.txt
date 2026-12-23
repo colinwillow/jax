@@ -1,4 +1,5 @@
 00_core
+00m_pshare
 00c_backdrop
 00d_skylife
 00b_gravity
@@ -134,6 +135,7 @@
 12k_tervert
 12l_cubebase
 12l_skatepark
+12la_skateyard
 12m_nature
 12mc_capture
 12m_reach
@@ -330,6 +332,7 @@
 12zzw_paintshop
 12zzx_hivekit
 12zzx_hivetower
+12zzx_waspkit
 12zzx_hivewalker
 12zzx_hivebuilder
 12zzx_mother
@@ -351,6 +354,7 @@
 12zzx_podturret
 12zzx_swarmnav
 12zzx_swarm
+12zzx_wasps
 12zzx_swarmground
 12zzx_motherplay
 12zzx_mothergame
@@ -376,6 +380,14 @@
 12zzzzz_eggfly
 12zzz_nightroad
 12zzz_peelout
+12zzz_supers
+12zzz_superorb
+12zzz_suphavoc
+12zzz_supstretch
+12zzz_supmammoth
+12zzz_supbots
+12zzz_supshow
+12zzz_supersbox
 12zzz_teleport
 12zzz_funrace
 12zzz_fxstyle
