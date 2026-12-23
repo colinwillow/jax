@@ -341,6 +341,7 @@
 12zzzzz_showpieces
 12zzzzz_showroom
 12zzzz_drop
+12zzzz_armourshow
 13a_assetkit
 13b_works
 13c_puzzle

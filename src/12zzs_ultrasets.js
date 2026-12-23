@@ -1,7 +1,7 @@
 // ================================================================ THE ARMOUR SETS (docs/ULTRA_SUIT.md "The sets"). Set one = the fitted suit, untouched. A set = tools/armour/sets/<id>.mjs: its own shapes, ink picture and zones, fetched only when somebody wears it.
 //   A suit is put together BY SLOT: torso, arms, legs, feet, each from any set. Everything stays one mesh, one material, one picture (a canvas: the slots' plates packed next to each other), so a mix costs what a set costs.
 //   For the wardrobe: armourSets() = what there is; armourNow() = what she wears; armourPut({ torso, arms, legs, feet } or 'runner') = wear it (off, changed, on again when she has it on); a slot left out stays
-const UFS = { slots: ['torso', 'arms', 'legs', 'feet'], sets: { one: { name: 'ULTRA' }, runner: { name: 'LIGHT RUNNER' } }, mix: { torso: 'one', arms: 'one', legs: 'one', feet: 'one' }, D: {}, want: null, err: 0,
+const UFS = { slots: ['torso', 'arms', 'legs', 'feet'], sets: { one: { name: 'ULTRA' }, runner: { name: 'LIGHT RUNNER' }, bruiser: { name: 'HEAVY BRUISER' }, street: { name: 'STREET' } }, mix: { torso: 'one', arms: 'one', legs: 'one', feet: 'one' }, D: {}, want: null, err: 0,
   /* which slot a sticker's place is on */ place: { shoulder: 'arms', forearm: 'arms', chest: 'torso', back: 'torso', hip: 'legs', thigh: 'legs', knee: 'legs', shin: 'legs', toe: 'feet' } };
 const ufsOk = m => { const r = { ...UFS.mix }; for (const s of UFS.slots) if (m && UFS.sets[m[s]]) r[s] = m[s]; return r; };
 try { const q = /[?&]armour=(\w+)/.exec(location.search), w = q && UFS.sets[q[1]] ? Object.fromEntries(UFS.slots.map(s => [s, q[1]])) : JSON.parse(localStorage.getItem('jax.armourset') || 'null'); if (w) UFS.mix = ufsOk(w); } catch (e) {}
