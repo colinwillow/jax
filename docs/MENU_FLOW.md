@@ -160,7 +160,7 @@ Before = what was there on build 2857, looked at 1600x900 and 390x844. "Plain" =
 
 ### The gamepad pass (Dec 23, a pretend gamepad in headless Chromium)
 
-Entered, used and left by gamepad only: character select, ring and sub-rings, DEV list, wardrobe, paint shop, PLAY, SHOOTOUT setup, YOUR ROOM, LOCKER, OPTIONS, TUNES, score card, pause card, CONTROLS, sound shop, TERRITORY card, CHIP FIGHT card, match-end card, debug panel (title).
+Entered, used and left by gamepad only: character select, ring and sub-rings, DEV list, wardrobe, paint shop, PLAY, SHOOTOUT setup, JOIN (the pad picks the letters), YOUR ROOM, LOCKER, OPTIONS, TUNES, score card, pause card, CONTROLS, sound shop, TERRITORY card, CHIP FIGHT card, match-end card, debug panel (title).
 
 Needs something else:
 - Text: signing in to an account, the LOCKER's code box, the DEV list's search. The pad lights the field; the letters need a keyboard.
