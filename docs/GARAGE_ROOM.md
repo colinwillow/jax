@@ -1,0 +1,67 @@
+# The garage room (`?sb=garage`)
+
+Her workshop. CUSTOMIZE opens it; the old wardrobe (`?sb=dressup`) and paint shop (`?sb=paintshop`) still work alone. Reference: `images/reference/bigpush/garage/garage.webp`. Frames: `images/feedback/bigpush/garage/`.
+Links: `?sb=garage&kind=cloth|suit|gun|car|bot` opens at a station. DEV: CHARACTERS, THE GARAGE.
+
+## One room, five stations
+| station | what is there | panel |
+|---|---|---|
+| OUTFIT | her on the round lift, two robot arms, the rail, the window onto the city, her car up behind her, her armour hanging in the tall frame | the wardrobe |
+| ARMOUR | the same place, the suit on her (its frame is empty then) | paint shop, her suit |
+| GUNS | the peg wall with the real guns, the chosen one on a stand | paint shop, guns |
+| CAR | the car on its own lift | paint shop, cars, plus PARTS |
+| ROBOTS | charging pad and bench: every machine she has (each row of `HBKIND`, 17 now) in her paint, four at a time | paint shop, one player style for all |
+
+The camera glides (.72 s). It never cuts. On an upright phone she fills the space over the panel; sideways and on a desktop the panel is on the right.
+
+## Files
+| file | what |
+|---|---|
+| `src/12zzzd_garageroom.js` | the place and its small building kit `grk()` (merged meshes on `textures/garage/atlas.webp`, light baked in the vertices) |
+| `src/12zzze_garage.js` | `GRG`: camera, stations (`GRGST`), the arms, the bored robot, the hanging armour |
+| `src/12zzzf_garagebots.js` | the ROBOTS station |
+| `src/12zzzg_garageshow.js` | the show while something changes |
+| `src/12zzzh_garageloads.js` | the three looks |
+| `src/12zzzd_carparts.js` | car parts: data, shapes, the PARTS tab. Works in the whole game |
+| `src/12zzzi_garagepieces.js` | showroom rows: `bored-robot`, `car-parts-1` to `3` |
+
+The wardrobe and the paint shop are hosted: `DRS.free`, `PS.garage`, `PS.off` / `DRS.off` say who has the screen. `node tools/garage/view.mjs shots.json out.png` draws the room alone, without the game, in seconds.
+
+## The show
+Every change has one, all under .8 s: an arm brings clothes from the rail, the robot lifts a shoebox, the arms close the armour, spray in the new colour, slap on a sticker, reach in for a car part. Two taps within .45 s = no show. The change itself is saved at once, whatever the show does; clothes wait for the arm for .9 s at most. Perf row GARAGE SHOW (`jax.garageshow`) turns it off.
+
+## Three looks
+Chips 1 2 3 at the top: clothes, armour, guns, both cars with their parts, robots. The lit one saves itself. 2 and 3 start with ready-made looks. Stored in `jax.garage.looks`.
+
+## Controls
+| | touch, mouse | keys | pad |
+|---|---|---|---|
+| look 1 2 3 | tap | 1 2 3 | LT RT |
+| tab | tap | Q E | LB RB |
+| button to button | | arrows, Enter | D-pad or left stick, A |
+| turn | drag | | right stick |
+
+## Car parts
+One row in `CARPARTS`: `id: { slot, name, mk(mount) }`, or `wheel(kit, R, halfWidth)` for wheels. Slots: antenna, front, rear, wheels, roof; three each, on Cyan's and Kuro's car. `CARMNT` holds each slot's place per car: a third car needs one line there. `mk` returns parts of the hero car's own kit (`hcP`), so they fold, break off and take paint like the car's own, with no extra draw. A part never changes the collider or the driving. Saved per car in `jax.car.parts.<car>`. The whip bends with the driving (`crpSway`).
+`JAX.carParts.set('cyan', 'front', 'bite')`, `null` = off. For loot: read `CARPARTS`, call `carpSet(car, slot, id)`.
+
+## Measured (headless, LOW, 390 x 844)
+Budget: 160 draws, 220k triangles.
+| station | draws | triangles |
+|---|---|---|
+| OUTFIT | 91 to 110 | 119k to 149k |
+| ARMOUR | 77 to 80 | 80k to 95k |
+| GUNS | 62 to 91 | 88k to 100k |
+| CAR | 69 to 92 | 85k to 99k |
+| ROBOTS | 56 to 80 | 93k to 115k |
+
+## Traps
+- Her suit's new colour asks for her clothes again with the look she had; in the garage `ofPut` always takes the newest look (`DRS.look`).
+- The paint shop's functions sit in a block: from other files use `JAX.paintShop.*`.
+- What the camera stands behind is hidden per station (`grgCam`): the left wall, the rail, the car from GUNS.
+- A new clothes slot needs no work here: it comes in a box (`GRSW`), and the three-column panel wraps long names.
+
+## Open
+- Never run on a real iPhone: the first visit to a station, the 1024 px paint pictures and the frame rate are unmeasured.
+- Not looked at: Kuro's car driving with parts, a car with parts breaking apart, parts online (other players see the car without them).
+- Parts are not loot yet. CONSTRUCT's GARAGE pad does not lead here yet.

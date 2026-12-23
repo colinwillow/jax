@@ -60,6 +60,8 @@
 05zs_skstreak
 05zt_skxform
 05zu_airstand
+05zv_boardkit
+05zw_boards
 05za_construct
 05zc_clam
 05zk_deploy
@@ -284,6 +286,7 @@
 12zzr_rodeotruck
 12zzr_gunbuggy
 12zzr_hovercraft
+12zzr_egg
 12zzr_vehshow
 12zzr_gunpaint
 12zzs_ultrasuit
@@ -317,6 +320,9 @@
 12zzw_wreckyard
 12zzx_dummy
 12zzx_dumgore
+12zzx_hitfeel
+12zzx_hitfeel2
+12zzx_hitfeel3
 12zzw_paintshop
 12zzx_hivekit
 12zzx_hivetower
@@ -357,10 +363,12 @@
 12zzzz_unseen
 12zzzzz_carsall
 12zzzzz_fleet
+12zzzzz_eggfly
 12zzz_nightroad
 12zzz_peelout
 12zzz_teleport
 12zzz_funrace
+12zzz_fxstyle
 12zzz_selfdestruct
 12zzz_maproads
 12zzzd_menus
@@ -375,6 +383,7 @@
 12zzzf_garagebots
 12zzzg_garageshow
 12zzzh_garageloads
+12zzzi_garagepieces
 12zzzz_opkit
 12zzzz_opshapes
 12zzzz_oppeople
@@ -400,3 +409,4 @@
 12zzx_pieces
 13h_hazards
 13i_platforms
+13j_markers

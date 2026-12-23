@@ -19,17 +19,17 @@ const STY = { on: (() => { try { return localStorage.getItem('jax.nadefx') !== '
   const crown = up(new THREE.CylinderGeometry(1, 1, 1, 28, 3, true).translate(0, .5, 0), 2);
   const G = mergeGeometries([dome, ring, crown]); G.computeBoundingSphere();
   G.setAttribute('aAge', new THREE.InstancedBufferAttribute(new Float32Array(STY.N), 1)); G.setAttribute('aSeed', new THREE.InstancedBufferAttribute(new Float32Array(STY.N), 1)); G.setAttribute('aCut', new THREE.InstancedBufferAttribute(new Float32Array(STY.N).fill(-9), 1));
-  STY.mat = new THREE.ShaderMaterial({ uniforms: { uNoRing: { value: 0 } }, side: THREE.DoubleSide, toneMapped: false, fog: false,
-    vertexShader: `uniform float uNoRing; attribute float aL; attribute float aAge; attribute float aSeed; attribute float aCut; varying vec3 vO; varying float vL, vT, vS, vY, vC;
+  STY.mat = new THREE.ShaderMaterial({ uniforms: cosUniforms('blast', { uNoRing: { value: 0 } }), side: THREE.DoubleSide, toneMapped: false, fog: false,
+    vertexShader: `uniform float uNoRing; attribute float aL; attribute float aAge; attribute float aSeed; attribute float aCut; varying vec3 vO; varying float vL, vT, vS, vY, vC, vMy;
       float eo(float x) { x = clamp(x, 0., 1.); return 1. - (1. - x) * (1. - x) * (1. - x); }
-      void main() { vO = position; vL = aL; vT = aAge; vS = aSeed; vC = aCut; vec3 p = position; float t = aAge;
+      void main() { vO = position; vL = aL; vT = aAge; vS = abs(aSeed); vMy = step(aSeed, 0.); vC = aCut; /* aSeed under 0: HER grenade, in her colours (03e) */ vec3 p = position; float t = aAge;
         if (aL < .5) { float s = eo(t / .16) * mix(1., .15, smoothstep(.5, 1., t)); p *= vec3(s, s * mix(1.05, .75, t), s); }       /* DOME: swell, hold, shrink to a point */
         else if (aL < 1.5) { p.xz *= (.25 + 1.75 * eo(t / .6)) * (1. - uNoRing); }   /* (03c SHOCKWAVE FX: NEW) no flat ring: collapsed away */                                                                       /* RING: races out */
         else { float r = .9 + .55 * eo(t / .4), h = 1.35 * eo(t / .25) * (1. - .4 * smoothstep(.5, 1., t)); p.xz *= r; p.y *= h; }  /* CROWN: shoots up round the dome, widens */
         if (aL > .5 && aCut > -5.) p.y += aCut;   /* the ring + crown stand ON the surface plane (aCut below the burst's centre); (his, on 1753) an AIR burst keeps them, through its centre */
         vY = p.y;
         gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(p, 1.); }`,
-    fragmentShader: `varying vec3 vO; varying float vL, vT, vS, vY, vC;
+    fragmentShader: COS_GLSL + `varying vec3 vO; varying float vL, vT, vS, vY, vC, vMy;
       float h3(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       float n3(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
         return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
@@ -59,6 +59,7 @@ const STY = { on: (() => { try { return localStorage.getItem('jax.nadefx') !== '
           if (sp < 0. || bl > .42) discard; sp = min(sp, min(bl, .42 - bl) * 3.);
           col = mix(CY, HOT, smoothstep(0., .45, sp));
         }
+        if (vMy > .5) col = cosTint(col);
         if (!gl_FrontFacing) col = DK * 1.6 + col * .1;                  /* the contrasting backfaces */
         gl_FragColor = vec4(col, 1.); }` });
   STY.mesh = new THREE.InstancedMesh(G, STY.mat, STY.N); STY.mesh.count = 0; STY.mesh.frustumCulled = false; STY.mesh.castShadow = STY.mesh.receiveShadow = false;
@@ -71,7 +72,7 @@ function styNade(p, n, R = 3) { if (!STY.on) return false; try { const nw = type
      (n given) sits on its surface (.2 m, as before); otherwise the floor straight down (09 floorBelow: the street, boxes, roofs, blocks, the arena pitch). The
      dome is a full sphere clipped at that plane; past its reach (h > its radius) it is WHOLE, its ring + crown through its centre. */
   let h = .2; if (!n) { try { const f = typeof floorBelow === 'function' ? floorBelow(p.x, p.z, p.y + .05) : groundUnder(p.x, p.z, p.y + .05); h = Math.max(0, p.y - f); } catch (e) {} }
-  STY.live.push({ p: p.clone(), n: (n || _syY).clone().normalize(), R, h, t: 0, seed: Math.random() * 10 }); return true; }
+  STY.live.push({ p: p.clone(), n: (n || _syY).clone().normalize(), R, h, t: 0, seed: (Math.random() * 10 + .01) * (STY.mine ? -1 : 1) }); return true; }
 function styTick(dt) { const L = STY.live; if (!L.length && !STY.mesh.count) return; const A = STY.mesh.geometry.attributes; let k = 0;
   for (let i = L.length - 1; i >= 0; i--) { L[i].t += dt; if (L[i].t >= STY.T && STY.freeze < 0) L.splice(i, 1); }
   for (const E of L) { _syQ.setFromUnitVectors(_syY, E.n); _syP.copy(E.p); const S = E.R * STY.k, c = -(E.h ?? .2) / S; /* centred on the burst; the surface plane at -h (local units) */
