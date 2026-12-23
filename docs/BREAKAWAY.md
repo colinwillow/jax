@@ -34,7 +34,7 @@ An armoured CYAN (skin BASE) stands on the lot as a target; `?sb=dummy` has thre
 2. **Chunks** (`bsuChunk`, `bsuFly`): every `need` points of damage, wherever they land, tear off the plate nearest to the last hit WITH its neighbours, as ONE flying body (`B.gs`): 6-12 m/s away from her, spinning, 1.3 x size in the air, sparks along the seam. Three torn cables stay on the spot and spit sparks (`BSUW`, one instanced mesh, 1 draw for all). She twists away from that side and is pushed half a step. A short hit pause, no camera shake.
 3. **SUIT BREAK** (`bsuBreak`): with `brk` of the plates off, the rest bursts off at once, the suit's hum dies in three steps, she staggers.
 
-- **The numbers** are `BSUP` = steps in the perf panel, HERO (saved in `jax.bsu`): need 3 (pistol shot 1, auto rifle round .6, minigun .55), chunk 5 plates, brk 75 %, throw, blasts, hit shape + 15 cm, heals after 6 s. Pistol: a chunk every 3 hits; auto rifle: every 5, the whole suit in about 45 hits (3.8 s of fire). A blow = 1 chunk, a finisher 2, a smash 3. Blast: a share of the suit by how close it is to her middle (grenade at her feet about half, a rocket on her about 90 %).
+- **The numbers** are `BSUP` = steps in the perf panel, HERO (saved in `jax.bsu`): need 3 (pistol shot 1, auto rifle round .6, minigun .55), chunk 5 plates, brk 65 %, throw, blasts, hit shape + 15 cm, heals after 6 s. Pistol: a chunk every 3 hits; auto rifle: every 5, the whole suit in about 35-40 hits (4-5 s with the hit pauses). A blow = 1 chunk, a finisher 2, a smash 3. Blast: a share of the suit by how close it is to her middle (grenade at her feet about half, a rocket on her about 90 %).
 - **Aim**: she is on both lists now: `aimRegister(1, 'armour')` (the guns' up / down aim) and `heroBodies` while a melee looks for its target (lock-on + lunge). Before, neither knew her: level shots went into the chest plates, which never fall. `BSU.marks()` says who can be aimed at.
 - **Hit shape**: plates by their own boxes, then capsules on her real bones, then the same capsules + `pad` (a near miss takes the nearest plate).
 - **Thrown** (`bsuTick`): her HIPS (`T.hip`) fly one arc, bounce once, skid, lie, and get up from there; her model is hung on them every frame (`bsuHang`), so a change of clip cannot move her. Before, the flight clip ended with her hips a metre up and the lying clip began on the floor.
@@ -49,11 +49,13 @@ An armoured CYAN (skin BASE) stands on the lot as a target; `?sb=dummy` has thre
 
 | | before: standing | before: flinching | build 2: standing | build 2: flinching |
 |---|---|---|---|---|
-| auto rifle 5 m | not measured | 21 of 30, 1 plate off | RIFLE5 | 25 of 30 (27 off) |
+| auto rifle 5 m | not measured | 21 of 30, 1 plate off | 30 of 30, 26 off | 25 of 30 (27 off) |
 | auto rifle 12 m | 17 of 30, 2 off | 16 of 30, 2 off | 30 of 30, 26 off | 26 of 30, 29 off |
 | auto rifle 25 m | 17 of 30, 3 off | 16 of 30, 0 off | 30 of 30, 29 off | 24 of 30, 23 off |
 | pistol 5 / 12 / 25 m | 10 of 22, 6 of 14, 4 of 21, 0 off | 3 of 15, 3 of 22 | 20 of 20, 16 of 16, 18 of 18, 27-30 off | 16 of 18 (5 m) |
-| minigun 5 / 12 / 25 m | 3 of 31, 5 of 19, 7 of 31, 0-1 off | | MGROW | |
+| minigun 5 / 12 / 25 m | 3 of 31, 5 of 19, 7 of 31, 0-1 off | | 31 of 31, 23 off; 19 of 19, 15 off; 25 m not measured | |
+
+Blasts (share of the plates that fall): grenade at her feet 56 %, 1.5 m away 25 %, 2.5 m 6 %; rocket on the chest 85 %, at her feet 44 %. Hips in a throw (60 frames a second): 12-15 cm per frame at most, the speed of the fall itself (25 cm when a car hits her at 13 m/s); from one frame to the next the step changes by 6-13 cm, only where she lands. Melee: a flick from 1.6 m and 3 m, and the button from 1.6, 3 and 4 m, end 1.4 m from her with a hit.
 
 ## Refitting the armour when the suit changes
 All of it is in the first 40 lines of `src/12zzv_breaksuit.js`. Usually only the five name lists need a change.
