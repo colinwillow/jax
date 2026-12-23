@@ -29,6 +29,8 @@ Page: `?sb=cubetrack` (dev menu, VEHICLES). Code: `src/12zzt_cubetrack.js` only.
 ## Open
 - The rescue drone (ROAD KIT worker's, to be shared): `ctBack` is a plain put-back with a blink until then.
 - The hole's black middle stays just under the picture on the windows in landscape; its swirl shows.
-- Grenades / shots do not hit the road here (`solidAt` asks for `RD.on`).
+- Grenades, shots, mines, dropped guns, debris land on the road (shared `roadSolid`, 12z_roads); the windows are SOLID GLASS. Off the road `ctLoose` pulls grenades + guns into the hole, they never go off down there.
+- Loose things live on the FLAT strip and are bent over the edges as they are drawn: `gl.shaderSource` is wrapped on this page only and every vertex shader gets `ctGlsl` as a last step; the cube's own materials say `CTFLAT` and are skipped. A new mesh put into `CT.g` needs that define + `userData.ctFlat`.
+- Tests: `node tools/roadthrow.mjs cubetrack`, `node tools/cubetrack.mjs <out> loose`.
 - Driving is on the OUTSIDE of the cube: the other sides' road is seen below through the cube, never overhead.
 - Never tried on a phone: feel, frame rate, nausea.

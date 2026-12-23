@@ -299,7 +299,7 @@ function solidAt(p) {
   if (p.y <= 0 && !ugAir(p.x, p.y, p.z)) return true; /* (958) the street plane is solid -- but not inside a tunnel / a manhole column (01b) */
   if (GF.kind === 'cube' && !solidAt.noBox && gfInBody(p)) return true; /* the cube planet's BODY stops rockets / grenades (nadeFly tests the ROUNDED body itself) */
   if (cellAt(p.x, p.y, p.z)) return true;
-  if (typeof rdSolidP === 'function' && RD.on && rdSolidP(p.x, p.y, p.z)) return true; /* (12z_roads) the lap: its ground, road, decks, cliffs, boulders + walls (Colin: grenades 'just fall through' there) */
+  if (roadSolid(p.x, p.y, p.z)) return true; /* (12z_roads) EVERY road; the lap: its ground, road, decks, cliffs, boulders + walls (Colin: grenades 'just fall through' there) */
   if (typeof arnSolid === 'function' && arnSolid(p)) return true; /* (05y) the arena ball: rockets burst on it, grenades bounce off it */
   if (typeof conSolid === 'function' && conSolid(p)) return true; /* (05za) the Construct's loose cubes */
   if (craneAt(p)) return true; // (build 202) the crane's parts stop rockets / grenades (05c)

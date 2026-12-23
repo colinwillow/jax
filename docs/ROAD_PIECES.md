@@ -3,6 +3,9 @@
 Source: `images/reference/roads/racetrack_01/sheet_01..06.jpg` (one frame every 3 s). Read for SHAPES, not layout: we lay our own track.
 Code: `src/12z_roads.js` (the piece turtle `rdPath`, the catalogue `RDPC`), sandbox `?sb=roads`, the drive lot's test track. Frames: `node tools/rdlook.mjs` + `tools/rdside.py`.
 
+**EVERY ROAD IS SOLID** to grenades, shots, mines, dropped guns and debris: they all ask `roadSolid(x, y, z)` (12z_roads), which holds for any road that answers `rdGroundAt` (and `rdBarAt` for its walls).
+A new road: answer those two, never write a collider of its own; prove it with `node tools/roadthrow.mjs <sb>` (drops one of everything on each road there).
+
 ## What the frames show
 
 - **Proportions.** The road is about 4 car widths wide (~7-8 m at our scale: 8 m, half-width 4). The kerb tube is ~1/12 of the width. The road is a raised slab
