@@ -34,3 +34,4 @@ Page: `?sb=cubetrack` (dev menu, VEHICLES). Code: `src/12zzt_cubetrack.js` only.
 - Tests: `node tools/roadthrow.mjs cubetrack`, `node tools/cubetrack.mjs <out> loose`.
 - Driving is on the OUTSIDE of the cube: the other sides' road is seen below through the cube, never overhead.
 - Never tried on a phone: feel, frame rate, nausea.
+- Cars at the start: HER OWN transforming car stands nearest (`hcSpawn`, also `CT.car`), the buggy is parked past the gate. A hero's other looks share one car (`hcId`, 12zzm). Test: `HERO=cyanb node tools/cubetrack.mjs <out> mycar`.
