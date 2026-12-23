@@ -166,8 +166,8 @@ The boots are built level, for her standing foot, then turned back into the bind
 The mesh is on her sharp layer (`hiRoots`, 10) and writes her x-ray stencil. Without that it draws at the world's lower resolution, and the x-ray ghost of her far leg flashes over it for one frame every half second.
 
 ## The suit-up pose (`src/12zzt_suitup.js`, build 2810)
-Colin: like Wolverine shooting out his claws. Both fists rise (.5 s), a beat, then both arms snap down and out at .74 s; held low to 1.07 s, blended out by 1.42 s. Off = a shrug that throws the plates open, .95 s. Switch: perf HERO: SUIT-UP POSE (`jax.suitpose`); off = the suit's own 2.6 s / 1.6 s.
-- **The suit follows the arms.** `uspSec` is the suit's clock while the pose runs: a table in `USP.put` / `USP.off` from seconds to `US.sec`. Chest, shoulders and forearms (`US.sec` .85 to 1.68) all shut in the .14 s of the snap; the legs run on after it. No plate row changed.
+Colin: like Wolverine shooting out his claws. Both fists rise (.5 s), a beat, then both arms snap down and out at .74 s; held low, blended out by 1.42 s. Off = a shrug that throws the plates open. Switch: perf HERO: SUIT-UP POSE (`jax.suitpose`); off = the suit's own clock.
+- **The suit follows the arms.** `uspSec` is the suit's clock while the pose runs: a table in `USP.put` / `USP.off` from seconds to `US.sec`. The forearms wait open while her fists are up and shut on the snap; the legs run on after it.
 - **The clip** is one name, `USP.key` (file `models/characters/dance_suitup.json`, Mixamo Mutant Flexing Muscles). For another take, change the key and the moments in `clip`.
 - **Hips and feet (Dec 23, docs/OUTFITS.md HER HIPS AND HER STANCE):** the hips turn as far as his (`USPF.hips` 1); she steps into his wide stance and the soles stay there (`footLock` in `uspPose`).
 - **`uspFix`** makes the mutant hers, once at load: straighter back, arms aimed at `USPF.top` and `USPF.low`, fists wound from her own finger bones, feet flat. His timing, hips and legs stay. Untouched he is hunched, his fists reach only his shoulders and her toes point up.
@@ -177,9 +177,15 @@ Colin: like Wolverine shooting out his claws. Both fists rise (.5 s), a beat, th
 - **The gun** goes to the hip mount (or away, a long gun) as for a grenade throw, and comes back with the usual draw. Shooting, melee, throwing, slide, roll, flip, wall, knockdown or a vehicle cuts the pose; the suit still finishes, at double speed.
 - Pictures: `images/feedback/suitup_pose_standing.jpg`, `_running.jpg`. **New pictures always with clothes on** (`JAX.ofPut(rec, look)`): the repo is public. For a new one: `JAX.suitPose.hold = .74`, then `JAX.usSet(true)`; `null` lets go.
 
-## The timeline (2.6 s out, 1.6 s back)
-`US.sec` runs 0..2.6, faster on the way back; everything is a function of it. A plate flies from `leaves` to `locks`: out of the unit, along its `way` (stops on live bones), the last 18 % drops hard onto its seat. When it locks, its group's seams flash (`US.flash[g]`).
-Order: spine and yoke .4-.6 s, chest .9, belly and belt 1.1, arms 1.0-1.6, hands 1.6-2.0, hips and thighs 1.2-1.6, knees 1.75, shins 1.95, boots 2.2-2.45, lamps after their plate, end 2.6.
+## The transform (`src/12zzs_ultragrow.js`, Dec 23)
+Colin: "transform armor", then one more level: machinery that grows over her from the back unit. Nothing flies any more.
+`US.sec` runs 0..2.6 and back; everything is a function of it. The pose takes 2.16 s on, 1.4 s off.
+- **The wave:** three lanes start at the unit: trunk (back round to the front, the middle closes like a zip), arms (shut on the snap, `US.sec` .9), legs (to the toe caps, 2.42). `USG.path` = cm along a lane -> the moment a plate there locks. The seams flash with the wave (15 steps).
+- **A plate** slides out from under the one before it, stands open like a scale, slams shut. It is worked out from the plate's own shape (`p.gr`), so a new set needs no row for it. `USG.dur`, `USG.open` = how long, how far open.
+- **Closed sleeves** (arms, legs) are cut in two shells while they close: the outer one shuts, "`<name>` clamp" runs round from the back (`usgSplit`; `US.whole` = not cut, for the Cinema 4D export).
+- **Six little arms** (`usgArmParts`: chest, arms, legs) press the big plates home and walk on over what is already shut, then fold into the unit. They are the last parts of the mesh, not drawn once the suit is on (`S.iPlates`).
+- **Off:** plates loosen first, then the same way back, feet first, into the unit. **Cloth** pulls tight under a plate just before it lands (`OFZ`, `uuLine`); the soles lift her with `usRise()`.
+- Pictures: `images/feedback/bigpush/armour/transform.webp`. The clips `SUITUP`, `USP.put`, `USP.off` = the clock.
 `US.hot` (0..1: transform, dash, boost, fast skating, riding) drives the core's turn and light.
 
 ## The plates

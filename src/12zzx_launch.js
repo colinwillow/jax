@@ -38,7 +38,7 @@ function lpdPhys(T, dt, mx, my) { const S = T._jet, P = S.P, p = T.pos, ft = S.f
   /* the top: everything goes quiet for a beat */ if (!S.qt && s > .36) S.qt = 1; LPAD.hush = S.qt && s < .56 ? 1 : 0;
   const h = s > .72 ? rdRoadAt(p.x, p.z, p.y + 1) : null; if (h && p.y - ft < h.h + (k >= 1 ? 1.4 : .35)) return lpdDown(T, S); if (k >= 1) { if (h && p.y - ft < h.h + 4) return lpdDown(T, S); lpdMiss(T, S, F); } }
 function lpdDown(T, S) { LPAD.stats.land++; LPAD.hush = 0; S.P0 = S.P; S.P = S.P.LP; S.f = 0; S.sk = 0; S.cp = -.32; S.v = Math.max(26, S.v); if (!S.keep) { if (T === BIKE) CWT.bk.on = false; else flyWheels(T); } flyLand(T, 'pad'); if (S.keep && T.hv) { T.vel.y = -5; T.hv.gy = null; } }
-/* she steered it away: she falls past the road, wheels out; the drone does the rest */
+/* she steered it away: she falls past the road, wheels out; the teleporter does the rest */
 function lpdMiss(T, S, F) { T._jet = null; LPAD.stats.miss++; LPAD.hush = 0; FLY.land = null; if (T !== BIKE) { if (!S.keep) flyWheels(T); T.roll = flyWr(T.roll); T.pitch = flyWr(T.pitch); T.vel.copy(F).multiplyScalar(S.v); if (T._aj) T._aj.snd = false; } else { CWT.bk.on = false; T.vy = F.y * S.v; } FT.ok.i = S.i0; FT.off = 0; }
 flyPhys = (f => function (T, dt, mx, my) { const S = T._jet; return S && S.lch ? lpdPhys(T, dt, mx, my) : f.apply(this, arguments); })(flyPhys);
 /* flicks: sideways = a roll, up / down = a flip */
