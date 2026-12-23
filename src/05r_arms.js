@@ -316,7 +316,7 @@ function armCablesInit() { if (ACAB.mesh) return ACAB.mesh; const N = ACAB.N, S 
       #include <fog_fragment>
     }` });
   m.uniforms.uP = { value: ACAB.P }; m.uniforms.uC = { value: ACAB.C }; m.uniforms.uG = { value: ACAB.G }; m.name = 'armCables';
-  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.name = 'armCables'; mesh.matrixAutoUpdate = false; ACAB.mesh = mesh; scene.add(mesh); return mesh; }
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.name = 'armCables'; mesh.matrixAutoUpdate = false; ACAB.drawn = 0; mesh.onAfterRender = () => { ACAB.drawn++; }; ACAB.mesh = mesh; scene.add(mesh); return mesh; }
 function armCableAdd(glowCol, g0, g1, r) { armCablesInit(); const i = ACAB.free.length ? ACAB.free.pop() : ACAB.used < ACAB.N ? ACAB.used++ : -1; if (i < 0) return -1; ACAB.C[i].set(glowCol.r * 2.2, glowCol.g * 2.2, glowCol.b * 2.2); ACAB.G[i].set(g0, g1, r, 3); return i; }
 // ---- SPARKS: one LineSegments pool (each spark a short streak along its velocity), additive, hot white -> orange
 const ASPK = { N: 120, live: [], mesh: null, pos: null, col: null };
@@ -473,7 +473,7 @@ function armCaps() { let n = 0; for (const A of RARM.list) { if (!A.root.visible
     A.shoulder.getWorldPosition(A.cw[0]); A.elbow.getWorldPosition(A.cw[1]); A.wrist.getWorldPosition(A.cw[2]); armTipWorld(A, A.cw[3]);
     for (const [i, r] of [[0, .17], [1, .13], [2, .11]]) { const c = ACAPS[n] || (ACAPS[n] = { a: new THREE.Vector3(), b: new THREE.Vector3(), r: 0, arm: null }); c.a.copy(A.cw[i]); c.b.copy(A.cw[i + 1]); c.r = r; c.arm = A; n++; } }
   ACAPS.length = n; }
-RARM.tick = function (dt) { if (!RARM.list.length && !IRIS.list.length && !LBOX.list.length && !ASPK.live.length) { if (SBISO.on && ACAB.mesh) ACAB.mesh.visible = false; /* (12zz) a floating sandbox with no arm: all 24 cable slots, parked at y -999, were still drawn (7,392 triangles); an arm turns them back on below */ return; } dt = Math.min(dt, 1 / 20); RARM.t += dt; let sp = 0, weld = 0;
+RARM.tick = function (dt) { if (!RARM.list.length && !IRIS.list.length && !LBOX.list.length && !ASPK.live.length) { if (ACAB.mesh) { if (SBISO.on || (EMT.arm && !WARMUP.hold && !PLOAD.on && ACAB.drawn > 2)) ACAB.mesh.visible = false; else if (EMT.arm) ACAB.mesh.visible = true; } /* (Dec 23) no arm anywhere, menus too: hidden once it has been drawn (its program is built then), back under the play loader for the play lights: all 24 cable slots, parked at y -999, were still drawn (7,392 triangles); an arm turns them back on below */ return; } dt = Math.min(dt, 1 / 20); RARM.t += dt; let sp = 0, weld = 0;
   for (const A of RARM.list) { const vis = RARM.on; A.root.visible = vis; if (!vis) continue; armUpdate(A, dt); sp = Math.max(sp, A.speed); weld = weld || A.weld; }
   if (ACAB.mesh) { ACAB.mesh.visible = RARM.on && RARM.cables; ACAB.mesh.material.uniforms.uT.value = RARM.t; }
   if (IRIS.list.length) sp = Math.max(sp, IRIS.tick(dt)); if (LBOX.list.length) sp = Math.max(sp, LBOX.tick(dt));
