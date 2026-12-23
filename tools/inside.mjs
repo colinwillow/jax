@@ -1,0 +1,26 @@
+// THE BUILDINGS YOU CAN GO INSIDE: node tools/inside.mjs <id> <outdir>   VIEWS=door,hall,c_in (c_* = the game's own chase camera), TIMES=NIGHT,DAY, DO='js run first', FLT='TOON+CRT', WIDE=1 (1280 x 720)
+import { createRequire } from 'module';
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+import { spawn } from 'child_process'; import path from 'path'; import fs from 'fs';
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), id = process.argv[2], out = path.resolve(process.argv[3]); fs.mkdirSync(out, { recursive: true }); const E = process.env;
+const port = 9700 + Math.floor(Math.random() * 90), srv = spawn('python3', ['-m', 'http.server', String(port)], { cwd: root, stdio: 'ignore' }); await new Promise(r => setTimeout(r, 700));
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const dev = { ...devices['iPhone 13'] }; delete dev.defaultBrowserType; if (E.WIDE) { dev.viewport = { width: 1280, height: 720 }; dev.deviceScaleFactor = 1; } else dev.deviceScaleFactor = +(E.DPR || 1.5);
+const page = await (await browser.newContext(dev)).newPage(); page.on('pageerror', e => console.log('pageerror:', e.message.slice(0, 300))); page.on('console', m => { const t = m.text(); if (/Shader Error|\[inside\]/.test(t)) console.log('CONSOLE', t.split('\n').filter(l => /ERROR|inside|Error/.test(l)).slice(0, 6).join(' | ').slice(0, 900)); });
+await page.addInitScript(F => { try { localStorage.setItem('jax.alive', 'ok'); localStorage.setItem('jax.crashes', '0'); localStorage.setItem('jax.flt', F.flt); localStorage.setItem('jax.time2', F.time); } catch (e) {} }, { flt: E.FLT || 'TOON+CRT', time: 'NIGHT' });
+const T0 = Date.now(); await page.goto(`http://localhost:${port}/index.html?sb=${id}&go=1&x=${Date.now()}`);
+for (let w = 0; w < 300; w++) { const s = await page.evaluate(() => window.JAX && JAX.inside && { sel: JAX.sess && JAX.sess.sel(), hold: JAX.WARMUP && JAX.WARMUP.hold, n: JAX.inside.live.length, err: JAX.inside.err }).catch(() => null); if (s && s.err) { console.log('ERR', s.err); break; } if (s && s.sel === false && !s.hold && s.n) break; await new Promise(r => setTimeout(r, 500)); }
+console.log('up in', ((Date.now() - T0) / 1000).toFixed(0), 's'); await page.waitForTimeout(2500);
+await page.evaluate(() => { for (const d of document.querySelectorAll('body div')) { const t = (d.textContent || '').trim(); if (/^SPIKE CATCHER|^BUILD \d+ · \d+ FPS/.test(t)) d.style.visibility = 'hidden'; } });
+const E0 = { ...E };
+async function run(E, out) { fs.mkdirSync(out, { recursive: true }); const say = [], log = (...a) => { console.log(...a); say.push(a.join(' ')); };
+const VV = (await import('./inside_views.mjs?' + Date.now())).default[id]; if (E.AGAIN) log('again', await page.evaluate(() => JAX.inside.again().catch(e => e.stack)));
+  if (E.DO) log('DO', JSON.stringify(await page.evaluate(E.DO)));
+const stat = () => page.evaluate(() => { const R = JAX.renderer.info.render, I = JAX.inside, r = I.live[0]; return { draws: R.calls, tris: R.triangles, progs: JAX.renderer.info.programs.length, in: r.in, wall: r.wall, light: Math.round(r.ms), room: ['inner', 'fine', 'outer', 'stage'].map(k => r[k] && Math.round(r[k].userData.tris)), items: r.items.length, boxes: r.boxes.length, err: I.err }; });
+for (const t of (E.TIMES || 'NIGHT').split(',')) { await page.evaluate(t => { try { JAX.setTime ? JAX.setTime(t) : (JAX.inside.G.time ? JAX.inside.G.time(t) : 0); } catch (e) {} }, t); if (t !== 'NIGHT') await page.waitForTimeout(3500);
+  for (const n of (E.VIEWS || Object.keys(VV).join(',')).split(',')) { const v = VV[n]; if (!v) { log('no view', n); continue; } if (v.do) await page.evaluate(v.do);
+    await page.evaluate(v => { const I = JAX.inside, R = I.live[0], W = (x, y, z) => I.kit.world(R, x, y, z), P = I.G.player; if (v.her) { P.pos.copy(W(...v.her)); P.vel.set(0, 0, 0); P.safe = P.pos.clone(); if (v.yaw !== undefined) { P.yaw = v.yaw; I.G.camYaw = v.yaw; } } if (v.cam) { const a = W(...v.cam), b = W(...v.look), h = v.her && W(...v.her); JAX.camHook = (c, P) => { P.hp = 999; if (h) { P.pos.copy(h); P.vel.set(0, 0, 0); } c.position.copy(a); c.lookAt(b); c.fov = v.fov || 62; c.updateProjectionMatrix(); }; } else JAX.camHook = null; }, v);
+    await page.waitForTimeout(v.cam ? 1300 : 3200); await page.screenshot({ path: path.join(out, `${n}${t === 'NIGHT' ? '' : '_' + t}.jpg`), quality: 88, type: 'jpeg' }); log(n, t, JSON.stringify(await stat())); } }
+  return say.join('\n'); }
+if (process.argv[4] === 'serve') { /* stays up: curl -d '{"out":"dir","VIEWS":"a,b","AGAIN":1}' localhost:9690 ; {"quit":1} */ const http = await import('http'); let q = Promise.resolve(); const sv = http.createServer((rq, rs) => { let b = ''; rq.on('data', d => b += d); rq.on('end', () => { const J = JSON.parse(b || '{}'); if (J.quit) { rs.end('bye'); sv.close(); browser.close().then(() => { srv.kill(); process.exit(0); }); return; } q = q.then(() => run(J, path.resolve(J.out || out))).then(t => rs.end(t + '\n'), e => rs.end('FAIL ' + e.stack + '\n')); }); }).listen(+(E.CTL || 9690)); console.log('SERVING'); }
+else { await run(E0, out); await browser.close(); srv.kill(); }
