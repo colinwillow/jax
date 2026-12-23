@@ -314,11 +314,13 @@
 12zzx_hivewalker
 12zzx_hivebuilder
 12zzx_mother
+12zzx_motherkit
 12zzx_hiveball
 12zzx_swarmnav
 12zzx_swarm
 12zzx_swarmground
 12zzx_motherplay
+12zzx_mothergame
 12zzx_swarmcmd
 12zzy_cbrpath
 12zzy_cuberace
