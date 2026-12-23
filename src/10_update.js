@@ -1029,7 +1029,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       /* a spawn's own model load still in flight would land AFTER ours and replace the warmed model (new textures = uploads at the next spawn): wait for it */
       bbStep('enemies'); { const tq = performance.now(); while ((spawnWasp.q || FLYER.loading) && performance.now() - tq < 8000) await wait(100); } if (typeof GWK !== 'undefined' && GWK.modelP) await Promise.race([GWK.modelP, wait(8000)]); /* (12z) the slackjaws' model, behind the cover */ setP(.2); bbStep('models');
       const get = f => new Promise(res => { const t = setTimeout(() => res(null), 9000); gltfLoader.load(f + '?v=' + BUILD, g => { clearTimeout(t); res(g); }, undefined, () => { clearTimeout(t); res(null); }); });
-      const want = [['wasp', () => WASPGLB, g => { WASPGLB = g; }, WASP.file], ['flyer', () => FLYGLB, g => { flyPrep(g); FLYGLB = g; }, FLYER.file], ['robot', () => ROBOGLB, g => { ROBOGLB = g; }, ROBOT.file],
+      const want = [...(typeof lwOn === 'function' && lwOn() ? [] : [['wasp', () => WASPGLB, g => { WASPGLB = g; }, WASP.file]]) /* the big wasp's model only with its switch on */, ['flyer', () => FLYGLB, g => { flyPrep(g); FLYGLB = g; }, FLYER.file], ['robot', () => ROBOGLB, g => { ROBOGLB = g; }, ROBOT.file],
         ['kasa', () => KASAGLB, g => { KASAGLB = g; }, KASA.file], ['green', () => GREENGLB, g => { GREENGLB = g; }, GREENP.file]];
       await Promise.all(want.map(async ([n, has, put, f]) => { if (has()) return; const g = await get(f); if (g && !has()) { try { put(g); } catch (e) { console.warn('[pload] keep', n, e); } } }));
       const zoo = new THREE.Group(); zoo.position.copy(camera.position).addScaledVector(camera.getWorldDirection(new THREE.Vector3()), 6);
@@ -1641,6 +1641,7 @@ const SANDBOXES = [
   { q: 'sb=stairalley', name: 'THE STAIR ALLEY', d: 'city piece: a crooked lane climbing three levels under a neon eye that watches her. SHOOT THE EYE (docs/CITY_PIECES.md)' },
   { q: 'sb=canal', name: 'THE CANAL ALLEY', d: 'city piece: a green canal under a fat leaking pipe. TURN THE RED VALVE and it runs empty (docs/CITY_PIECES.md)' },
   { q: 'sb=rooflaundry', name: 'THE ROOF LAUNDRY', d: 'city piece: a money laundering service on a wet roof. HIT THE RED BOX and the clothes carousel spins up (docs/CITY_PIECES.md)' },
+  { q: 'sb=noodlelane', name: 'THE NOODLE LANE', d: 'city piece: a bent lane under dripping tarps with one long counter. RING THE BELL and the cook throws (docs/CITY_PIECES.md)' },
   { q: 'sb=nightalley', name: 'NIGHT ALLEY', d: 'a dark, drizzly alley at night: street lamps you can SHOOT OUT, mist cones, rain only in the light, wet streak reflections, puddles, neon signs; perf MISC: RELIGHT LAMPS' },
   { q: 'sb=arcade', name: 'LAST LIFE, THE ARCADE', d: 'a building you can go inside: two floors of dying machines round a sleeping giant. One machine still works: PLAY it, catch 15 hearts' },
   { q: 'sb=laundry', name: 'LOST SOCK, THE LAUNDROMAT', d: 'a building you can go inside: rows of round doors. OPEN the giant machine and go through its drum. And someone on the bench is missing a head' },
@@ -1788,6 +1789,7 @@ const SBF = {
   'sb=stairalley': ['CITY', 'city piece: three levels of stairs under an eye that watches'],
   'sb=canal': ['CITY', 'city piece: a green canal, a leaking pipe, somebody in it'],
   'sb=rooflaundry': ['CITY', 'city piece: a wet roof, washing machines, a clothes carousel'],
+  'sb=noodlelane': ['CITY', 'city piece: tarps, lanterns, a noodle counter, a cook on a rail'],
   'sb=nightalley': ['NATURE & LOOK', 'a dark drizzly alley: shoot-out lamps, wet streaks'],
   'sb=chamber': ['NATURE & LOOK', 'the start-screen assembly chamber set'],
   'sb=sigilpad': ['MECHANICS', 'the turning sigil platform: land, it dips + expands'],
