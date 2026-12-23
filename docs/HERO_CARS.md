@@ -74,3 +74,11 @@ Never two part sounds within 45 ms. Every part that locks also knocks the spring
 - `hcLive` is ONE small mesh written every frame within 26 m: the steering wheel with the hero's hub, and what hangs or flies (`live: 'skull'`, hung at `at`): a pendulum pulled by what the car does. It takes the place of the old steering wheel mesh, so a hero car stays at 9 draws.
 - KURO's atlas: `python3 tools/herocar_sheet.py kuro` (cuts the drawings out of his sheet, draws the rest).
 - Main city: the new vehicles are off there (`VEH.on`: only the drive, roads and street sandboxes), so the crate can not be thrown there yet.
+
+## One size per hero (`geo`)
+- `HCSETS.<hero>.geo` changes any number of `HCB0`: wheelbase, track, tyre R, ride height, nose + tail box, door, seat, head height, hover height, collision length. `hcSize` puts it in `HCBX`, `hcFit` moves the shared chassis, its folding, the engine show, the seat + the crate into it, `hcOwnSize` hands the wheels, seat, steering wheel, jets + box to the driving base. No `geo` = the first cars' size.
+- KURO's numbers are read off the side view of his sheet (wheelbase : tyre 3.2, length : height 2.8). The long body's own pieces: `hcFlank` (skin with a round wheel cut-out), `hcFlare` (angular bolted flare), `hcCageLow` (raked cage). How tight a car turns does not depend on its wheelbase (`arcR`, 12zv).
+- A small hero is lifted by the seat (`head` = where the head ends up), so keep a seat's back low: it rises with the seat.
+
+## Later: a weapon on the back
+Every hero car has a mount behind the cage (`hcMount`: a flat plate on a bar, four latches). Colin's idea: "everybody has a custom weapon, and when you get a power-up it builds itself" (CYAN's = the reactor on his sheet). Not built.
