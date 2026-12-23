@@ -1,0 +1,8 @@
+{
+  "about": "What goes into images/decals/decals.ktx2 (python3 tools/decals/pack.py). Swap a painted sheet: change its file + ids here and pack again; calls that name a KIND (wall, floor, icon) keep working, a name that is gone falls back to its kind.",
+  "sheets": [
+    { "file": "images/reference/style_guide/sheets/graffiti.webp", "kind": "wall", "grid": [4, 4], "ids": ["smiley", "crown", "heart", "star", "oops", "cyan", "nope", "mouth", "snake", "rat", "eyetv", "nobots", "ghost", "arrow", "throwup", "splat"] },
+    { "file": "images/reference/style_guide/sheets/groundmarks.webp", "kind": "floor", "grid": [4, 4], "ids": ["go", "zombie", "nowalk", "hopscotch", "foot", "devilp", "nohotdog", "hand", "hole", "bike", "chalkbot", "chalkhearts", "coffee", "skid", "eye", "gum"] },
+    { "file": "images/reference/style_guide/sheets/shopicons.webp", "kind": "icon", "grid": [4, 4], "ids": ["noodles", "dentist", "laundry", "burger", "key", "barber", "tyres", "fishcafe", "pharmacy", "icecream", "games", "sleep", "donut", "battery", "fortune", "trophy"] }
+  ]
+}

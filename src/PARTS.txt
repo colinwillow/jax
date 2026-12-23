@@ -361,6 +361,7 @@
 12zzze_room
 12zzzf_cardskin
 12zzz_street
+12zzz_decals
 12zzzd_carparts
 12zzzd_garageroom
 12zzze_garage
