@@ -1,0 +1,8 @@
+[{"look":{"$":1,"top":{"id":"over","c":"TOXIC","p":"s.skulls"},"bottom":{"id":"shorts","c":"TOXIC"},"feet":{"id":"kicks","c":"TOXIC"}},"yaw":0.4},
+{"look":{"$":1,"top":{"id":"over","c":"ACID","p":"checker"},"bottom":{"id":"shorts","c":"TOXIC"},"feet":{"id":"kicks","c":"ACID"}},"yaw":0.4},
+{"look":{"$":1,"top":{"id":"over","c":"SHOCK","p":"split","c2":"TOXIC","p2":null},"bottom":{"id":"shorts","c":"TOXIC"},"feet":{"id":"kicks","c":"SHOCK"}},"yaw":0.4},
+{"look":{"$":1,"top":{"id":"over","c":"BLOOD","p":"tartan"},"bottom":{"id":"shorts","c":"TOXIC"},"feet":{"id":"kicks","c":"TOXIC"}},"yaw":0.4},
+{"look":{"$":1,"top":{"id":"over","c":"BONE","p":"bleach","pr":{"chest":"skulls.11"}},"bottom":{"id":"shorts","c":"TOXIC"},"feet":{"id":"kicks","c":"BONE"}},"yaw":0.4},
+{"look":{"$":1,"top":{"id":"over","c":"SHOCK","p":"s.poster_wall"},"bottom":{"id":"shorts","c":"TOXIC"},"feet":{"id":"kicks","c":"SHOCK"}},"yaw":0.4},
+{"look":{"$":1,"top":{"id":"over","c":"CYANIDE","p":"t.eyes"},"bottom":{"id":"shorts","c":"TOXIC"},"feet":{"id":"kicks","c":"CYANIDE"}},"yaw":0.4},
+{"look":{"$":1,"top":{"id":"over","c":"HAZARD","p":"s.tiger_glitch","c2":"TOXIC","p2":null},"bottom":{"id":"shorts","c":"TOXIC"},"feet":{"id":"kicks","c":"HAZARD"}},"yaw":0.4}]
