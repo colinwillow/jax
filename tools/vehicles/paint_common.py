@@ -1,7 +1,7 @@
 # What the painters of the fleet share: the hero cars' own helpers (tools/herocar_sheet.py + the top of tools/herocar_rodeo.py) with another design sheet. from here: exec(open(...).read()) after SHEET = '<name>.webp'
 _src = open('tools/herocar_rodeo.py', encoding='utf8').read().split('# the door, squared up')[0].replace('rodeo_truck.webp', SHEET)
 exec(compile(_src, 'paint_common', 'exec'))
-C.update(haz=(800,704,224,64), olive=(800,768,112,112), drum=(912,768,112,112), botf=(320,864,112,112), botb=(320,976,112,48), jacket=(544,864,128,80), brass=(544,944,64,80), bone=(672,864,128,160), deck=(432,864,112,160), gunm=(608,944,64,80))
+C.update(skirt=(0,448,256,256), wick=(800,768,112,112), glass=(912,768,112,112), fanr=(544,864,128,80), rope=(544,944,64,80), rudr=(800,704,224,64)); C.update(haz=(800,704,224,64), olive=(800,768,112,112), drum=(912,768,112,112), botf=(320,864,112,112), botb=(320,976,112,48), jacket=(544,864,128,80), brass=(544,944,64,80), bone=(672,864,128,160), deck=(432,864,112,160), gunm=(608,944,64,80))
 BONE, MUST, PLUM, OLIVE, GUN = '#e2d6cc', '#e0982a', '#4a3048', '#5e6038', '#4a4450'
 def onto(im, cell, f, k=4): x, y, w, h = C[cell]; b = im.crop((x, y, x + w, y + h)).resize((w * k, h * k)); f(ImageDraw.Draw(b), k, b); im.paste(b.resize((w, h), Image.LANCZOS), (x, y))
 def stripes(w, h, a, b, step=26, lean=.6, seed=0):   # hazard stripes with chipped edges
