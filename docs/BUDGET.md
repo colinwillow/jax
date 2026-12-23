@@ -332,4 +332,22 @@ Measured with `node tools/sbprobe.mjs drive,horde,workshop` (headless: counts ar
 - **below**: its top more than 60 m under her, no pixel. **tex unseen**: on the GPU, used by nothing that showed (pickups and guns waiting for their turn are in there too).
 - **CITY**: what `JAX.cityState()` finds, hives, colliders, and what stands over 150 m away. `--iso` / `--city`: the page as if it were / were not on the list. `--walk`: walk, jump, off the edge, back?
 
-BEFORE_AFTER
+Dec 23, `now <- before` for the sandboxes that joined the list. iPhone 13 upright, LOW, headless software drawing: draws, triangles and MB are what a phone gets too, the ms are this machine's script time (good for comparing two rows, not a phone's frame time).
+
+| page | draws | k tris | texture MB | script ms a frame | things in the world | k tris standing 60 m+ below, never seen (before) |
+|---|---|---|---|---|---|---|
+| arena | 92 <- 108 | 177.3 <- 227.1 | 128 <- 135 | 12.3 <- 14.0 | 1459 <- 2411 | 0 |
+| armlab * | 89 <- 187 | 79 <- 239.8 | 118 <- 137 | 11.7 <- 19.4 | 1301 <- 3571 | 0 |
+| world1 * | 123 <- 212 | 149.4 <- 251.3 | 122 <- 138 | 14.0 <- 23.7 | 1516 <- 3747 | 0 |
+| w1parts | 79 <- 103 | 55.1 <- 129.8 | 117 <- 120 | 10.6 <- 16.2 | 1473 <- 3516 | 398 |
+| w1props | 115 <- 121 | 137.5 <- 169.2 | 114 <- 118 | 10.7 <- 10.8 | 1581 <- 2427 | 0 |
+| w1street | 71 <- 194 | 47.1 <- 186.2 | 119 <- 131 | 9.6 <- 21.0 | 1420 <- 3542 | 0 |
+| cubebase | 86 <- 95 | 149.9 <- 172.9 | 125 <- 128 | 11.3 <- 12.8 | 1396 <- 2467 | 344 |
+| cubepaint | 89 <- 101 | 160.6 <- 184.8 | 124 <- 128 | 10.5 <- 13.0 | 1398 <- 2463 | 344 |
+| puzzles | 117 <- 129 | 99.7 <- 125.5 | 126 <- 131 | 11.4 <- 16.4 | 1538 <- 3102 | 346 |
+| zone=cube | 98 <- 118 | 116.5 <- 157.8 | 131 <- 134 | 12.8 <- 18.6 | 1713 <- 3303 | 488 |
+| voxel | 78 <- 100 | 73.9 <- 128.3 | 119 <- 123 | 12.4 <- 20.9 | 1338 <- 3583 | 393 |
+| board | 71 <- 94 | 207.7 <- 259.3 | 121 <- 136 | 9.8 <- 11.9 | 1254 <- 2255 | 0 |
+| ckit | 92 <- 98 | 74.7 <- 106.4 | 112 <- 115 | 9.5 <- 12.4 | 1423 <- 2269 | 0 |
+
+\* Before, these two started her in the city street by mistake, so their "before" is the street's picture: World 1's star dome took the name of its sky object, and the arm lab was built after she was placed.
