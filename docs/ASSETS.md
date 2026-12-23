@@ -98,6 +98,19 @@ Things far too big for her, lying about. The first four break (110 to 160 streng
 
 Contact sheet: `images/feedback/bigpush/assets/junk.webp`.
 
+## 6. LANDMARKS (`src/13g_landmarks.js`)
+Eleven to fourteen metres, each a shape to steer by. They answer when hit and never break; their far version keeps the outline.
+
+| id | size | tris | what it does |
+|---|---|---|---|
+| `bigfork` | 5.4 wide, 12.4 high | 7.3k / 3.3k | noodles sway; a hit makes it ring like a tuning fork |
+| `washtower` | 5.2 wide, 12.6 high | 7.9k / 3.3k | five machines, all turning; a hit starts the spin cycle and the suds |
+| `totem` | 7 wide, 13.2 high | 6.7k / 2.7k | the cones pump to a beat, the horns look about; louder when hit |
+| `lighttree` | 9.6 wide, 13.2 high | 9.2k / 5k | ten traffic lights; `on: 'wire'` = red until the wire says yes, then green |
+| `rabbit` | 5.4 wide, 14.2 high | 6.2k / 2.1k | the head follows her with a creak; a hit spins it round |
+
+Contact sheet: `images/feedback/bigpush/assets/landmarks.webp` (last row: the far versions).
+
 ## Making a new one
 `asDef('id', {...})` with `build(M)`: `M.b(name, parent, [x, y, z])` = a moving part, `M.k(part, k => k.box(...))` = its shape in its own space. See the head of 13a. Then:
 - `node tools/assets/studio.mjs <outdir> <id,id|all> [t=1,2 yaw=.5 night=1 far=1 move=NAME parts=1]`: beside a 1.7 m figure, in seconds.
