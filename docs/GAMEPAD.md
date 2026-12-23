@@ -66,7 +66,7 @@ RB shoot, LB grenade, Y in / out, R3 boost. In the mech, a Y tap gets out.
 - Every interaction in the game is a hold with its own clock. A Y tap finds the one in reach (`gpIxFind`), fills its clock and presses `LOAD.padHold` until it goes off, so touch and keyboard are unchanged.
   **A new thing to interact with needs a row in `gpIxFind`**, or a Y tap will not see it.
 - Prompts show the key with `gpIxKey()` / `gpIxHint()`. Never write a letter into a prompt.
-- Test: `node tools/padfoot.mjs`.
+- Test: `node tools/padfoot.mjs`. Shooting on the run, and the skates' jetpack / shots out of a flip: docs/FACE_THE_SHOT.md.
 
 ## In the menus, the wardrobe and the paint shop (Dec 23)
 - Everywhere: D-pad / left stick moves the acid-green highlight, A = press, B = back one level, right stick scrolls.
