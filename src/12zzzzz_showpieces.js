@@ -41,8 +41,6 @@ function srmCrateCar(id) { return async () => { const W = srmWorld(), truck = id
 SRMP({ id: 'car_cyan', name: "CYAN'S CAR", kind: 'VEHICLES', size: 4.6, r: 2.7, make: srmHero('CYAN') }, { id: 'car_kuro', name: "KURO'S CAR", kind: 'VEHICLES', size: 4.6, r: 2.7, make: srmHero('KURO') }, { id: 'car_mammoth', name: 'MAMMOTH', kind: 'VEHICLES', size: 4.8, r: 2.8, make: srmHero('MAMMOTH') },
   { id: 'buggy', name: 'BUGGY', kind: 'VEHICLES', size: 3.6, r: 2.4, make: srmCrateCar('buggy') }, { id: 'rambler', name: 'RAMBLER', kind: 'VEHICLES', size: 4.2, r: 2.6, make: srmCrateCar('rambler') }, { id: 'truck', name: '4x4', kind: 'VEHICLES', size: 4.4, r: 2.8, make: srmCrateCar('truck') });
 
-// ---- CYAN'S ARMOUR (12zzs_ultrasuit): she stands on the lift herself (her: true) and suits up
-SRMP({ id: 'armour_cyan', name: "CYAN'S ARMOUR", kind: 'ARMOR', size: 1.8, r: .8, her: true, make: async () => { if (!usCan()) throw new Error('only Cyan has it: pick her first'); usSet(false, true); if (US.S) US.S.mesh.userData.noSize = true; return { root: new THREE.Group(), also: () => [model, US.S && US.S.mesh], moves: ['UNFOLD', 'FOLD'], play(m) { if (m === 'UNFOLD' && US.on) usSet(false, true); usSet(m === 'UNFOLD'); }, tick() {}, dispose() { usSet(false, true); } }; } });
 
 // ---- THE CITY'S OWN MATERIALS without a city: once srmCity() ran, stfMat() + stMat() can be made; call what it returns every tick (time of day, clock); put RD.O back in dispose()
 function srmCity() { if (!RD.O) RD.O = new THREE.Vector3(); if (!ST.towerAt) ST.towerAt = [0, -500, 0, 1]; stMat(); stfMat(); STT.first = true; return dt => { stTod(Math.min(.1, dt || 0)); ST.U.uT.value = performance.now() / 1000 % 3600; }; }
