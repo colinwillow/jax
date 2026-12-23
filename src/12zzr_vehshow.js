@@ -3,7 +3,7 @@
 function vshCar(id) { const def = HCSETS[id] || FLTD[id], keep = () => hcSize(HCSETS[HC.id] || HCSETS._), hold = f => { const hv = HCSH.hv, t0 = HCSH.t0; HCSH.hv = 0; HCSH.t0 = -1; hcSize(def); try { return f(); } finally { keep(); HCSH.hv = hv; HCSH.t0 = t0; } };
   const root = new THREE.Group(), body = new THREE.Group(); root.name = 'show ' + id; root.add(body); const mat = new THREE.MeshStandardMaterial({ roughness: def.rough || .55, metalness: .1, map: hcTex(def.tex) }); mat.name = 'herocar'; glowPatch(mat, { self: 'veh' });
   const S = hold(() => hcSet(def)), B = hold(() => ({ ...HCBX })), wg = hold(() => hcWheelGeo(B.R, .5, !!def.road)), y0 = B.mount - .28, W = []; body.position.y = -(y0 - B.R); const m = new THREE.Mesh(S.g, mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; body.add(m); let lights = null; if (S.gl) { lights = new THREE.Mesh(S.gl.g, BKM.glow); lights.frustumCulled = false; body.add(lights); }
-  for (const e of [1, -1]) for (const s of [1, -1]) { const w = new THREE.Mesh(wg, mat); w.castShadow = true; body.add(w); W.push({ w, s, e }); }
+  if (!def.nowheels) for (const e of [1, -1]) for (const s of [1, -1]) { const w = new THREE.Mesh(wg, mat); w.castShadow = true; body.add(w); W.push({ w, s, e }); }
   let sec = -2.2, dir = 0, brk = null, isFar = false; const G = new THREE.Matrix4(), v = new THREE.Vector3();
   const wheels = () => W.forEach(({ w, s, e }, i) => { if (sec < 0) hcWheelAt(w, sec, i, s, e, s * B.track, e * B.base, y0, B.R); else { const p = hcPop(sec, i); w.visible = true; w.rotation.set(0, 0, 0); w.position.set(s * (B.track - HCSH.in * (1 - p)), y0, e * B.base); w.scale.set((e < 0 ? def.rearW || 1 : 1) * (1 - HCSH.thin * (1 - p)), 1, 1); } });
   const pose = () => hold(() => { hcPose(S, sec, 0); wheels(); const i = sec === -2.2 ? S.pack : sec < S.end ? S.all : isFar && !brk ? S.far : S.near; if (S.g.index !== i) S.g.setIndex(i); if (lights) lights.visible = !!S.gl.lit; });
@@ -18,3 +18,4 @@ function vshCar(id) { const def = HCSETS[id] || FLTD[id], keep = () => hcSize(HC
     far(on) { isFar = !!on; if (!brk) pose(); }, dispose() { S.g.dispose(); if (S.gl) S.gl.g.dispose(); wg.dispose(); mat.dispose(); } }; }
 (window.SHOWPIECES = window.SHOWPIECES || []).push({ id: 'rodeo-truck', name: "RODEO'S TRUCK", kind: 'VEHICLES', size: 5.8, r: 3.4, make: async () => vshCar('rodeo') });
 window.SHOWPIECES.push({ id: 'gun-buggy', name: 'GUN BUGGY', kind: 'VEHICLES', size: 5.4, r: 3.4, make: async () => vshCar('gunbuggy') });
+window.SHOWPIECES.push({ id: 'hovercraft', name: 'HOVERCRAFT', kind: 'VEHICLES', size: 5.4, r: 3.4, make: async () => vshCar('hovercraft') });
