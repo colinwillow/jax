@@ -71,6 +71,8 @@ Never two part sounds within 45 ms. Every part that locks also knocks the spring
 
 ## Per-hero wheels + what is alive
 - `HCSETS.<hero>.road` = road tyres (`hcWheelGeo(R, W, true)`), else the mud tyres; `rearW` = how much wider the back pair is. `hcOwn(id)` swaps them with the hero.
+- Mud tyre blocks: 19 a side, each bent over the crown, round the shoulder and down the wall. The ground between them is `ink`.
+- STEERING WHEEL + HANDS: 12zze (`hgColumn`) slides the wheel to the hero's reach once per hero, at most .5 m from `wheelPt._c0`. The `vehPose` wrap sets `_c0` again when the seat has risen (seat lift included) and clears that hero's cached column. Without it the wheel stays too low and the hands sit in the lap.
 - `hcLive` is ONE small mesh written every frame within 26 m: the steering wheel with the hero's hub, and what hangs or flies (`live: 'skull'`, hung at `at`): a pendulum pulled by what the car does. It takes the place of the old steering wheel mesh, so a hero car stays at 9 draws.
 - KURO's atlas: `python3 tools/herocar_sheet.py kuro` (cuts the drawings out of his sheet, draws the rest).
 - Main city: the new vehicles are off there (`VEH.on`: only the drive, roads and street sandboxes), so the crate can not be thrown there yet.
@@ -87,4 +89,5 @@ Every hero car has a mount behind the cage (`hcMount`: a flat plate on a bar, fo
 - Off the sheet's side view: wheelbase : tyre 2.8, length : height 2.2; the cab far forward, the body lifted. Art: `python3 tools/herocar_sheet.py cyan`.
 - THE SCARF (`live: 'scarf'`, `hcCloth`, numbers in `HCCL`): points in the world tied to the cage at `at`; the air drags them, so it streams with speed, whips up in a jump and lies over the mount when parked. `cl` in the hero's row = what it lies on (cage, mount, boot).
 - A door plate needs 10 columns (`plate(..., 10, 5)`): the show cuts it in three and wants a middle one.
+- The scarf also goes along with `HCCL.carry` of the car's own up + down (else it stands up like a flag in a jump). `geo.ex` = how far apart the bumper parts sit, `geo.coil` = coil size: both so the pink coils show from the front.
 - The hover nozzles are hidden while the wheels are down (`HCSH.hv`): 9 draws driving.
