@@ -32,3 +32,8 @@ BACK
       exports/cyan_suit/colin.obj
   and tell the suit worker, or run:   node tools/suit_import.mjs exports/cyan_suit/colin.obj
   It lists every plate it found changed. In the game: performance panel, HERO, SUIT SHAPE: COLIN / CODE.
+
+IF THE SUIT WAS CHANGED IN THE GAME AFTER YOU TOOK YOUR FILE
+  Go on with your file. The way back finds which version it was made from and takes only what you changed.
+  The boots and ankle cuffs were rebuilt on Dec 23: a file from before that gets the new boots by itself.
+  To work on the new boots, open this folder's cyan_suit.obj.
