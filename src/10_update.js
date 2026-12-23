@@ -1155,7 +1155,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
     el.classList.add('out'); try { ldlog('PLAY LOADER #' + PLOAD.n + ' out ' + Math.round(performance.now() - t0) + ' ms'); } catch (e) {} setTimeout(() => { el.remove(); PLOAD.on = false; }, SKY ? 1500 : 500);
     WARMUP.hold = false; if (LDSTG.last) WARMUP.noDraw = false; clearInterval(wuIv); wuWatch(); bbStep(''); if (LOWWARM.act()) try { rstbStart(); } catch (e) { console.warn('[lowwarm]', e); } /* (1609) the black box's step: the loader is over (the chip said '[room heroes]' in play) */
     /* READY... GO! as the cover lifts (her sticks held until GO, 12b), the music back */
-    if (WU && !selecting && !/[?&]sb=(dressup|paintshop|sounds)(&|$)/.test(location.search) /* a menu room, not a fight (Colin: "it said ready, fight, which was hilarious") */) { try { if (typeof pfbRespawn === 'function') pfbRespawn(player); else { player.readyT = HURTSND.goAt; sfxReadyGo(); } } catch (e) {} /* 12b: the sting, READY... -> GO! on its hit, the sticks held till then */
+    if (WU && !selecting && !/[?&]sb=(dressup|paintshop|showroom|sounds)(&|$)/.test(location.search) /* a menu room, not a fight (Colin: "it said ready, fight, which was hilarious") */) { try { if (typeof pfbRespawn === 'function') pfbRespawn(player); else { player.readyT = HURTSND.goAt; sfxReadyGo(); } } catch (e) {} /* 12b: the sting, READY... -> GO! on its hit, the sticks held till then */
       setTimeout(() => wuMusic(true), HURTSND.goAt * 1000 + 250); } /* (1060: her catchphrase is said at the hero pick, not here) */
     else wuMusic(true);
   })(); }
@@ -1628,10 +1628,12 @@ lookSet(LOOK.mode);
 /* (792, his: "any test stuff -- a SANDBOX button on the start screen, all our sandboxes / test levels / new dynamics in there, so we can always find it")
    SANDBOXES: one row per test level. A new sandbox = one row here (id = its ?sb= / query, name, one line of what it is). */
 const SANDBOXES = [
+  { q: 'sb=showroom', name: 'SHOWROOM', d: 'every new piece alone on a lift: arrows = the next one, buttons = its moves, drag = turn, pinch = zoom, all four times of day, TURNTABLE, CLEAN (no buttons)' },
   { q: 'sb=neon01', name: 'NEON DISTRICT', d: 'World 1 remix · Clear the crossing, jump the pink rooftops and power the gravity launchers.' },
   { q: 'sb=sounds', name: 'SOUND SHOP', d: 'pick the pistol shot + the car engine: tap = hear it, USE THIS = saved for the whole game (the engine per car)' },
   { q: 'sb=paintshop', name: 'PAINT SHOP', d: 'a garage bay: paint the hero cars. Ready-made LOOKS, two colours, prints, 96 stickers, or tap any single PIECE; MIRROR off = a lopsided one; the look is saved and driven everywhere' },
   { q: 'sb=dressup', name: 'DRESSING ROOM', d: 'dress CYAN (her BASE body): arrows beside her change each piece, colours + stickers below, RANDOM, ARMOUR closes over the outfit; the look is saved and worn in the game' },
+  { q: 'sb=napyard', name: 'THE NAP YARD', d: 'city piece: a court of stacked sleeping pods round a king asleep in a chair on spider legs. SHOOT the clocks of his crown (docs/CITY_PIECES.md)' },
   { q: 'sb=nightalley', name: 'NIGHT ALLEY', d: 'a dark, drizzly alley at night: street lamps you can SHOOT OUT, mist cones, rain only in the light, wet streak reflections, puddles, neon signs; perf MISC: RELIGHT LAMPS' },
   { q: 'sb=mart', name: 'THE MART', d: 'the shop behind the alley door: a walk-through blockout with its light in (fridge wall, counter, wet checker floor, the street behind the glass); perf MISC: MART BEHIND THE ALLEY DOOR' },
   { q: 'sb=neonwater', name: 'NEON WATER', d: 'the future ocean: a neon-grid sea (waves in the shader), rings where you land / skate / shoot, blasts push a big ring + a glitch; perf MISC: WATER STYLE neon grid / real / mix' },
@@ -1710,6 +1712,7 @@ const SBFOLDERS = [['WORLD 1', 'the World 1 sector and its pieces + kits'], ['CI
   ['CHARACTERS', 'dress a hero, look at a hero, shoot the armour off one'], ['ENEMIES', 'one enemy or base, alone'], ['VEHICLES', 'ride + fly'], ['NATURE & LOOK', 'nature, water, the start-screen set'], ['MECHANICS', 'one move or mechanic on a clean pad, tools'],
   ['ARCHIVE', 'old prototypes and tests']];
 const SBF = {
+  'sb=showroom': ['MECHANICS', 'every new piece alone on a lift, its moves, all four times of day'],
   'sb=world1': ['WORLD 1', 'the whole Sector 01 blockout: drop in, first street, first spider fight'],
   'sb=w1core': ['WORLD 1', 'piece 1: the 60 m core tower -- climb it, light its beams'],
   'sb=w1cube': ['WORLD 1', 'piece 2: the 48 m gravity cube -- walk all 6 faces to its node'],
@@ -1763,6 +1766,7 @@ const SBF = {
   'sb=nature': ['NATURE & LOOK', 'BACK TO NATURE: plant seeds, green the storm city'],
   'sb=mart': ['NATURE & LOOK', 'the shop behind the alley door (blockout)'],
   'sb=neonwater': ['NATURE & LOOK', 'the neon-grid future ocean'],
+  'sb=napyard': ['CITY', 'city piece: stacked pods, a king asleep in a walking chair'],
   'sb=nightalley': ['NATURE & LOOK', 'a dark drizzly alley: shoot-out lamps, wet streaks'],
   'sb=chamber': ['NATURE & LOOK', 'the start-screen assembly chamber set'],
   'sb=sigilpad': ['MECHANICS', 'the turning sigil platform: land, it dips + expands'],
