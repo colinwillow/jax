@@ -1,0 +1,23 @@
+// ================================================================ THE GARAGE, ROBOTS (docs/GARAGE_ROOM.md; Colin: "your vehicles and your robots all have your own custom paint job, so everybody knows who's who")
+// Her four thrown machines wait folded on a bench; the one being painted hops to the charging pad and unfolds, the real one on its real joints. They share ONE paint: the player's style (jax.paint.me, 12zzr_paints),
+// which every machine she throws already reads (hvbSpawn). Four SUBJECTS for the paint shop's panel, so its tabs, undo, stickers and SURPRISE all work.
+const GRB = { list: [], at: null, E: null, tk: 0, P: [-1.6, 0, 3.1], B: [-2.62, .56, 3.1], built: false };
+const GRBZ = [['main', 'BODY'], ['second', 'TRIM']], GRBS = [['s0', 'FRONT + BACK'], ['s1', 'SHOULDER'], ['s2', 'SIDE']];
+/* a look of the shop <-> the style */
+const grbGet = () => { const q = styMine(); return q ? styLook(q, GRBS.map(s => s[0])) : null; };
+function grbPut(L) { if (!L) stySave(null); else { const z = L.zones || {}, m = z.main || {}, s = z.second || {}, st = GRBS.map(([k]) => (L.st || []).find(q => q.at.split('.')[0] === k)).filter(Boolean); stySave({ a: m.c || '#e01f7d', b: s.c || (m.p && !PAINTS[m.p] && m.c2) || '#a8ea1e', ...(m.p ? { p: m.p } : {}), ...(m.t ? { t: 1 } : {}), st: st.map(q => q.id) });
+    /* the style keeps its stickers in a row without gaps: the place in hand follows */ const i = st.findIndex(q => q.at.split('.')[0] === PS.at); if (i >= 0) PS.at = GRBS[i][0]; } grbTex(); }
+/* the new paint goes on all of them in one go, once its picture is drawn */
+async function grbTex() { if (!GRB.built) return; const tk = ++GRB.tk, E = hvTex(styMine()); await E.ready; if (tk !== GRB.tk || E === GRB.E) { hvTexFree(E); return; } const old = GRB.E, go = () => { GRB.E = E; for (const b of GRB.list) { b.R.E = E; b.R.mesh.material = E.mat; dpPose(b.R, b.T); } if (old) hvTexFree(old); }; go(); }
+function grbBuild() { if (GRB.built || !GRG.root) return; GRB.built = true; const E = GRB.E = hvTex(styMine()), D = GRB.g = new THREE.Group(); D.name = 'garage robots'; GRG.root.add(D);
+  for (const k in HBKIND) { const R = HBKIND[k].make(E); R.rock = { x: 0, z: 0, vx: 0, vz: 0 }; R.vs = 0; R.lk = 1; R.root.traverse(o => { o.userData.noLook = o.userData.noPaint = true; o.frustumCulled = false; if (o.isMesh) o.castShadow = false; }); const b = { k, R, T: 0, h: 0, i: GRB.list.length, q: new THREE.Quaternion() }; GRB.list.push(b); D.add(R.root); } grbTick(0); }
+const _gbA = new THREE.Vector3(), _gbE = new THREE.Euler();
+function grbTick(dt) { const S = HVU.S; for (const b of GRB.list) { const on = b.k === GRB.at, Z = HBKIND[b.k].Z, busy = GRB.list.some(o => o !== b && o.h > .45), was = b.h, wt = b.T;
+    if (on) { if (b.h < 1) { if (!busy) b.h = Math.min(1, b.h + dt / .26); } else b.T = Math.min(Z.T, b.T + dt * Z.T / .62); } else if (b.T > 0) b.T = Math.max(0, b.T - dt * Z.T / .22); else b.h = Math.max(0, b.h - dt / .24);
+    if (was < 1 && b.h === 1) { sfxSet('land', .3, 1.1, 1.25); dpSnd('servo', 1.2); } if (wt < Z.T && b.T === Z.T && dt) dpSnd('latch');
+    const e = b.h, y = GRR.F + S + (.56 - .11) * (1 - e) + .115 + Math.sin(e * Math.PI) * .42, bx = GRB.B[0], bz = GRB.B[2] + (b.i - 1.5) * .6; _gbA.set(bx + (GRB.P[0] - bx) * e, y, bz + (GRB.P[2] - bz) * e); const yaw = Math.PI / 2 + e * (GRG.at === 'bot' ? PS.yaw : .5);
+    b.q.setFromEuler(_gbE.set(0, yaw, e > 0 && e < 1 ? -e * Math.PI * 2 : 0, 'YXZ')); b.R.root.quaternion.copy(b.q); b.R.root.position.copy(_gbA).sub(_gbA.set(0, S, 0).applyQuaternion(b.q)); /* awake: it looks about */ if (b.T >= Z.T) { const t = GRG.t; b.R.hy = .5 * Math.sin(t * .7) * Math.sin(t * .23 + 1); b.R.rock.x = .025 * Math.sin(t * 1.7); b.R.rock.z = .02 * Math.sin(t * 1.1); } else { b.R.hy = 0; b.R.rock.x = b.R.rock.z = 0; }
+    if (dt === 0 || b.h > 0 || b.moved !== b.h) { dpPose(b.R, b.T); b.moved = b.h; } } }
+function grgBots() { return Object.keys(HBKIND).map(k => ({ id: 'bot:' + k, kind: 'bot', name: HBKIND[k].n, size: { ball: [1.35, 1.3, .6], tower: [1.4, 1.6, .74], walker: [1.35, .95, .42], builder: [1.35, .95, .42] }[k], pieces: GRBZ.map(([id, name]) => ({ id, name })), places: GRBS.map(([id, name]) => ({ id, name })), shapes: HCPX, extra: [],
+  looks: HCPLOOK.map(([n, q]) => [n, { zones: { main: { ...q.zones.main, ...(q.zones.hood && !q.zones.main.p ? q.zones.hood : {}) }, second: { c: q.zones.main.p || !q.zones.hood ? q.zones.second.c : q.zones.main.c } }, st: q.st.map((s, i) => ({ id: s.id, at: 's' + i })) }]),
+  get: grbGet, put: grbPut, show() { grbBuild(); GRB.at = k; }, hide() { GRB.at = null; }, tick() {} })); }

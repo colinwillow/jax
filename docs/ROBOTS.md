@@ -17,6 +17,8 @@ The first half of every file (above `//@GAME`) is the model and its folding only
 **The Scout's looking** (`rbScan`): every .45 s: an enemy within 22 m that she can't see (behind her, behind a wall) first, then any enemy, then loot within 15 m (drops, cores, greens) it has not shown yet. It flies a little way there, looks at the thing, looks back at her, looks again (chirps). Over the thing hangs an inked arrowhead, seen through walls: cyan = enemy (9 s), gold = loot. A pinned enemy takes x1.5 from every robot's bolt (`rbMarked`, asked by `swmLand`). It keeps out of her body and out of the line camera to her.
 Moods: `RBMOOD` (upper lid, lower lid, brow tilt, brow height, pupil). All numbers: `RBSX`.
 
+**The little walker** (second pass, `12zzx_hivewalker.js`): a real round dome (`ball`), its hatch and cheeks are pieces of a ball (`shell`) that lie on it, slimmer legs, yellow eyes (`R.warm`: a player's own style gives its second colour, foes stay cyan). Bones and folding as before; 6,408 / 2,704 triangles.
+
 ## A new robot
 1. New file `12zzx_rbN_name.js`, in `src/PARTS.txt` AND `index.html`. Model: `rbRig(kind, D, Z, E)`, geometry with `HVKit`, keys with `dpT`, pose on top in `R.onPose` (must call `hvPoseAll`).
 2. `RBMAKE.name = make` for the viewer. `node tools/hive/view.mjs shots.json out.png cols`.
@@ -31,4 +33,4 @@ Pictures: `images/feedback/bigpush/robots/`.
 
 ## Open
 - Not checked: online with two players, DREAM, a real phone, a gamepad.
-- Next: little walker (rounder dome, slimmer legs), then shield carrier, mine dog, repair crab, jammer (sheets first), cyan crawler and the slow brute.
+- Next, sheets are drawn (`images/reference/bigpush/robots/helpers_two.webp`, `enemies.webp`): shield carrier, mine dog, repair crab, jammer; cyan crawler and the slow brute.
