@@ -13,16 +13,18 @@
 //        vec3 srfBend(vec2 xz)    xy = how far to bend the reflection lookup / the normal here, z = the crest's light: the resting drift + rain + every live ripple.
 //   His rule: a ripple is only ever a BENT REFLECTION, never a ring drawn on the floor.   Perf LOOK: WATER RIPPLES (jax.srfrip).   JAX.srf
 const SRF = { n: 256, a: null, NR: 12, h: 0, wet: [], pools: [], stats: { ripples: 0 }, on: (() => { try { return localStorage.getItem('jax.srfrip') !== 'OFF'; } catch (e) { return true; } })(),
-  U: { srfTN: { value: null }, srfTW: { value: null }, srfLv: { value: .5 }, srfT: { value: 0 }, srfRn: { value: 0 }, srfOn: { value: 0 }, srfRip: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, -99, 0)) } } };
+  U: { srfTN: { value: null }, srfTW: { value: null }, srfLv: { value: .5 }, srfT: { value: 0 }, srfRn: { value: 0 }, srfOn: { value: 0 }, srfHT: { value: null }, srfHB: { value: new THREE.Vector4(0, 0, 1, 0) }, /* the moving field, 12zk_water: h, its slope x + z, foam; its corner, 1 / its size, on */ srfRip: { value: Array.from({ length: 12 }, () => new THREE.Vector4(0, 0, -99, 0)) } } };
 /* the shader source. SRF.glsl = the full one. SRF.src({ low: true }) = the CHEAP one, same names + uniforms: one drift layer (not two), one layer of rain rings, 6 ripples: set SRF.lowUsed = true while a low material is on screen, so all new ripples land in those 6 slots */
 SRF.src = ({ low = false } = {}) => `
-  uniform sampler2D srfTN, srfTW; uniform float srfLv, srfT, srfRn, srfOn; uniform vec4 srfRip[12];
+  uniform sampler2D srfTN, srfTW, srfHT; uniform vec4 srfHB; uniform float srfLv, srfT, srfRn, srfOn; uniform vec4 srfRip[12];
+  vec4 srfField(vec2 p) { if (srfHB.w < .5) return vec4(0.); vec2 u = (p - srfHB.xy) * srfHB.z, e = min(u, 1. - u); return min(e.x, e.y) <= 0. ? vec4(0.) : textureLod(srfHT, u, 0.); }
   float srfPud(vec2 p) { return texture2D(srfTN, p / 132.).r * .93 + texture2D(srfTN, p.yx / 43. + .37).r * .07; }
   vec3 srfBend(vec2 p) { vec2 d = (texture2D(srfTW, p / 5. + srfT * vec2(.031, .024)).rg${low ? ' - .5) * .07' : ' + texture2D(srfTW, p.yx / 1.9 - srfT * vec2(.05, .037)).rg * .6 - .8) * .055'}; float cr = 0.;   /* at rest: two drifting layers */
     if (srfRn > 0.) for (int k = 0; k < ${low ? 1 : 2}; k++) { vec2 g = p * (k == 0 ? 1.6 : 2.7) + float(k) * 7.3, c = floor(g); vec4 h = texelFetch(srfTN, ivec2(mod(c, 256.)), 0); float t = fract(srfT * .9 + h.a), l0 = floor(srfT * .9 + h.a); vec4 h2 = texelFetch(srfTN, ivec2(mod(c + l0 * vec2(13., 29.), 256.)), 0);
         if (h2.a < srfRn) { vec2 v = g - c - .25 - .5 * h2.ag; float l = length(v), f = t * .5, w = sin((l - f) * 46.) * exp(-pow((l - f) / .07, 2.)) * (1. - t); d += v / max(l, .02) * w * .09; cr += w * .4; } }
     if (srfOn > .5) for (int i = 0; i < ${low ? 6 : 12}; i++) { vec4 q = srfRip[i]; float ag = srfT - q.z; if (ag < 0. || ag > 3.2) continue; vec2 v = p - q.xy; float l = length(v), f = ag * 2.3; if (l > f + 1.6) continue;   /* a ripple: a packet of waves running outward, fading */
       float w = sin((l - f) * 9.5) * q.w * exp(-ag * 1.25) * exp(-pow((l - f) / (.38 + ag * .45), 2.)); d += v / max(l, .08) * w * .11; cr += w; }
+    vec4 fl = srfField(p); d += clamp(fl.yz, -1.2, 1.2) * .34; cr += clamp(fl.x * 3.5, -.5, .7) + fl.w * .9;
     return vec3(d, cr); }
 `;
 SRF.glsl = SRF.src();
