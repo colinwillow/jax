@@ -8,6 +8,8 @@ His pictures: `images/reference/vehicles/hero_cars/`. Code: `src/12zzm_herocar.j
 - A hero's body is a list of parts. Each part is modelled OPEN, in place, and has `at` (its steps, in seconds) and `pose(q)` (where it is while each step runs 0 to 1). `par` = the part it hangs on. `thud` = how hard it lands.
 - All parts are in one mesh. A fold moves the points on the CPU; at rest nothing is written. One draw for the body, 9 for the whole car (body, pink lights, arms, springs, 4 wheels, steering wheel).
 - The paint is one 1024 atlas per hero with the same cells in each: `python3 tools/herocar_atlas.py <folder with the painted sheets>`. The ink line is in the mesh (each part's shell, pushed out and turned inside out).
+- The jump jets and the flips fire out of four nozzles under the floor (`HCNZ`), the boost out of the two exhaust tips.
+- Parked and more than 29 m away it draws without ink shells, tyre lugs and small bits (16.8k to 8.4k triangles, perf VEHICLES: HERO CAR FAR AWAY).
 - The seat rises for small heroes, so every head is at the same height above the bonnet and the rear plate.
 
 ## The order (seconds; the whole = 1.3 s, perf VEHICLES: HERO CAR UNFOLD TIME)
@@ -45,4 +47,4 @@ A new hero: paint the sheet, add a row to `tools/herocar_atlas.py`, write `hc<Na
 Never two part sounds within 45 ms. Every part that locks also knocks the springs down (`hcThud`; capped, so they never bottom out).
 
 ## Checking
-`node tools/herocar_shots.mjs <out prefix> ['sb=drive&car=hero'] [hero] [full|ride|park]`: every step as a picture, the draws, the errors.
+`node tools/herocar_shots.mjs <out prefix> ['sb=drive&car=hero'] [hero] [full|ride|park|pad|slide]`: every step as a picture, the draws, the errors. `pad` = a pretend gamepad: in, gas, boost, e-brake, hop, jets, flip, brake, out. `slide` = a slide tackle into it, the seat, wide + tall screen.
