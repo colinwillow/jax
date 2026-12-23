@@ -20,6 +20,8 @@ His pictures: `images/reference/vehicles/hero_cars/`. Code: `src/12zzm_herocar.j
 | 0 | CHASSIS: the bare chassis |
 | 0 to `S.end` (2.7) | the show below |
 
+**The throw (CRATE).** The vehicle button (hold it: BIKE / JET / CAR), key Y, or CAR on the pad's quick bar (D-pad up) throws it: palm-size in her hand, 46 cm when it lands, half a second as a crate, then it opens into the chassis and waits (`HC.open`). A new throw takes the old car away. Free in the drive lot and in god mode, else it costs the vehicle cube's charge. It looks for level ground up to 7 m round the landing point, clear of her and other cars. Cars that stand there at the start of a level are already open.
+
 Getting out folds it back to its start form. With SEAT or CRATE the gas works once it stands on its wheels. The hero's folded parts are only drawn once the nose + tail are out (-.5).
 
 ## The show (seconds; 2.4 s in all, perf VEHICLES: HERO CAR UNFOLD TIME; she can drive off at once, the rest locks on the way)
