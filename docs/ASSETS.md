@@ -257,7 +257,7 @@ The shelter's solid leaves its floor open: she can stand in it. The jet leaves t
 - See it without the game (3 s): `node tools/street/shots.mjs <family> <outdir> line,each,far,hit,break,times`. In the game: `node tools/street/ingame.mjs <outdir> <ids>`.
 
 ## Handover: machines and strange things (families 1 to 9)
-- **Files:** kit `src/13a_assetkit.js`, families `13b` to `13j`, one sheet `textures/assets/works.webp` (made by `tools/assets/atlas.py`). 54 assets. Nothing in the game places them yet: they are for level builders.
+- **Files:** kit `src/13a_assetkit.js`, families `13b` to `13j`, one sheet `textures/assets/works.webp` (made by `tools/assets/atlas.py`). 57 assets. Nothing in the game places them yet: they are for level builders.
 - **Look at one:** `node tools/assets/studio.mjs <outdir> <ids> [t=1,2 move=NAME yaw= night=1 far=1]` (seconds). In the game: `node tools/assets/game.mjs <outdir> <modes> <family or ids>` (about 60 s to boot). Modes: scale, hit, use, cost, many, ride, eve, and per family wire, toys, rails, harm, plat, opts, marks. The headless game runs slower than the clock: measure in the asset's own time (`A.t`).
 - **New parts and merges:** `python3 tools/assets/mergeparts.py` repairs the parts lists after a merge conflict.
 - **Known weak spots:** collision is plain boxes; hazards hurt only her; a bed of big plants is heavy; deck tops look bleached in strong daylight; the light tree is the heaviest landmark; the fan reads less than its picture.
