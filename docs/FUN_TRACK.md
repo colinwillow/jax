@@ -60,9 +60,19 @@ Cost upright, 24 spots round the lap: 107 to 172 draws, 127k to 244k triangles; 
 - The spur has to leave the lap on the straight, before the bank begins, or the lap's outer edge stands over it like a wall.
 - Test: `tools/live/fun_launch.js`.
 
+## Lap timer + checkpoints
+
+`12zzx_laptimer.js`. Nine gates (`FTT.at`, the start line first), none inside a shortcut's stretch, so every shortcut counts. The next one is lit.
+
+- The lap starts at the line. Each gate shows the split against the best lap of that vehicle (kept on the phone, one best per vehicle).
+- Pass a later gate, or go round the outside of one, and the drone takes her back to just before the one she missed; the clock runs on.
+- Changing vehicle voids the lap.
+- On screen: one line in the gap between the health frame and the map, in place of the sandbox title. `FT.lap = { t, last, best, cp, cps }`.
+- Switch: VEHICLES > LAP TIMER + CHECKPOINTS; next to it, forget the best laps. Test: `tools/live/fun_timer.js`.
+
 ## Open
 
-- **Next**: lap timer, checkpoints that stop skipping, a corkscrew, waves on the lake, more hazards, then the look (the loop, stompers and gates are plain shapes in our colours).
+- **Next**: a corkscrew, waves on the lake, more hazards, then the look (the loop, stompers and gates are plain shapes in our colours).
 - Not tried: a real phone, boost over the jumps, evening and dream, several cars at once, getting out of a car on the loop or the lake, on foot round the loop (she can walk through its ribbon).
 - After the lake the truck and hero car sometimes still hover when they reach jump 3 (they cross it either way).
 - Triangles: the four spots above.
