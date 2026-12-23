@@ -47,3 +47,86 @@ Colin: "a real mode menu, so friends can explore the game from the link."
 - **SMASHBALL** match rules (`?sb=arena&win=goals|time&lim=N`) add the end card on top of 05yb / 05yg. The bots and the goal sequence are untouched.
 - **BACK TO MENU** is in every pause and on every end card. It loads `?menu=play`, which opens PLAY once the title is up.
 - Perf TITLE: PLAY MENU, CARDS or OLD.
+
+### How the code fits together
+
+Everything lives in `src/12zzz_modes.js`, the last part. Parts share one scope, so it calls `mmOpen`, `navGo`, `botMatch`, `ARN` and `GS` directly.
+
+Hooks it relies on in other files:
+- `08_select.js`:
+  - `mmDraw` calls `S.draw(B)` for a page that draws itself (`MMS.quick` = the cards, `MMS.setup` = the setup page).
+  - `pmShow('main')` adds BACK TO MENU.
+  - `mnavSet` scrolls the focused card into view inside `.mmbody`.
+- `10_update.js`: `sbTitleUrl()` sends a shootout page back to a clean title.
+
+Page keys:
+- `MM.at === 'quick'` is the PLAY page.
+- `MM.at === 'setup'` is the setup page (`MODES.setupK` says which mode).
+- Both get `body.mmwide`: a wide pane, full width sideways, with the hero-screen UI hidden.
+
+Debug: `JAX.modes` has `log()`, `go(id)`, `setup(k)`, `cfg(k)`, `FIGHT`, `ARNM`, `end()`, `arnEnd()`, `back()`, and `rbg()` (starts ROBUGS).
+
+### Add a card
+
+1. Add one row to `MODES.LIST`:
+
+   ```js
+   { id, cat: 'explore'|'drive'|'fight'|'sport', t: 'TITLE', s: 'one line', url: 'sb=xyz' }
+   ```
+
+   - Instead of `url`, give `f: () => ...` for something that starts in this page (e.g. `qdGo('story')`, `mmRobugs()`), or open a setup page with `f: () => setupOpen('k')`.
+   - Optional `tag: 'START HERE'` or `'VS BOTS'`. START HERE also makes the card pink.
+   - A `url` card loads `./index.html?<url>&go=1&menu=1` after her confirm shot.
+2. Add the picture: `images/modes/<id>.webp`, 640x360, about 30 KB.
+   - Capture it from a real boot: landscape 1280x720, every DOM layer hidden, the chase cam with the hero in frame.
+   - Crop the centre 84 % (it removes the lens vignette), then save as webp at quality 78.
+   - A missing picture falls back to a short text-only card.
+3. Only add a place that boots clean and has something to do. Check it with `node tools/sbcheck.mjs <sb>`. No "soon" tiles.
+
+### Add a SETUP page or a row
+
+Each `SETUP[k]` has `{ t, sub, card, rows, go, pre? }`:
+- `card`: the picture id.
+- `rows`: each row is
+
+  ```js
+  { k: 'key', l: 'LABEL', def, opts: [[value, 'CHIP', 'small line'?], ...], show?: cfg => bool }
+  ```
+
+  - `show` hides a row unless another choice makes it apply (LIVES only shows with STOCK).
+  - A change that shows or hides a row redraws the page.
+- `go(cfg)`: returns the URL to load.
+- `pre(cfg)`: runs first, for modes that read localStorage at boot (Smashball: `jax.abots`, `jax.abotskill`).
+
+Saved choices sit in `jax.setup.<k>`. An old saved value that no longer matches an option falls back to `def`.
+
+Add `setupSum` text for a new mode (the line under START), then point its card at `setupOpen(k)`.
+
+**Rule:** never show an option the mode doesn't really do.
+
+### End cards + match rules
+
+- `fightUi()` builds the shared `#fightchip` (the rule / score chip) and `#fightend` (the card with REMATCH and BACK TO MENU).
+  - Keys and pad work on it: up / down picks, A or Enter presses, B or Esc goes back to the menu.
+- `fightEndShow(title, line)` shows the card. A new mode's rules can reuse both:
+  - read its URL params in a `{ ... }` block (like `ARNM`);
+  - tick from `fightLoop`;
+  - call `fightEndShow`.
+- SHOOTOUT (`FIGHT`), in `fightTick`:
+  - Starts once in play: `botMatch` seats the bots with teams, `botDiff(ai)` sets the level, then she's put on `spnHerSpot()` (retried until a foe is seated; after 8 s it falls back to `SLICE.spawn`).
+  - Pings `botNoise` at her every 5 s so the bots come looking.
+  - STOCK holds an out bot's `B.down`. `fightScore()` does the sums.
+- SMASHBALL (`ARNM`): `arnMatchTick` reads `ARN.score` and `GS.clock` and waits out the goal beat (`GS.ph !== 'goal'`). The arena's own HUD shows the score; the chip is only the rule.
+
+### What's open (Dec 23)
+
+- **RACE:** no AI racers, laps or race logic, so no setup page. Car and road files are another worker's.
+- **Smashball:** REALLY HARD and 3v3 need new arena AI (05yb has EASY / NORMAL / HARD, 1v1 / 2v2).
+- **Shootout:**
+  - Map: bots only run where `GF.kind === 'flat'` (the city), so there's no second map.
+  - Colour: nothing offline shows a team colour, so the row is hidden.
+- **ONLINE:** could reuse `SETUP` rows (`go()` would call `netQuick` / `mmHost` instead of a URL).
+- **Left out of the cards:**
+  - HORDE, W1 GRAVITY CUBE and GRAVITY ORBIT: no goal or end.
+  - NEON DISTRICT: not checked; it never finished booting headless.
+- **Testing:** headless Chromium (swiftshader) runs at about 2 fps, so bots look slow there. Judge pace on a phone.
