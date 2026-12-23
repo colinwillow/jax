@@ -1,6 +1,6 @@
 # THE HELPER ROBOTS (one at a time, with the hive kit)
 
-Files: `src/12zzx_rb0_robots.js` (what they share), one file per robot: `12zzx_rb1_gunner.js`, `12zzx_rb2_scout.js`, `12zzx_rb3_shielder.js`. The kit itself is in docs/HIVE_BALL.md, orders and fights in docs/SWARM.md.
+Files: `src/12zzx_rb0_robots.js` (what they share), one file per robot: `12zzx_rb1_gunner.js`, `12zzx_rb2_scout.js`, `12zzx_rb3_shielder.js`, `12zzx_rb4_manylegs.js` (what every robot with more than two legs shares), `12zzx_rb5_minedog.js`. The kit itself is in docs/HIVE_BALL.md, orders and fights in docs/SWARM.md.
 The first half of every file (above `//@GAME`) is the model and its folding only: `tools/hive/view.mjs` draws it without the game.
 
 ## The robots
@@ -19,6 +19,10 @@ Moods: `RBMOOD` (upper lid, lower lid, brow tilt, brow height, pupil). All numbe
 
 **The shield carrier** (`shielder`, 6,512 / 2,428 triangles, hp 60, never shoots): its cube IS its wall, folded. `R.wq` 0..1 opens it: the middle plate goes to the ground, the side plates swing round on its edges, outer plates slide out of them, upper plates rise: 1.7 m wide, 1.0 m high, 11 plates, none changes size. `rbShieldPost` says where it stands: with her / FOLLOW between her and the enemy, DEFEND between the place and the enemy, ATTACK in front of the enemy; it folds up when she is 4.4 m away, the enemy is gone 1.8 s or has gone round it. The wall stops the mechs' balls, the wisps, the big robot's bolts (`rbWallTick`), bot bullets (`K.hit` in `hvbAt`) and the other side's swarm bolts (`rbBlock`); her own shots go through. A hit on the wall costs .22 of its damage (`RBWX`). It does not stop people walking.
 
+**Many legs** (`12zzx_rb4_manylegs.js`): `rbPods` = the legs (each has its own hip, lengths, place on the ground, folded foot, which way its knee points; `l.air` + `l.ak` hold a foot up, `l.off` = that leg is gone), `rbTrot` = the walk (a cycle with a place in it for each leg: `gt.walk`, `gt.run` from the speed `gt.at` on), `rbTrotShow` = the same on the spot. `l.hx` is signed (left +, right -).
+
+**The mine dog** (`minedog`, 10,368 / 4,424 triangles, hp 34, 4.5 m/s): folded, the plate with the X is its front; it runs down like a garage door and ends under the belly, the head goes up, the tail with the lamp swings out. It trots, gallops (flight phase, ears on springs), and when it stands: sits, scratches its ear, sniffs, barks, bows, shakes itself, wags its tail at her. An enemy within `RBDX.see` 9 m: `rbDogPost` sends it at full speed, at 2 m it crouches (`fuse` .62 s, lamp and beeps faster and faster), jumps, and the mine goes off: `explode` + `RBDX.dmg` on its target. It is used up. Only one dog at a time goes for the same enemy's last two metres. Shot down on the run: the mine goes off there. Its blast does not hurt her other machines (`RBDX.safe`, asked in the hive ball's `explode`).
+
 **The little walker** (second pass, `12zzx_hivewalker.js`): a real round dome (`ball`), its hatch and cheeks are pieces of a ball (`shell`) that lie on it, slimmer legs, yellow eyes (`R.warm`: a player's own style gives its second colour, foes stay cyan). Bones and folding as before; 6,408 / 2,704 triangles.
 
 ## A new robot
@@ -30,9 +34,9 @@ What the kit got for this (all optional, the old kinds don't use it): sticker ce
 `hvwUnder`: a walker no longer jet-hops on the spot under a tall or flying enemy (the little walker too).
 
 ## See it
-`?sb=showroom&piece=robot-gunner`, `?sb=showroom&piece=robot-scout`, `?sb=showroom&piece=robot-shielder`; `?sb=hiveball` to throw one; `?sb=swarm` for orders. In the game: among the throwables.
+`?sb=showroom&piece=robot-gunner`, `?sb=showroom&piece=robot-scout`, `?sb=showroom&piece=robot-shielder`, `?sb=showroom&piece=robot-minedog`; `?sb=hiveball` to throw one; `?sb=swarm` for orders. In the game: among the throwables.
 Pictures: `images/feedback/bigpush/robots/`.
 
 ## Open
 - Not checked: online with two players, DREAM, a real phone, a gamepad.
-- Next, sheets are drawn (`images/reference/bigpush/robots/helpers_two.webp`, `enemies.webp`): mine dog, repair crab, jammer; cyan crawler and the slow brute.
+- Next, sheets are drawn (`images/reference/bigpush/robots/helpers_two.webp`, `enemies.webp`): repair crab, jammer; cyan crawler and the slow brute.
