@@ -10,6 +10,8 @@ From your own file, anywhere at the top level. Nothing is built until somebody a
   make: async () => ({ root /* feet at y 0, facing +z */, moves: ['UNFOLD', 'FOLD', 'BREAK'], play(move) {}, tick(dt) {}, dispose() {}, far(on) {} /* optional: show your LOD */ }) });
 ```
 - Kinds: ROBOTS, HIVES, VEHICLES, WEAPONS, ARMOR, OUTFITS, CRATES + PORTALS, LEVEL PIECES, CITY PIECES, MENUS, BOARDS.
+- More optional things. On the row: `yaw` = the side it is first seen from (0 = its face, 1.57 = its left), `big: 1` = fill the frame (thin things), `her: true` = the hero stands on the lift as the piece (outfits, armour). On the piece: `also() {}` = a list of objects it keeps elsewhere in the scene, so they are measured too.
+- City materials (`stfMat`, `stMat`) work here after `srmCity()`: see the tram's row.
 - UNFOLD is played by itself when the lift has locked. So `make()` returns the piece FOLDED if it has that move.
 - The lift picks its size (0.95 / 1.9 / 4 / 9 / 30 m round) from `r`, or else from what it measures.
 - The size line is measured from what is drawn. A mesh with `userData.noSize` (smoke, sparks) does not count.
@@ -32,3 +34,7 @@ Links: `?sb=showroom&piece=<id>`, `&time=NIGHT`, `&clean`, `&table`.
 | time, turntable, near / far, clean | buttons | T, R, F, H | X, Y, stick click, B |
 
 TURNTABLE plays piece after piece by itself; CLEAN takes the buttons away (a tap brings them back).
+
+## The verdicts
+Looked at upright at phone size, in the game's own DREAM light, frame by frame. GREAT = a stranger would stop and look. GOOD = fits the game. NOT YET = says why.
+
