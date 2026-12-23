@@ -398,3 +398,39 @@ if GROUP == 'gaps':   # four sounds the code asked for and nobody had made (chim
     for i, (f, r, f2) in enumerate((('08', .8, '11'), ('10', .72, '07'), ('09', .7, '08')), 1):   # a hollow plastic knock + its rattle
         x = GP(f'Plastic_{f}.wav'); k = int(np.argmax(np.abs(x))); x = rate(x[max(0, k - 200):], r); z = GP(f'Plastic_{f2}.wav'); k = int(np.argmax(np.abs(z))); z = rate(z[max(0, k - 200):], r * .85); N = int(.34 * FS); y = at(n1(x), N) * .9; m = N - int(.03 * FS); y[-m:] += .5 * at(n1(z), m)
         save(shape(np.tanh(lp(y, 4500) * 1.6), .34, .2, hp=110), f'imp_plastic_{i}', None, target=.12)
+
+
+if GROUP == 'carwater':   # a CAR in water, take 2 (Colin on water_big + water_wade: "it sounded like an explosion"): bright + wet, nothing under ~200 Hz, soft attacks. Three versions to pick from; "40 CC0 water / splash / slime SFX" (CC0) only
+    WT = lambda f: load(os.path.join(SRC, f)); nz = lambda x: x / rms(x); n1 = lambda x: x / (np.abs(x).max() + 1e-9); rng = np.random.default_rng(5)
+    def band(x, lo, hi, w=.25):   # a clean band (soft edges, no phase smear): what a car in water has, and none of the boom
+        X = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / FS) + 1e-6; X *= 1 / (1 + (lo / f) ** 8) * 1 / (1 + (f / hi) ** 4); return np.fft.irfft(X, len(x))
+    SP = lambda n: WT(f'splash_{n:02d}.ogg')
+    def grains(files, T, n, g=.13, r=(.85, 1.2)):   # moving water out of real splashes: hundreds of short overlapping pieces, wrapped, so it is seamless and never the same twice
+        N = int(T * FS); y = np.zeros(N); X = [nz(band(SP(k), 220, 15000)) for k in files]
+        for j in range(n):
+            x = X[rng.integers(len(X))]; a = int(g * FS * rng.uniform(.7, 1.6)); e = np.convolve(x ** 2, np.ones(441) / 441, 'same'); good = np.nonzero(e[:max(1, len(x) - a)] > .15 * e.max())[0]
+            if not len(good): continue
+            i = int(good[rng.integers(len(good))]); s = rate(x[i:i + a], rng.uniform(*r)); s = nz(s) * np.hanning(len(s)); k = int((j + rng.random()) / n * N); y[(k + np.arange(len(s))) % N] += s * rng.uniform(.6, 1.2)
+        return y
+    def level(y, k=.35):   # even it out over k s (wraps)
+        k = int(k * FS); return y / np.sqrt(np.convolve(np.pad(y ** 2, k // 2, mode='wrap'), np.ones(k) / k, 'same')[k // 2:k // 2 + len(y)])
+    def lp_loop(f, T): x = band(WT(f), 200, 14000); L = int((T + .4) * FS); return loopify(np.resize(loopify(x, .3), L), .4)[:int(T * FS)]
+    def laps(files, T, n, r):   # single wet slaps + gulps along the slow loop
+        N = int(T * FS); y = np.zeros(N)
+        for j in range(n): x = n1(band(SP(files[j % len(files)]), 260, 9000)); x = rate(x, rng.uniform(*r))[:int(.4 * FS)]; x = x * np.linspace(1, 0, len(x)); x[:int(.012 * FS)] *= np.linspace(0, 1, int(.012 * FS)); k = int((j + rng.uniform(0, .7)) / n * N); y[(k + np.arange(len(x))) % N] += x * rng.uniform(.5, 1)
+        return y
+    T = 3.7; lap0 = lp_loop('loop_water_01.ogg', T); lap3 = lp_loop('loop_water_03.ogg', T); bub = lp_loop('loop_bubbles_1.ogg', T); rain = lp_loop('loop_rain.ogg', T)
+    V = {'a': dict(run=.9 * nz(grains((5, 1, 12, 14), T, 420)) + .45 * nz(lap3) + .35 * nz(laps((2, 11, 8), T, 22, (.9, 1.3))), lap=.8 * nz(lap3) + .5 * nz(laps((2, 11, 8), T, 11, (.8, 1.1))) + .2 * nz(bub), hi=11000),     # spray + slaps
+         'b': dict(run=.7 * nz(grains((2, 11, 13, 8), T, 360, .16)) + .6 * nz(lap0) + .4 * nz(laps((2, 11, 10), T, 26, (.9, 1.3))) + .15 * nz(bub), lap=.8 * nz(lap0) + .45 * nz(bub) + .5 * nz(laps((10, 2, 11), T, 10, (.8, 1.1))), hi=8000),   # wetter, more gurgle
+         'c': dict(run=1.0 * nz(grains((5, 7, 6, 15, 12), T, 700, .09, (.95, 1.3))) + .3 * nz(rain), lap=.7 * nz(grains((5, 12, 14), T, 200, .15, (.8, 1.0))) + .4 * nz(lap3), hi=14000)}   # almost only tyre hiss
+    for v, D in V.items():
+        for nm, tg in (('run', .13), ('lap', .10)): save(padloop(np.tanh(level(band(D[nm], 210, D['hi'])) * .6)), f'wcar_{v}_{nm}', None, target=tg)
+    def entry(v, i):   # the tyres meet it: a quick wet slap that swells in, a sheet of spray going up, then the water falling back
+        N = int(1.7 * FS); t = np.arange(N) / FS; slapf, dropf = ((2, 11, 8), (12, 14, 3)) if v != 'c' else ((12, 15, 14), (14, 3, 15)); up, dn, sl = {'a': (.05, 3.4, .75), 'b': (.06, 3.0, .95), 'c': (.10, 3.6, .25)}[v]
+        sheet = nz(grains({'a': (5, 1, 12, 7), 'b': (2, 11, 13, 5), 'c': (5, 7, 6, 1)}[v], 1.7, 260, .11, (.9, 1.25))) * np.minimum(1, t / up) ** 1.5 * np.exp(-np.maximum(0, t - up) * dn)
+        x = n1(band(SP(slapf[(i - 1) % 3]), 240, 9000)); x = rate(x, (1.0, .92, 1.1)[i - 1])[:int(.5 * FS)]; a = int(.018 * FS); x[:a] *= np.sin(np.linspace(0, np.pi / 2, a)) ** 2; y = 1.0 * sheet; y[:len(x)] += sl * 3.2 * x * np.exp(-np.arange(len(x)) / FS * 5)
+        for j in range(15):   # what falls back: single drops + small slaps, thinning
+            q = .3 + 1.1 * (j / 15) ** 1.2 + rng.uniform(0, .06); d = n1(band(SP(dropf[j % 3]), 400, 10000))[:int(.16 * FS)] * np.linspace(1, 0, int(.16 * FS)); d[:200] *= np.linspace(0, 1, 200); k = int(q * FS); m = min(len(d), N - k); y[k:k + m] += .8 * np.exp(-q * 1.5) * rng.uniform(.5, 1) * d[:m]
+        y = band(y, 210, V[v]['hi']); f = int(.4 * FS); y[-f:] *= np.linspace(1, 0, f); return np.tanh(y / (np.abs(y).max() + 1e-9) * 1.6)
+    for v in V:
+        for i in (1, 2, 3): save(entry(v, i), f'wcar_{v}_in_{i}', None, target=.13)
