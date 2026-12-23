@@ -129,6 +129,25 @@ asPlace('sawtrack', x, y, z, turn, { dmg: 0 });              // only throws her.
 
 Contact sheet: `images/feedback/bigpush/assets/hazards.webp`.
 
+## 8. MOVING PLATFORMS (`src/13i_platforms.js`)
+They carry her, listen to a wire (`on`), and cannot be destroyed. `time` = one whole round in s, `off` = where in it it starts (0..1).
+```js
+asPlace('scissorlift', x, y, z, turn, { high: 5, wait: 2 });       // goes up when she steps on it; with on: 'wire' only the wire moves it
+asPlace('shuttle', x, y, z, turn, { time: 6 });                    // 7 m to and fro along x
+asPlace('crumbler', x, y, z, turn, { hold: .8, back2: 4 });        // shakes, falls, comes back after 4 s (never into her)
+asPlace('rollerlog', x, y, z, turn, { speed: 1.6 });               // carries her along z at that speed; minus = the other way
+```
+| id | size | tris | what it does |
+|---|---|---|---|
+| `scissorlift` | 3 square, deck 1.1 to 6.1 up | 4.4k / 2.1k | see above |
+| `shuttle` | 11 m rail, deck 2.6 x 2.2, 1.1 up | 3.6k / 1.5k | see above |
+| `crumbler` | 2.6 square, 1.6 up | 1.3k / .3k | see above |
+| `rollerlog` | 6.4 long, 1.5 up | 2.2k / 1k | see above |
+| `pistonsteps` | three decks 1.4 square along z | 2.7k / 1.1k | up and down one after the other, .8 to `high` 2.6 |
+| `flipplate` | 3 x 2.2, 1.2 up | 1.7k / .7k | lies still `time` 3 s, buzzes .7 s, turns over |
+
+Contact sheet: `images/feedback/bigpush/assets/platforms.webp`.
+
 ## Making a new one
 `asDef('id', {...})` with `build(M)`: `M.b(name, parent, [x, y, z])` = a moving part, `M.k(part, k => k.box(...))` = its shape in its own space. See the head of 13a. Then:
 - `node tools/assets/studio.mjs <outdir> <id,id|all> [t=1,2 yaw=.5 night=1 far=1 move=NAME parts=1]`: beside a 1.7 m figure, in seconds.

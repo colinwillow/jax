@@ -11,7 +11,8 @@ Look at one: `?sb=<id>`. Showroom row: `inside-<id>` (a doll's house; OUTSIDE pu
 
 ## How it works
 - Space: the sill of the front door is 0, z goes into the house, x sideways, y 0 is the floor. Everything (solids, light, items) is written in that space; `K.world` / `K.local` translate.
-- One shader and one 1024 sheet for the whole building. The kind number says what a face is: 0 paint, 1 floor, 2 wall, 5 light, 6 picture, 7 glowing picture, 8 glass (list: head of `kit.js`).
+- **The paint** (docs/PAINTED_STYLE.md): `python3 tools/inside_pack.py <id>` packs a building's art (8 x 4 cells of 256) from painted masters into `textures/inside/<id>.webp`; one line per cell, so a picture is swapped there and the building's code stays as it is. In the building: `sheet: '<id>'`, `K.cell(n, x0, y0, x1, y1)`. A paint, wall, planks, tiles or shutter takes its strokes and chips from `textures/inside/surfaces.webp` (the shared `surfaces_painted`, made grey so that the thing's own colour comes through; its clear part = bare chips). `carpet: [cell, cell]` = a painted floor. `B.face(...)` = a lump that wears a painted face.
+- One shader and one painted sheet for the whole building. The kind number says what a face is: 0 paint, 1 floor, 2 wall, 5 light, 6 picture, 7 glowing picture, 8 glass (list: head of `kit.js`).
 - Light: lamps are baked with shadows into a 0.5 m 3-D grid (about 0.1 s). Lamps with `w: 1` belong to a second grid that fades in with `R.pw` (the building waking up). Daylight comes through lamps with `sky: 1`.
 - Items: up to 64 things with a power, a crack, a frame and a flash of their own, without a draw of their own.
 - Inside and outside are three meshes. Doors and holes decide which are drawn. They are hidden, never freed.
@@ -23,6 +24,7 @@ Look at one: `?sb=<id>`. Showroom row: `inside-<id>` (a doll's house; OUTSIDE pu
 
 ## The buildings
 ### LAST LIFE, the arcade (`?sb=arcade`)
+Paint pass after Colin's note ("atlases are very generic"): every cabinet side is one whole painting (Cyan, the dreamer, the robot with its lily, Kuro), painted marquees, screens, carpet, coin doors, dolls with stitched faces, SLEEP HARDER across the sleeping giant's shutter, the dreamer's face split by the front doors, the house sign and the murals; the small game is drawn with the painted screen's own things. Own sheet: `images/reference/bigpush/inside/arcade_sheet.webp`. Two rows of machines stand closer to the middle; the clerk leans its cheek in its hand; the view turns to the giant when it wakes (a tap ends it).
 A hall of dying machines round one giant sleeping cabinet. One machine still works: HEARTBURN (move to catch hearts, tap to shoot bombs, pull down to leave). Each heart brings some light back; fifteen wake the giant: lids, teeth fold down, the shutter rolls up, and its mouth is the way to the back door. The bored robot at the kiosk throws prizes.
 Ways out: front door, mouth (once awake), hole in the roof (balcony + double jump, or jetpack). Breaks: stools, crates, screens. Also: a dance floor that plays notes.
 Cost, phone, whole frame with her: 45 to 57 draws, 104k to 133k triangles; the building itself about 43k.
