@@ -1,0 +1,185 @@
+# HERO KITS: a vehicle, a main weapon and a super for every hero
+
+Colin's idea (Dec 23 2026): every hero has their OWN VEHICLE, all quite different; a signature MAIN WEAPON, which is an ordinary pickup anybody can use; and a SUPER ATTACK that belongs only to them, and that has to be earned.
+This is the plan. It says what each thing IS; the workers who build them decide how. What was built, and how, goes at the end.
+
+18 heroes. A hero's other bodies (Cyan Mystic, Cyan Ultra, Dark Pink, Bunny Mix) share the kit of the hero they belong to.
+**DONE** = in the game and stays as it is. **HAVE** = the gun exists. **NEW** = to be made.
+
+## The short table
+
+| hero (id) | vehicle | main weapon | super |
+|---|---|---|---|
+| CYAN (cyanb) | her buggy, DONE | super cannon, DONE | LOOSE STREET: walks on flying street blocks and throws them |
+| KURO (kuro) | her low hatchback, DONE | two pistols, HAVE | UNDER THE STREET: a shadow that swims in the ground |
+| MAMMOTH (mammoth) | his tusked off-roader, DONE | shotgun, HAVE | THE BIG ANIMAL: a steel mammoth on four legs |
+| STRETCH (stretch) | THE LONG ONE: a limousine that bends | minigun, HAVE | LONG LEGS: stilts, five metres up |
+| KILO (kilo) | THE ROLLER: a road roller | drum launcher, NEW | THE WALKER: the big mech |
+| HAVOC (havoc) | THE HALF-TRACK | flamethrower, HAVE | BLACK SKY: a jetpack and heat-seeking rockets |
+| FUSE (robot) | THE VAN with a ramp in its back | rocket launcher, HAVE | PAPER PLANE: he folds into an aeroplane |
+| RODEO (rodeo) | THE FARM TRUCK with horns | lever rifle, NEW | THE BIG LOOP: a steel lasso to swing on and swing others with |
+| GRIM (hero_new) | THE CHOPPER with a chain | harpoon gun, NEW | THE HAMMER: a hammer with an engine that drags him along |
+| R0-H4 (r0h4) | THE DIGGER with a scoop | rivet gun, NEW | SAW BOARD: he skates on a giant saw |
+| MOUSSA (moussa) | THE SAND SAILER | throwing discs, NEW | THE LONG SPEAR: throws it and flies after it |
+| RELIC (relic) | THE RAFT that floats | crossbow, NEW | THE OLD CLOCK: everyone near him goes slow |
+| HONEY (cyber4) | THE LEANER: a leaning three-wheeler | auto rifle, HAVE | STICKY ROAD: paves her own road, enemies stick to it |
+| BUG (bug) | THE EGG: a tiny flying pod | arc gun, HAVE | WINGS: zigzag flight with a small swarm |
+| BUNNY (bunny) | THE HOOP: one big wheel | sniper rifle, HAVE | SPRING LEGS: huge jumps and hard landings |
+| SEVEN (peaches) | THE NEEDLE: a thin rocket car | two uzis, NEW as a pair | SEVEN SEVENS: tin doubles she can swap with |
+| PEACHES (pink) | THE SCOOTER with a loose sidecar | heat-seekers, HAVE | THE STONE: she closes up into a rolling ball |
+| ROACH (roach) | THE FLAT ONE: has no upside down | ink gun, HAVE | SIX LEGS: walks on walls and ceilings |
+
+## How big the vehicles are
+
+Length, width and height in metres, smallest to biggest. A hero stands about 1.75. Closest to its neighbour in size = furthest from it in how it drives.
+
+| | vehicle | L x W x H | runs on | what only it does |
+|---|---|---|---|---|
+| tiny | THE EGG, Bug | 1.7 x 1.4 x 1.6 | nothing, it hangs in the air | slides any way at once, hops over a car |
+| tiny | THE HOOP, Bunny | 2.0 x .9 x 2.0 | one wheel, she sits inside it | squats and leaps |
+| small | THE SCOOTER, Peaches | 2.2 x 1.7 x 1.3 | 3 small wheels | lets go of its sidecar, which is a bomb |
+| small | THE LEANER, Honey | 2.9 x 1.6 x 1.3 | 2 wheels in front, 1 behind | leans into a bend, never slides |
+| middle | THE FLAT ONE, Roach | 3.2 x 2.2 x .9 | 6 wheels taller than its body | drives on either side, gets under things |
+| middle | THE CHOPPER, Grim | 3.4 x 1.1 x 1.5 | 2 wheels, the back one huge | hooks its chain on a post and whips round |
+| middle | THE RAFT, Relic | 3.6 x 2.4 x .8 (mast 3) | it floats | crosses water, friends stand on it |
+| middle | THE HALF-TRACK, Havoc | 3.8 x 1.9 x 1.8 | 1 wheel in front, 2 tracks | climbs rubble and stairs, lays smoke |
+| car | Cyan's buggy, DONE | as built | 4 | |
+| car | Mammoth's off-roader, DONE | as built | 4 | |
+| car | Kuro's hatchback, DONE | as built | 4 | |
+| car, tall | THE SAND SAILER, Moussa | 4.4 x 2.6 x 1.2 (mast 5) | 3 thin wheels | the sail makes a jump into a long glide |
+| big | THE VAN, Fuse | 4.6 x 2.0 x 2.9 | 4 | its back drops into a ramp for the others |
+| big | THE DIGGER, R0-H4 | 5.2 x 2.3 x 2.7 | 4, it bends in the middle | scoops up a car and throws it |
+| big | THE FARM TRUCK, Rodeo | 5.6 x 2.1 x 2.1 | 4 | horns come down to ram, an open bed to stand in |
+| long, thin | THE NEEDLE, Seven | 6.0 x 1.2 x 1.1 | 4, fat behind, thin in front | the fastest, and the worst at bends |
+| huge | THE ROLLER, Kilo | 6.4 x 2.8 x 3.4 | a steel drum and 2 tyres | flattens robots, wrecks and walls |
+| very long | THE LONG ONE, Stretch | 9.0 x 1.9 x 1.5 | 8 wheels, a joint in the middle | sweeps its tail through a crowd, seats six |
+
+## The heroes, one by one
+
+### CYAN
+**Vehicle.** Her buggy with the flag on the long antenna. It is done and stays.
+**Main weapon.** The super cannon. It is done and stays, and anybody can pick it up.
+**Super, LOOSE STREET (12 s).** Steel plates open along her arm like a flower and it becomes a big magnet. Pieces of the street tear loose and hang around her. Wherever she steps in the air, a block flies under her foot, so she can run up into the sky on stones that arrive just in time. Every shot throws one of the blocks. The blocks are also her shield, so when she has thrown them all she stands there with nothing. Shoot the stone under her foot and she falls.
+
+### KURO
+**Vehicle.** Her low, wide hatchback with the eyes on the bonnet. It is done and stays.
+**Main weapon.** Two pistols, one in each hand. Quick, plain and exact.
+**Super, UNDER THE STREET (10 s).** Black blades fold out of her back, close over her like a lid, and she drops flat into the ground. She now swims under the street as a shadow with one blade standing out of it like a fin. She is fast down there and bullets go over her. Press attack and she comes up out of the ground, cutting, and dives again. She has to come up for air every three seconds, a blast on the street throws her out early, and she can't cross a gap or water.
+
+### MAMMOTH
+**Vehicle.** The big off-roader with the tusks and the fur. It is done and stays.
+**Main weapon.** The shotgun. He walks up to people.
+**Super, THE BIG ANIMAL (12 s).** He drops on his hands and a steel mammoth builds itself around him from the feet up: four legs, a hump, ears like car doors, two tusks that slide out last. He gallops. He is slow to start and very hard to stop, and he carries whatever he hits on the tusks until he runs into a wall. He turns like a bus, so you jump aside and shoot him from behind, where he is open.
+
+### STRETCH
+**Vehicle, THE LONG ONE.** A nine metre limousine with eight wheels and a joint in the middle, rusty gold trim and a hot tub that has no water in it. It goes straight like a train. In a bend the back half swings out and sweeps a whole crowd off the street. Six people can sit in it.
+**Main weapon.** The minigun. That was Colin's pick.
+**Super, LONG LEGS (13 s).** His metal legs come apart into tubes and slide out, joint by joint, until he stands five metres up on stilts. He steps over cars and walls, looks over the roofs of the small houses, and fires straight down. Each foot that comes down shoves whoever is near it. The shins are the weak spot: break one and he folds over and lands on his face, and the super is over.
+
+### KILO
+**Vehicle, THE ROLLER.** A road roller, as big as a small house, with a steel drum in front. It is the slowest thing here. Nothing stops it. Robots, wrecks and block walls go flat under the drum, and flat robots stay stuck to it for a turn or two.
+**Main weapon, the DRUM LAUNCHER, new.** A fat gun with a drum of six round iron weights. They fly in an arc, bounce once or twice, and go off. Good round corners and down stairs.
+**Super, THE WALKER (15 s).** The big mech. A crate lands in front of him, unfolds upwards, and he climbs in. Heavy steps, two gun arms, a stamp that throws people over. It has its own armour that you can shoot off piece by piece, and it can't jump. The body is made by the mech worker; this is the short, earned version of it.
+
+### HAVOC
+**Vehicle, THE HALF-TRACK.** The front of a motorbike and the back of a small tank, with spikes. It climbs rubble, stairs and heaps of junk where cars get stuck. A pipe at the back lays thick black smoke for whoever follows her.
+**Main weapon.** The flamethrower. She is the one with the gas mask.
+**Super, BLACK SKY (12 s).** The two posts on her backpack turn over, split and become engines, and two racks of rockets swing out beside her shoulders. She stays in the air for the whole time, leaning into every move. Hold fire and look at people: each one gets marked, up to six. Let go and a rocket leaves for each of them. Rockets can be outrun round a corner or shot down, and the engines run hot: if she never lets them rest, she sinks.
+
+### FUSE
+**Vehicle, THE VAN.** A tall, tired delivery van with a face on the front. It is slow and it tips in fast bends. The whole back wall drops and becomes a ramp, even while driving, so a friend can jump a car off it, and he kicks junk out of the back at whoever follows.
+**Main weapon.** The rocket launcher. He is called Fuse.
+**Super, PAPER PLANE (12 s).** He is a robot, so he folds himself. His arms go flat, his legs become the tail, his box of a head turns into the nose, and he is a small aeroplane. He can't stop in the air or hover, he has to keep flying, so he comes round again and again, shooting ahead and dropping a line of bombs. You hear him coming, so get under a roof. Hit a wing and he flies in crooked circles; hit a wall and he unfolds in a heap.
+
+### RODEO
+**Vehicle, THE FARM TRUCK.** Boxy, old, two colours and a lot of rust, with a huge rack of horns over the grille. This is Colin's idea, and it is being built now. The horns come down to ram, and there is room in the open bed for a friend or a gun.
+**Main weapon, the LEVER RIFLE, new.** One heavy shot, then the lever goes round, clack, and the next. Fast hands make it faster: work the lever right on the beat and the next shot hits harder.
+**Super, THE BIG LOOP (12 s).** A winch folds out on her hip with twenty metres of glowing hot steel rope. Throw the loop at a roof edge and she swings from it. Throw it at a robot or a hero and she whirls them round over her head and lets go. She is always on the end of a rope, so she is wide open while she swings, and one good hit on the rope cuts it.
+
+### GRIM
+**Vehicle, THE CHOPPER.** A very long, low motorbike with a back wheel as tall as his hip. It is fast and hates to turn. So he has a chain with a hook: hook it on a post at full speed and the bike whips round the corner on it.
+**Main weapon, the HARPOON GUN, new.** One iron spear on a cable. It hurts, it sticks, and then it pulls: small things come to him, and he goes to big things.
+**Super, THE HAMMER (11 s).** A crate handle grows into a hammer as long as he is, and there is a jet engine in the head of it. He doesn't swing it so much as hang on. Every swing drags him ten metres across the street, three in a row make him spin like a top, and up in the air it pulls him down like a meteor. After each big swing the hammer is stuck in the ground for a second. That second is yours.
+
+### R0-H4
+**Vehicle, THE DIGGER.** A yellow loader that bends in the middle, with a scoop big enough for a car. Pick up a car, a robot, a friend or a heap of blocks and throw it over the wall. With the scoop held up in front it is also a shield.
+**Main weapon, the RIVET GUN, new.** Fast, short and loud. Rivets stay in what they hit, and after eight of them the plate they hold falls off. It is the gun against armour.
+**Super, SAW BOARD (12 s).** He used to skate. He drops a steel plate, it opens, and out of the bottom comes a saw blade as big as a table. He rides on it. It grinds along walls, rails and roof edges and throws sparks behind him, and it cuts a line through blocks and robots. He goes faster the longer he keeps grinding, and on plain ground he slows down again. Knock him off it and the board rolls on alone and is lost.
+
+### MOUSSA
+**Vehicle, THE SAND SAILER.** Three thin wheels, a long light frame and a tall sail in his colours. It is quiet and quick, and the longer you hold a line, the faster it goes. Pull the sail in at the top of a jump and it glides half a street. A side wind or a hit on the sail tips it.
+**Main weapon, the THROWING DISCS, new.** Two steel plates that fly out, bounce off a wall and come back to his hand. Catch them and you can throw again at once; miss and you wait.
+**Super, THE LONG SPEAR (10 s).** His golden arm opens and a spear slides out of it, longer than he is. He throws it, and wherever it sticks, he pulls himself there in one straight flash, through everybody in between. Throw, fly, throw, fly. He can stand on it high in a wall and look for the next one. He only goes in straight lines, and the spear hums where it sticks, so you always know where he lands.
+
+### RELIC
+**Vehicle, THE RAFT.** A flat, worn deck that floats knee high, with lanterns, a tea pot and a crooked mast. It is slow to start and slow to stop, like a boat. Water, mud and gaps mean nothing to it. Three friends can stand on it and shoot while he steers.
+**Main weapon, the CROSSBOW, new.** It draws itself with a small winch. A short pull is a quick bolt, a long pull goes through three robots in a row. Almost no sound.
+**Super, THE OLD CLOCK (10 s).** He sits down cross-legged in the air, and behind his back an old clockwork unfolds, arms and wheels and pendulums, much too big for him. Near him everything goes slow: bullets, robots, people. He floats through it at his own calm speed and pushes things over with one finger. It reaches about nine metres, so stay out of it and shoot from far away. Every hit from outside makes the clock skip.
+
+### HONEY
+**Vehicle, THE LEANER.** Two wheels in front, one behind, low and yellow. It leans into a bend like a motorbike and holds the road better than anything else here. It never slides. It is light, so in a crash it always loses.
+**Main weapon.** The auto rifle. Good at everything.
+**Super, STICKY ROAD (12 s).** Two tanks fold out on her back and rollers on her boots. She now skates on a road of hot amber that she lays herself, up walls and over gaps, and it sets hard behind her. She goes fast on it and so do her friends. Enemies who step on it stick, and she skates round and knocks them out of it. Fire makes it soft and water makes it brittle, so there are two ways to break her road from under her.
+
+### BUG
+**Vehicle, THE EGG.** The smallest one, a round pod with one seat and two noisy little wings. It hangs in the air at knee height, slides in any direction at once and hops over a car. One good bump and it tumbles away like a ball, with her in it.
+**Main weapon.** The arc gun. Its shots bend towards people by themselves, like bees.
+**Super, WINGS (10 s).** The round pack on her back cracks open like a beetle and four stiff wings snap out. She flies in short, sharp zigzags. Each turn leaves a little stinger robot hanging in the air, and at the end of a zigzag they all go in at once. She is very hard to hit and very easy to hurt: one hit on a wing and she drops. Water keeps her on the ground.
+
+### BUNNY
+**Vehicle, THE HOOP.** One big wheel, and she sits inside it. It turns on the spot, squeezes through a door, and if you hold the brake it squats and then leaps over a house. Brake too hard and she goes round with the wheel.
+**Main weapon.** The sniper rifle. She is up high anyway.
+**Super, SPRING LEGS (11 s).** The plates on her legs open, turn round and lock as long springs, like the back legs of a hare. She doesn't run any more, she only leaps, fifteen metres at a time. At the top she hangs for a moment and picks where she comes down, and then she comes down hard. The next leap can start straight from somebody's head. You see where she is going to land, so move, and hit her while the springs are still squashed.
+
+### SEVEN
+**Vehicle, THE NEEDLE.** Six metres long and as thin as a coffin, with a rocket at one end and her at the other. On a straight it is the fastest thing in the game. It takes a very wide street to turn it round, and it opens two parachutes to stop.
+**Main weapon, TWO UZIS, new as a pair.** One in each metal hand, a wall of small bullets, no good far away.
+**Super, SEVEN SEVENS (12 s).** She throws down a tin case and six flat tin girls fold up out of it, one after the other. They run with her, copy her, shoot a little and fall over when they are hit. Any time she likes she swaps places with one of them, with a clack and a puff of paint. So you never know which one she is, but only the real one leaves footprints that spark. Find her, or break all the tin.
+
+### PEACHES
+**Vehicle, THE SCOOTER.** A small fat scooter with a sidecar shaped like a heart. It buzzes, it hops kerbs, and it fits where cars don't. Let go of the sidecar and it rolls on by itself with a lit fuse. A new one folds out after a while.
+**Main weapon.** The heat-seekers. Point roughly, let go, look away.
+**Super, THE STONE (11 s).** Thick round plates close over her, one after another, until she is a steel ball taller than a person, with a cross-eyed heart on it. She rolls, and people fly away like skittles. She has no brakes: she bounces off walls and comes back faster each time. She also can't shoot, uphill is slow, and a hole or a ramp makes a fool of her.
+
+### ROACH
+**Vehicle, THE FLAT ONE.** Six fat wheels with a flat body between them, and the wheels are taller than the body. So it has no upside down: flip it over and it just drives on. It goes under trucks and gates. There is no roof, and it is very bumpy.
+**Main weapon.** The ink gun. It sprays, it sticks, and people can't see.
+**Super, SIX LEGS (12 s).** Four long legs unfold out of the hump, and with its own two that makes six. Now walls and ceilings are floor. It runs up a house, hangs over the street, waits, and drops on somebody, pins them down, and climbs away again. It clicks while it crawls, so listen and look up. Shoot the legs: with two gone it falls off the wall.
+
+## No two supers alike
+
+| super | how you move | how you hit | how you beat it |
+|---|---|---|---|
+| Cyan, LOOSE STREET | run through the air on blocks | throw the blocks | make her throw them all, shoot her step |
+| Kuro, UNDER THE STREET | swim under the ground | come up cutting | blasts, gaps, wait for her breath |
+| Mammoth, THE BIG ANIMAL | gallop, hard to turn | carry people on the tusks | step aside, shoot from behind |
+| Stretch, LONG LEGS | walk five metres up, over walls | minigun from above, footfalls | break a shin |
+| Kilo, THE WALKER | slow, heavy steps | gun arms, a stamp | shoot the armour off, use height |
+| Havoc, BLACK SKY | stay in the air, any direction | mark six, let go | corners, shoot the rockets, her heat |
+| Fuse, PAPER PLANE | fly forward, never stop | guns ahead, a line of bombs | get under a roof, hit a wing |
+| Rodeo, THE BIG LOOP | swing on a rope | whirl people and let go | cut the rope |
+| Grim, THE HAMMER | dragged along by each swing | wide swings, a dive | the second it is stuck |
+| R0-H4, SAW BOARD | grind along walls and edges | a line of cuts | keep him on flat ground, knock him off |
+| Moussa, THE LONG SPEAR | straight flashes to the spear | through everybody on the line | wait where the spear hums |
+| Relic, THE OLD CLOCK | float, slow and calm | touch what can't move | stay nine metres away and shoot |
+| Honey, STICKY ROAD | skate on her own road | knock out who is stuck | fire, water, don't step on it |
+| Bug, WINGS | zigzags in the air | stingers left at each turn | one hit, or water |
+| Bunny, SPRING LEGS | only leaps | landings | move off the spot, hit her on the ground |
+| Seven, SEVEN SEVENS | run, swap places | seven small guns at once | find the one that sparks |
+| Peaches, THE STONE | roll and bounce, no brakes | skittles | up a hill, into a hole |
+| Roach, SIX LEGS | walls and ceilings | drop and pin | look up, shoot the legs |
+
+## The rules for every super
+
+- **Earned.** A flying machine shows up and whoever breaks it gets it; or a rare crate; or points. Never on a timer you just wait for. You hold one at most.
+- **Ready** shows on the hero, as a real part that moves on them, and on the button.
+- **8 to 15 seconds.** It ends by itself, or early when its weak spot breaks. The hero is thrown out of it, never killed by it, and can be hit again.
+- **Unfolds from something real** in about a second, every part at its true size, big parts first, a hard lock at the end. Nothing fades in or grows. It folds away in half a second.
+- **Fair.** You can always hear and see it coming, and there is always one plain way to beat it (the table).
+- No flat rings, no glow ball, no added camera shake. A hit stops for a moment and things fly. Laser sounds only for energy.
+- Cost: no new light, one paint sheet for all of them, few draws.
+
+## Who builds what
+- Vehicles: the two vehicle workers, from the size table. A vehicle folds out of its crate like the hero cars (`docs/HERO_CARS.md`).
+- New guns, most useful first: rivet gun, lever rifle, drum launcher, harpoon gun, two uzis, discs, crossbow. The weapons worker, in the arsenal's kit (`docs/WEAPONS.md` 3g). Two uzis is only a second hand for a gun we have.
+- Supers: this area, in this order: HAVOC, STRETCH, MAMMOTH; then KILO as soon as the walker lands; then BUNNY, PEACHES, GRIM, FUSE; then the rest.
