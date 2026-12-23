@@ -1628,6 +1628,7 @@ lookSet(LOOK.mode);
 /* (792, his: "any test stuff -- a SANDBOX button on the start screen, all our sandboxes / test levels / new dynamics in there, so we can always find it")
    SANDBOXES: one row per test level. A new sandbox = one row here (id = its ?sb= / query, name, one line of what it is). */
 const SANDBOXES = [
+  { q: 'sb=drop', name: 'THE DROP', d: 'open a crate: four crates from common to rare, seven kinds of things inside. Tap = skip, hold = faster; OPEN 5 / 10, SLOW, the ODDS' },
   { q: 'sb=showroom', name: 'SHOWROOM', d: 'every new piece alone on a lift: arrows = the next one, buttons = its moves, drag = turn, pinch = zoom, all four times of day, TURNTABLE, CLEAN (no buttons)' },
   { q: 'sb=neon01', name: 'NEON DISTRICT', d: 'World 1 remix · Clear the crossing, jump the pink rooftops and power the gravity launchers.' },
   { q: 'sb=sounds', name: 'SOUND SHOP', d: 'pick the pistol shot + the car engine: tap = hear it, USE THIS = saved for the whole game (the engine per car)' },
@@ -1710,6 +1711,7 @@ const SBFOLDERS = [['WORLD 1', 'the World 1 sector and its pieces + kits'], ['CI
   ['CHARACTERS', 'dress a hero, look at a hero, shoot the armour off one'], ['ENEMIES', 'one enemy or base, alone'], ['VEHICLES', 'ride + fly'], ['NATURE & LOOK', 'nature, water, the start-screen set'], ['MECHANICS', 'one move or mechanic on a clean pad, tools'],
   ['ARCHIVE', 'old prototypes and tests']];
 const SBF = {
+  'sb=drop': ['CHARACTERS', 'open a crate: scrap box, tool case, vault drum, Big Bite'],
   'sb=showroom': ['MECHANICS', 'every new piece alone on a lift, its moves, all four times of day'],
   'sb=world1': ['WORLD 1', 'the whole Sector 01 blockout: drop in, first street, first spider fight'],
   'sb=w1core': ['WORLD 1', 'piece 1: the 60 m core tower -- climb it, light its beams'],
