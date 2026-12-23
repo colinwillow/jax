@@ -320,3 +320,7 @@
 12zzzzz_carsall
 12zzz_nightroad
 12zzz_peelout
+12zzzz_opkit
+12zzzz_opshapes
+12zzzz_oppeople
+12zzzz_opnap
