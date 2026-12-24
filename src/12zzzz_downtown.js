@@ -5,7 +5,7 @@
 //   COST     one draw a building, near or far (an index range), light baked once into the corners
 //   CLIMB    awnings, fire escapes (real stairs), ledges, the footbridge, roofs: plain solids sized to docs/MOVE_TABLE.md
 //   Perf VEHICLES/ROADS: DOWNTOWN (jax.downtown OFF = the city as it was, reloads). Debug: JAX.downtown
-const DTN = { on: /[?&]sb=street\b/.test(location.search) && (() => { try { return localStorage.getItem('jax.downtown') !== 'OFF'; } catch (e) { return true; } })(), list: [], packs: [], solids: [], parts: [], broke: 0, near: 17, err: null, stats: {}, U: { value: null }, keep: [[4, 107, 131, 112], [4, 124, 119, 133.5]], dark: .74,
+const DTN = { on: CITYX && (() => { try { return localStorage.getItem('jax.downtown') !== 'OFF'; } catch (e) { return true; } })(), list: [], packs: [], solids: [], parts: [], broke: 0, near: 17, err: null, stats: {}, U: { value: null }, keep: [[4, 107, 131, 112], [4, 124, 119, 133.5]], dark: .74,
   /* the plain blocks step aside: x0, z0, x1, z1 */ zones: [[5, 81, 131, 110.2], [11, 128.6, 119, 152]],
   /* the mural sheet, 2048: x, y, w, h (the same numbers as tools/downtown/pack.py) */ cell: { slurp: [0, 0, 1536, 1024], cat: [0, 1024, 683, 1024], skull: [683, 1024, 683, 455], eye: [683, 1479, 683, 455], noodle: [1366, 1024, 682, 1024], fist: [1536, 0, 512, 1024] } };
 const DTC = { pk: [.60, .055, .25], cr: [.56, .40, .25], vi: [.15, .085, .21], ink: [.014, .010, .022], gold: [.55, .32, .07], stone: [.27, .24, .30], brick: [.27, .115, .105], teal: [.06, .27, .29], warm: [1, .64, .32], steel: [.12, .11, .14] };

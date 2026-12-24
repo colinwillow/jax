@@ -203,5 +203,17 @@ CUT-OFF SHORTS and BIKE SHORTS end at 36% of the thigh (`yy(.36)`, a little high
 - The skirt lifted by the thighs only: in a slide the seat came through it.
 - `glowPatch` on the clothes: hot pink glowed. Left out on purpose.
 
-## The wardrobe's panel (Dec 23)
-One panel (right; upright: under her): a row per slot with its piece between two arrows, the tabs, what the lit slot can have, RANDOM / ARMOUR / her move, then the rooms and DONE. It is opened by CUSTOMIZE on the character select. See MENU_FLOW.md; frames come from `08l_neonbtn.js`. A new slot = one row in `DRSROW`; the panel follows.
+## The wardrobe's panel (Dec 24, `src/12zzs_dressup.js`)
+Colin: the menu took up half the screen and her head was hidden. Now: **30 % of the height upright, 36 % of the width sideways**, never more, whatever is open. Every button is at least 40 px.
+
+| row | what |
+|---|---|
+| tabs | TOP, BOTTOM, SHOES, EXTRAS, ARMOUR, LOOKS (`DRSGRP`: which slots are behind each). The lit tab again = the next kind behind it (hat, face, gloves ...) |
+| strip | a picture of every piece, each slot starts with its empty one (NO HAT). A finger drags it |
+| piece | the name of what she wears + COLOUR / PAINT / PRINTS. One of them open takes the strip's place, so the panel never grows. ARMOUR: whose place. LOOKS: back / next |
+| foot | ROOMS (a card with all rooms and PLAY), RANDOM, UNDO (30 steps, clothes and armour), DONE (saved, back where she came from) |
+
+- Beside her: the move (IDLE, RUN, MELEE, SLIDE) and WHOLE / CLOSE-UP. The camera goes to the part that is being changed (third field of `DRSROW`: middle, height, from above; `DRSARM` for armour). WHOLE, or a tap next to the panel = head to feet.
+- Top left, every room: BACK and a line that says where you are (`czBar` in `12zzzc_customize.js`). BACK, B and Escape close the open layer first, then leave.
+- **A new piece needs its picture**: `images/ui/wardrobe_items.webp`, order = `DRSPIC`. Make it again: post `tools/outfits/itemthumbs.step.js` to a menushot server on `?sb=garage&go=1`, then `python3 tools/outfits/itemthumbs.py`.
+- Clothes have fixed colour sets, so there is no colour slider here.

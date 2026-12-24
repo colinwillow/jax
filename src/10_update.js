@@ -569,9 +569,9 @@ function update(dt) {
   const portrait = innerHeight >= innerWidth;
   ADS.k = damp(ADS.k, ADS.on && TPS.on ? 1 : 0, 10, dt); xhair.classList.toggle('ads', ADS.k > .5);
   if (!selecting && camera.view && camera.view.enabled) camera.clearViewOffset(); // (474) the title's lens shift stays on the title
-  const fov = selecting ? (portrait ? SELW.pFov : SELW.wFov) : /* (build 466) the title's lenses are its own: the in-game FAR / CLOSE / AUTO (CLOSE's 48 deg landFov) no longer reaches it */ (portrait ? CAM.fov : CAM.landFov) * DCAM_FOV() * (1 - (1 - ADS.fov) * ADS.k) * (1 - RF.zoom * RF.zk) /* (build 820) the hold-to-aim push-in (09 RF) */ + CAMLK.df /* (build 828) + LOCK FRAMING's small widen (camPitch, below) */; // (build 445) the portrait TITLE has its own narrower lens (SELW.pFov) // (build 188) aim down sights narrows the view
+  const fov = selecting ? (portrait ? SELW.pFov : SELW.wFov) : /* (build 466) the title's lenses are its own: the in-game FAR / CLOSE / AUTO (CLOSE's 48 deg landFov) no longer reaches it */ (portrait ? CAM.fov : swFov() /* (16a) SIDEWAYS VIEW */) * DCAM_FOV() * (1 - (1 - ADS.fov) * ADS.k) * (1 - RF.zoom * RF.zk) /* (build 820) the hold-to-aim push-in (09 RF) */ + CAMLK.df /* (build 828) + LOCK FRAMING's small widen (camPitch, below) */; // (build 445) the portrait TITLE has its own narrower lens (SELW.pFov) // (build 188) aim down sights narrows the view
   { const fv = fov + (!selecting && player.skFov ? player.skFov : 0) + (!selecting && typeof FSPR !== 'undefined' && FSPR.feel.FOV ? FSPR.fov * fsprK() : 0); /* (07b SPRINT FOV) */ /* (05z) his FOV rush with speed + boost on blades */ if (Math.abs(camera.fov - fv) > .01) { camera.fov = fv; camera.updateProjectionMatrix(); } }
-  const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall);
+  const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall) * (selecting ? 1 : swBack()) /* (16a) */;
   const dist = CAM.dist * z, hgt = CAM.hgt * z * (portrait && !selecting ? 1 - pfLow() : 1); /* (build 702) PORTRAIT CAM LOW+UP / BLEND: the camera lower (same distance back), a flatter view (below) */
   camPos.copy(camL).addScaledVector(camF, -dist * .72).add(new THREE.Vector3(0, Math.max(1.5, hgt + (selecting || GF.local ? 0 : CAMRIG.dh * z)), 0)); /* (build 789) CAM HEIGHT: the follow rig translated down / up (below) */
   TPS.k = damp(TPS.k || 0, TPS.on && !selecting && !faClassicCam() && !(typeof bcamOwn === 'function' && bcamOwn()) ? 1 : 0, 6, dt); /* (06) FREE 3D CAMERA: CLASSIC = no over-the-shoulder rig */
@@ -2520,7 +2520,7 @@ function pFrame(P, portrait, dt) { const F = PFRAME, m = F.mode, k = F.k[m] || 0
     else { ts = F.s; ta = F.a; } }
   else if (!portrait && !selecting && TPS.k < .5 && F.land && F.lk > 0) {   /* (build 708) LANDSCAPE CAM: lens shift only, her middle to F.ltgt */
     camera.updateMatrixWorld(); F.v.set(P.pos.x, P.pos.y + 1, P.pos.z).project(camera); lkUndo(F.v);
-    if (isFinite(F.v.y) && F.v.z < 1) ts = clamp(((1 - F.v.y) / 2 - F.ltgt) * F.lk, 0, F.max); else ts = F.s; }
+    if (isFinite(F.v.y) && F.v.z < 1) ts = clamp(((1 - F.v.y) / 2 - swTgt()) * F.lk, 0, F.max); else ts = F.s; }
   const e = 1 - Math.exp(-3 * dt); F.s += (ts - F.s) * e; F.a += (ta - F.a) * e; F.lw += (tl - F.lw) * e;
   if (Math.abs(F.a) > .0005) { camera.rotateX(F.a); camera.updateMatrixWorld(); }
   if (F.s > .002) { const W = innerWidth, H = innerHeight; camera.setViewOffset(W, H, 0, Math.round(F.s * H), W, H); } }
