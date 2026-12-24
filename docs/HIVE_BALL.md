@@ -120,3 +120,5 @@ One SkinnedMesh + one mesh for the lights: 2 draws, plus its shadow. Near ~12,50
 - Ideas, not built: pick it up again with a hold; enemies go for it; flyers bring loot; a second throw on it = a repair or an upgrade.
 
 The wasps themselves, theirs and the tower's: docs/WASPS.md
+
+The marks on machines without a style are carved pictures (03e CARVED: horned skull, dizzy skull on the gunner); a drawn skull (`hvPic`) until they are loaded. No crowns.
