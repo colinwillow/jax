@@ -198,6 +198,9 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    - Garbage 2,480 > 1,796 KB a frame in the street, none saved in the fight. Script time all in all: no change to be measured (26.2 / 26.1 ms with two browsers at once). `r21_streetwork.jpg`.
    - Beware: with `--shots` the route shows ~8 MB more textures (the pictures' own targets) and leaves out the moving part.
 
+30. **`Math.hypot` in the hot loops** makes garbage at every call: 14,268 calls a frame in a city fight, 3,997 in the street. The hot ones (warp sheets, golems, the scarf on her car, road search, poles) now ask `hyp2(a, b)` / `hyp3(a, b, c)` (00_core):
+   491 / 643 calls. Garbage 1,360 > 1,330 KB (fight), 1,700 > 1,594 KB (street); script time the same. Small; use `hyp2` in new code that runs many times a frame.
+
 ## Tried and left out
 
 - **Leaving objects alone that stand still** (a fight calls `updateMatrix` 11,700 times a frame, 95 % for things that did not move; the heroine's 195 bones are worked out ~14 times over). A version of `Object3D.updateMatrixWorld` that remembers
