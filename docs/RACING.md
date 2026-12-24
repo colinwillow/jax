@@ -31,7 +31,7 @@ How it was looked at: a headless browser on the LOW setting. FUN TRACK, THE PEAK
 |---|---|---|---|
 | 1 | FUN TRACK | the toy box: jumps, loop, stompers, lake | a painted world by the road |
 | 2 | THE PEAK | climb, one huge launch, a mad way down | everything but the road |
-| 3 | CITY LAP | our city at night in the rain, flat and fast | a race; one big moment; a second route; the budget |
+| 3 | CITY LAP | our city at night in the rain, flat and fast | done: race, big jump, short cut. Left: the corner at 3,790 m is over budget |
 | 4 | CUBE RACE | gravity: six sides of a cube | the shared race |
 | 5 | TRINITY | Colin's own drawing | not built; only once the four are finished |
 
@@ -66,6 +66,7 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 - A new race starts with a whole car: what broke off flies back on (`rcmMend`, all tracks).
 - **THE BIG JUMP** (`src/15r_cityjump.js`, race page only). At 3,240 m the freeway swings into a long U over downtown. In the race a launch pad (12zzx_launch) lies across the bend: everybody flies 140 m over the rooftops, 40 m up, past the tower, and lands on the freeway again. Any speed will do; she cannot steer far enough to hit the tower. The rivals fly the same arc, two of them with a roll. The lap is about 11 s shorter. In the air at night, upright, with the rivals: 107 to 136 draws, 128 to 188k.
   Dec 24, whole races by the autopilot: easy won by 8 s, medium 6th by 3.4 s, hard 6th by 10 s; no falls, no errors.
+- **THE CAT'S SHORT CUT** (`src/15r_citycut.js`, race page only) = the choice and the laugh. At 370 m the road goes round the giant cat in a tight kink; the gap beside it is stacked with 37 cardboard boxes, and plush cats fly out of them. Through it is about 80 m less, each box costs 7 % of her speed. A car, a shot or a grenade bursts them; they stand again once she is far away. Rivals that take it: easy none, medium one, hard two, drawn new each race; each gains about 3 s by it.
 - **What the houses hide is not drawn** (`src/15r_citysee.js`, list `models/environment/citysee.json`, baked by `tools/race/citysee.sh` in about 12 minutes; bake again after a big piece of the city moved or went away, a new piece is simply always drawn). On two dear stretches the puddles' mirror rests and only the shop beside her has its small parts. At night, upright, her car alone: 3790 m went from 164 draws / 294k to 135 / 239k, 3890 m from 226k to 192k, the way up to the freeway from 241k to 208k. Check of the picture itself: `tools/race/citydiff.js`. (`cubelap.sh` does not see the saving: its camera stands still between two pictures.)
 
 ### THE PEAK is painted (`src/12zzz_peakart.js`; perf VEHICLES/ROADS, PEAK: PAINTED / GREY, next load)
