@@ -64,17 +64,20 @@ Colin: *"making sure everything loads as you're driving there."*
 - **What belongs to a land stays there:** its scene objects (`WLN`, by name), its parked cars (`VEH.list`, `FRY.L`), its pickups and hives. The car she sits in comes along.
 - **From far:** the city is one draw of dark houses with lit windows (`wldSkyline`), over the tunnel's hill.
 - Off the country road, in the water: back onto it (`ftWatch`), not onto the lap a kilometre away.
+- The hill over the tunnel is walked on; for whoever is down in the tube it is not there (`wldUnder`). Portal wings, the space beside the tube and the houses over it are solid.
 - The lap timer and the race are off here until step 3.
+
+![the drive](../images/feedback/world/drive_evening.jpg)
 
 To join a third place: a snapshot with its own `RD` ... (`wldFresh`), its page's overrides must not depend on being the only one (`FT.on` at load is the pattern to look for), a seam where neither side is seen, and a hidden warm-up.
 
 ### Measured (headless, LOW, 390 x 844; one server run, not a phone)
 | | |
 |---|---|
-| textures: city alone / both lands / after each of 5 round trips | 101 / 115 / 120.7 MB every time (first loops still add her car's and the city's own later pictures) |
+| textures: city alone / both lands / after each of 5 round trips | 101 / 111 / 111.4 MB, 182 textures, 958 to 962 shapes: the same after every trip. Shaders 302 to 304 |
 | draws, triangles at ten views from the lane to the lap | 69 to 98, 78 to 125 k |
-| the swap frame | 5 to 10 ms of script |
-| longest building step | about 60 ms on this server, most under 8; it was 184 |
+| the swap frame | 5 to 9 ms of script |
+| longest building step | 47 to 70 ms on this server (a car model, the pickups), most under 8 |
 | the drive | 1.77 km, 46 s in the buggy at 34 m/s |
 
 **Not known until a phone has it:** the real frame times, and shader starts (the test browser cannot compile them in the background, an iPhone can).
