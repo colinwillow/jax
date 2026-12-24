@@ -13,7 +13,7 @@ Colin: "I can never find online race or anything ... ROBUGS has its own menu, an
 - **JOIN A FRIEND** takes any code: F, P, Q, L = a race on that track, anything else = the room, and the host's phone says which mode it is.
 - **The waiting room** (`12zzze_room.js`) is now the one for all modes but the race, also with the menus' older frame (`html.oner`).
 - **BACK TO MENU** leads to `?menu=play&card=<id>`: the page she started from.
-- **After a game**: the race's end card has MENU (online LEAVE, which leaves the room); ROBUGS' LEAVE goes to its page; the pause menu's BACK TO MENU and SHOOTOUT's end card too. A friend who stays keeps playing.
+- **After a game**: the race's end card has MENU (online LEAVE, which leaves the room); ROBUGS' LEAVE goes to its page; MOTHER MATCH, BATTLEGROUND, TERRITORY, CUBE PAINT and THE PIT have MENU under AGAIN; the pause menu's BACK TO MENU and SHOOTOUT's end card too. A friend who stays keeps playing.
 - **Gamepad**: left / right stay in the row, LB / RB = the filter, B = back to the card she came from. JOIN always starts empty.
 - Debug panel, TITLE: ONE MENU NEW / OLD (`jax.onemenu`).
 
@@ -24,7 +24,7 @@ Everything is in `src/17a_onemenu.js` (the last part, so it wraps the finished f
 **One row in `ONEC`** (`src/17a_onemenu.js`) and a picture `images/modes/<id>.webp` (640 x 360, real game picture). Cards stand in the order of the rows; an odd group's first card is the wide one.
 
 ```js
-pit: ['battle', 'THE PIT', 'one line about it', { url: 'sb=pit', page: ['line under the title', 'against the bots'] }],
+mymode: ['battle', 'MY MODE', 'one line about it', { url: 'sb=mymode', page: ['line under the title', 'against the bots'] }],
 ```
 - `url` = its page without `go` and `menu`. Leave it out for a mode that is already in `MODES.LIST` (12zzz_modes).
 - `page` = it gets a page with ALONE / ONLINE / FRIENDS. Without `page` the card starts at once.
@@ -40,6 +40,7 @@ maps: [['yard', 'THE YARD', 'two homes', 'sb=roads&two=1&mom=1', 'M'], ['longwav
 Each map has its own letter, so a typed code opens the right map too.
 
 Test before it is switched on: `tools/onemenu_key.mjs` (MOTHER MATCH with friends and two maps, only inside the test).
+- NO CONNECTION: the waiting room, the search and JOIN wait `ROOM_NO` (8 s, src/12zzze_room.js), then say NO CONNECTION with TRY AGAIN and a way back; the net keeps trying by itself and the page goes on when it gets through. An online race does its own (15o: NO CONNECTION, then the rivals). Test: `tools/onemenu_lost.mjs` (a line that never answers).
 
 ### Every old entry and its new place
 

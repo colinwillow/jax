@@ -111,6 +111,44 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 - Online each phone has its own snowmen, pins, boxes and ducks.
 - Colours: evening and dream looked at on FUN TRACK and THE PEAK; the city in all four ([evening](../images/feedback/racing_city_evening.jpg)); the cube has its own six lights.
 
+### ONLINE RACING: handover (Dec 24, build 3350; the long version is `docs/ONLINE_BATTLE.md`)
+Parts: `15l_netrace` (NRC: seats, clock, start, results), `15o_raceonline` (RCO: waiting card, links), `15t_racetwo` (RC2: cube + city online, the host's rivals), `15s_racefriends` (FRIENDS), `15j_netcars` (NCR: other people's cars), `15o_rgonline` (RGO: the ring in the garage). Room code's first letter = track: F fun, P peak, Q cube, L city.
+
+**Where "only the nearest car is fine" lives. There are TWO rules, and each picks its own nearest:**
+- Both are chosen in `nrcFrame` (`src/15l_netrace.js`), from the camera, with 3 m between two cars before it changes.
+- `FRY.one`: cars from the breakable-car list `FRY.L`. Used in `src/12zzv_carbreak.js` ("an online race: only the nearest one is fine"): it switches ink, mirrors and antenna only. `FRY.low` (waiting card) = none fine.
+- `NCR.fine` (new in 3350): cars with their own model `o.c`. Used in `src/15j_netcars.js`, the line with `c.far(f)`: near = fine within 14 m, all others far.
+- Rivals: `rccDrivers` (`src/15p_racecube.js`) with `RCC.low` = metres from which the light copy is drawn (set in `15t`: 7 waiting, 9 with three or more people, 0 = the usual rule).
+
+**Open, in this order:**
+1. City with three: "NETCAR cyan" 24.6k AND "NETCAR kuro" 17.0k triangles in one measurement. Likely, from reading the code only: two rules mean two "nearest" cars, and `FRY.one` leaves the body itself whole. Not proven.
+2. FUN TRACK and THE PEAK online have not been run since `NCR.fine` came in.
+3. Cube with four: 259k to 305k, measured BEFORE the 9 m rule; measure again. Its houses and trees alone are about 100k in that view.
+4. City waiting card: 249k to 283k. The city's hiding (`15r_citysee`) does not run there; letting it run on state 'lobby' alone did nothing (`RCY.u` is still null then, and it still did nothing once I set that by hand).
+5. The merged build 3350 itself had only `check.sh`; the tests ran on 3333 plus these changes. The fair-rivals table (23dcb061) was not looked at online (level, grid places).
+6. Never tried: the real server, real phones, a whole lap driven online on cube or city, two cars over a cube edge, a fall with somebody watching, four people in the garage's ring, the garage online sideways, shoving and damage under the new car balance.
+7. Idea: on an upright phone the waiting card hides the garage's ring; tilting the camera on the plate (`RGM.pan` towards 2.7 in `rgCamera`) showed the cars above the card.
+8. The end card's buttons are changed by `src/17a_onemenu.js` (menu worker): rename AGAIN / LEAVE or `.rcbt` only together with it.
+
+**The rig for 3 to 4 people** (one machine, LOCAL relay with our real server classes, never the real service):
+```
+mkdir -p /some/new/dir
+HEROES=cyanbase,kuro,cyanbase,kuro ROOM=- node tools/netplay.mjs /some/new/dir 4 'sb=cuberace&race=1&match=QQWE&mode=race' &
+# city: 'sb=street&race=1&match=LQWE&mode=race'
+```
+Drop the script below as `a.js` into the folder: the answer comes as `a.txt`, pictures beside it; a script `return 'quit'` ends the rig. One rig per folder. Loading takes 5 to 8 minutes with three or four on this machine: if "nobody is host" or `RCM.st` is 'wait', it is still loading; drop the script again.
+```js
+const N=P.length, I=[...Array(N).keys()], L=[], q=()=>all('JSON.stringify([RCM.st,NRC.S&&[NRC.S.st,NRC.S.racers.length],renderer.info.render.triangles,rc2Mine()|0,RC2.snap,+RC2.fix.toFixed(1),[RC2.err,RCC.err,NRC.err,RCO.err,NCR.err]])');
+await ctl('delay=75&jit=15&loss=.03'); // 75 ms each way = 150 ms, 3 % lost
+await Promise.all(I.map(i=>until(i,`RCM.st==='lobby'&&NRC.S`,118000))); await until(0,`nrcAll().length===${N}`,60000); await wait(5000); L.push(['lobby',...await q()]); await shot(0,'lobby');
+const h=(await all('nrcIsHost()')).indexOf(true); await ev(h,'(RCO.start=1,0)'); await Promise.all(I.map(i=>until(i,`RCM.st==='race'&&NRC.went`,90000)));
+await all('(RCC.k.auto(20),0)'); await wait(5000); L.push(['run',...await q()]); await shot(0,'run'); // autopilot: the cars MUST cross the start line first
+await Promise.all(I.map(i=>until(i,`rc2Mine()>12`,70000)));
+for(const i of I){ await ev(i,'(RCY.on?RCY.l+=RCY.len:CBR.lapN+=1,0)'); await wait(2500); } // the lap as a present, else it takes minutes
+L.push(await Promise.all(I.map(i=>until(i,`RCM.st==='podium'`,70000)))); await wait(2500); L.push(await all('JSON.stringify(FRC.end&&FRC.end.L.map(q=>[q.n,q.t]))')); await shot(0,'pod'); return L;
+```
+Good = the same table on all, `RC2.snap` 0 (no rival jumped), all errors 0. (`rc2Mine`, `RC2` and the lap line are for cube and city; FUN TRACK and THE PEAK use `NRC` / `FRC` only.) Message rates: `await stat(5)`.
+
 ### Handover: the parts
 15j race mode and the hill tracks | 15p_racecube shared race for city + cube | 15q city | 15r_cityjump, 15r_citycut, 15r_citysee | 15p_cubeducks | 15p_rivalhit | 12zzz_peakart, 12zzz_peakroad, 12zzz_funart | 15n_prizes. Tests: `tools/race/lap.sh` (hills), `cubelap.sh` (city, cube), `look.sh` (driver's eye), `citydiff.js`, `citysee.sh`. **Trap:** the light is `setTime('NIGHT')`, in capitals; `night` is no light at all and shows DREAM.
 
