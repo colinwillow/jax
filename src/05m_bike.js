@@ -705,7 +705,7 @@ function bkCamAimIn(B, dt) { const R = pads.R, on = R.id !== null, gp = !on && t
   return { fire: up || !!input.firing || !!keys.KeyF, wh: down ? ry : 0 }; }
 const bkRay = new THREE.Raycaster(), bkNdc = new THREE.Vector2();
 function bkCamShoot(B, dt, fire) { if (!fire) return; camera.updateMatrixWorld(); bkRay.setFromCamera(bkNdc.set(0, BK.xhH || 0), camera); const o = bkRay.ray.origin.clone(), dir = bkRay.ray.direction.clone(), cos = Math.cos(BK.aimCone * Math.PI / 180);
-  let best = null, bs = -1; try { for (const C of aimCands()) { if (aimGone(C)) continue; const pt = C.pt(), d = _bkD.subVectors(pt, o), L = d.length(); if (L < 2 || L > BK.dbRange + 10) continue; const c = d.dot(dir) / L, cs = c - lwAim(C, 0, 0, .006); /* a wasp it is on stays the one */ if (c < cos || cs <= bs) continue;
+  let best = null, bs = -1; try { for (const C of aimCands()) { if (aimGone(C)) continue; const pt = C.pt(), d = _bkD.subVectors(pt, o), L = d.length(); if (L < 2 || L > BK.dbRange + 10) continue; const c = d.dot(dir) / L, cs = c - lwAim(C, 0, 0, .006, .5); /* a wasp it is on stays the one */ if (c < cos || cs <= bs) continue;
       if (!losClearR(o, pt, C.r)) continue; bs = cs; best = pt.clone(); lwHold(C); } } catch (e) {}
   if (!best) { let a0 = 1, hit = 0; const p = _bkD; for (let t = 1; t < 80; t += t < 30 ? .5 : 1.5) { p.copy(o).addScaledVector(dir, t); if (solidAt(p) || p.y <= floorBelow(p.x, p.z, p.y + .5) + .05) { hit = t; break; } a0 = t; }
     if (hit) { let lo = a0, hi = hit; for (let i = 0; i < 7; i++) { const m = (lo + hi) / 2; p.copy(o).addScaledVector(dir, m); if (solidAt(p) || p.y <= floorBelow(p.x, p.z, p.y + .5) + .05) hi = m; else lo = m; } hit = hi; }
