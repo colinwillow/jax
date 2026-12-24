@@ -536,3 +536,5 @@
 15g_squidfar
 15g_ridepick
 15h_skysecret
+15i_netline
+15j_netcars
