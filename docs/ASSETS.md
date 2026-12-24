@@ -269,6 +269,44 @@ All duck shut when an enemy is within 7 m. `seed % 4` = body colour (bone, teal,
 | trio | three on a rail | 1.75 x 1.75 x .85 | the flaps clap a round | the one you hit throws its top | 2.2k / .5k |
 | flop | it fell over | 1.75 x 1.25 x 1.75 | tries to get up, does not | spits | 1.7k / .5k |
 
+### Family 8: street machines (`machines`; `images/reference/bigpush/downtown/machines.webp`)
+| id | what | size w x h x d (m) | what it does | hit | tris near / far |
+|---|---|---|---|---|---|
+| bigfan | an AC with a big fan (hangs on a wall) | 1.85 x 1.95 x 1.0 | the fan turns, faster near her | the fan races | 1.4k / .2k |
+| twinac | an AC with two fans (hangs on a wall) | 1.55 x 2.05 x .95 | both turn, one nearly stalls now and then | the upper box hops, both fans race | 1.3k / .2k |
+| genny | the generator with a face | 1.75 x 1.8 x 1.1 | shakes, coughs, smokes | coughs at once, its light flickers | 2.0k / .6k |
+| trafo | the transformer | 1.6 x 2.3 x 1.1 | its lamp blinks | sparks; the street lamps within 38 m of her go dark for 7 s and come back | 2.2k / .7k |
+| gusher | the hydrant | 1.15 x 1.45 x .95 | stands | glossy water from both caps; broken: a fountain for 14 s | 3.0k / .7k (with the hidden water) |
+| whale | the steam cap | 1.05 x 1.95 x 1.2 | the cap flaps and blows; standing on it = a small hop (`W.lift`) | blows at once | .9k / .4k |
+| charger | the charging post | 1.15 x 2.0 x .8 | both plugs rise and turn to her | the plugs whip, sparks | 1.5k / .4k |
+| pump | the pump with a wheel | 1.75 x 1.75 x 1.15 | the needle climbs, then it lets off steam | the wheel races, the needle jumps | 1.7k / .8k |
+
+### Family 9: poles (`poles`; `images/reference/bigpush/downtown/poles.webp`)
+| id | what | size w x h x d (m) | what it does | hit |
+|---|---|---|---|---|
+| telly | telephone pole; `o.to` = the next pole's foot from here (world axes), `o.next()` = that pole | 1.9 x 7.1 x 1.1 | its cables sag, swing, a pair of shoes hangs in them | whips, sparks; gone: the cables drop |
+| catlamp | the cat lamp | 1.5 x 4.6 x 1.2 | the head turns to her, bows when she is close, blinks | flickers |
+| tri | traffic light on an elbow | 1.4 x 4.7 x 1.0 | changes, nods at green, shakes its head at red | all three run round |
+| signs | five signs | 1.7 x 4.3 x 1.0 | both arrows turn and point at her | they spin |
+| loud | four horns | 1.7 x 4.8 x 1.3 | they talk | they shout |
+| mast | mast with a nest | 1.6 x 5.4 x 1.1 | a tin bird peeps out, ducks when she comes | the bird hides |
+| boom | mast with an arm | 2.3 x 5.4 x .9 | turns slowly, its weight swings | swings hard |
+| meters | two meters | 1.0 x 3.0 x .9 | eyes follow her, they tick faster beside her | coins of light |
+
+### Family 10: small things (`small`; `images/reference/bigpush/downtown/small.webp`)
+| id | what | size w x h x d (m) | what it does | hit |
+|---|---|---|---|---|
+| racks | bike rack | 2.1 x .98 x .95 | a wave rings through the hoops | it rings |
+| ladder | ladder on a motor (wall) | 1.15 x 3.35 x 1.0 | comes down when she stands under it, creeps up | comes down |
+| seat | bench on a gear | 2.15 x 1.2 x .95 | sinks under her | the seat snaps up |
+| bollards | three bollards | 1.3 x 1.55 x .95 | duck into the ground one after the other, peep out | duck |
+| snacks | papers + snacks | 1.15 x 1.95 x .95 | slaps a paper out at her | spits snacks |
+| letters | letter box | 1.05 x 1.95 x .95 | sleeps; wakes and looks when she comes | spits letters |
+| shrooms | glow garden | 1.75 x 1.75 x 1.0 | leans to her, spores | shrinks, grows again |
+| barrier | barrier | 1.95 x 1.5 x .95 | its lamps blink in turn | hops away |
+| manhole | manhole | 1.7 x .75 x 1.6 | the lid breathes, a cable comes up and looks | the lid jumps |
+| callbox | call box | 1.35 x 2.75 x 1.25 | rings when she comes near | rings |
+
 ### Making more (for whoever goes on)
 - A type = `parts`, each modelled round its own pivot with the alley's `naaKit` + the helpers in `core.js` (`K.b` box, `K.t` turned, `K.hose`, `K.decal`, `K.vent`, `K.wheel`). Then `init / tick / hit / broke` move parts with `S.pose(part, dx, dy, dz, rx, ry, rz)`, `S.size`, `S.eject(part, velocity)`. At most 48 parts.
 - Decals: `python3 tools/street/sheet.py sheet<N> <4x4 picture.png> 16 names`. Wear: `images/street/wear.webp`.

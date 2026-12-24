@@ -3,7 +3,7 @@
 import os, sys
 from PIL import Image, ImageDraw, ImageFilter
 D = 'textures/vehicles/herocar_'; K = 4; N = 96 * K; INK = (11, 9, 16, 255); PINK = (255, 58, 168, 255); CREAM = (242, 234, 216, 255); YEL = (240, 176, 32, 255); CYAN = (90, 238, 255, 255)
-BASE = dict(cyan=(520, 456, 200, 140), kuro=(576, 740, 200, 110), mammoth=(300, 480, 130, 90), plain=(524, 470, 170, 110), stretch=(20, 20, 200, 120), van=(330, 40, 100, 60), flat=(80, 6, 60, 36), needle=(30, 250, 60, 36), scooter=(20, 20, 60, 36))   # a clean piece of that car's own paint
+BASE = dict(cyan=(520, 456, 200, 140), kuro=(576, 740, 200, 110), mammoth=(300, 480, 130, 90), plain=(524, 470, 170, 110), stretch=(20, 20, 200, 120), van=(330, 40, 100, 60), flat=(80, 6, 60, 36), needle=(30, 250, 60, 36), scooter=(20, 20, 60, 36), chopper=(20, 20, 60, 36), fatwheels=(20, 20, 60, 36))   # a clean piece of that car's own paint
 def car(w):   # a chunky off-road car from the side, as a die-cut sticker
     im = Image.new('RGBA', (w, w)); d = ImageDraw.Draw(im); q = w / 100; P = lambda *a: [(x * q, y * q) for x, y in a]; L = lambda a, c, t: d.line(P(*a), fill=c, width=int(t * q), joint='curve')
     body = [(7, 60), (9, 47), (30, 42), (72, 42), (92, 48), (94, 61), (80, 66), (20, 66)]; cage = [(30, 43), (39, 23), (66, 23), (77, 43)]

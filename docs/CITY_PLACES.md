@@ -11,7 +11,8 @@ One world, no loading screen: she turns off the lap, the place is there. The cit
 | THE STAIR ALLEY | -97, 147, right after the start line | on foot: up the steps, through the red door under the eye, over a steel bridge, out on the flyover (or down it, by the DOWN sign there) | the UP sign, the purple eye at the top |
 | THE CANAL ALLEY | -221, -88, the west straight | on foot: along the quay, out at the back into the yards behind | the CANAL sign, the green fall |
 | THE RABBIT (landmark) | 148, 40, the middle of the hairpin, 37 m tall | - | itself; its head follows her |
-| THE ARCADE (LAST LIFE), THE LAUNDROMAT (LOST SOCK) | 189, 11 and 189, 30, across from the wash's exit | **held back**: only with `?sb=street&places=all` or `jax.cityinside` = `ON` | opening one still holds a frame for about 316 ms (`src/inside/kit.js` makes it in one go; the limit is 50) |
+| THE ARCADE (LAST LIFE) | 189, 11, across from the wash's exit | on foot, through the doors: they open for her | the ARCADE sign at the wash's exit, its front |
+| THE LAUNDROMAT (LOST SOCK) | 189, 30, next door | the same | its front, the round door |
 
 ## Add a place: one row in `CPL.table`
 ```js
@@ -39,11 +40,20 @@ One world, no loading screen: she turns off the lap, the place is there. The cit
 Indoor (`inside: 1, size, card`): `INS.open` / `INS.kit.drop`, one at a time; from far a box with a picture of its front (`textures/inside/cards.webp`, four times of day, baked by `python3 tools/placecards.py` with the live tool up).
 Landmarks: `CPL.lands = [[id, x, z, turn, size]]`, ids from `docs/ASSETS.md` section 6.
 
+**Indoor buildings open without a stall** (`at.slow` in `src/inside/kit.js`, details in `docs/INSIDE.md`). `jax.cityinside` = `OFF` leaves the two out. In a room the street's camera rule (`rdCamClear`, which lifts the camera over houses) is off.
+
 ## Measured (`tools/route.mjs street --counts`, ON against OFF, Dec 24)
 Worst look 146 draws / 281k triangles against 134 / 261k (the city alone is over the 220k limit there); moving 131 / 212k against 125 / 205k. Textures at the start +1.3 MB, near an alley about +4, near the wash about +13. Longest building step 11 ms. Three rounds of waking and sleeping both alleys: every count comes back.
 
+With the arcade and the laundromat (Dec 24, one run each on the same code): worst look 177 draws / OFF 172 (**over the 160 limit; the city alone already is**), average draws 113 / 113, moving 116 / 114 draws and 191k / 189k triangles, textures at the start +1.3 MB. In the rooms 77 to 111 draws, 157 to 230k triangles, textures 182 MB. Loading time differs more between runs than between ON and OFF.
+
 ## Not checked
 A real phone; sound; a car driven at the bridge's gap (the wall's bit was read, not hit).
+
+## Next (map: `images/feedback/cityplaces/map.png`, drawn by `tools/placeplan.py`)
+- Built and waiting, with a rough spot (not surveyed): the Nap Yard (-47, -64), the noodle lane (50, 9), the workshop (130, -14), the cinema (-150, -116).
+- The arcade's and laundromat's fronts still show portraits Colin does not want: item 1 of the handover in `docs/INSIDE.md`.
+- **Ways to the race tracks, for Colin to choose** (nothing built): R1 the race track, straight on at the flyover's bend (214, -84), the drive in `docs/LONG_DRIVE.md`; needs two road worlds at once, test that on his phone first. R2 the cube race, a cabinet in the arcade. R3 the water track (`?sb=pieces`), the pipe at the canal's end. R4 the fun track, a hole beside the rabbit. R2 to R4 can start behind a short fade, one world let go before the other loads.
 
 ## Tools
 - `node tools/placelive.mjs &` boots the city once (about 95 s here), then takes views and code over http; see its head.
