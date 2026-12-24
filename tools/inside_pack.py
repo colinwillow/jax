@@ -11,6 +11,8 @@ SHEETS = { 'arcade': [
   *[(A2, 4, i) for i in range(12, 16)], (ST, 4, 9), (ST, 4, 10), (ST, 4, 14), (ST, 4, 7)],
  'laundry': [*[(LA, 4, i) for i in range(16)], (ST, 4, 8), (ST, 4, 14), (ST, 4, 13), (ST, 4, 0), (MU, 3, 6), (ST, 4, 12), (LA, 4, 1, 'big'), None, (ST, 4, 9), (MU, 3, 8), (MU, 3, 7), None, (B + 'laundry_pile.webp', 0, 0, 'wide')],
  'chop': [(B + 'chop_car.webp', 0, 0, 'wide'), None, *[(B + 'chop_sheet.webp', 4, i) for i in range(2, 16)], (ST, 4, 11), (ST, 4, 1), (ST, 4, 14), (MU, 3, 5), (ST, 4, 8), (ST, 4, 13), (MU, 3, 6), (ST, 4, 5)],
+ 'noodles': [(A2, 4, 0), (A2, 4, 1), (A2, 4, 3), (TU, 4, 3), (B + 'chop_sheet.webp', 4, 6), (B + 'diner_sheet.webp', 4, 14), (B + 'diner_sheet.webp', 4, 13), (B + 'diner_sheet.webp', 4, 3),
+  (AP, 4, 3, .06, .10, .94, .98), (AP, 4, 1, .06, .10, .94, .98), (TU, 4, 11), (B + 'chop_sheet.webp', 4, 15), (M + 'surfaces_painted.webp', 4, 12), (M + 'surfaces_painted.webp', 4, 10), (ST, 4, 8), (ST, 4, 14), (ST, 4, 5), (ST, 4, 2), (B + 'diner_sheet.webp', 4, 11), (MU, 3, 7), (B + 'clinic_sheet.webp', 4, 7)],
  'club': [(ST, 4, 9), (ST, 4, 11), (ST, 4, 10), (MU, 3, 8), (MU, 3, 1), (MU, 3, 7), (MU, 3, 5), (MU, 3, 6),
   (A2, 4, 14), (A2, 4, 13), (A2, 4, 12), (TU, 4, 15), (B + 'chop_sheet.webp', 4, 15), (A2, 4, 15), (TU, 4, 12), (AP, 4, 2, .06, .10, .94, .98),
   (B + 'club_tile.webp', 1, 0), (AP, 4, 8), (AP, 4, 15), (B + 'chop_sheet.webp', 4, 9), (ST, 4, 8), (ST, 4, 14), (M + 'surfaces_painted.webp', 4, 11)],
