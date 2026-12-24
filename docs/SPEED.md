@@ -246,7 +246,8 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    - Pictures: `images/feedback/bigpush/speed/crowdfar_*.jpg` (left before, right after; the far ones 6 x enlarged).
    - New in the route: place `mother` (only when named; `tools/motherfight.js` fills THE YARD to the fullest fight: a BIG GUN, HIVE and LUG a side, 4 pods and 8 walkers a side, a team-up every 2 s, her car) and `--wide` (held sideways). Fights differ from run to run by 20 %: compare inside one run.
      It has one machine hero and one car; two heroes with cars is the online measurement, still to do.
-38. **`tools/shipcheck.mjs`**: does what we are about to deploy start? It packs what `cfdeploy.mjs` would upload of origin/main and boots it headless in the city and in `?sb=mother`. Uploads nothing.
+38. **`tools/shipcheck.mjs`**: does what we are about to deploy start? It packs what `cfdeploy.mjs` would upload of origin/main and boots it headless in the city and in `?sb=mother`, then paints 6 s of both. Exit 1 when one doesn't start, logs an error, or asks for code that is not in the deploy (it reads cfdeploy's own SKIP line). 109 s here; a build with one broken line failed in 23 s. Give it the same `CF_...` settings as the deploy. The packed game boots as fast as the source (50.4 / 48.1 s here).
+39. A plan, not built: `docs/PLAN_MODE_CODE.md`, a mode's code only when it opens: at best a quarter of the code download, nothing for the frame.
 
 ## Tried and left out
 - **The city's arrival animation out of view** (blocks dropping in behind or beside her need no pose until seen). Built and measured: only 28 % of the steps were out of view, because she runs towards where the city is being built; the frame gained nothing. Taken out.
