@@ -1,0 +1,86 @@
+// ================================================================ CHOOSE YOUR RIDE (the step between CHOOSE YOUR BADDIE and PLAY). docs/MENU_FLOW.md
+//   Colin: "I've seen so many cool things we created, but I can't find any of them... any of the vehicles". Every finished vehicle turns on the title's stage behind her, one at a time; the one she
+//   takes is the one that waits for her in the modes with vehicles. Nothing is new here: the cars are built by the showroom's own code (12zzr vshCar, 12zzm_hs hsShowCar, 12zzx the big-lug row), in her paint + parts.
+//   CYR.id = what is on the stage. CYR.sav = the pick (jax.ride): 'own' = the hero's own car (what the game always did), 'none', or an id of CYRN. Only one ride is ever loaded; leaving the step frees it.
+//   Debug: JAX.ride. Perf TITLE: CHOOSE YOUR RIDE.
+/* id: [the small line, the big line, its two colours, metres long (how big it stands on the stage), kind: set = a hero's car (12zzm HCSETS), fleet = 12zzzzz_fleet, crate = buggy / rambler / 4x4, lug] */
+const CYRN = { cyan: ["CYAN'S", 'CAR', ['#19eef8', '#ff2fd0'], 5.2, 'set'], kuro: ["KURO'S", 'CAR', ['#c79bff', '#7a3bff'], 5.4, 'set'], mammoth: ["MAMMOTH'S", 'CAR', ['#ffe23c', '#ff7426'], 4.7, 'set'], rodeo: ["RODEO'S", 'TRUCK', ['#ffe9c8', '#ff2f8a'], 6, 'set'], stretch: ["STRETCH'S", 'LIMOUSINE', ['#ffd23c', '#ff6a1c'], 8.4, 'set'],
+  robot: ["FUSE'S", 'VAN', ['#ffd9a8', '#ff7a1c'], 5, 'set'], roach: ["ROACH'S", 'FLAT ONE', ['#ffb0a0', '#ff4a3a'], 5, 'set'], peaches: ["SEVEN'S", 'NEEDLE', ['#ffb0e8', '#b04bff'], 5.9, 'set'], pink: ["PEACHES'", 'SCOOTER', ['#ffd0ea', '#ff2fa0'], 4, 'set'], _: ['THE', 'PLAIN ONE', ['#ffffff', '#ffc72e'], 4.4, 'set'],
+  chopper: ['THE', 'CHOPPER', ['#ffe0b0', '#ff5a2a'], 4, 'fleet'], fatwheels: ['THE', 'FAT WHEELS', ['#ff9adf', '#ff2fa0'], 4, 'fleet'], ring: ['THE', 'RING', ['#ffd23c', '#ff2f6a'], 4, 'fleet'], gunbuggy: ['THE', 'GUN BUGGY', ['#ffe23c', '#ff2fa0'], 5.7, 'fleet'], hovercraft: ['THE', 'HOVERCRAFT', ['#ffd23c', '#ff6a1c'], 5.3, 'fleet'], egg: ['THE', 'EGG', ['#e8ff4a', '#8ad61c'], 4.6, 'fleet'],
+  buggy: ['THE', 'BUGGY', ['#ff9adf', '#ff2fa0'], 4.6, 'crate'], rambler: ['THE', 'RAMBLER', ['#8affd8', '#ff8a3a'], 4.8, 'crate'], truck: ['THE', '4X4', ['#e0a0ff', '#ff2fd0'], 7.6, 'crate'], lug: ['THE', 'BIG LUG', ['#d8ff4a', '#ff4aa0'], 6.6, 'lug'], none: ['NO RIDE', 'ON FOOT', ['#ffffff', '#19eef8'], 0, 'none'] };
+const CYR = { on: (() => { try { return localStorage.getItem('jax.ridestep') !== 'OFF'; } catch (e) { return true; } })(), sav: (() => { try { const v = localStorage.getItem('jax.ride'); return v && (v === 'own' || CYRN[v]) ? v : 'own'; } catch (e) { return 'own'; } })(),
+  id: '', L: [], k: 0, yaw: -.75, g: null, c: null, want: null, wt: 0, err: 0, n: { made: 0, freed: 0, ms: 0 }, plates: new Map(), at: null, body0: null, cam: [1.5, 1.42], heroX: [-.58, -.8], x: [.27, .42], z: -1.12, len: 3.15 };
+const cyrErr = (w, e) => { if (CYR.err++ < 6) console.warn('ride ' + w, e); }, cyrKind = id => (CYRN[id] || [])[4];
+/* the car that is hers when nothing was picked: 12zzm hcId, without what the last pick put in HC.body */
+function cyrOwn() { const b = HC.body; HC.body = CYR.body0 || 'AUTO'; try { return hcId(); } finally { HC.body = b; } }
+const cyrPick = () => CYR.sav === 'own' ? cyrOwn() : CYR.sav;
+/* her own first, then the others in the order of the list */
+function cyrList() { const o = cyrOwn(); return [o, ...Object.keys(CYRN).filter(k => k !== o && (cyrKind(k) !== 'set' || HCSETS[k]) && (cyrKind(k) !== 'fleet' || FLTD[k]))]; }
+
+// ---- THE PLATE: the hero cards' place + size, from the painted kit (08m): its frame, its brush letters. done(canvas) once the kit is in
+function cyrPlate(id, done) { const c0 = CYR.plates.get(id); if (c0) { done && done(c0); return; } uiKit(() => { try { const c = document.createElement('canvas'); c.width = 768; c.height = 256; const g = c.getContext('2d'), im = new Image(); im.onload = () => { try { cyrPlateDraw(g, im, id); CYR.plates.set(id, c); done && done(c); } catch (e) { cyrErr('plate', e); } }; im.src = './images/ui/kit/sheet.webp?v=' + BUILD; } catch (e) { cyrErr('plate', e); } }); }
+function cyrPlateDraw(g, im, id) { const N = CYRN[id], [sm, bg, col] = N, W = 768, H = 256, [fx, fy, fw, fh] = UKBOX.frame, e = 58, E = 62; g.imageSmoothingQuality = 'high'; g.fillStyle = '#0c0716'; g.fillRect(10, 10, W - 20, H - 20);
+  /* halftone + speed stripes in its colours, behind the words */ g.save(); g.beginPath(); g.rect(20, 20, W - 40, H - 40); g.clip(); for (let x = 0; x < 15; x++) for (let y = 0; y < 12; y++) { const r = 6.5 * (1 - (x + y * .8) / 17); if (r > .6) { g.globalAlpha = .5; g.fillStyle = col[1]; g.beginPath(); g.arc(30 + x * 15 + (y % 2) * 7, H - 28 - y * 13, r, 0, 7); g.fill(); } }
+  g.globalAlpha = .85; for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? col[0] : col[1]; g.beginPath(); const x = W - 210 + i * 34; g.moveTo(x + 26, 24); g.lineTo(x + 46, 24); g.lineTo(x + 20, 64); g.lineTo(x, 64); g.fill(); } g.globalAlpha = .28; g.fillStyle = col[1]; g.beginPath(); g.moveTo(W * .62, H); g.lineTo(W, H * .3); g.lineTo(W, H * .52); g.lineTo(W * .76, H); g.fill(); g.restore();
+  /* the frame, cut in nine */ for (const [sx, sy, sw, sh, x, y, w, h] of [[0, 0, e, e, 0, 0, E, E], [fw - e, 0, e, e, W - E, 0, E, E], [0, fh - e, e, e, 0, H - E, E, E], [fw - e, fh - e, e, e, W - E, H - E, E, E], [e, 0, fw - 2 * e, 24, E, 0, W - 2 * E, 25], [e, fh - 24, fw - 2 * e, 24, E, H - 25, W - 2 * E, 25], [0, e, 24, fh - 2 * e, 0, E, 25, H - 2 * E], [fw - 24, e, 24, fh - 2 * e, W - 25, E, 25, H - 2 * E]]) g.drawImage(im, fx + sx, fy + sy, sw, sh, x, y, w, h);
+  const word = (t, h, c) => uiWord(t, { h, c }), big = word(bg, 118, col), small = word(sm, 52, UKC.white), dr = (w, x, y, h, mx) => { let k = h / w.height, ww = w.width * k; if (ww > mx) { k = mx / w.width; ww = mx; } g.drawImage(w, x, y + (h - w.height * k) / 2, ww, w.height * k); return ww; };
+  const mx = W - 110, ww = Math.min(mx, big.width * 128 / big.height), x0 = (W - ww) / 2; dr(small, Math.max(44, x0 - 14), 34, 58, 330); dr(big, x0, 88, 132, mx); }
+
+// ---- THE RIDE ON THE STAGE: made, turned, let go
+async function cyrMake(id) { const kind = cyrKind(id), g = new THREE.Group(); let c = null, tick = () => {}, extra = () => {};
+  if (kind === 'set' || kind === 'fleet') { let v = null; const row = (window.SHOWPIECES || []).find(r => r.id === id + '-car'), v0 = vshCar; if (row) { vshCar = function () { return v = v0.apply(this, arguments); }; let p; try { p = row.make(); } finally { vshCar = v0; } c = await p; } else c = v = vshCar(id); g.add(c.root); tick = dt => c.tick(dt); c.play('UNFOLD');
+    const D = HCSETS[id]; if (D && v) { const parts = typeof carpOf === 'function' ? carpOf(id) : {}, paint = hcpWorn(D.tex); if (parts.wheels && CARPARTS[parts.wheels]) { const k = new HCKit(); CARPARTS[parts.wheels].wheel(k, v.B.R, .25); k.ink(.01); const w2 = v.wg2 = hcPack([k]).g; for (const W of v.W) W.w.add(new THREE.Mesh(w2, v.mat)); }
+      if (paint) { const f = v.mat.map; await cntPaint(v, D, paint); if (f && f !== v.mat.map && !Object.values(HC.tex).includes(f)) f.dispose(); PNT.imgs.clear(); PNT.duo.clear(); if (PNT.cut) PNT.cut.clear(); } extra = () => { v.dead = 1; if (v.wg2) v.wg2.dispose(); if (v.tex) v.tex.dispose(); }; } c.end = () => c.sec ? c.sec() : 0; }
+  else if (kind === 'lug') { c = await window.SHOWPIECES.find(r => r.id === 'big-lug').make(); g.add(c.root); c.play('UNFOLD'); tick = dt => c.tick(dt); }
+  else if (kind === 'crate') { /* the real one's model, lent to the stage; the road makes its own */ let V; if (id === 'truck') { if (TRK.root) throw new Error('the truck is out'); tkModel(); V = TRK; } else { V = vehMake(id); VEH.list.splice(VEH.list.indexOf(V), 1); delete VEH.byId[id]; } V.pos.set(0, V.wR + V.rest - V.mountY, 0); V.yaw = 0; for (const W of V.wheels) W.s = V.rest; if (id === 'truck') tkOrient(); else { vehOrient(V); if (V.D.rig) V.D.rig(V, .016); } V.root.visible = true; if (V.glow) V.glow.visible = false; g.add(V.root); extra = () => { if (id === 'truck') TRK.root = null; }; }
+  return { id, g, tick, dispose() { try { c && c.dispose && c.dispose(); } catch (e) { cyrErr('free', e); } extra(); const tex = Object.entries(HC.tex); g.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) if (m && m.map) { const e = tex.find(q => q[1] === m.map); if (e) { m.map.dispose(); if (!(HC.mat && HC.mat.map === m.map)) delete HC.tex[e[0]]; } else if (m.name === 'herocar') m.map.dispose(); } }); g.removeFromParent(); } }; }
+function cyrFree() { const c = CYR.c; CYR.c = null; CYR.tk = (CYR.tk || 0) + 1; if (c) { c.dispose(); CYR.n.freed++; } }
+async function cyrPut(id) { cyrFree(); const tk = CYR.tk; if (id === 'none') return; const t0 = performance.now(); try { const c = await cyrMake(id); if (tk !== CYR.tk) { c.dispose(); return; } CYR.n.made++; CYR.n.ms = Math.round(performance.now() - t0); if (!CYR.g) { CYR.g = new THREE.Group(); CYR.g.name = 'ride stage'; CYR.g.userData.tkeep = 1; stage.add(CYR.g); }
+    CYR.c = c; c.t = 0; c.s = Math.min(.74, CYR.len / CYRN[id][3]); c.g.scale.setScalar(.001); CYR.g.add(c.g); c.g.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); } catch (e) { cyrErr(id, e); } }
+/* what is on the plate changes at once; the ride itself comes when the arrows have rested a moment, so a quick flick loads nothing */
+function cyrShow(id, now) { CYR.id = id; CYR.want = id; CYR.wt = now ? 0 : .16; cyrCard(true); }
+function cyrStep(d) { if (FLOW.busy) return; const L = CYR.L = cyrList(), i = Math.max(0, L.indexOf(CYR.id)), id = L[(i + d + L.length) % L.length]; try { sfxSet('ui', .3, 1.2, 1.3); } catch (e) {} cyrShow(id); cyrSave(id); }
+function cyrSave(id) { CYR.sav = id === cyrOwn() ? 'own' : id; try { localStorage.setItem('jax.ride', CYR.sav); } catch (e) {} cyrWear(); }
+/* the flat card (landscape): the same plate in the hero card's place */
+function cyrCard(on) { const im = NCARD.img; if (!im) return; if (on) { const id = CYR.id; cyrPlate(id, c => { if (FLOW.step !== 'ride' || CYR.id !== id) return; im.onerror = null; im.src = c.toDataURL('image/webp', .9); im.alt = CYRN[id].slice(0, 2).join(' '); NCARD.cur = null; document.body.classList.add('namecard'); }); } else { NCARD.cur = null; try { ncardSync(); } catch (e) {} } }
+function cyrTitle(ride) { const im = FLOW.el && FLOW.el.querySelector('img.stl'); if (!im) return; if (ride) { im.src = './images/ui/select_title_ride.webp?v=' + BUILD; im.alt = 'CHOOSE YOUR RIDE'; FLOW.el.querySelector('b').textContent = 'CHOOSE YOUR RIDE'; } else { im.alt = 'CHOOSE YOUR BADDIE'; FLOW.el.querySelector('b').innerHTML = 'WHO&rsquo;S YOUR DADDY?'; selTitleSet(selTitleMode()); } }
+
+// ---- THE STEP: in, out, every frame
+function cyrBack(p) { return 1 + ((p ? CYR.cam[0] : CYR.cam[1]) - 1) * CYR.e; }
+CYR.e = 0;
+function cyrTick(dt) { dt = Math.min(dt || .016, .05); const on = selecting && FLOW.steps && FLOW.step === 'ride';
+  if (on !== !!CYR.live) { CYR.live = on; if (selecting) cyrTitle(on); if (on) { CYR.yaw = -.75; cyrShow(cyrPick(), true); } else { CYR.want = null; if (selecting) cyrCard(false); } }
+  if (!selecting) { if (CYR.c) cyrFree(); if (CYR.k) { CYR.k = CYR.e = 0; cyrArms(0); if (CYR.aside) { CYR.aside.position.x -= CYR.ax; CYR.aside.position.z -= CYR.az; CYR.aside = null; } } return; }
+  if (on && CYR.want && (CYR.wt -= dt) <= 0) { const id = CYR.want; CYR.want = null; if (!CYR.c || CYR.c.id !== id) cyrPut(id); }
+  if (!on && CYR.k <= 0) { if (CYR.c) cyrFree(); return; }
+  CYR.k = clamp(CYR.k + (on ? dt / .55 : -dt / .4), 0, 1); const e = CYR.e = CYR.k * CYR.k * (3 - 2 * CYR.k), por = innerHeight >= innerWidth ? 0 : 1, foot = CYR.id === 'none';
+  CYR.f = (CYR.f || 0) + ((foot ? 0 : 1) - (CYR.f || 0)) * (1 - Math.exp(-6 * dt)); cyrAside(CYR.heroX[por] * e * CYR.f); cyrArms(e);
+  const c = CYR.c, G = CYR.g; if (!c || !G) return; CYR.yaw += dt * .38; G.position.set(CYR.x[por], 0, CYR.z); G.rotation.y = CYR.yaw; c.t += dt; const u = Math.min(1, c.t / .3), s = c.s * e * (1 - Math.pow(1 - u, 3)); c.g.scale.setScalar(Math.max(.001, s)); c.g.visible = s > .01; c.tick(dt * 1.5); }
+/* she steps to the side: her model inside the select's root (the chamber follows the root itself) */
+function cyrAside(x) { const m = model; if (CYR.aside && CYR.aside !== m) { CYR.aside.position.x -= CYR.ax; CYR.aside.position.z -= CYR.az; CYR.aside = null; } if (!m || m.parent !== selRoot) return; if (!CYR.aside) { CYR.aside = m; CYR.ax = CYR.az = 0; } const r = selRoot.rotation.y, ax = x * Math.cos(r), az = x * Math.sin(r); m.position.x += ax - CYR.ax; m.position.z += az - CYR.az; CYR.ax = ax; CYR.az = az; }
+/* the chamber's arms go up into the ring, out of the ride's way */
+function cyrArms(e) { const h = CHB.g; if (!h || typeof ACH === 'undefined') return; if (!CYR.anc || CYR.ancOf !== h) { CYR.anc = []; CYR.ancOf = h; for (const n of ['L', 'R', 'BL', 'BR']) for (const p of ['chb.anchor.', 'chb.anchor.cable.']) { const a = h.getObjectByName(p + n); if (a) CYR.anc.push([a, a.position.y]); } } for (const [a, y] of CYR.anc) a.position.y = y + 3.2 * e; for (const A of ACH.arms) if (A.root) A.root.visible = e < .98; }
+rmenuTick = (f => function (dt) { const r = f.apply(this, arguments); try { cyrTick(dt); } catch (e) { cyrErr('tick', e); } return r; })(rmenuTick);
+/* a swipe over the stage: the next ride */
+{ let S = null; addEventListener('pointerdown', e => { S = null; if (FLOW.step === 'ride' && selecting && FLOW.steps && !(typeof MM !== 'undefined' && MM.at) && !menuOpen() && e.target && e.target.tagName === 'CANVAS') S = { id: e.pointerId, x: e.clientX, y: e.clientY }; }, true);
+  addEventListener('pointerup', e => { if (!S || e.pointerId !== S.id) return; const dx = e.clientX - S.x, dy = e.clientY - S.y; S = null; if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy) * 1.2) selStep(dx < 0 ? 1 : -1); }, true); }
+FLOW.ride = CYR.on; FLOW.rdp = CYR;
+
+// ================ THE PICK IS REAL
+/* a hero's car (hers or somebody else's): 12zzm puts out the one HC.body names, wherever a mode has the hero car */
+function cyrWear() { if (CYR.body0 === null) CYR.body0 = HC.body; if (/^(paintshop|garage|showroom|dressup)$/.test(SBISO.sb)) return; HC.body = CYR.on && CYR.sav !== 'own' && cyrKind(CYR.sav) === 'set' ? CYR.sav === '_' ? 'PLAIN' : CYR.sav.toUpperCase() : CYR.body0; }
+cyrWear();
+/* another kind: where the mode puts the hero car the picked one stands instead; none = nothing stands there. (Only the mode's own parking: a car thrown from the pack, one that comes back, the shops go on as they were) */
+const cyrOther = () => CYR.on && CYR.sav !== 'own' && cyrKind(CYR.sav) !== 'set', cyrLend = f => function () { CYR.lend = (CYR.lend || 0) + 1; try { return f.apply(this, arguments); } finally { CYR.lend--; } };
+hcSpawn = (f => function (p, yaw) { if (CYR.lend && cyrOther()) { CYR.at = { p: p.clone(), yaw: yaw || 0 }; CYR.due = .25; return; } return f.apply(this, arguments); })(hcSpawn);
+vehParkLot = cyrLend(vehParkLot); rdParkRambler = cyrLend(rdParkRambler);
+const cyrCar = () => CYR.sav === 'truck' ? TRK : CYR.sav === 'lug' ? CYR.lug : VEH.byId[CYR.sav];
+function cyrPark() { const id = CYR.sav, A = CYR.at, V = cyrCar(), kind = cyrKind(id); if (kind === 'none' || !kind) return; if (V && V.ride) return; const p = A.p.clone();
+  if (kind === 'lug') { if (V && LUG.list.includes(V) && V.st !== 'dead') return; LUG.built = true; CYR.lug = lgSpawn(p, A.yaw, { again: true }); }
+  else if (id === 'truck') { TRK.on = true; tkPlace(p, A.yaw); if (typeof XB !== 'undefined') XB.L.delete(TRK); }
+  else if (kind === 'crate') { const W = vehSpawn(id, p, A.yaw); if (typeof XB !== 'undefined') XB.L.delete(W); }
+  else { const F = FLEET.L.find(q => q.id === id); if (F) { F.C.home = () => ({ p: A.p.clone(), yaw: A.yaw }); vehPlace(F.V, p, A.yaw); } else fleetAdd(id, A); if (FLEET.q) FLEET.q = FLEET.q.filter(q => q !== id); } CYR.n.parked = (CYR.n.parked || 0) + 1; }
+update = (f => function (dt) { const r = f.apply(this, arguments); if (CYR.due && CYR.at && !selecting && model && (CYR.due -= Math.min(dt || .016, .05)) <= 0) { CYR.due = 0; if (typeof FRY !== 'undefined' && FRY.hook && FRY.on && !FRY.up && (CYR.tries = (CYR.tries || 0) + 1) < 60) CYR.due = .25; /* the cars that break are not set up yet */ else try { cyrPark(); } catch (e) { cyrErr('park ' + CYR.sav, e); } } return r; })(update);
+
+setTimeout(() => { if (window.JAX) JAX.ride = { CYR, N: CYRN, list: cyrList, own: cyrOwn, pick: id => { cyrSave(id); if (FLOW.step === 'ride') cyrShow(id, true); }, stat: () => ({ sav: CYR.sav, id: CYR.id, own: cyrOwn(), body: HC.body, on: CYR.c && CYR.c.id, n: CYR.n, err: CYR.err, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries }) };
+  if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CHOOSE YOUR RIDE: ' + (CYR.on ? 'ON (a step of its own)' : 'OFF (hero, then PLAY)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CYR.on = FLOW.ride = !CYR.on; try { localStorage.setItem('jax.ridestep', CYR.on ? 'ON' : 'OFF'); } catch (er) {} cyrWear(); l(); }); perfRow('TITLE', b); }, 0);
