@@ -170,6 +170,7 @@
 12qd_newguns
 12qe_gunshow
 12qf_hammer
+12qh_whip
 12r_flame
 12r_water
 12r_court
@@ -398,6 +399,7 @@
 12zzx_rb5_minedog
 12zzx_rb7_helper
 12zzx_rb8_boombox
+12zzx_robohit
 12zzy_cbrpath
 12zzy_cuberace
 12zzz_cbrlook
@@ -594,6 +596,7 @@
 12zzzzzz_carbalance
 12zzzzzz_roadweld
 12zzzzzz_herjumps
+12zzzzzz_hoverjets
 12zzzzzz_behind
 12zzzzzz_backs
 15r_sidedoor
@@ -602,6 +605,7 @@
 16a_sideview
 16b_reveal
 15wa_things
+15wb_backpack
 15x_animemouth
 15w_world
 15x_worldplace
