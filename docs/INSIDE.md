@@ -71,8 +71,9 @@ A tram that stopped here, 12.7 m wide, 20 m long, a cracked egg with a face on i
 ### SPARE PARTS, the clinic for robots (`?sb=clinic`)
 Outside a giant robot head with a bandage and two tired eyes that blink (12.7 m wide, 8.6 m, its sign to 12.2 m); in through its mouth, past the thermometer.
 - **OPERATE** at the table: the surgeon on the ceiling rail takes the next heart (pink, amber, cyan, green) out of its tube, puts it into the open chest, welds, shocks twice; the heart starts, the room pulses with it, the patient sits up, looks at her and coughs out what the X-ray showed (duck, key, spring; and 3 volts). After 19.5 s its battery is flat and it falls back; the heart grows again in its tube. All of it is `R.op` in seconds, in `tick`.
+- The back half of the table stands up by `REST` (.62 rad), so the open chest looks at the door; the patient falls back to that angle, not flat.
 - `reach(m1, m2, s, t, side)`: two parts as an arm from s to the hand t. `bodyP(R, v, o)`: a point of the patient's body in the room, lying or sitting.
-- Breaks: four jars (the head rolls out and can be kicked), four heart tubes (the heart falls out; with all four broken nobody can be operated on until the building is loaded again), drips, stools, buckets of hands, monitor, X-ray, eye chart.
+- Breaks: four jars (the head rolls out and can be kicked), four heart tubes (the heart falls out; a broken tube is new after 20 s and a heart grows in it), drips, stools, buckets of hands, monitor, X-ray, eye chart.
 - Four small patients wait on chairs and turn their heads to the noise, or to her.
 - Ways out: front, back door (3.6, 18), roof hatch (trolley, medicine cabinet, double jump).
 - Checked headless: OPERATE by a tap, the whole operation, a second one with the next heart; both doors on foot; up to the roof by jumps; 35 camera spots clean; 20 of 20 things break; day + night. Not checked: a real iPhone, gamepad, dream.
@@ -85,7 +86,7 @@ Outside the house is one loudspeaker (16.7 m wide, 11.7 m high, the sign to 16 m
 - The speaker wall is a face: two cones as eyes, lips, an octopus at the decks in its mouth. Eight guests in five kinds dance more the louder it is (`guest(n)`, `GUEST`); shoot one, it hops. A guest right before the camera is not drawn.
 - Breaks: tables, bar stools, bottles, glasses, rope posts, small loudspeakers.
 - Ways out: front, back door (-6.2, 20), stairs to the left balcony, a box, the hatch.
-- **Its pictures are painted ones the game had already** (no credits for a new sheet on Dec 24): a sheet of its own can replace them, one line per cell in `tools/inside_pack.py`.
+- Its own painted sheet: `images/reference/bigpush/inside/club_sheet.webp` (crowns painted out, one cell left out). No hero portraits on walls any more, here or in SLURP and YAWN (`docs/PAINTED_STYLE.md`).
 - Checked headless: eight white tiles walked by key presses in 20 s, the drop; NEXT SONG by a tap; both doors on foot; up to the roof by jumps; 30 camera spots clean; all 18 things break; day + night. Not checked: how the music SOUNDS (nobody has listened to it), a real iPhone, gamepad, dream.
 - Cost: 48 to 73 draws, 94k to 122k triangles.
 
@@ -97,7 +98,8 @@ A dark wooden house that wears a 12 m bowl of noodles as its roof. Inside: one p
 - Breaks: steam baskets, stools, bowls, bottles, drying noodles, the tank with the eye.
 - `R.g` belongs to the kit (the wall grid). A room must not use that name; the geyser's clock is `R.gy`.
 - Its sheet: `images/reference/bigpush/inside/noodles_sheet.webp`.
-- Weak: the painted floor cell is not used, its perspective is too strong. The eggs by the sticks are hard to see.
+- The roof bowl: cream glaze, two blue rings, red glaze running from the rim, two big half eggs.
+- Weak: the painted floor cell is not used, its perspective is too strong.
 
 ### YAWN, the cinema (`?sb=cinema`)
 The front is a mouth that yawns (teeth on a moving jaw, a uvula, two eyes with lids, the tongue is the carpet). Foyer with an usher and a bucket of popcorn that looks at you, a hall where everybody sleeps, and behind the screen a paper film set.
@@ -109,3 +111,14 @@ The front is a mouth that yawns (teeth on a moving jaw, a uvula, two eyes with l
 - Weak: the films are still pictures. The sleepers are simple.
 
 `K.shot(R, seconds, from, look)`: a short camera shot when something big happens out of her view (hotel, workshop).
+
+## HANDOVER (Dec 24, 01:30 UTC): nine buildings done, this worker stopped
+All in `images/feedback/bigpush/inside/`: arcade, laundry, tubes, chop, diner, clinic, club, noodles, cinema. `kit.js` now belongs to the METROPOLIS worker (buildings made in small steps in the live city).
+
+**Asked for and NOT done:**
+1. LAST LIFE and LOST SOCK still show hero and slackjaw portraits. Colin wants carved street art instead (`carved_icons`, `carved_critters`, `carved_tags`). It is mostly one line per cell in `tools/inside_pack.py`; the carved sheets are transparent, so check the cells that lie on a dark board. HOTEL OF TUBES, CHOP CHOP, BAD EGG and SPARE PARTS were not checked for the same rule.
+2. HOTEL OF TUBES: a forgiving climb (wider landings or a lip at the corners; a fall lands on something that bounces her back to the last bed), tested with the stick.
+3. Showroom rows of LAST LIFE and LOST SOCK: a dark box seen from behind. Leave out the front wall and the thin rails, turn the row (`yaw`) so the star wall faces the first view, start it lit. Probably true for the other rows too.
+4. For the live city: `at.slow` with a wait about every 5 ms, `at.tex: 1024`, `K.drop` frees everything (now with the METROPOLIS worker).
+
+**Never checked for any building:** a real iPhone, a gamepad, the dream, the sounds by ear (the club's songs above all).
