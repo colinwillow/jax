@@ -336,3 +336,17 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    | rougher far away | 276k | 285k | 299k | 259 to 274k | 206k |
 
    Pictures: `images/feedback/bigpush/speed/farroads.jpg` (street, 9 m up, 30 m up). Tried for the kerbs and blocks beside it too (another 27k): they are plain boxes already, 47k > 45k, left out. The street sideways is still over the line of 220k.
+51. **Shaders a phone holds and never draws: 250 > 223 at the end of a match** (`src/12f_prof.js` `spdRun`, `src/12zzzzzz_firstuse.js` `notHere`, `05k_shaft`, `15s_xray`). `node tools/links.mjs <place> --idle` now says of every shader that is held and never drawn who made it, when, for which set of lights, and what tells it apart from its nearest sister in use. Of 158 in a Mother Match:
+    - 31 were made for the TITLE's lights (6, a match has 5). STALE PROGRAM DROP lets such versions go 8 s into play, but it only looked at materials that take light; plain, sprite, point, line and own shaders carry the light counts in their keys too. They go now as well (~16), when the material has its play version or stands nowhere in the scene. What the title stage itself wears (~14) stays: going back there must not build it again.
+    - 10 were the gun beacons and their light cones, which stand on the city's own chunks: not made in a place without chunks. 2 more were a sandbox's shaft and the alley's x-ray puzzles, made at every start.
+    - Tried and left out: versions from before a material's last patch (4 to 5). A thing made in play is born without patches and asks for just that version: the wasps' shader was built again in the same frame.
+    - The rest is real: her other guns, the jetpack, arms' sparks and cables, wrecks, the car's flames, the summon puck, the night sky, the cube's bike. They can come in a match, so they must be there.
+
+    | shaders at the end, LOW | Mother Match | Battleground | LONGWAVE | THE PIT | race | city |
+    |---|---|---|---|---|---|---|
+    | before | 250 | 252 | 246 to 255 | | | |
+    | after | 223 | 223 | 221 | 190 | 188 | 257 |
+    | built during play | 1 | 2 | 3 | 1 | 0 | 2 |
+
+    The city is still over the line of 250. No pictures: nothing that is drawn changes, only shaders nothing asks for.
+    **What FIRST USE (item 49) costs**, `node tools/links.mjs mother --mem`, three runs each, off / on in turn, same machine: loader 34.7, 37.2, 40.2 s off; 37.1, 37.2, 41.3 s on = 3 % longer (its own part 0.8 to 1.0 s). Graphics process 507, 507, 513 MB off; 515, 521, 519 MB on = +9 MB, for 5 more shaders held (18 made, 11 of another place left out). That is a software chip: a phone's megabytes differ and were not measured.
