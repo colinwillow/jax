@@ -46,13 +46,13 @@ A warning of 3 to 5 s. Nobody is hurt or pushed down by a part. A car left on so
 
 ## THE CHANGING ONE (`?sb=roads&two=1&mom=1&chg=1`, `src/12zzzzzz_changing.js`)
 
-The Mother Match's land, bases and rules with a new middle; the Mother Match itself is not touched. Test menu: PHASE 1 / 2 / 3 NOW.
+The Mother Match's land, bases and rules with a new middle; the Mother Match itself is not touched. Test menu: PHASE 1 / 2 / 3 NOW, THE END NOW. **In the menu since Dec 24:** MOTHER MATCH > MAP > THE SHIFTYARD, alone, online and with friends (room letter C, map id `shift`; the name is a working name).
 0:00 the bridge is out. 2:00 it folds up, two hills rise in the court, the crane swings. 4:00 (or when somebody shoots one down) both towers fall and meet over the river, the hills sink to trenches.
 Times: `CHMAP.at`. The parts: `chgPlan`. The robots' two ways in each phase: `chgLanes`; they and the arrows on the ground change with it.
 
-### Is it fair?
-The lean of 16 to 4 for side 1 was in the shared rules, not in the map: found and mended, see docs/MOTHER_MODE.md "Fair: one rule for every side". How to measure: `PAGES=4 node tools/fair.mjs <out.json> 48 'sb=roads&two=1&mom=1&chg=1'`.
-This map's land is an exact mirror since build 3372 (0 of 6660 points differ).
+### Is it fair? Yes (Dec 24)
+144 matches of two machines at medium, on the code as shipped (48 + 96; banks changed every second match): side 0 won 73, side 1 won 71 (50.7 %). The two series alone: 29 : 19 and 44 : 52. South bank 79 of 144 (55 %; it was 33 of the first 48, then 46 of 96: chance). Robots' harm even (2 +- 10). A match 431 s.
+`PAGES=4 node tools/fair.mjs <out.json> 48 'sb=roads&two=1&mom=1&chg=1'`, about 25 minutes. Why it leaned before: docs/MOTHER_MODE.md "Fair".
 
 ## The end of a match (BUILD 3)
 | clock | what |
@@ -75,8 +75,9 @@ Phone upright, LOW, six cameras in each of the four phases, up to 25 robots: at 
 ## Known weak, not checked
 - A real phone; sound (groan, horn, landing are synth) by ear; cars and rockets on the walls that fold; hero bots on a moving part, watched.
 - Who stands in a pit when the end comes has to jump out.
-- The south bank won 33 of the first 48 here though the land's own shape is a mirror. The ground as it is walked on is not quite: `rdTerrAt` lies up to .3 m apart between the banks (the ground's own grid), .6 near the towers. No cause proven; the drawn bank (`16zz_bank`) evens it out.
+- The ground as it is walked on is not a perfect mirror: its grid (`RDK.gs` 2.5 m) starts at the roads' box, not on the river's middle, so heights differ by up to .3 m, .6 near the towers. No measurable effect. To mend: in `rdTerrainG` (12z_roads) shift `z0` so that `O.z` lies on a node, for this map only.
+- From the court itself, at eye level, the sinking floors are hard to see; the walls and the horn tell it.
 - `next` of the crane (its RUN button) turns on in one direction; the plan swings there and back.
 
-Pictures: `images/feedback/moving/`: `changing_plan.jpg`, `build1_bridge.jpg`, `build1_floor.jpg`, `build2_tower.jpg`, `build2_crane.jpg`, `build3_end.jpg`, `build3_lights.jpg`.
+Pictures: `images/feedback/moving/`: `changing_plan.jpg`, `build1_bridge.jpg`, `build1_floor.jpg`, `build2_tower.jpg`, `build2_crane.jpg`, `build3_end.jpg`, `build3_lights.jpg`, `build3_strip.jpg` (her own camera: horn, walls, open; court; day, then night).
 Tests of a part (stand under it, ride it, park a car on it): `?sb=moving&still=1`, then in the page `mvFire('wall', 1, 0)`, `mvtCar(x, z)`, `mvtRobots(4)`, `update(1/60)` in a loop, and look at `mvSolid(x, y, z, -.05)` for "inside a part". In the arena: `JAX.changing.go(seconds)` puts the match clock there.
