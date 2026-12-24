@@ -139,9 +139,21 @@ All are off with `jax.racemoves` = OFF. `rmvSigns`, `rmvFace` = the arrows and t
 - Online each phone has its own snowmen, pins, boxes and ducks.
 - Colours: evening and dream looked at on FUN TRACK and THE PEAK; the city in all four ([evening](../images/feedback/racing_city_evening.jpg)); the cube has its own six lights.
 
+### CITY LAP: THE DRAWBRIDGE (15u_drawbridge, Dec 24, night)
+- **Where**: 3,130 m, 530 m after the start, freeway, dead straight from 3,075 to 3,242 m, open sky, 12 m of air below. Not over the U at 3,240 m (a tower stands in the straight line there, the big jump stays) and not before the finish (the tram rail hangs 5 to 9 m over that road: a jump would hit it).
+- **What**: the left 8 m of the deck are two rusty leaves of 13 m. Down = road, half up = ramp, up = jump (3 to 4 m high, lands about 45 m on). Every 5 s one step (half, up, half, down, down), horn (heard round the bend) and turning lamps 3 s before. The right lane is always open: two striped blocks make it about 2 s slower, a rail keeps everybody out of the gap.
+- **How**: a new kind of part in the kit (`MVK.drawbridge`), so cars, shots and throws meet the real leaves. The hole: `rdRoadAt` says no road there while the ground or a shot asks (`CDBR.q`); in the picture the road's triangles are cut (`cdbrCut`, 168 of them, a small mesh for the edges).
+- **Rivals** look ahead to the moment they get there: down = over it; up = the brave and fast ones fly, the others take the lane. Same answer on every phone.
+- Driven at 7 to 40 m/s in every position: nobody stuck, nobody fell. Put into the gap by hand: back on the road after half a second. Draws and triangles there no higher than without it.
+- Off with the other pieces (`jax.racemoves`). Pictures: `images/feedback/racing_drawbridge.jpg`.
+
+### HER CAR BLOWS UP IN A RACE (15u_raceback)
+It used to end the race: she stood beside the road on foot for good, on FUN TRACK, THE PEAK and CITY LAP, alone and online (on the cube her car can't break). Now a whole car stands on the road 1.6 s later, she is in it and rolling, and for 2.5 s it can't blow up again.
+
 ### THE LINE BREAKS IN THE MIDDLE OF A RACE (15u_raceline, Dec 24, evening)
 - Before: two seconds without a line threw a phone into the waiting room, in an open race even into a room of its own. Now she drives on, her phone runs the rivals meanwhile (the other people are not there, a small sign says NO LINE), and she comes back under her old name with seat, place and time.
 - How: the server gives a new number at every dial; her hello says who she was (`was`) and every phone goes on calling her that (`RLN.as`). Whoever runs the race remembers who fell out of it (`RLN.left`) and puts them back. The server is unchanged. A phone on an older build does not know `was` and sees her as somebody new.
+- A bundle (15i `pk2`) hands its pieces in to `netMsg` a second time under the old name: they are let through (`RLN.nm`). Before that everything bundled from somebody who had come back was lost (measured 0 of 60, now 60 of 60).
 - Silent line: nothing heard for 5 s while others are there = hang up and dial again.
 - Tried at 150 ms / 3 % with browsers: CUBE RACE, three: a guest drops, then the host, one table of all three at the end. FUN TRACK, two: 10 s away; a line that goes silent; both out at once; out just before the line (podium of her own, both in the next race together).
 - Known: finished while away and the race ended before she was back = the two tables differ, she is missing in theirs. **A page that is loaded anew** in the middle of a race is still a new person: friends' room = a place at the side and in the next race, open race = one of her own.
@@ -198,7 +210,7 @@ L.push(await Promise.all(I.map(i=>until(i,`RCM.st==='podium'`,70000)))); await w
 Good = the same table on all, `RC2.snap` 0 (no rival jumped), all errors 0. (`rc2Mine`, `RC2` and the lap line are for cube and city; FUN TRACK and THE PEAK use `NRC` / `FRC` only.) Message rates: `await stat(5)`.
 
 ### Handover: the parts
-15j race mode and the hill tracks | 15u_raceitems | 15u_racemoves | 15u_raceline | 15p_racecube shared race for city + cube | 15q city | 15r_cityjump, 15r_citycut, 15r_citysee | 15p_cubeducks | 15p_rivalhit | 12zzz_peakart, 12zzz_peakroad, 12zzz_funart | 15n_prizes. Tests: `tools/race/lap.sh` (hills), `cubelap.sh` (city, cube), `look.sh` (driver's eye), `citydiff.js`, `citysee.sh`. **Trap:** the light is `setTime('NIGHT')`, in capitals; `night` is no light at all and shows DREAM.
+15j race mode and the hill tracks | 15u_raceitems | 15u_racemoves | 15u_raceline | 15u_raceback | 15u_drawbridge | 15p_racecube shared race for city + cube | 15q city | 15r_cityjump, 15r_citycut, 15r_citysee | 15p_cubeducks | 15p_rivalhit | 12zzz_peakart, 12zzz_peakroad, 12zzz_funart | 15n_prizes. Tests: `tools/race/lap.sh` (hills), `cubelap.sh` (city, cube), `look.sh` (driver's eye), `citydiff.js`, `citysee.sh`. **Trap:** the light is `setTime('NIGHT')`, in capitals; `night` is no light at all and shows DREAM.
 
 ## 4. PRIZES (`src/15n_prizes.js`)
 ![won, bought, worn](../images/feedback/racing_prizes.jpg)

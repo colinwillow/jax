@@ -12,6 +12,7 @@ Colin sees it small, from behind, at 400 x 800. So the big shapes carry it and t
 - The wings stick out past the arms and up. Dark, with one broad bright leading edge. They telescope: the tip runs out of the inner plate, which runs out of the tank (`JPB.W`, `JPB.O`).
 - A black heat shield behind each tank keeps a dark gap between the pack and the body. The licks only cover the lower half of the tank.
 - Two separate flames: the bells lean apart, the tongues are slim. `jpLong`: short in a hover, twice as long in a climb, a flare for the first quarter second.
+- The tint: against the bright pink-white sky the sheet washed out to white. `uDeep` (05g_loot.js, 1 only on `JFB.pack2`, same shader) keeps the hero's own colour, saturated, right out to the edge, with a small light core and denser edges. Checked with all 18 hero colour pairs, by day and at night. Before / after: `jetpack/p2_tint_before_after.jpg`.
 
 ## How it works
 - **Pack space**: centimetres, 0 = the middle of her back unit, x = her right, y = up, z = out from her back. On Cyan it comes from her suit (`jpSuitM`). On everyone else `jpSeat` measures the skin between the shoulder blades in the bind pose; run on Cyan it lands .5 cm from her real unit.
