@@ -4,7 +4,7 @@
 // The rival (12_bots) runs the same functions with the same chips: mtgBrain says where it wants to be and what it wants to buy; it has to walk there and hold as long as she does.
 // ONLINE (not built): everything that changes a match goes through mtgThrow, mtgBuy, mtgTake, momHurt, momKid: send those five calls to the match's owner; chips are counted there.
 const MGM = { on: MOM.on, st: 'off', t: 0, clk: 0, lvl: (() => { try { return localStorage.getItem('jax.mother.lvl') || 'easy'; } catch (e) { return 'easy'; } })(), S: [], L: [], fx: [], pr: null, H: null, W: null, near: null, hold: 0, err: 0, errS: '', auto: 0, log: [], n: { idle: 0, all: 0, stuck: 0 } };
-const MTGR = { start: 8, trick: 5, press: 2.6, pressMax: 12, loose: 30, take: 1.5, heat: 300, burn: [.3, 1.5, 180] /* overheating: she loses this much a second, rising to that, over so many seconds: a match always ends */, koT: 7, hold: .4, buyHold: 1, pods: 4,
+const MTGR = { start: 8, trick: 5, press: 2.6, pressMax: 12, loose: 30, take: 1.5, heat: 300, burn: [.6, 3, 120] /* overheating: she loses this much a second, rising to that, over so many seconds: a match always ends */, koT: 7, hold: .4, buyHold: 1, pods: 4,
   cost: { littlewalker: 4, hive: 9, wasptower: 9, builderbot: 7 }, drop: { walker: 2, builder: 2, ball: 5, tower: 5 }, bird: .3, birdT: 5 /* a lost wasp takes that much longer here: beating a hive's wasps opens the way to it */,
   mom: { guns: 14, armour: 12, oven: 16, arm: 12 }, pod: { guns: 7, armour: 5, oven: 10, arm: 7 } };
 const MTGUP = ['guns', 'armour', 'oven', 'arm'], MTGN = { guns: 'GUNS', armour: 'ARMOUR', oven: 'OVEN', arm: 'REPAIR' };
