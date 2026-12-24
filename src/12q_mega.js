@@ -107,7 +107,7 @@ function mcnReach(a, d, len) { const R = MGC.R; for (let t = 1.5; t <= len; t +=
     try { if (typeof towerBlast === 'function') towerBlast(p, R + .4); } catch (e) {} try { const P = propAt(p, R * .6); if (P && P.alive) smashProp(P, d.clone().multiplyScalar(4)); } catch (e) {}
     try { const gy = groundUnder(p.x, p.z, p.y + .1); if (p.y - gy < R + 1.6 && typeof paintExplode === 'function') paintExplode(_mcnS.set(p.x, gy + .05, p.z), R + .6); } catch (e) {} } }   /* paint: only where the beam runs near the ground */
 /* (Colin: no camera shake) the cannon's own blasts leave the camera still */
-/* WHIP: no fireball, no shock ring, no lens either; its end = sparks, debris and molten streaks */ function mcnBoom(...a) { const k = shk, w = warpBlast, q = STY.quiet; shk = () => {}; if (MGC.whip) { warpBlast = () => {}; STY.quiet = true; } try { explode(...a); } finally { shk = k; warpBlast = w; STY.quiet = q; if (MGC.whip) flash.intensity = Math.min(flash.intensity, 8); } }
+/* WHIP: no fireball, no shock ring, no lens either; its end = sparks, debris and molten streaks */ function mcnBoom(...a) { const k = shk, w = warpBlast, q = STY.quiet; shk = () => {}; const b = sfxBoom, x = sfxSet; if (MGC.whip) { warpBlast = () => {}; STY.quiet = true; sfxBoom = () => {}; sfxSet = (n, v, ...r) => n === 'boom' || n === 'xboom' ? !!x(n, v * .3, .5, .62, ...r.slice(2)) || true : x(n, v, ...r); } try { explode(...a); } finally { shk = k; sfxBoom = b; sfxSet = x; warpBlast = w; STY.quiet = q; if (MGC.whip) flash.intensity = Math.min(flash.intensity, 8); } }
 // how far the beam runs: the range, the ground, or a wide box (not blocks: those it carves)
 function mcnLen(a, d) { let len = MGC.range; const p = new THREE.Vector3(); for (let t = .5; t < len; t += .5) { mcnAt(a, d, t, p); const x = p.x, y = p.y, z = p.z; if (y < groundUnder(x, z, y + .05) - .05 || y < -.5) { len = t; break; }
     if ((t * 2 | 0) % 4 === 0) for (const b of stNear(x, z, 0)) { const mn = b.min, mx = b.max; if (!mn || b.jk || (mx.x - mn.x < 1.2 && mx.z - mn.z < 1.2)) continue; if (x > mn.x && x < mx.x && y > mn.y && y < mx.y && z > mn.z && z < mx.z) { len = t; break; } } }
@@ -121,30 +121,30 @@ function mcnTick0(dt) { const P = player; whTick(dt); if (MGC.forceT > 0) MGC.fo
   if (MGC.st === 'idle' && (MGC.ammo <= 0 || MGC.low)) { if (!mcnOwnOn()) { MGC.low = false; if (MGC.ammo <= 0) mcnSpent(); return; } MGC.low = true; if (MGC.ammo < MGC.cap * .25) return; MGC.low = false; }
   const fire = mcnFiring() && P.swapT >= SWAP.half * 2 && P.rollT <= 0 && !P.kd; mcnMuzzle(MGC.mz); const H = MGC.nw ? _mcnOld : MGC.held, CO = MGC.nw ? _mcnOldC : MGC.coils; H.position.set(0, .06, -.05);
   if (MGC.st === 'idle') { if (!MGC.nw) MGC.coilM[0].color.setRGB(.5, 2.4, 2.8); if (!MGC.nw) MGC.coilM[1].color.setRGB(2.6, .35, 1.9);
-    if (fire) { MGC.st = 'charge'; MGC.t = 0; MGC.whineT = 0; MGC.hapT = 0; MGC.n.fires++; MGC.kill = new Set(); try { sfxSet('imp_metal', .45, .55, .65); if (typeof sfxGun === 'function') sfxGun('rail', 'charge', { dur: MGC.chT }); } catch (e) {} }
+    if (fire) { MGC.st = 'charge'; MGC.t = 0; MGC.whineT = 0; MGC.hapT = 0; MGC.n.fires++; MGC.kill = new Set(); try { if (!MGC.whip) sfxSet('imp_metal', .45, .55, .65); if (typeof sfxGun === 'function') sfxGun('rail', 'charge', { dur: MGC.chT }); } catch (e) {} }
     return; }
   MGC.t += dt;
   if (MGC.st === 'charge') { mcnAim(); const u = Math.min(1, MGC.t / MGC.chT);
     for (let i = 0; i < 3; i++) CO[i].rotation.z += dt * (4 + 40 * u * u) * (i % 2 ? -1 : 1);   /* the coils spin up */
     const fl = .55 + .45 * Math.sin(MGC.t * (10 + 50 * u * u)); if (!MGC.nw) MGC.coilM[0].color.setRGB(.5 + 1.4 * u * fl, 2.4 + .5 * u * fl, 2.8 + .2 * u); if (!MGC.nw) MGC.coilM[1].color.setRGB(2.6 + .4 * u * fl, .35 + .7 * u, 1.9 + .7 * u * fl);
     const sh = .004 + .018 * u * u; H.position.set((Math.random() - .5) * sh, .06 + (Math.random() - .5) * sh, -.05 + (Math.random() - .5) * sh);   /* the gun VIBRATES harder as it charges */
-    if ((MGC.whineT -= dt) <= 0) { MGC.whineT = .15 - .1 * u; try { sfxSet('ui', .1 + .18 * u, .55 + 1.4 * u, .6 + 1.45 * u); } catch (e) {} }   /* the rising whine (over the rail charge) */
+    if ((MGC.whineT -= dt) <= 0) { MGC.whineT = .15 - .1 * u; try { if (!MGC.whip) sfxSet('ui', .1 + .18 * u, .55 + 1.4 * u, .6 + 1.45 * u); } catch (e) {} }   /* the rising whine (over the rail charge) */
     if ((MGC.hapT -= dt) <= 0) { MGC.hapT = .2 - .14 * u; try { haptic(6 + 14 * u); } catch (e) {} }
     if (u > .85) { const k = (u - .85) / .15; MBN.off.fill(0); mcnBeamSet(MGC.mz, MGC.dir, .7 + 1.6 * k, .25 + .2 * Math.random(), .5); }   /* the sputter out of the muzzle */
-    if (!fire) { MGC.st = 'idle'; MGC.t = 0; mcnBeamOff(); try { sfxSet('imp_metal', .3, .8, .9); } catch (e) {} return; }   /* let go early: cancelled, nothing spent */
-    if (u >= 1) { MGC.st = 'fire'; MGC.t = 0; MGC.colAt = MGC.tickAt = MGC.boomAt = 0; try { sfxSet('boom', 1, .4, .5); sfxSet('xboom', .7, .5, .6); haptic(70); } catch (e) {} HST.t = Math.max(HST.t, .06); P.recoil = 1; P.vel.x -= MGC.dir.x * 2.4; P.vel.z -= MGC.dir.z * 2.4; }   /* no camera shake: a short hold, then she takes the kick */
+    if (!fire) { MGC.st = 'idle'; MGC.t = 0; mcnBeamOff(); try { if (MGC.whip) sfxGun('rail', 'cancel'); else sfxSet('imp_metal', .3, .8, .9); } catch (e) {} return; }   /* let go early: cancelled, nothing spent */
+    if (u >= 1) { MGC.st = 'fire'; MGC.t = 0; MGC.colAt = MGC.tickAt = MGC.boomAt = 0; try { sfxSet('boom', 1, .4, .5); sfxSet('xboom', .7, .5, .6); haptic(70); } catch (e) {} HST.t = Math.max(HST.t, .06); P.recoil = 1; if (!MGC.whip) { P.vel.x -= MGC.dir.x * 2.4; P.vel.z -= MGC.dir.z * 2.4; } /* WHIP: 12qi */ }   /* no camera shake: a short hold, then she takes the kick */
     return; }
   if (MGC.st === 'fire') { MGC.lastFireAt = performance.now(); mcnAim(); MGC.ammo = Math.max(0, MGC.ammo - dt);
     const a = MGC.mz, d = MGC.dir; mcnBend(a, d, dt); const len = mcnLen(a, d); MGC.len = len; const rr = MGC.R * (.9 + .12 * Math.sin(MGC.t * 9) + .05 * Math.sin(MGC.t * 37)) * (.6 + .4 * Math.min(1, MGC.t / .2));
     MGC.U.uP.value = .5 + .5 * Math.sin(MGC.t * 9); mcnBeamSet(a, d, len, Math.min(1, MGC.t / .12), rr);
     for (let i = 0; i < 3; i++) CO[i].rotation.z += dt * 44 * (i % 2 ? -1 : 1); H.position.set((Math.random() - .5) * .012, .06 + (Math.random() - .5) * .012, -.05 - .02 * Math.random());   /* it bucks while it pours */
     mcnCarve(a, d, len, dt); mcnMolten(d, dt); mcnHurt(a, d, len);
-    if ((MGC.tickAt -= dt) <= 0) { MGC.tickAt = MGC.tick; mcnReach(a, d, len); mcnHouses(a, d, len); try { sfxSet('rumble', .45, .5, .6); } catch (e) {} }
+    if ((MGC.tickAt -= dt) <= 0) { MGC.tickAt = MGC.tick; mcnReach(a, d, len); mcnHouses(a, d, len); try { if (!MGC.whip) sfxSet('rumble', .45, .5, .6); } catch (e) {} }
     if (len < MGC.range - .5) mcnSplash(mcnAt(a, d, len - .2, new THREE.Vector3()), mcnDirAt(d, len, new THREE.Vector3()), dt);
     if ((MGC.boomAt -= dt) <= 0 && len < MGC.range - .5) { MGC.boomAt = MGC.whip ? .75 : MGC.boomT; const e = mcnAt(a, d, len - .3, new THREE.Vector3()); try { mcnBoom(e, MGC.whip ? 2 : 2.6, MGC.whip ? 1 : 1.4, .8, false, MGC.n.booms % 2 ? 'boom' : 'xboom'); MGC.n.booms++; } catch (er) {} }
     if ((MGC.colAt -= dt) <= 0 && MGC.sids.size) { MGC.colAt = MGC.colT; const S = new Set(MGC.sids); MGC.sids.clear(); try { collapse(S); markHit(S); cellsDirty(); } catch (e) { console.warn('[mega] collapse', e); } }
-    if (P.recoil < .3) P.recoil = .3 + .14 * Math.sin(MGC.t * 23) * Math.sin(MGC.t * 7.3); P.vel.x -= d.x * 2.2 * dt; P.vel.z -= d.z * 2.2 * dt;   /* a steady recoil push */
-    if (!fire || MGC.ammo <= 0) { MGC.st = 'idle'; MGC.t = 0; mcnBeamOff(); if (MGC.sids.size) { const S = new Set(MGC.sids); MGC.sids.clear(); try { collapse(S); markHit(S); cellsDirty(); } catch (e) {} } try { sfxSet('imp_metal', .4, .7, .8); } catch (e) {}
+    if (P.recoil < .3) P.recoil = .3 + .14 * Math.sin(MGC.t * 23) * Math.sin(MGC.t * 7.3); if (!MGC.whip) { P.vel.x -= d.x * 2.2 * dt; P.vel.z -= d.z * 2.2 * dt; }   /* a steady recoil push */
+    if (!fire || MGC.ammo <= 0) { MGC.st = 'idle'; MGC.t = 0; mcnBeamOff(); if (MGC.sids.size) { const S = new Set(MGC.sids); MGC.sids.clear(); try { collapse(S); markHit(S); cellsDirty(); } catch (e) {} } try { if (!MGC.whip) sfxSet('imp_metal', .4, .7, .8); } catch (e) {}
       if (MGC.ammo <= 0) mcnSpent(); } return; } }
 // the beam's meshes onto the muzzle -> end line; k = its opacity, r = the sheath's radius
 function mcnBeamSet(a, d, len, k, r) { if (MGC.whip) { whShow(a, d, len, k); return; } MGC.U.uT.value += 1 / 60; MGC.U.uA.value = k; MGC.U.uLen.value = len; _mcnQ.setFromUnitVectors(_mcnUp, d);
@@ -174,7 +174,7 @@ const mcnOwnOn = () => MGC.own && MGC.on && !/[?&]fight=/.test(location.search) 
 function mcnOwn(dt) { if (selecting || !model || !mcnOwnOn()) return;
   if (!MGC.gave) { MGC.gave = true; if (LOAD.mode === 'two' && !LOAD.slots.includes('mega')) { const k = LOAD.slots.indexOf(null); if (k >= 0) { LOAD.slots[k] = 'mega'; MGC.ammo = MGC.cap; rackSync(); } } else MGC.ammo = MGC.cap; }
   if (MGC.st === 'idle' && MGC.ammo < MGC.cap && loadHas('mega')) MGC.ammo = Math.min(MGC.cap, MGC.ammo + dt * MGC.cap / MGC.fillT); }
-function mcnSpent() { if (mcnOwnOn()) { MGC.ammo = 0; MGC.low = true; MGC.st = 'idle'; mcnBeamOff(); try { lootToast('SUPER CANNON: RECHARGING', 0xff5fd2); } catch (e) {} return; }
+function mcnSpent() { if (mcnOwnOn()) { MGC.ammo = 0; MGC.low = true; MGC.st = 'idle'; mcnBeamOff(); try { lootToast(MGC.whip ? 'SUPER CANNON: TOO HOT' : 'SUPER CANNON: RECHARGING', 0xff5fd2); } catch (e) {} return; }
   MGC.ammo = 0; MGC.st = 'idle'; mcnBeamOff(); try { lootToast('SUPER CANNON EMPTY', 0xff5fd2); } catch (e) {} try { if (typeof loadDry === 'function') loadDry('mega'); } catch (e) {}
   try { const S = (typeof LOAD !== 'undefined' && LOAD.slots) || []; const g = S.find(w => w && w !== 'mega') || 'pistol'; swapTo(WEAPONS.indexOf(g)); } catch (e) {} }
 // the fractured houses along the beam: their pieces break and fly with it
