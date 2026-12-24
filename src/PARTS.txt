@@ -577,6 +577,7 @@
 15q_racecity
 15r_cityjump
 15r_citycut
+15p_cubeducks
 15r_citysee
 12zzzzz_rgkit
 12zzzzz_racegarage
@@ -596,4 +597,6 @@
 16a_sideview
 16b_reveal
 15w_world
+15wa_things
 15x_worldplace
+15x_animemouth
