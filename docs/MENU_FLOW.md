@@ -194,6 +194,35 @@ Next worker: a new box of buttons = one `NBSKIN` row (the look) + one `MNSCR` ro
 The navigator used to know only the title, the PLAY pages and the two cards; the DEV list was open on top and it walked the page behind. A screen that is a box of buttons now adds one row to `MNSCR` (is it open, its box, what B does) and gets the highlight, A / B, the arrow keys, Enter / Esc and the right stick.
 - Test: `node tools/menushot.mjs --out=dir --vp=390x844 --serve=9777`, then post steps (`press('down')`, `shot('x')`). It drives a pretend gamepad and boots once.
 
+## WHERE AM I: the way out of every room (Dec 24)
+Colin's girlfriend got lost: "I gotta get out of this." So every screen where something is changed has the same three things in the same place. Code: `src/12zzzc_customize.js`.
+
+| what | where | code |
+|---|---|---|
+| BACK + a line like CAR > COLOUR 1 > MORE | top left | `czBar({ where, back, on, room })`. It listens to no key: B and Escape of each screen call `czBack()`. Returns `{ el, show(on), end() }` |
+| ROOMS, (RANDOM), UNDO, DONE | the foot of the panel, DONE big at the right | `czRow(par, mk, at, go, { rnd, undo, can })` |
+| GO TO: all rooms, ALL GAMES, PLAY + the last game | the card behind ROOMS | `czCard`, `czLast` |
+
+BACK shuts the open layer (COLOUR, MORE ...), then goes to the room she came in by, then out. Everything is saved as it is tapped, so BACK and DONE lose nothing. DONE goes to the page of the title she came from.
+
+**The paths, with the number of presses** (walked by script, Dec 24):
+
+| from | to | presses |
+|---|---|---|
+| any room | the title, everything saved | 1 (DONE) |
+| any room | the last game played (nothing played yet: the hub) | 2 (ROOMS, PLAY) |
+| any room | all games | 2 (ROOMS, ALL GAMES) |
+| any room | any other room | 2 (ROOMS, its name) |
+| a room she went on to | the room she came in by | 1 (BACK) |
+| the room she came in by | the title | 1 (BACK) |
+| an open layer | its room | 1 (BACK) |
+| GARAGE on the title | PAINT + PARTS | 1, and DONE or BACK = the same car on the stage again |
+| PRIZE SHOP | where it was opened | 1 (BACK, DONE or X) |
+
+ROBUGS has no address of its own: PLAY opens the cards then (3 presses).
+
+No panel takes more than 31 % of the height upright or 36 % of the width sideways; every button is at least 40 px. The paint shop's extra choices (any hue on one slim slider, print size, MY COLOURS) are behind MORE, a sticker's size and turn behind EDIT.
+
 ## The new menus (debug panel, TITLE: MENUS, off by default)
 
 ![old and new](../images/feedback/bigpush/menus/menus_new.webp)

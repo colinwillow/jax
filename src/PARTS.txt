@@ -571,6 +571,8 @@
 15j_racemode
 15p_racecube
 15q_racecity
+15r_cityjump
+15r_citysee
 12zzzzz_rgkit
 12zzzzz_racegarage
 12zzzzz_rgmenu
@@ -584,3 +586,4 @@
 15r_sidedoor
 15s_racefriends
 16a_sideview
+15w_world
