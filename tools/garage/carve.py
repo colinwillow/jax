@@ -4,11 +4,16 @@
 # The room's own paintings stay in images/reference/bigpush/garage/ (atlas_old, big_old): the tiles are laid over those, so it can run again and again.
 import os
 import numpy as np
+from scipy import ndimage
 from PIL import Image, ImageFilter
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..') + '/'; SH = R + 'images/reference/style_guide/sheets/carved_%s.webp'; REF = R + 'images/reference/bigpush/garage/'
 sheets = {k: Image.open(SH % n).convert('RGBA') for k, n in (('i', 'icons'), ('c', 'critters'), ('t', 'tags'))}
 def cell(q):   # 'c0' = critters, first picture, trimmed to its paint
-    s, n = sheets[q[0]], int(q[1:]); w = s.width // 4; c = s.crop((n % 4 * w, n // 4 * w, n % 4 * w + w, n // 4 * w + w)); m = Image.new('L', c.size, 0); m.paste(255, (9, 9, w - 9, w - 9)); c.putalpha(Image.composite(c.getchannel('A'), Image.new('L', c.size, 0), m)); return c.crop(c.getchannel('A').point(lambda a: 255 * (a > 24)).getbbox())
+    s, n = sheets[q[0]], int(q[1:]); w = s.width // 4; c = s.crop((n % 4 * w, n // 4 * w, n % 4 * w + w, n // 4 * w + w)); m = Image.new('L', c.size, 0); m.paste(255, (9, 9, w - 9, w - 9)); al = np.asarray(Image.composite(c.getchannel('A'), Image.new('L', c.size, 0), m)).copy(); lb, k = ndimage.label(al > 24, np.ones((3, 3))); ar = np.bincount(lb.ravel()); bx = ndimage.find_objects(lb)
+    for j in range(k):   # a neighbour's drip or fleck at the border goes
+        y, x = bx[j]
+        if ar[j + 1] < w * w * .006 and (min(y.start, x.start) < 16 or max(y.stop, x.stop) > w - 16): al[ndimage.binary_dilation(lb == j + 1, iterations=3)] = 0
+    c.putalpha(Image.fromarray(al)); return c.crop(c.getchannel('A').point(lambda a: 255 * (a > 24)).getbbox())
 def bleed(im):   # the edge colour runs outwards under the clear pixels: no halo
     a = np.asarray(im).astype(float); k = (a[..., 3:] > 90).astype(float); o = a[..., :3] * k; f = k.copy(); src = o.copy(); w = k.copy()
     for r in (2, 4, 8, 16, 32):
@@ -42,3 +47,19 @@ FX = [('spray', '39f07a', 'ff3fb4'), ('ink', 'ff2038', 'fff0f4'), ('paper', 'ffc
 for i, (s, a, b) in enumerate(FX):
     q = np.asarray(Image.open(R + f'images/fxsty/{s}.webp').convert('RGBA').crop((512, 0, 768, 128)).resize((160, 80), Image.LANCZOS)).astype(float) / 255; v, m, al = q[..., :1], q[..., 1:2], q[..., 3:]; c = hx(a) * (1 - m) + hx(b) * m; ink = np.array([.03, .015, .05]); o = np.where(v < .6, ink + (c - ink) * (v / .6), c + (1 - c) * ((v - .6) / .4)); bg = np.array([.17, .11, .28]); T.paste(Image.fromarray(((bg * (1 - al) + o * al).clip(0, 1) * 255).astype('uint8')), (i % 4 * 160, i // 4 * 80))
 T.save(R + 'textures/garage/fxthumbs.webp', quality=80, method=6)
+# ---- no crowns, no robot portraits, no filler words (docs/PAINTED_STYLE.md): those cells of the older sheets become carved pictures, same ids. After `make.py stickers` run this again, then `make.py thumbs`
+SWAP = {'skulls': {2: 'i2', 3: 'i1', 12: 'c3'}, 'street': {3: 'c11', 15: 'c9'}, 'food': {1: 'c12', 6: 'c8', 9: 'c14', 11: 'c7', 15: 'i4'}, 'big': {3: 'i7', 7: 'i11', 12: 'c15', 13: 'i13'},
+        'ads': dict(enumerate(['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 'i8', 't10', 't11', 't12', 't13', 't14', 't15', 'i15']))}
+for s, D in SWAP.items():
+    P = R + f'textures/stickers/{s}.webp'; O = REF + f'stickers_{s}_old.webp'
+    if not os.path.exists(O): Image.open(P).save(O, quality=88, method=6)
+    im = Image.open(O).convert('RGBA'); q = im.width // 4
+    for n, k in D.items(): x, y = n % 4 * q, n // 4 * q; im.paste((0, 0, 0, 0), (x, y, x + q, y + q)); c = fit(k, q - 10); im.paste(c, (x + (q - c.width) // 2, y + (q - c.height) // 2))
+    bleed(im).save(P, quality=82, alpha_quality=90, method=6, exact=True); print(s, os.path.getsize(P) // 1024, 'KB')
+# prints 16-35 of the clothes: 16 single ones, then four long bands of 1024 x 256
+Q = Image.new('RGBA', (2048, 1024), (0, 0, 0, 0)); one = ['i5', 'i4', 'i1', 'i13', 'i2', 'i6', 'i7', 'i15', 'i14', 'c1', 'c2', 'c8', 'c9', 'c11', 'c12', 'c13']; mid = lambda c, x, y: Q.alpha_composite(c, (max(0, round(x - c.width / 2)), max(0, round(y - c.height / 2))))
+for n, k in enumerate(one): mid(fit(k, 238), n % 8 * 256 + 128, n // 8 * 256 + 128)
+for b, (row, turn) in enumerate(((['t10'] * 4, 0), (['t13', 'i8', 't13', 'i8'], 0), (['t2', 't8', 't11', 't14'], 0), (['t3'] * 4, -90))):
+    x0, y0, w = b % 2 * 1024, 512 + b // 2 * 256, 1024 / len(row)
+    for i, k in enumerate(row): mid(fit(k, 234).rotate(turn, Image.BICUBIC, expand=True), x0 + w * (i + .5), y0 + 128)
+bleed(Q).save(R + 'textures/outfits/prints.webp', quality=78, alpha_quality=88, method=6, exact=True); print('prints', os.path.getsize(R + 'textures/outfits/prints.webp') // 1024, 'KB')

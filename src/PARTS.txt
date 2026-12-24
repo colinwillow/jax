@@ -66,6 +66,7 @@
 05zu_airstand
 05zv_boardkit
 05zw_boards
+05zx_jetblades
 05za_construct
 05zc_clam
 05zk_deploy
@@ -392,6 +393,8 @@
 12zzzzz_tsways
 12zzzzz_tscourt
 12zzzzz_tsland
+12zzzzz_tsfar
+12zzzzz_tslean
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
@@ -400,11 +403,14 @@
 12zzz_supkilo
 12zzz_supbunny
 12zzz_suppeach
+12zzz_supgrim
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
 12zzz_teleport
 12zzz_funrace
+12zzz_peakline
+12zzz_peak
 12zzz_fxstyle
 12zzz_selfdestruct
 12zzz_maproads
@@ -423,6 +429,7 @@
 12zzzh_garageloads
 12zzzi_garagefx
 12zzzi_garagepieces
+12zzzi_garagerail
 12zzzz_cityads
 12zzzz_opkit
 12zzzz_opshapes
