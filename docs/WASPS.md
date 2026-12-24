@@ -3,7 +3,7 @@
 A swarm of little guys in place of the big wasps, and what the wasp tower fires. Design sheet: `images/reference/bigpush/wasps/little_wasp.webp`.
 
 ## What they are
-- Theirs are cyan, 44 cm (`LWK.S`). Hers wear her paint, about 27 cm (`LWK.mine`): they have to come out of the tower's tubes.
+- Theirs are cyan, 66 cm (`LWK.S`). Hers wear her paint, about 40 cm (`LWK.mine`): they have to come out of the tower's tubes.
 - Each comes as a finned SEED POD: it sails up, slows, unfolds in half a second (three petals lift and lie along the tail, wings, sting, feelers and legs fold out), shakes itself, joins the others. A pod can be shot.
 - One hit = gone, into its own plates. A swipe takes all in the arc before her (2.15 m, up to 2.9 m high), a blast takes what it touches and scatters the rest.
 
