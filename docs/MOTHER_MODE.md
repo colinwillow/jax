@@ -56,6 +56,7 @@ Everything about a match is in `MMG` (`JAX.mothergame.MMG`; in the file `MGM`), 
   - Every hit on a Mother grows from 1 to 3.3 times between 0:45 and 5:00 (`MTGR.ramp`).
   - The rival spends: when it has chips over it throws a walker from where it stands, also in a push (`MTGLV.save`, `every`).
 - **Measured by itself**: `JAX.mothergame.MMG.auto = 'medium'; JAX.mothergame.start('medium')` puts a second bot on her side; `JAX.mothergame.step(1/60)` runs it; `MMG.log` has one line per match.
+- **More than two sides** (the BATTLEGROUND, docs/BATTLEGROUND.md): `MGM.N` = 2 or 4. A side is a number: `swmSide(B)` of a thrown thing, `u.sd` of a robot, `M.sd` of a Mother; `mtgVs(s)` = who it goes for now, `mtgFoes(s)` = all others, `swmOwnL(s)` / `swmVsL(s)` / `swmTgL(s)` = its robots, everybody else's, what it may shoot at. Never write `1 - s` or `[0, 1]` in this file again: use those.
 - **Online later**: all that changes a match goes through mtgThrow, mtgBuy, mtgTake, momHurt, momKid. Those five go to the owner of the match.
 
 ### Fair packs (Dec 24)

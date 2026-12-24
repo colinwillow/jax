@@ -1671,11 +1671,29 @@ function heroURL(def) { let url = def.file; try { if (TEXFMT.ktx2) { const u = S
 const HVPRE = { done: new Set() };
 function hvarPrefetch(defs) { for (const d of defs) { if (!d || RECS[d.id] || LOADP[d.id] || HVPRE.done.has(d.id)) continue; HVPRE.done.add(d.id); const u = heroURL(d);
   HEROQ.p = HEROQ.p.then(() => fetch(u).then(r => r.arrayBuffer()).then(() => {}, () => { HVPRE.done.delete(d.id); })); } } /* one at a time, on the hero queue: never beside a build */
+/* a clip's own finishing, in place: loops closed, the stance's off hand relaxed (every hero, and the borrowed clips' source below) */
+function clipSeam(rec, name, full) {
+  if (LOOPS.idle.includes(name)) seamBlend(full, BLEND.seamIdle); else if (LOOPS.loop.includes(name) || name.startsWith('run_') || name.startsWith('legs_') || name.startsWith('p_')) seamBlend(full, BLEND.seamLoop);
+  if (STRELAX.on && STRELAX.re.test(name) && rec.restLocal && rec.def.stanceRelax !== false) try { danceRelax(rec, full, ['Left'], DRELAX.curl, 0); } catch (e) {} /* (1385) the stance clips' off hand: the relaxed curl, fingers only */
+}
+/* THE BORROWED CLIPS WITHOUT THE BODY (docs/SPEED.md 21): every hero moves with CYANIDE CLASSIC's clips, so her whole model was fetched, unpacked and dressed for every player (2.7 MB, her mesh, her picture) though she is off the
+   roster. The borrower reads her skeleton at rest and her clips, nothing else: tools/clipsonly.mjs writes just those (1.0 MB). Standing in for her record: { srcScene, rawAnims }. Shown herself, she still loads whole. Perf PERFORMANCE: BORROWED CLIPS (jax.clipsonly), next load */
+const CLIPSRC = { on: true, set: new Set(['cyber']), P: {} }; try { CLIPSRC.on = localStorage.getItem('jax.clipsonly') !== '0'; } catch (e) {}
+function clipSrc(def) { if (!CLIPSRC.on || !CLIPSRC.set.has(def.id) || RECS[def.id] || LOADP[def.id]) return loadChar(def);
+  const full = p => selecting ? p : p.then(async r => { const f = r.clipRest; if (f && r.rawAnims) { r.clipRest = null; await f(); } return r; });
+  if (CLIPSRC.P[def.id]) return full(CLIPSRC.P[def.id]); return full(CLIPSRC.P[def.id] = new Promise((ok, no) => gltfLoader.load(def.file.replace('.glb', '.clips.glb'), g => { try { const rec = { def, scene: g.scene, act: {}, W: {}, B: {} }; wjStd(rec); if (gmStd()) for (const c of g.animations) c.tracks = c.tracks.filter(t => !/weapon_(root|tip)/.test(t.name)); /* the same two steps loadChar1 takes before it keeps her rig */
+    rec.srcScene = skClone(g.scene); rec.rawAnims = g.animations; rec.restLocal = []; g.scene.traverse(o => { if (o.isBone) rec.restLocal.push([o, o.quaternion.clone(), o.position.clone()]); });
+    /* her own load finished her clips IN PLACE (hips held, loops closed, hand relaxed), so that is what a borrower always got: the same here, for the same clips (on the title only the title's: CLIPLAZY). Mirrored ones were finished on a copy: left alone */
+    /* 16-bit turns come out a hair off length 1, and three's slerp takes two nearly equal ones as the same then: a loop's seam jumped up to .4 deg */
+    for (const c of g.animations) for (const t of c.tracks) if (/quaternion$/.test(t.name)) { const v = t.values; for (let i = 0; i < v.length; i += 4) { const k = 1 / Math.hypot(v[i], v[i + 1], v[i + 2], v[i + 3]); v[i] *= k; v[i + 1] *= k; v[i + 2] *= k; v[i + 3] *= k; } }
+    const own = async L => { let t0 = performance.now(); for (const name of L) { const c = g.animations.find(a => a.name === name); if (!c || MIRROR.on && MIRROR.test(name)) continue; stripRootXZ(c, name === 'flip' || name === 'float', hipFull(def.id)); clipSeam(rec, name, c); if (CLIPSLICE.on && performance.now() - t0 > CLIPSLICE.ms) { await clipYield(); t0 = performance.now(); } } };
+    const lazy = CLIPLAZY.on && selecting, T = n => CLIPLAZY.title.includes(n); if (lazy) rec.clipRest = () => own(CLIPS.filter(n => !T(n))); /* the others at the first hero loaded in play, as heroClipsFull did for her */
+    own(lazy ? CLIPS.filter(T) : CLIPS).then(() => ok(rec), no); } catch (e) { no(e); } }, undefined, no)).catch(e => { console.warn('[clipsonly]', def.id, 'whole model instead:', e); delete CLIPSRC.P[def.id]; return loadChar(def); })); }
 function loadChar(def) {
   if (LOADP[def.id]) return selecting ? LOADP[def.id] : LOADP[def.id].then(heroClipsFull); /* (1562) outside the title: every clip */
   const src = def.clipsFrom && CHARS_ALL.find(c => c.id === def.clipsFrom);
   const run = srcRec => { HEROQ.busy++; const q = HEROQ.p.then(() => loadChar1(def, srcRec)); HEROQ.p = q.catch(() => {}).then(() => { HEROQ.busy--; }); return q; };
-  const p = LOADP[def.id] = (src ? loadChar(src) : Promise.resolve(null)).then(run); p.catch(() => { delete LOADP[def.id]; }); return selecting ? p : p.then(heroClipsFull);
+  const p = LOADP[def.id] = (src ? clipSrc(src) : Promise.resolve(null)).then(run); p.catch(() => { delete LOADP[def.id]; }); return selecting ? p : p.then(heroClipsFull);
 }
 function loadChar1(def, srcRec) {
   return new Promise((ok, fail) => gltfLoader.load(def.file, gltf => {
@@ -1804,8 +1822,7 @@ function loadChar1(def, srcRec) {
       if (!c) { console.warn(def.id, 'missing clip', name); return; }
       if (gltf.rtLazy) { c = retargetClips(gltf.rtLazy.src, [c], gltf.scene, gltf.rtCache)[0]; if (gltf.armOut) armSpread(gltf.scene, [c], gltf.armOut, def.armMin !== false); if (def.armClip && def.armClip[name]) armSpread(gltf.scene, [c], def.armClip[name], def.armClip[name][2] || false); } /* (CYAN 03) armClip { clip: [L, R] deg }: more spread on just those clips, every hanging-arm frame (measured misses) */ // (902) retargeted here, one clip a step
       const full = stripRootXZ(MIRROR.on && MIRROR.test(name) ? await mirrorClip(gltf.scene, c) : c, name === 'flip' || name === 'float', hipFull(def.id)); // (build 169) katana clips mirrored: the left arm leads
-      if (LOOPS.idle.includes(name)) seamBlend(full, BLEND.seamIdle); else if (LOOPS.loop.includes(name) || name.startsWith('run_') || name.startsWith('legs_') || name.startsWith('p_')) seamBlend(full, BLEND.seamLoop);
-      if (STRELAX.on && STRELAX.re.test(name) && rec.restLocal && rec.def.stanceRelax !== false) try { danceRelax(rec, full, ['Left'], DRELAX.curl, 0); } catch (e) {} /* (1385) the stance clips' off hand: the relaxed curl, fingers only */
+      clipSeam(rec, name, full);
       const half = (keep, tag) => { const h = full.clone(); h.name = name + tag; h.tracks = h.tracks.filter(t => keep(LOWER.test(t.name))); return h; };
       const pair = { lo: rec.mixer.clipAction(half(lo => lo, '|lo')), up: rec.mixer.clipAction(half(lo => !lo, '|up')) };
       for (const a of [pair.lo, pair.up]) {

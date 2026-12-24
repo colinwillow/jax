@@ -56,7 +56,7 @@ To scale. Made by `node tools/citymap/map.mjs out.png` (tables at its top; `city
 | MOUSSA | THE SAIL LOFT | by the Lowline's water | needs the Lowline |
 
 - The spots on the ground were picked from the gaps between the houses and the road (5 to 22 m free all round, by the list of solids). Trees, lamps and benches are not in that list, and nobody has stood at each one yet to see how it looks from the road.
-- **Trouble:** wasp tower 272, -95 (outside the flyover's corner); guarded corners 222, -50 and 53, -72; robots -36, 37 and 104, -187.
+- **Trouble** (built, section 4): wasp tower 272, -95; guarded corners 222, -50 and 53, -72; robots -36, 37 and -208, 90 (104, -187 was inside a house).
 - **Growing:** fill today's city first, then Trinity, the Lowline, the Highline.
 
 ## 3. HEROES AT THEIR SPOTS (`src/15j_cityheroes.js`)
@@ -78,5 +78,49 @@ Five small open places, each with its hero in it, doing what they do. She turns 
 - **Bake again / a new hero**: a pose in `tools/cityheroes/pose.js`, then `tools/cityheroes/bake.mjs` (its head says how), a def and a row.
 - STRETCH was meant to be here too (THE LONG BAR): its spot on the map is behind houses, nobody would see it from the road.
 
-## 4 to 5: to do
-Trouble; one sky spot.
+## 4. TROUBLE (`src/15k_citytrouble.js`)
+
+| Spot | City metres | Who | Reward |
+|---|---|---|---|
+| patrol | -36, 37 | 3 little walkers | 8 volts + a roll |
+| lookout | -208, 90 | a gunner, a scout | the same |
+| THE WASP TOWER | 272, -95 | the tower on a 5 m pylon, 12 little wasps; a crate and a ledge lead up | the same |
+| corner 1 | 222, -50 | shield carrier, gunner, walker | the crate between the shields |
+| corner 2 | 53, -72 | 2 walkers, a mine dog | the crate |
+
+- **The machines** are the hive kit's own (docs/HIVE_BALL.md, ROBOTS.md, SWARM.md) on the enemy side, so cyan. The old golems and wasps stay frozen in the city (`ENEMY.on` is false there).
+- **Rules** (`CTRB`): made within 62 m of her, gone past 84. They guard their spot (swarm order DEFEND, never more than about 10 m from it) and fight only somebody within `see`, on foot or slower than 13 m/s. Past at racing speed: left alone. One hit on her in 1.1 s from the whole spot, none while she sits in a car. Driving into them breaks them. Fists, shots, blasts and her own robots work.
+- **Beaten**: quiet for 240 s, counted only while she is away. A crate taken without a fight comes back after the same time.
+- **Add or move one**: a row in `CTRB.table`. Look for ground that is seen from the lap: much of the open ground is hidden behind houses.
+- **Cost** on LOW: at most the 2 nearest robots in full (6 to 10k triangles, 2 draws each), the others 1 draw, 2.7 to 2.9k; shields or pylon 1 draw, 1.5k from far. No shadows from the robots. Six rounds of coming and going: every count stays.
+- **Switch**: Perf VEHICLES/ROADS, CITY ENEMIES (`jax.cityenemies`), reloads. Debug: `JAX.cityTrouble.stat()`.
+- Not built: online (each player has their own), a name or a voice for them.
+
+## 5. THE WAY UP (`src/15m_citycannon.js`)
+The hero cannon we already had (`cannon`, src/13d_toys.js) stands beside the start straight at (-12, 104), on a round of planks under a sign UP. USE: she climbs in, the fuse burns, about 4 s of flight, and she lands on the deck of THE LAST SHOP (docs/SKY_SECRETS.md), facing its open door. No second sky place: the shop is finished and has the reward (her first good is free; the chest holds the bigger jet tank).
+- Tested by script: 4 flights of 4 land at (5.5, 56, 144); top of the arc 63 m; 9 m clear of the rafts; the flyover's edge is 4 m west of the arc.
+- TO MOVE IT: `SKYC.at`. Three things must hold: north of the deck; inside 90 m of it (the deck exists only while she is near and high up); the arc clear of the two rafts at (0, 32, 114) and (15, 44, 124).
+- The street gate has no view that shows it: its cost was measured by hand, see the table.
+
+| night, LOW, upright | without | with |
+|---|---|---|
+| 60 m down the road | 137 draws / 244k | 139 / 249k (over 220k either way) |
+| 25 m | 112 / 224k | 115 / 231k |
+| 12 m | 108 / 200k | 110 / 204k |
+
+- Not checked: a real iPhone, a real press of USE, sound, online, what a second player sees of the flight.
+- Pictures: `images/feedback/city_alive/cannon_*.jpg`.
+
+## HANDOVER
+All five steps are in. One file per step, one table per file, so a place moves or goes by one row:
+| what | file | table | switch / debug |
+|---|---|---|---|
+| rides | `src/15i_cityrides.js` | see 1 | see 1 |
+| heroes | `src/15j_cityheroes.js` | `CTYH` | see 3 |
+| trouble | `src/15k_citytrouble.js` | `CTRB.table` | Perf: CITY ENEMIES · `JAX.cityTrouble.stat()` |
+| the cannon | `src/15m_citycannon.js` | `SKYC` | `JAX.cityCannon.use()` |
+
+Open:
+1. WAITING FOR COLIN: the map (section 2), a bigger layout, and what gets locked or boarded up.
+2. Over the LOW budget (160 draws, 220k triangles) in some views, with or without these places: guarded corner 1 from the road, and most sideways views.
+3. Never tried on a real iPhone, or with two players: robots are each player's own.
