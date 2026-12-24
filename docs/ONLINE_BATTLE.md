@@ -70,7 +70,7 @@ Nothing dropped, biggest message 1.9 kB. The worst case for a phone is four frie
 **Open:**
 - Never seen on a real phone or over the real relay. First thing to do.
 - The changing map has no letter and no row in the menu.
-- A dropped line: see THE LINE BREAKS. Open there: a real phone and the real relay; four people; a real stranger (the test faked the hello); what somebody does while alone is thrown away; a page that takes over 20 s to load may find its place given to a stranger.
+- A dropped line: see THE LINE BREAKS. Open there: a real phone; four people; a real stranger (the test faked the hello); what somebody does while alone is thrown away; a page that takes over 20 s to load may find its place given to a stranger.
 - A big machine's lost plates, arms and leg follow the owner's health number in the guest's tick; somebody who comes in late finds them gone (`NBT.worn`, no bang). A hive's storeys come with the 'b' message.
 - The rivals of the empty homes (`src/16w_netrivals.js`): the owner sends each like a player, 8 poses a second within 40 m of a friend, 4 within 90 m, about 1.4 beyond; in a car they are hidden (the car draws its driver). Names in the home's colour. A guest with a rival beside gets 11 (BATTLEGROUND) to 12 kB/s (LONGWAVE). MOTHER MATCH by two has no rivals.
 - A friend's hero arriving in play: its textures are made smaller one a frame (`src/16v_friendload.js`). What is left is the cloth's measuring (07 `bodyCaps`, about 45 ms once on this machine).
@@ -166,7 +166,7 @@ Races have their own (`src/15u_raceline.js`); this one uses its NO LINE sign and
 - **It ended meanwhile**: she gets the same end card (winner, places, chips, names), `bs` `w`.
 - **A silent line** (tunnel, no close from the browser): nothing heard for 2.5 s = one `join` as a question, which the relay answers with `room_state`; no answer in 2.2 s = cut and dial.
 - **The page slept** (a call, another app): a gap of over 3 s between two frames; the owner asks who has the match before it says a word.
-- **Reloaded page**: same side by its token (`tk`), about 1.5 s after it has loaded; where she stood is lost (home).
+- **Reloaded page**: same side, same bank, about 1.5 s after it has loaded, and she stands where she stood (`jax.blpos` in the session store, once a second; not the pit).
 - On purpose (`netLeave`): `bl` bye with `out` = 1, nobody waits.
 
 Measured on this machine, local relay, phones that draw nothing (seconds until she is in the match again; seats, chips, robots, Mothers and end card compared on all phones):
@@ -179,6 +179,8 @@ Measured on this machine, local relay, phones that draw nothing (seconds until s
 | host 10 s | 10.5, then a guest | 12.4 | 15.1 | 12.8 |
 | both 6 s | 8.1 | | 7.6 | |
 | page stands still 8 s | 8.6 | | | |
+
+Over the REAL relay (two browsers, one private room, Dec 24), MOTHER MATCH: guest away 3 s = 3.9, host away 10 s = 11.8, same match and seats. A host that says nothing with its line open (`quiet` 3.2 s): taken over after 4.1 s on a bad line (was up to 8); 35 s on the bad line without a cut: nobody taken for gone.
 
 BATTLEGROUND, three phones, dropping one after the other: the host for 10 s and the one who took over from second 6 to 14 (all back at 17.4 s, one owner, same match); two guests overlapping (13.1 s); all three at once (12.1 s). Seats, chips and robots the same on all three afterwards. MOTHER MATCH, the host reloads its page (106 s of loading here): the match ran on, same seat 1.2 s after loading.
 
@@ -200,7 +202,7 @@ Codes with T (`?sb=pit&match=TXXX`, the creator adds `&host=1`), two people. Not
 - **pq** from the guest: where she is, and wishes (throw, bomb, buy, reserve, shot, blast, again), checked by the owner's own `bptAct`. A throw shows a ghost cube at once; the owner's cube takes its place (`tid`). A throw that finds its side full waits up to 1.5 s at the owner's (`NPT.held`), and the ghost stays up until then.
 - The guest shows everything `NPT.lag` late (0.15 s, more on a bad line) and glides between two messages; `bptStep` does nothing there. States start at their true moment (`tl`), not at the message.
 - Sides are the same on both phones. The guest stands at side 1; `NPT.dress` swaps paint and turns the floor, so ours is pink on both.
-- Gone: a robot plays on; whoever comes in takes its place. The owner gone (3 s) or silent (4.5 s): `NPT.heir`.
+- Gone: a robot plays on; whoever comes in takes its place. The owner gone (3 s) or silent (3.2 s): `NPT.heir`.
 - New in the pit's sim? A new array in `S` that is drawn has to be sent (`NPT.flush`, `NPT.row`); a new event travels by itself unless it is in `quiet`.
 
 ## THE CHANGING ONE WITH A FRIEND
