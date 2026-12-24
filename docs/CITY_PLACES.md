@@ -8,6 +8,10 @@ One world, no loading screen: she turns off the lap, the place is there. The cit
 | place | at | how to get in | noticed by |
 |---|---|---|---|
 | THE CAR WASH | 260, 40, under the lap's flyover | side lane east off the lap at z 83, out at z -3 back on the lap: a bypass of the hook | the WASH sign + arrow on the corner, the sad car hung from the flyover over the lane |
+| THE STAIR ALLEY | -97, 147, right after the start line | on foot: up the steps, through the red door under the eye, over a steel bridge, out on the flyover (or down it, by the DOWN sign there) | the UP sign, the purple eye at the top |
+| THE CANAL ALLEY | -221, -88, the west straight | on foot: along the quay, out at the back into the yards behind | the CANAL sign, the green fall |
+| THE RABBIT (landmark) | 148, 40, the middle of the hairpin, 37 m tall | - | itself; its head follows her |
+| THE ARCADE (LAST LIFE), THE LAUNDROMAT (LOST SOCK) | 189, 11 and 189, 30, across from the wash's exit | **held back**: only with `?sb=street&places=all` or `jax.cityinside` = `ON` | opening one still holds a frame for about 316 ms (`src/inside/kit.js` makes it in one go; the limit is 50) |
 
 ## Add a place: one row in `CPL.table`
 ```js
@@ -26,7 +30,20 @@ One world, no loading screen: she turns off the lap, the place is there. The cit
 - **Lanes** are real roads of the kit (`name: 'spur'`): wheels, feet and the map know them. Trees, benches and lamps keep out of the mouths.
 - **Near**: made in steps of 5 ms a frame (`CPL.ms`); even one big model is cut up (`cplShape`), so the longest step is 9 ms on this server where the kit's own build takes most of a second in one go. Solids, shadow, art and hits come with it and go with it. Never two copies.
 - **Far + mark**: 1 draw each, there from the start, so the four programs are compiled under the loading cover.
+- **Seen edge-on** (from far along its street) an alley shows its far version even when the near one is there; far versions of alleys end at 125 m, their signs at 150.
+- **People** of a place: their own numbers are freed with it (the kit's `opDrop` only takes them out of the scene).
 - The place's air, fog and sun are the city's own, at all four times.
+
+### More fields (alleys, indoor buildings, landmarks)
+`lv: [x, z]` whose ground level it takes, `up` metres over it; `floor: 1` the place's own floor answers inside its rect (steps, canal bed); `sink` how far the ground is dug under it; `top` over this height she is not in it; `set: {}` laid over the def (`through: true` = the stair alley's top wall is thin and has a doorway); `ramps: [[x0, z0, x1, z1, h0, h1]]` floors outside the rect (the bridge); `backs: 1` its houses get backs, for whoever walks behind them; `gap: [sample, side]` the flyover's parapet left out there: open to her feet while the bridge is there, always a wall to a car.
+Indoor (`inside: 1, size, card`): `INS.open` / `INS.kit.drop`, one at a time; from far a box with a picture of its front (`textures/inside/cards.webp`, four times of day, baked by `python3 tools/placecards.py` with the live tool up).
+Landmarks: `CPL.lands = [[id, x, z, turn, size]]`, ids from `docs/ASSETS.md` section 6.
+
+## Measured (`tools/route.mjs street --counts`, ON against OFF, Dec 24)
+Worst look 146 draws / 281k triangles against 134 / 261k (the city alone is over the 220k limit there); moving 131 / 212k against 125 / 205k. Textures at the start +1.3 MB, near an alley about +4, near the wash about +13. Longest building step 11 ms. Three rounds of waking and sleeping both alleys: every count comes back.
+
+## Not checked
+A real phone; sound; a car driven at the bridge's gap (the wall's bit was read, not hit).
 
 ## Tools
 - `node tools/placelive.mjs &` boots the city once (about 95 s here), then takes views and code over http; see its head.
