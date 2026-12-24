@@ -49,3 +49,7 @@ Everything about a match is in `MMG` (`JAX.mothergame.MMG`; in the file `MGM`), 
 | overheat now | 8:08 | theirs | 0 / 1 | 230 / 230 | 6 / 10 | 26 / 36 | 16 % |
 
 Two finished matches only. What they show: two equal machines hardly reach each other's Mother (4 to 100 of 420 health by fighting), so the overheat decides; the second bot hoards chips (177 left over once). Easy and hard have not been measured, nor has a person played.
+
+## Carrying her (OFF until Colin has tried it: debug panel DEPLOY, CARRY THE MOTHER; or `?sb=mother&carry=1`)
+CARRY stands under the four upgrades in her wheel (tap it; keys / pad: keep holding without choosing). She folds in 3 s, goes up on the player with the heavy lift of 12z_gawkcarry (guns away, a slow trudge), makes no robots, can be hit, and throws sparks every 3.5 s so anyone sees where she is. Hold interact or fire = down; a K.O. drops her there. She unfolds in 4.5 s wherever she stands. Only the player can do it: the rival never does. Code: `mtgCarry`, `mtgCarryDown(fall)`, `MTGC`.
+Open: plates she had lost are back on her after folding and fall again at the next hit.
