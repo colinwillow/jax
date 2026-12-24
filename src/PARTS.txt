@@ -586,6 +586,7 @@
 15o_rgonline
 12zzzzzz_carbalance
 12zzzzzz_roadweld
+12zzzzzz_herjumps
 15r_sidedoor
 15s_racefriends
 15t_racetwo
