@@ -66,10 +66,10 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 - A new race starts with a whole car: what broke off flies back on (`rcmMend`, all tracks).
 
 ### THE PEAK is painted (`src/12zzz_peakart.js`; perf VEHICLES/ROADS, PEAK: PAINTED / GREY, next load)
-- What grows and what colour the ground is follows how high it is: green with red woods, then heather and rust, then snow; steep faces are banded violet rock at any height. 444 trees, half of them in a row 8 to 20 m from the road, where the driver sees them.
+- What grows and what colour the ground is follows how high it is: green with red woods, then heather and rust, then snow; steep faces are banded violet rock at any height. 444 trees, 181 of them in a row 8 to 20 m from the road, where the driver sees them.
 - Beside the road: 67 arrow boards on the outside of the bends (they shine at night), banners over the road at 60 m, 120 m and at the top, striped poles and snowbanks above the snow line. The road is nearly dry (1 % puddles): by day they were flat purple sheets.
 - The big moment = the summit launch, the choice = the shortcuts, both as before. The laugh = 25 snowmen in crash helmets standing on the snow road: a car, a shot or a grenade bursts them, they cost no speed, back after half a minute. Tables: `pkaMen`.
-- Dec 24, autopilot: easy won by 2.4 s (30 m/s), medium 3rd, 1 s behind the winner (32 m/s). Her car alone, upright, 25 looks by day and night: at most 157 draws / 215k triangles. With the five rivals close by it was not measured.
+- Dec 24, autopilot: easy won by 2.4 s (30 m/s), medium 3rd, 1 s behind the winner (32 m/s). Her car alone, upright, about 25 looks by day and night: at most 157 draws / 215k triangles. With the five rivals close by it was not measured.
 
 ### Still open
 Rivals do not use power-ups. The race may be too easy or too hard for a person: only an autopilot has driven it.
