@@ -39,6 +39,12 @@ How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the
 - Weak: a view straight at two hatcheries and a fight can reach 226k to 266k for a moment.
 - Pictures: `images/feedback/bigpush/battle/land_upright.jpg` (day, night), `land_wide.jpg`, `land_evening_dream.jpg`.
 
+### Worth a car (`src/12zzzzz_bgram.js`, numbers in `BGRM`, `&ram=0` = off)
+- **The weak wall** (`BGRM.wall`): in every home's front wall, on the side away from its side gate, 5 m are only planks with hazard stripes. A car at 10 m/s or more goes through it straight into the yard and keeps 78 % of its speed; slower, on foot or by shooting it holds. 25 s later it stands again, once nobody is in the way. No trees in the 38 m before it. (Not in the side walls: outside them is the edge of the map.)
+- **The core** (`BGRM.core`): a bomb too heavy to carry. Drive into it and it hangs on the car's tail (19 m/s at most). Get out within 17 m of a rival's Mother and it is lit: 5 s to run. It takes up to 100 of her 420, at any time of the match and through her shutters, and hits that side's robots, toys, shield walls and hero within 19 m. Get out anywhere else and it only drops; the car blows up and it falls off; 25 s later it is back. After a blast the next one comes after 40 s.
+- **Two cradles**, one by each of the two big roads that cross in the middle on two levels; the core changes sides every time. By road: CITY 214 m and WOODS 125 m to one, QUARRY 147 m and SWAMP 195 m to the other.
+- **Rivals** fetch it on every second drive to a Mother if the detour is short enough (`bots`, `detour`); they stay on the road and hook it in passing (`rb`). They do not use the weak walls.
+
 ### The big forms and the wild side (`src/12zzzzz_bgwild.js`, pass 1b)
 - **THE TABLE** (east, between quarry and woods): 18 m high, a dirt track over its back, a cliff on the crossing's side. From its top you see the whole map. A buggy going straight at the edge flies about 20 m high and lands by the crossing.
 - **TWO BLUFFS** by the river, 12 m, one on the city's shore, one on the woods': grass behind, rock and water in front. The west stays low: THE HOLLOW and calm ground, so the high side and the low side are two different fights.
