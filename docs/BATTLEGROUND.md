@@ -2,7 +2,29 @@
 
 Colin: "a design of a multiplayer level where we use kind of the road layout type design to start it... free-for-all, four people, everybody has one vehicle. You could drive, you can fight, it's a multi-terrain level: ups and downs, water and swamps and roads and trees... this is where the main hive is that you're trying to destroy... you can throw out robots and power-ups, drive your car around, grab the skateboard or your blades; there's jumps, there's gravity things that launch you, there's some streets."
 
-**Where it stands (Dec 24):** steps 1 (the plan), 2 (the grey build) and 3 (the match) are done: four Mothers, you and three machine heroes, from the start card to a winner. Step 4, the look, waits until Colin has played it.
+## CHANGE IT YOURSELF: the numbers, in plain words
+All in `src/12zzzzz_bgplan.js` unless it says otherwise. Change a number, reload, done.
+
+| what | where | how |
+|---|---|---|
+| **How big the map is** | `BGP.K` = 1.3 | 1 = 250 m across, 1.3 = 320 m, 1.6 = 390 m. Try without touching a file: `?sb=battle&k=1.5` |
+| **How many roads** | `BGP.roads` | one row = one road. Delete a row and the road is gone; the land closes over it. `dirt: 1` = a worn track, no kerbs, no lines. The first row is the big loop and has to stay |
+| **Hills to hide behind and jump off** | `LAND.kick` | one row each: where, which way it throws you, how high |
+| **Long ridges** | `LAND.ridges` | a line of points with heights; `a` = metres of slope on the easy side, `b` on the steep one |
+| **Rock faces** | `LAND.rock` | a line and a height |
+| **Hollows** | `LAND.dips` | where, how wide, how deep |
+| **How bumpy it all is** | `LAND.rough` | 0 = a lawn |
+| **The mountains round the edge** | `LAND.rim` | where they begin, where they are full, how high |
+
+How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the top of `src/12zzzzz_bgland.js`. See the land from above without starting the game: `node tools/battle/land.mjs out.ppm`.
+
+**Where it stands (Dec 24):** the plan, the map, the match, and pass 1 of the look: THE LAND.
+
+## The land (`src/12zzzzz_bgland.js`)
+- Everything on it is the race track's: its ground, turf, painted cliffs, boulders, water, far mountains. New is only where they stand and where earth and rock show through the grass.
+- **Off the road at speed:** `tools/battle/offroad.js` (`bgOff('truck', 40)`) drives flat out in straight lines from 40 places. What stops a car are houses, the rock faces, the footbridge and the undersides of road bridges; never the ground itself.
+- Night: the land has a small light of its own (`BGL.self`), so a hill is dark green, not black.
+- The worn tracks have no painted lines.
 
 ## The match (`src/12zzzzz_bgmatch.js`, on top of 12zzx_mothergame)
 - `?sb=battle` = `?sb=roads&bat=1&mom=1`; `?sb=roads&bat=1` alone = the empty map with three fighters. Card: play menu, BATTLEGROUND, VS BOTS.
@@ -41,9 +63,9 @@ Measured in the game at K = 1.3, by a simple autopilot, from the parked car:
   - **Eleven whole matches played by themselves**, all ended with a winner. With the last code: 5:24, 5:40, 6:13 and 6:22; winners WOODS three times, CITY once. So few say little about fairness.
   - Tried by script as the player: hitting each rival Mother (your own cannot be hurt by you), buying guns, throwing a walker, a K.O. and coming back at home, losing your Mother and playing on, both end cards, PLAY AGAIN by its function.
   - `?sb=mother` (5:23) and the two-sided arena (6:54) each played one whole match after the change to sides, both won by our side.
-  - **LOW, phone upright, in a match: 64 to 111 draws, 164k to 242k triangles.** **Over the 220k limit at home beside the truck: 241k** (last build; the three rivals' yards 135k to 211k then). Next to save: the rails (7k, drawn from everywhere, `battle rails`), the heroes (12k each).
+  - **LOW, phone upright, in a match, at each home beside its ride: 116 to 129 draws, 164k to 219k triangles.** Every hero near you is 12k, and 12k more for its shadow within 16 m (`BGL.shadow`).
   - A bug worth knowing: the throwers of SWAMP and QUARRY flung their robots into their own yard wall, so CITY won the first seven matches. `bgmWatch()` in `tools/battle/match.js` shows who reaches whom.
-  - **Weak:** machine heroes never drive; they walk home to buy; the two ends of the jump are still ugly banks of earth (a wall under the lip and cutting the bank were tried, the road kit's own bank comes back); at the thrower's plate its ring stands right in the camera; neighbours are not equally far by car.
+  - **Weak:** machine heroes never drive; they walk home to buy; at the thrower's plate its ring stands right in the camera; neighbours are not equally far by car.
   - **Done with it:** no race kerbs in the southern half (woods, swamp), no grass inside the yards.
   - **For online later:** the five functions already take a side number (`mtgThrow`, `mtgBuy`, `mtgTake`, `momHurt`, `momKid`); side 0 is "me" on each screen, so a host has to turn the numbers round for the others.
 **Not checked:** a real phone; real thumbs in a match; dream; the sounds; sideways; carrying the Mother; rides running into Mothers or robots; the rails (nobody has ridden one); online.
