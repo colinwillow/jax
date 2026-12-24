@@ -213,6 +213,7 @@
 12z_roads
 12zt_range
 12z_street
+12za_shapes
 12za_poles
 12zb_front
 12zc_market
@@ -426,6 +427,7 @@
 12zzz_suprodeo
 12zzz_suproh
 12zzz_supmous
+12zzz_suprelic
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
@@ -435,6 +437,8 @@
 12zzz_peak
 12zzz_derbyline
 12zzz_derby
+12zzz_skatetownline
+12zzz_skatetown
 12zzz_fxstyle
 12zzz_selfdestruct
 12zzz_maproads
