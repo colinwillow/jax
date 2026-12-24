@@ -88,7 +88,7 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 
 12. **The slow frames** (`route.mjs --spikes`, new: what the slowest tenth of the frames does that the middle half does not). Five finds:
    - *Shaders made in play* were the worst ones (15 to 45 ms each here). `src/12zzzz_lastcall.js` asks once more, at the loader's very end and after every late patch, for the shaders of what
-     stands within 70 m of her. Made after the start (fixed route, switch off / on): city **14 > 4**, fight **12 > 6**; held in all: the same (283 / 284, 278 / 278). It takes 1.3 to 1.9 s behind the
+     stands within 70 m of her. Made after the start (fixed route, switch off / on): city **14 > 4 to 7**, fight **12 > 6 to 7** (it varies by run); held in all: the same (283 / 284, 278 / 278). It takes 1.3 to 1.9 s behind the
      cover on this server. Perf PERFORMANCE: LAST CALL (`jax.lastcall`), next load. About half of them were my own rigid batches (item 5): warmed plain, drawn skinned.
    - *The HUD's places* were searched again 3 times a second: **3.9 > 0.1 ms** in that frame. The answer is kept while nothing moved; `jax.hlaymemo` = `test` works out both: 0 of 230 differ.
      HUD PLACES REMEMBERED, live.
