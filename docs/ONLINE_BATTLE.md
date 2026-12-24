@@ -123,3 +123,11 @@ PLAY > RACE > WITH: **RIVALS** (alone), **ONLINE** (whoever is there), **FRIENDS
 **Build "FRIENDS big" (Dec 24).** LOCAL: the friend opens the link before the host is there, both see each other in under a second, START, both race. The page upright and sideways, the garage's tab. NOT checked: JOIN typed on a real phone, SHARE's own window on a real phone.
 
 **Build "CUBE RACE + CITY LAP online" (Dec 24).** LOCAL, two people on each: waiting, count, GO, the same order and times, podium together; on the cube also a rematch and RACE ALONE while the other goes on. NOT checked: a whole lap driven (the finish was set by the test), two cars over an edge of the cube, a fall with somebody watching, three or four people there, a bad line there. Triangles: city 195k to 256k in the race (up to 313k in the waiting view), cube 212k to 274k: over the budget, and near it alone too.
+
+## THE RING ONLINE (`src/15u_ringonline.js`): real people in the race garage
+- FUN TRACK with FRIENDS or ONLINE starts in the race garage (`&rg=1`). Everybody picks in their own bay, a plate says who is there; NEXT drives out onto the one plate where the others stand with their hero, clothes, ride, parts and paint.
+- **A place in the room = a place in the ring = a box on the grid**, on every phone (`RGO.map`). Empty places stay open; when the door shuts (START, or ONLINE 25 s after the first one is out) the rivals drive out, and whoever still picks goes with what they have.
+- **The way up** runs on the host's clock (`NRC.S.plate`), the lamps wait for its end (`NRC.arr`). Who comes later goes straight to the grid and is in the next race. RACE AGAIN needs no garage.
+- **No server for 12 s**, or ALONE: the same garage goes on with rivals.
+- In the garage's own code it is `RG.net` (null = solo): `go`, `T`, `box`, `car`, `front`. Said as event `rg`: `pick`, `h`, `out`. Debug: `JAX.ringonline.stat()`.
+- **Checked, LOCAL only (Dec 24):** two and three people from the bay to GO, START while others still pick, who comes during the race, ALONE from the plate, no answer from the server, the garage without a room. NOT checked: four people, a bad line, sideways, leaving while the ring rises, the host leaving in the garage, somebody's bought parts and clothes on the copies, real phones. Triangles upright: 57k to 113k waiting below, 195k to 211k on the way up.

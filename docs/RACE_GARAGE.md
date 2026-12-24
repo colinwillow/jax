@@ -37,7 +37,7 @@ A tap jumps to the next stage.
 - Camera under the road = only the garage and the sky are drawn. Above: the hall's walls go, then the hall.
 - Needs about 30 m of flat road, 24 m wide (hole 22.8 m).
 
-## Online (proposed Dec 24, no answer yet)
+## Online (the first proposal)
 `rgPick(seat, { h, r, l })` is the one door for every pick. Messages: `pick` (hero, outfit, ride, paint, ready), `go` (seat order + seed, the host's), `in` (my track is ready), `race` (the moment of GO). Seat = lane = grid box.
 
 ## Into the race (step 3): no page change
@@ -61,7 +61,7 @@ Measured (headless, software drawing): hall built in 180-350 ms, a ring car 100-
 - Waiting on the plate: the view drifts over the others by itself until you touch.
 - The shut iris lies 2 cm above the solid road (measured at 24 points; 2 of them, outside the middle, read 21 cm BELOW another surface). So it needs no collider of its own: wheels and grenades rest on the road under it.
 - PLAY > RACE on the fun track opens this garage first. Test menu, VEHICLES: "RACE STARTS: IN THE GARAGE / ON THE GRID" (`jax.racegarage`). THE PEAK and CUBE RACE start as before.
-- Online: seats, grid boxes and the clock come from 15l_netrace (same four boxes). Not joined yet.
+- Online: seats, grid boxes and the clock come from 15l_netrace (same four boxes).
 
 Triangles upright: 125-175k underground, 196-228k on the road (most of it under 217k), about 230k as the camera comes out of the hole (T 3.6). Sideways 226-251k. The budget is 220k.
 
@@ -121,7 +121,7 @@ What the night alley has and the bay had not: one big light that is a thing, a w
 ![the hall, upright](../images/feedback/racegarage/8_hall_upright.webp)
 ![the hall, sideways](../images/feedback/racegarage/8_hall_sideways.webp)
 
-## Online: what the online worker has ready (Dec 24, not joined yet)
+## Online: joined Dec 24 (`src/15u_ringonline.js`, docs/ONLINE_BATTLE.md "THE RING ONLINE"). What it was built on
 - Ride + hero records are in the pose already (`P.hl / P.hlk`, `P.ho`); inside a pick: `rideRec()`, `heroRec()` (plain text). A copy of somebody's ride: `rideDraw(P.hlk)`.
 - `NCR.hide = 1` hides the net cars + drivers while the ring runs; 0 at the hand-over.
 - `nrcPlate(true / false)` when you stand on the plate / reverse out; `NRC.S.plate` = 0 or the moment on the host's clock (`nrcNow()`); nobody counts as late for 20 s after it.
@@ -131,4 +131,4 @@ What the night alley has and the bay had not: one big light that is a thing, a w
 - The plate itself is still matt (no reflection).
 - Your car can be the same model as a rival's (his own art, his own driver).
 - Only CYAN has clothes; colour skins of other heroes, stickers and single car pieces are only in the workshop (`?sb=garage`).
-- 8 players (a second plate); online in the ring; the garage under THE PEAK and other tracks.
+- 8 players (a second plate); the garage under THE PEAK and other tracks.
