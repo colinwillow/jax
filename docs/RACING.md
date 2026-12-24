@@ -145,10 +145,18 @@ All are off with `jax.racemoves` = OFF. `rmvSigns`, `rmvFace` = the arrows and t
 - **How**: a new kind of part in the kit (`MVK.drawbridge`), so cars, shots and throws meet the real leaves. The hole: `rdRoadAt` says no road there while the ground or a shot asks (`CDBR.q`); in the picture the road's triangles are cut (`cdbrCut`, 168 of them, a small mesh for the edges).
 - **Rivals** look ahead to the moment they get there: down = over it; up = the brave and fast ones fly, the others take the lane. Same answer on every phone.
 - Driven at 7 to 40 m/s in every position: nobody stuck, nobody fell. Put into the gap by hand: back on the road after half a second. Draws and triangles there no higher than without it.
-- Off with the other pieces (`jax.racemoves`). Pictures: `images/feedback/racing_drawbridge.jpg`.
+- **Its look** (second pass, the way it drives untouched): a 21 m tower on the left with a signal of three big lights (green = a road, yellow = a ramp, pink = a jump; while it warns, the NEXT one blinks), a short post on the right, a crooked sign PLEASE DON'T, a concrete weight that drops 9 m when the leaves go up, a chain, three painted arrows, teeth where the leaves meet. Sign, tower and arrows are merged into parts that were there; the weight, the chain and the one lit signal are a draw each. Phone upright, LOW: at most 134 draws / 171k triangles; the whole bridge costs at most 18 draws / 10k.
+- **It can't be seen from the start**: the road runs across to it until some 120 m before the bridge (a tower twice as tall wouldn't change that). The horn is what tells her earlier.
+- Two power-ups lay inside the leaf and a block: one now lies between the blocks of the slow lane, one where a jump lands (`CDBR.items`).
+- Levels with it (test driver): EASY 1; MEDIUM 4, 2, 6 (the 6 after a bad hit); HARD 6, 5.
+- Testing by clock: 1 s = down, 8 = half, 12.5 = up, 17.5 = half, 22 to 30 = down.
+- Pictures: `images/feedback/racing_drawbridge.jpg` (80 m and take-off, before / after). Off with the other pieces (`jax.racemoves`).
 
 ### HER CAR BLOWS UP IN A RACE (15u_raceback)
-It used to end the race: she stood beside the road on foot for good, on FUN TRACK, THE PEAK and CITY LAP, alone and online (on the cube her car can't break). Now a whole car stands on the road 1.6 s later, she is in it and rolling, and for 2.5 s it can't blow up again.
+It used to end the race: she stood beside the road on foot for good, on FUN TRACK, THE PEAK and CITY LAP, alone and online (on the cube her car can't break). Now a whole car stands on the road 1.6 s later, she is in it and rolling, and for 2.5 s it can't blow up again. Online on CITY LAP with three people: a guest blown up, the host blown up, a guest blown up while its line went: all three finished, one table.
+
+### NOT BUILT: a page reloaded in the middle of a race gets its seat back
+Not cheap. THE LINE BREAKS works because the page is still there: car, metres, lap, clock, rivals. After a reload all of that is gone, and it needs a "start in the middle" on each of the three engines (hills, cube, city), and the race has moved on by the loading time. What it would take: `sessionStorage` with the old id + race number (`was` in the first `hi`, as 15u_raceline does), the seat from `RLN.left`, and per engine a way to put her at a given metre and lap of a running race.
 
 ### THE LINE BREAKS IN THE MIDDLE OF A RACE (15u_raceline, Dec 24, evening)
 - Before: two seconds without a line threw a phone into the waiting room, in an open race even into a room of its own. Now she drives on, her phone runs the rivals meanwhile (the other people are not there, a small sign says NO LINE), and she comes back under her old name with seat, place and time.
