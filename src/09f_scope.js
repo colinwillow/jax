@@ -71,7 +71,7 @@ function scopeShot(dir, muzzle) { const tps = SCOPE.want && SCOPE.src === 'tps';
 function scopeCam(cam) { const e = scopeE(); if (e <= .001) { if (SCOPE.tm) SCOPE.tm.visible = false; return; }
   const eye = scopeEye(_scE), d = scopeDir(_scD); _scT.copy(eye).add(d); _scM.lookAt(eye, _scT, gravUp(player.pos, _scU)); _scQ.setFromRotationMatrix(_scM);
   const f = e * e; cam.position.lerp(eye, f); cam.quaternion.slerp(_scQ, f);
-  const base = cam.fov / Math.max(.3, 1 - (1 - ADS.fov) * ADS.k), fov = cam.fov + (base / scopeZoom() - cam.fov) * f; /* the zoom off the plain lens, not the ADS-narrowed one */ if (Math.abs(cam.fov - fov) > .001) { cam.fov = fov; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(true);
+  const base = (cam.fov - swExtra()) /* (16a) as strong as it was sideways */ / Math.max(.3, 1 - (1 - ADS.fov) * ADS.k), fov = cam.fov + (base / scopeZoom() - cam.fov) * f; /* the zoom off the plain lens, not the ADS-narrowed one */ if (Math.abs(cam.fov - fov) > .001) { cam.fov = fov; cam.updateProjectionMatrix(); } cam.updateMatrixWorld(true);
   scopeTube(cam, e); }
 // THE TUBE: an open cylinder (dark metal, black inside) in front of the lens, swung up from below as it comes up; faded out under the ring once up
 function scopeTube(cam, e) { if (!SCOPE.tube) { if (SCOPE.tm) SCOPE.tm.visible = false; return; }
