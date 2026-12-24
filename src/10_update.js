@@ -15,7 +15,7 @@ function setCtrl(m) { CTRL.mode = m; ctrlBtn.classList.toggle('on', m === 'orbit
 setCtrl(CTRL.mode); setInv(CTRL.inv);
 ctrlBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audio(); setCtrl(CTRL.mode === 'orbit' ? 'twin' : 'orbit'); });
 const CAMSAFE = { top: .6, rel: .4, in: 9, out: 2 }; // (build 503) her head kept under 20 % from the top, both orientations (the camera, below)
-const CAMDROP = { rate: 1.4, lag: 1.1, fast: -19, high: 6, ease: 1.2 /* (build 432) unused: see dropEase */, look: 2.2, in: 6, back: 3 };
+const CAMDROP = { rate: 1.4, lag: 1.1, fast: -19, high: 6, jet: 4, ease: 1.2 /* (build 432) unused: see dropEase */, look: 2.2, in: 6, back: 3 };
 const CAM = { fov: 50, landFov: 40, dist: 19, hgt: 15, lead: 2.2, look: 1, ahead: 0 };
 // the CAMERA button (bottom left) swaps the far overhead view for a close, low, personal one (Korajin-like distance); same fixed
 // yaw, so the sticks still mean the same directions on screen
@@ -536,7 +536,9 @@ function update(dt) {
   // her, or faster than CAMDROP.fast m/s; a jump / double jump keeps the old gentle follow. And it EASES OUT over the last CAMDROP.ease m above the ground
   // (no jolt into the landing).
   { const hg = Math.max(0, P.pos.y - floorBelow(P.pos.x, P.pos.z, P.pos.y + .1)); if (P.grounded) P.dropPeak = 0; else P.dropPeak = Math.max(P.dropPeak || 0, hg);
-    P.bigDrop = !P.grounded && ((!!P.slam && (typeof slamCamWants !== 'function' || slamCamWants(P))) /* (07f SLAM CAM) */ || (P.dropPeak >= CAMDROP.high && P.vel.y < -2) || P.vel.y < CAMDROP.fast); /* (build 503) only while she is coming DOWN: a jetpack climb past 6 m switched the drop camera on and pitched the view DOWN under her as she rose */ P.dropEase = 1; }
+    /* (Dec 24: 'it twitches down and then adjusts, also while jetting in the air') above 6 m every little sink BETWEEN two bursts of the jet was a 'big drop': the view tipped 10 deg down and came back with the next burst. After a burst she must really have fallen CAMDROP.jet m from its top */
+    if (P.grounded) P.jetY = null; else if (JET.on) P.jetY = P.pos.y; else if (P.jetY != null) P.jetY = Math.max(P.jetY, P.pos.y);
+    P.bigDrop = !P.grounded && ((!!P.slam && (typeof slamCamWants !== 'function' || slamCamWants(P))) /* (07f SLAM CAM) */ || (P.dropPeak >= CAMDROP.high && P.vel.y < -2 && !(SKV.on && P.jetY != null && (JET.on || P.jetY - P.pos.y < CAMDROP.jet))) || P.vel.y < CAMDROP.fast); /* (build 503) only while she is coming DOWN: a jetpack climb past 6 m switched the drop camera on and pitched the view DOWN under her as she rose */ P.dropEase = 1; }
   /* (build 432, his: "falling from 50 feet up, the last 5 or 10 feet felt like she SPED UP right before hitting the ground"): her body falls on pure
      gravity to the ground (sim: +.011 m/frame every frame, no snap), but 396's ease-out let go of the drop camera over the last CAMDROP.ease m -- at
      33 m/s that is the last 2 frames, and she lurched down the screen (screen-y speed .02 -> 1.0 -> 2.2 /s) right before touchdown. A big drop now
@@ -570,6 +572,7 @@ function update(dt) {
   ADS.k = damp(ADS.k, ADS.on && TPS.on ? 1 : 0, 10, dt); xhair.classList.toggle('ads', ADS.k > .5);
   if (!selecting && camera.view && camera.view.enabled) camera.clearViewOffset(); // (474) the title's lens shift stays on the title
   const fov = selecting ? (portrait ? SELW.pFov : SELW.wFov) : /* (build 466) the title's lenses are its own: the in-game FAR / CLOSE / AUTO (CLOSE's 48 deg landFov) no longer reaches it */ (portrait ? CAM.fov : swFov() /* (16a) SIDEWAYS VIEW */) * DCAM_FOV() * (1 - (1 - ADS.fov) * ADS.k) * (1 - RF.zoom * RF.zk) /* (build 820) the hold-to-aim push-in (09 RF) */ + CAMLK.df /* (build 828) + LOCK FRAMING's small widen (camPitch, below) */; // (build 445) the portrait TITLE has its own narrower lens (SELW.pFov) // (build 188) aim down sights narrows the view
+  if (!selecting) skCamTick(P, dt); /* (05z) the skates' boom + lens, before both are used */
   { const fv = fov + (!selecting && player.skFov ? player.skFov : 0) + (!selecting && typeof FSPR !== 'undefined' && FSPR.feel.FOV ? FSPR.fov * fsprK() : 0); /* (07b SPRINT FOV) */ /* (05z) his FOV rush with speed + boost on blades */ if (Math.abs(camera.fov - fv) > .01) { camera.fov = fv; camera.updateProjectionMatrix(); } }
   const z = portrait ? 1 : (Math.tan(CAM.fov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)) * (short / tall) * (selecting ? 1 : swBack()) /* (16a) */;
   const dist = CAM.dist * z, hgt = CAM.hgt * z * (portrait && !selecting ? 1 - pfLow() : 1); /* (build 702) PORTRAIT CAM LOW+UP / BLEND: the camera lower (same distance back), a flatter view (below) */
@@ -2371,7 +2374,8 @@ const NFU = { uNfHero: { value: new THREE.Vector3(0, -999, 0) }, uNfOn: { value:
 const WALLB = { mode: (() => { try { return localStorage.getItem('jax.wallb') === 'OLD' ? 'OLD' : 'SHORTEN'; } catch (e) { return 'SHORTEN'; } })(), minD: 2.2, inR: 6, out: 1.3, hold: .6, holdT: 0, n: 0 };
 const wallbOn = () => WALLB.mode === 'SHORTEN';
 /* his pitch kept: a shortened boom slides the camera toward her head, so looking at the same point it pitched UP (-8 -> 0 deg); it is turned back to the pitch the full boom had */
-function wallbPitch(look) { if (!WALLB.pull || !WALLB.base || selecting) return; const B = WALLB.base, p0 = Math.atan2(look.y - B.y, Math.hypot(look.x - B.x, look.z - B.z));
+const _wbB = new THREE.Vector3();
+function wallbPitch(look) { if (!WALLB.pull || !WALLB.base || selecting) return; const B = _wbB.copy(camera.position).sub(CS.sh).sub(WALLB.sh).add(WALLB.base) /* the full boom WITH what came after it (the skates' own 5 m back, a wall ride): without that, 1 mm of pull tipped the view 3.6 deg down in one frame */, p0 = Math.atan2(look.y - B.y, Math.hypot(look.x - B.x, look.z - B.z));
   camera.updateMatrixWorld(); const d = _cc.set(0, 0, -1).applyQuaternion(camera.quaternion), p1 = Math.asin(clamp(d.y, -1, 1)); if (Math.abs(p0 - p1) > 1e-4) { camera.rotateX(p0 - p1); camera.updateMatrixWorld(); } }
 try { const v = localStorage.getItem('jax.smartcam'); if (v === 'OFF' || v === 'ALWAYS') SMC.mode = v; const d = parseFloat(localStorage.getItem('jax.smartcamd')); if (d >= 0 && d <= 3) SMC.delay = d; } catch (e) {}
 SMC.on = SMC.mode !== 'OFF';
@@ -2419,10 +2423,12 @@ function smartCam(P, dt) { if (typeof CAMDT !== 'undefined' && CAMDT.on) dt = Ma
     fast = S.enc; }
   if (S.d < 0) S.d = len;
   if (CS.on) { if (want < S.d - .05) CS.pullT = CS.hold; else CS.pullT = Math.max(0, (CS.pullT || 0) - dt); if (want > S.d && CS.pullT > 0) want = S.d; } /* (CS) HOLD: a pulled-in boom stays pulled in CS.hold s before it eases back out -- no in / out / in on a corner */
+  /* (Dec 24, the blades twitch) nothing in the way and the boom out to its end: it IS its end. The boom's length changes with her speed, and in metres a longer boom read as a pulled-in one (eased out, even held .6 s), so the wall code came on with no wall */
+  if (S.full && !(hit < len)) { want = S.d = len; WALLB.holdT = CS.pullT = 0; }
   const wb = wallbOn() && !inside, inR = wb ? WALLB.inR : S.inR, outR = wb ? WALLB.out : S.out; if (wb) fast = false;
   if (want < S.d) S.d = fast ? want : want + (S.d - want) * Math.exp(-inR * dt); /* in: at once (ALWAYS / inside), else quick but eased */ else S.d = Math.min(len, want + (S.d - want) * Math.exp(-outR * dt)); /* out: eased */
-  WALLB.pull = wb && S.d < len - .001; { const w = WALLB.pull ? 1 : 0; WALLB.wk = (WALLB.wk || 0) + (w - (WALLB.wk || 0)) * (1 - Math.exp(-6 * dt)); NFU.uNfR.value = 1 + .8 * WALLB.wk; NFU.uNfN.value = 1 + .4 * WALLB.wk; NFU.uNfHero.value.y = P.pos.y + 1.2 - .3 * WALLB.wk; }   /* (WALL BEHIND) the see-through widens (eased) while pulled in: her legs too */ if (WALLB.pull) (WALLB.base || (WALLB.base = new THREE.Vector3())).copy(camPos);   /* the full-boom spot: its pitch is kept (wallbPitch) */
-  if (S.d < len - .001) camPos.copy(S.piv).addScaledVector(S.dir, S.d);
+  WALLB.pull = wb && S.d < len - .001; S.full = S.d >= len - .001; { const w = WALLB.pull ? clamp((len - S.d) / .4, 0, 1) : 0; WALLB.wk = (WALLB.wk || 0) + (w - (WALLB.wk || 0)) * (1 - Math.exp(-6 * dt)); NFU.uNfR.value = 1 + .8 * WALLB.wk; NFU.uNfN.value = 1 + .4 * WALLB.wk; NFU.uNfHero.value.y = P.pos.y + 1.2 - .3 * WALLB.wk; }   /* (WALL BEHIND) the see-through widens (eased) while pulled in: her legs too */ if (WALLB.pull) (WALLB.base || (WALLB.base = new THREE.Vector3())).copy(camPos);   /* the full-boom spot: its pitch is kept (wallbPitch) */
+  if (S.d < len - .001) camPos.copy(S.piv).addScaledVector(S.dir, S.d); if (WALLB.pull) (WALLB.sh || (WALLB.sh = new THREE.Vector3())).copy(camPos);
   { const X = RECS[charId] && RECS[charId].xray; if (X) X.visible = O.xrayIn && S.mode === 'SMART' ? inside : !(S.d < 2 && S.d < len - .3); } /* (687) pulled in close: no x-ray ghost over the frame; (836) X-RAY ONLY INSIDE: just inside / smashing */
   S.ms = S.ms * .95 + (performance.now() - t0) * .05; if (S.btn && (S.lblT = (S.lblT || 0) - dt) <= 0) { S.lblT = 1; S.lbl(); } }
 // the thin-occluder fade: a dither by distance to the camera and to the camera -> her line, injected into a material once (chains its own onBeforeCompile)

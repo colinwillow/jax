@@ -212,7 +212,17 @@ function bladeStep(P, dt, wish0) { if (!bladesOn() || P !== player) { if (P.sk) 
   P.vel.copy(v); P.grounded = S.gnd; P.air = S.gnd ? 0 : S.air; if (S.gnd) { P.jumps = 0; } else { P.jumpT = (P.jumpT || 0) + dt; }
   bladeCam(P, S, dt, boosting);
   return true; }
-function bladeOff(P) { if (P.sk) { P.vel.copy(P.sk.v); P.sk = null; } P.skPiv = 0; if (typeof rideTiltClear === 'function') rideTiltClear(); BOOST2.on = false; P.skCam = 0; P.skFov = 0; }
+function bladeOff(P) { if (P.sk) { P.vel.copy(P.sk.v); P.sk = null; } P.skPiv = 0; if (typeof rideTiltClear === 'function') rideTiltClear(); BOOST2.on = false; }
+/* THE BOOM + THE LENS of the skates (P.skCam, P.skFov), every frame, whoever moves her. (Colin, Dec 24: "every second or so it twitches ... really fast or boosting ... also while jetting in the air"): the numbers lived in P.sk, and the
+   jetpack, a flip, a slam take that away for as long as they last: each burst of the jet put the lens 20 deg narrower and the boom 5 m shorter in ONE frame. And with boost held on an empty tank (it refills to 20, burns .6 s, is dry
+   for .8 s) every burst kicked the lens again: 70 <-> 77 deg every 1.4 s. So: kept here, going by her real speed; a boost is one push for as long as the button is held; out of the skates it eases back. perf CAMERA: BLADES CAM: STEADY / OLD */
+const SKV = { on: (() => { try { return localStorage.getItem('jax.skcamv') !== 'OLD'; } catch (e) { return true; } })(), dist: 0, rush: 0, k: 0, bo: false };
+function skCamTick(P, dt) { const V = SKV, C = BLADES.cam, on = !!P.sk || bladesOn(); if (!V.on) { if (!P.sk) P.skCam = P.skFov = 0; return; } if (!on && V.dist < .001 && V.rush < .001 && V.k < .001) { V.dist = V.rush = V.k = 0; V.bo = false; P.skCam = P.skFov = 0; return; }
+  const held = BOOST2.held || P.skJet, sp = on ? (P.sk ? P.sk.v : P.vel).length() : 0; V.bo = on && !!held && (BOOST2.on || (V.bo && BOOST2.mode !== 'UP')); const h = t => 1 - Math.pow(.5, dt / t);
+  V.k += ((V.bo ? 1 : 0) - V.k) * h(V.bo ? .05 : .35); V.dist += (sp * C.distV + V.k * C.boost - V.dist) * h(.3); V.rush += (Math.min(1, Math.max(0, (sp - C.rush0) / C.rushSpan)) - V.rush) * h(.25);
+  P.skCam = V.dist; P.skFov = C.fov * V.rush + C.fovBoost * V.k; }
+setTimeout(() => { if (window.JAX) window.JAX.skv = SKV; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'BLADES CAM: ' + (SKV.on ? 'STEADY' : 'OLD (re-kicks with every boost / jet burst)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SKV.on = !SKV.on; try { localStorage.setItem('jax.skcamv', SKV.on ? 'STEADY' : 'OLD'); } catch (er) {} l(); }); perfRow('CAMERA', b); }, 0);
 // HIS CAMERA: the bearing follow (a critically damped spring on her TRAVEL bearing, horizontal speed, so straight up a wall it holds), the boom + FOV with speed
 function bladeCam(P, S, dt, boosting) { const C = BLADES.cam, v = S.v, hs = Math.hypot(v.x, v.z), sp = v.length();
   S.camIdle = Math.abs(input.turn || 0) > .05 ? 0 : S.camIdle + dt;
@@ -224,6 +234,7 @@ function bladeCam(P, S, dt, boosting) { const C = BLADES.cam, v = S.v, hs = Math
   if (!thrHeld && !(typeof BCAM !== 'undefined' && BCAM.on) && !(typeof arnRL === 'function' && arnRL()) && (C.auto || S.strafe) && S.camIdle > C.idle && (hs > .8 || S.strafe)) { const want = S.strafe ? P.yaw : hs > 1.4 ? Math.atan2(v.x, v.z) : P.yaw /* (STRAFE: behind her AIM, not her travel -- skating backwards toward the camera keeps it there) */, rate = (S.gnd ? C.follow : C.followAir) * Math.min(1.4, Math.max(.3, hs / 5)), err = zbWrap(want - camYaw);
     S.azV += (rate * rate * err - 2 * rate * S.azV) * dt; camYaw += S.azV * dt; } else S.azV *= Math.exp(-8 * dt);
   S.boostK += ((boosting ? 1 : 0) - S.boostK) * (1 - Math.pow(.5, dt / (boosting ? .05 : .35)));
+  if (SKV.on) return;   /* (skCamTick has the boom + the lens; boostK stays for the streaks, 05zs) */
   S.dist += ((sp * C.distV + S.boostK * C.boost) - S.dist) * (1 - Math.pow(.5, dt / .3)); P.skCam = S.dist;
   S.rush += (Math.min(1, Math.max(0, (sp - C.rush0) / C.rushSpan)) - S.rush) * (1 - Math.pow(.5, dt / .25)); P.skFov = C.fov * S.rush + C.fovBoost * S.boostK; }
 function bladeGround(P, S, dt, wish, mag, boosting) { const B = BLADES, p = P.pos, v = S.v; bladeN(p, _zbN); const nrm = _zbN;
