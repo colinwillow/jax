@@ -91,5 +91,5 @@ Budget: 160 draws, 220k triangles.
 ## Open
 - FX: Kuro's car, a real pad, and the frame rate with several styles loaded are unchecked. The car's own flames are small in the BOOST view.
 - Never run on a real iPhone: the first visit to a station, the 1024 px paint pictures and the frame rate are unmeasured.
-- Parts break off with both cars (`tools/carbreak.mjs <out> mine`, with `jax.car.parts.<car>` set). (other players see the car without them).
+- Parts break off with both cars (`tools/carbreak.mjs <out> mine`, with `jax.car.parts.<car>` set).
 - Parts are not loot yet. CONSTRUCT's GARAGE pad does not lead here yet.
