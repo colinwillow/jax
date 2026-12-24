@@ -397,6 +397,7 @@
 12zzx_rb5_minedog
 12zzx_rb7_helper
 12zzx_rb8_boombox
+12zzx_robohit
 12zzy_cbrpath
 12zzy_cuberace
 12zzz_cbrlook
