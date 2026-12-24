@@ -511,3 +511,4 @@
 14e_goalpick
 15a_skies
 15b_skybox
+15c_skythings
