@@ -1217,7 +1217,14 @@ const stampP = STAMPS && (() => { try { return localStorage.getItem('jax.stamps'
         try { const lk = JSON.parse(localStorage.getItem('jax.look2') || '{}'); if (!lk.aa || lk.aa === 'OFF') lk.aa = 'MSAA'; localStorage.setItem('jax.look2', JSON.stringify(lk)); } catch (e) {} } /* (his: 'I want centipede on and enemies on') written once per STD_V over his stored test values */ localStorage.setItem('jax.stdvals', JSON.stringify(STD)); localStorage.setItem('jax.stdv', STD_V); } } catch (e) {} }
 { const b = document.getElementById('lbuild'); if (b) b.textContent = 'BUILD ' + V.slice(2); } // (build 196) shown from the first frame of the loading screen
 try {
-  const txt = await Promise.all(PARTS.map(p => fetch('./src/' + p + '.js?' + V, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('src/' + p + '.js ' + r.status); return r.text(); })));
+  /* CODE STAMPS (docs/SPEED.md 10): each of the parts was asked for again at every start (one question to the server each, ~470 of them) even when nothing had changed. The deploy writes the first
+     10 letters of every part's sha-256 into CODE, in PARTS' order; a part the browser already holds under that name is used as it is, without asking, and its content is checked against the
+     stamp (a wrong one is fetched fresh). In the repo CODE is empty = as before. Off: localStorage jax.codestamps '0'. window.CODEST = { on, bad: held a wrong copy, off: still wrong after a fresh one } */
+  const CODE = '', CODEST = window.CODEST = { on: false, bad: 0, off: 0 }; try { CODEST.on = CODE.length === PARTS.length * 10 && !!(window.crypto && crypto.subtle) && localStorage.getItem('jax.codestamps') !== '0'; } catch (e) {}
+  const part = async (p, i) => { const get = (q, cache) => fetch('./src/' + p + '.js?' + q, { cache }).then(r => { if (!r.ok) throw new Error('src/' + p + '.js ' + r.status); return CODEST.on ? r.arrayBuffer() : r.text(); }); if (!CODEST.on) return get(V, 'no-cache');
+    const h = CODE.slice(i * 10, i * 10 + 10), ok = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b), 0, 5)].map(x => x.toString(16).padStart(2, '0')).join('') === h;
+    let b = await get('h=' + h, 'force-cache'); if (!await ok(b)) { CODEST.bad++; b = await get('h=' + h, 'reload'); if (!await ok(b)) CODEST.off++; } return new TextDecoder().decode(b); };
+  const txt = await Promise.all(PARTS.map(part));
   /* (1576, his "BUILD 1417" sandbox: an OLD index.html booting TODAY's parts with its old part list -> "Cannot access 'DBG' before initialization") the page and
      the code must be the same build: a mismatch reloads once with a fresh URL (no cached page), then says so instead of booting broken code */
   { const cb = +((txt[0].match(/const BUILD = (\d+)/) || [])[1] || 0), pb = +V.slice(2); if (cb && cb !== pb) { let tried = null; try { tried = sessionStorage.getItem('jax.stalefix'); sessionStorage.setItem('jax.stalefix', String(cb)); } catch (e) {}
