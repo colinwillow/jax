@@ -10,6 +10,7 @@ See one: play that hero in `?sb=drive&car=hero`, or `?sb=showroom&piece=<hero>-c
 | FUSE (id `robot`) | THE VAN, tall and tired, one round orange eye like his own | the handbrake drops its back wall: a ramp that drags over the road in sparks, and his junk (tyre, crate, chair) tumbles out and hits who follows | `12zzm_hs_van.js` | 20.2k near, 9.6k far |
 | ROACH (id `roach`) | THE FLAT ONE, six wheels taller than the flat body between them, plates like a cockroach's back | it has no upside down: in a barrel roll the hull turns half a circle more than the car, lands on its bone belly and drives on; the next roll turns it back | `12zzm_hs_flat.js` | 17.4k near, 10.0k far |
 | SEVEN (id `peaches`) | THE NEEDLE, six metres long and as thin as a coffin, a rocket at one end | the fastest and the widest in a bend; the handbrake held on a straight throws out two parachutes, in a bend it is only a handbrake; the nose unfolds like a carpenter's ruler | `12zzm_hs_needle.js` | 14.7k near, 7.4k far |
+| PEACHES (id `pink`) | THE SCOOTER, 2.6 m, three fat wheels, a heart bomb in its sidecar | the handbrake lets go of the heart: it rolls on with a lit fuse and blows up; on two wheels the scooter is quicker and leans into the bend; a new heart folds out | `12zzm_hs_scooter.js` | 15.0k near, 7.1k far |
 
 ## How one is made
 - `src/12zzm_hs.js` = the kit: hulls, bolts, rams, hoses, coils, turned shapes, wheels (`hsSide`, `hsLoft`, `hsBlock`, `hsLathe`, `hsWheelKit` ..), poses (`hsP`, `hsShow`), limbs, the showroom row (`hsShowRow`).
@@ -42,6 +43,13 @@ The tail is a weight on wheels with its own heading in the world (`HSLM` in `12z
 - `drive`: top 43, arcR 9.5, arcA 31 (the others: 31..36, 4.9, 42).
 - The ordinary brake held hard opens them too, after `waitB` seconds. Not done: the chutes catch nobody.
 - Paint: `python3 tools/vehicles/paint_needle.py`, then `tools/herocar_crate.py needle`, then `tools/paintshop/make.py car:needle`. Sheet: `images/feedback/bigpush/vehicles/needle.jpg`.
+
+## PEACHES: three wheels and the heart
+- `HSSC` in `12zzm_hs_scooter.js`: `wait` = how long the handbrake is held, `vMin`, `push` = how much faster than her it leaves, `fuse`, `R2` + `dmg` of the blast, `again` = until a new heart folds out, `lean` + `top` without it.
+- The road still feels four wheels; `hsScWheel` puts the drawn ones on the middle line and under the sidecar and hides the fourth. The lean is only drawn (`vehOrient`), about the line the tyres stand on.
+- New for every car: `seat: { kit }` = its own seat, `geo.ped` = where the feet stand, `geo.head: .1` = the seat never rises for a small hero, a hook in `hgWheel` for hands on a bar.
+- The heart is its own piece in the paint shop. Not done: the heart hurts no other car's driver by name (it uses the game's `explode`), hovering it shows the ordinary four thrusters, no second rider.
+- Paint: `python3 -B tools/vehicles/paint_scooter.py`, then `tools/herocar_crate.py scooter`, then `tools/paintshop/make.py car:scooter`. Sheet: `images/feedback/bigpush/vehicles/scooter.jpg`.
 
 ## Open on STRETCH
 - 9 m long: it meets kerbs and walls easily, and at full lock a fast bend can lift its wheels for a moment.
