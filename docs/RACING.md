@@ -99,6 +99,10 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 - Six coloured worlds, lit arrow boards, the edges (big moment) and the boost-only short cut (choice) were there. New: 14 rubber ducks in sunglasses on the harbour side at 958 m, 70 m before an edge; the middle one is bigger than the car. They squeak, bounce on ahead and go over the edge with everybody. A small one costs 1 % of her speed, the big one 7 %.
 - Dec 24, whole races by the autopilot: easy won by 8 s, medium 6th by 3 s, hard 6th by 10 s, no falls; upright mean 70 to 74 draws, 133 to 154k, over budget only at the start line (246k).
 
+### Night and light, all hill tracks
+- The moon lies on FUN TRACK's tarmac and grass too (end of `12zzz_funart.js`); the road was nearly black between its lines. ![night](../images/feedback/racing_night.jpg)
+- No sun shafts in a race (`RAYS.k`, 15j): those light cards stand 9 m over the world's floor round the player, so on a mountain or the freeway one looked like a pillar of light.
+
 ### Still open
 - Nobody has driven these races on a phone yet: only an autopilot, without a screen. Touch, gamepad, the other rides and the truck on the city, cube and peak: not tried.
 - Rivals do not use power-ups. They can be shot on all tracks now (city and cube: `src/15p_rivalhit.js`: a bullet takes 3.5 % of their speed, about 1.5 s of steady fire or one blast close by spins them round and they drop to walking pace; 4 s safe after that; never in the air).
