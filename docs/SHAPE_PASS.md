@@ -52,3 +52,7 @@ now lies on the slope of the ground (it was flat, and its far end was cut off by
   pillars beside the city places' lanes (hook in 12zzzz_cityplaces.js).
 - City triangles, old city / after A+B+C: (-4,-8) 43.5k / 41.6k; (164,-78) 17.8k / 17.1k; canal 11.9 / 11.4; rabbit 25.6 / 24.9; start 27.0 / 27.6; high view 27.5 / 27.6.
 STILL PLAIN: the stair towers up to the flyover, free walls between lots, the lamps' square plinths, the start straight (finished fronts, downtown).
+
+Small notes on the street things (Dec 24, picture d_small_notes.webp, top row before): less pink in the bike rack and the ladder, teal manhole hose, all hoses fatter and lighter, fan casing bone and pink,
+the generator's rails closed, the dumpster's eyes open wider. One pole in three (not the telephone poles, wires hang on them) leans 1.5 to 4 degrees (`o.lean`, core.js mat()).
+STILL OPEN there: thicker ink, darker undersides at night.
