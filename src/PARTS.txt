@@ -171,6 +171,7 @@
 12qe_gunshow
 12qf_hammer
 12qh_whip
+12qi_beamfeel
 12r_flame
 12r_water
 12r_court
@@ -438,7 +439,12 @@
 12zzzzz_bgtoys
 12zzzzz_bgdrive
 12zzzzz_bgyards
+12zzzzz_big0
+12zzzzz_bigtower
+12zzzzz_bighive
+12zzzzz_biglug
 12zzzzz_bgswitch
+12zzzzz_bgwild
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
