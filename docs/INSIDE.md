@@ -17,6 +17,7 @@ Look at one: `?sb=<id>`. Showroom row: `inside-<id>` (a doll's house; OUTSIDE pu
 - Items: up to 64 things with a power, a crack, a frame and a flash of their own, without a draw of their own.
 - Inside and outside are three meshes. Doors and holes decide which are drawn. They are hidden, never freed.
 - Outer walls carry `nc`: the camera may pass them, and they are drawn from inside only. Everything else stops the camera at once; close to a wall it rises over her shoulder.
+- The leaves of a house door (`out: 1`) are not drawn while she is inside and the camera stands in the door or before it.
 - `K.take` gives a machine the controls and the camera (HEARTBURN); `K.offer` shows the prompt.
 
 ## Tool
@@ -76,5 +77,16 @@ Outside a giant robot head with a bandage and two tired eyes that blink (12.7 m 
 - Ways out: front, back door (3.6, 18), roof hatch (trolley, medicine cabinet, double jump).
 - Checked headless: OPERATE by a tap, the whole operation, a second one with the next heart; both doors on foot; up to the roof by jumps; 35 camera spots clean; 20 of 20 things break; day + night. Not checked: a real iPhone, gamepad, dream.
 - Cost: 47 to 63 draws, 94k to 118k triangles.
+
+### DROOL, the club (`?sb=club`)
+Outside the house is one loudspeaker (16.7 m wide, 11.7 m high, the sign to 16 m); its cone moves with the bass, and from 20 m away the music can be heard. A doorman, a red carpet.
+- **The floor** (25 tiles, 25 items) shows the song: one column per instrument (kick, clap, hat, bass, tune), the height is how loud. One tile blinks **white** on the beat: step on it, the song gets one more layer (`R.en` .12 .. 1). The eighth is **the drop**: 11 s, the mirror ball comes down, confetti, 6 volts, everybody jumps, the octopus throws its arms up. Standing still lets it sink again.
+- **NEXT SONG** at the mouth (three songs: `SONGS`, sixteenths; `step(R)` plays one; only sounds the game already has).
+- The speaker wall is a face: two cones as eyes, lips, an octopus at the decks in its mouth. Eight guests in five kinds dance more the louder it is (`guest(n)`, `GUEST`); shoot one, it hops. A guest right before the camera is not drawn.
+- Breaks: tables, bar stools, bottles, glasses, rope posts, small loudspeakers.
+- Ways out: front, back door (-6.2, 20), stairs to the left balcony, a box, the hatch.
+- **Its pictures are painted ones the game had already** (no credits for a new sheet on Dec 24): a sheet of its own can replace them, one line per cell in `tools/inside_pack.py`.
+- Checked headless: eight white tiles walked by key presses in 20 s, the drop; NEXT SONG by a tap; both doors on foot; up to the roof by jumps; 30 camera spots clean; all 18 things break; day + night. Not checked: how the music SOUNDS (nobody has listened to it), a real iPhone, gamepad, dream.
+- Cost: 48 to 73 draws, 94k to 122k triangles.
 
 `K.shot(R, seconds, from, look)`: a short camera shot when something big happens out of her view (hotel, workshop).
