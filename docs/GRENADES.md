@@ -40,7 +40,7 @@ Numbers: the table `NB.K` (T seconds, range, chips, k size, hp). At most `NB.max
 
 - The blast and the damage are the plain grenade's. Chases what the game's own target list has (`aimCands`): robots, hives, rival players, never her side.
 - The run bomb's way: straight as long as 6 m ahead are free; else a small path search on its own ground (`nbPlan`, squares of .6 m, 8 a frame, `NBWY`). Steps up to .5 m. It walks on whatever `gravUp` and `solidAt` say, so gravity cubes and their edges too. No way in (a Mother with her walls shut): it jumps at the wall, like a plain grenade thrown there.
-- They can be shot: `hp` 4; a rival machine's bolt takes 1.5. A small pop, no blast. In battles the rival machines get them as targets through `SWM.xtFn`.
+- They can be shot: `hp` 5 (buzz) and 4 (run); a rival machine's bolt takes 1.5. A small pop, no blast. In battles the rival machines get them as targets through `MOM.targets`.
 - Online: the thrower's phone steers. The grenade message is not longer: its style digit carries the state (0 thrown, 1 unfolding, 2 looking, 3 going, 4 last jump, 5 sitting), its fuse digit the time. Two small events: `xk` { to, n } a rival's shot hit it, `xp` { p } it popped.
 - Test: `JAX.nadebots`, `ndThrow('runner')`, `ndThrow('flyer')`; pictures in `docs/grenades/`.
 
