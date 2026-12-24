@@ -1248,7 +1248,7 @@ for (const m of [laserCore, laserHalo, laserDot]) { m.visible = false; m.frustum
 const _gp = new THREE.Vector3(), _gd = new THREE.Vector3(), _lp = new THREE.Vector3();
 function laserTouch(p) { // the first thing a laser point is inside: blocks, solid boxes, golems, barrels, the ground (no side effects)
   if (p.y <= 0 || cellAt(p.x, p.y, p.z) || craneAt(p) || hiveAt(p) || roadSolid(p.x, p.y, p.z)) return true; if (typeof FRX !== 'undefined' && FRX.on && frxAt(p)) return true;
-  for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true;
+  for (const b of stNear(p.x, p.z, 0)) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true;
   for (const G of golems) if (G.alive && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .5) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.5)) return true;
   for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .45 && Math.abs(p.y - b.pos.y) < .6) return true;
   return false;
@@ -1398,7 +1398,7 @@ function wSolid(p) { const l = GF.local; GF.local = false; try {
   if (GF.orb) { for (const b of GF.orb.bodies) if (orbDist(b, p) < 0) return true; } /* (build 6xx) the orbit cubes: their real ROUNDED shape (their STATIC boxes are skipped below) */
   else if (GF.kind === 'cube') { if (gfInBody(p)) return true; }
   if ((GF.kind === 'flat' || (GF.orb && GF.orb.own === 'world')) && p.y <= 0 && !ugAir(p.x, p.y, p.z)) return true; if (cellAt(p.x, p.y, p.z)) return true; if (typeof FRX !== 'undefined' && FRX.on && frxAt(p)) return true; if (roadSolid(p.x, p.y, p.z)) return true;
-  for (const b of STATIC) if (!(GF.orb && b.czI !== undefined) && p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true; return false; } finally { GF.local = l; } }
+  for (const b of stNear(p.x, p.z, 0)) if (!(GF.orb && b.czI !== undefined) && p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true; return false; } finally { GF.local = l; } }
 const _ls = new THREE.Vector3();
 function losClear(a, b) { const d = a.distanceTo(b) - ASSIST.near; for (let t = .3; t < d; t += ASSIST.step) { _ls.copy(b).sub(a).normalize().multiplyScalar(t).add(a); if (wSolid(_ls)) return false; } return true; }
 function rayHitD(a, dir, maxD) { for (let t = .3; t < maxD; t += ASSIST.step) { _ls.copy(a).addScaledVector(dir, t); if (wSolid(_ls)) return t; } return Infinity; }
@@ -1491,10 +1491,10 @@ function aimPri(from, dir, loc) {
   const seen = (pos, y, d) => { const climb = (y - from.y) / Math.max(1, d); return (d < wall || Math.abs(climb) > ASSIST.over) && climb > -below && losClear(fW, W(_v.set(pos.x, y, pos.z))); };
   /* (build 821, his: "the little flying guys are ABOVE me ... I release, it MISSES") the cone was a flat ANGLE: a target close in or nearly overhead (under .5 m
      out, or a metre to the side at 3 m) never locked. It also counts now when it is in front of her within AIMPRI.lat m of her line (out to AIMPRI.latD m) */
-  const cone = (pos, k = 1) => { const dx = pos.x - P.pos.x, dz = pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d > PISTOL.assistR) return null;
+  const cone = (pos, k = 1, wide = 0) => { /* wide: m off her line that also counts (a little wasp, 12zzx_wasps) */ const dx = pos.x - P.pos.x, dz = pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d > PISTOL.assistR) return null;
     const sy = Math.sin(P.yaw), cy = Math.cos(P.yaw), fwd = dx * sy + dz * cy, lat = Math.abs(dx * cy - dz * sy);
     const off = d < 1e-3 ? 0 : Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - P.yaw), Math.cos(Math.atan2(dx, dz) - P.yaw)));
-    const easy = RF.mode === 'EASY', okA = d >= .5 && off < (easy ? PISTOL.assist : RF.hdeg * Math.PI / 180) * (easy || k > 1.5 ? k : 1), okL = fwd > -.3 && lat < (easy ? 1 : AIMPRI.lat) * (k > 1.5 ? k : 1) && d < (easy ? 14 : AIMPRI.latD); if (!okA && !okL) return null; /* (build 825) EASY: the 821-822 lock-on cone */ /* (build 823) HORIZONTAL is hers: H ASSIST deg; the close-in / overhead zone is tiny */
+    const easy = RF.mode === 'EASY', okA = d >= .5 && off < (easy ? PISTOL.assist : RF.hdeg * Math.PI / 180) * (easy ? k : 1), okL = fwd > -.3 && lat < (easy ? 1 : AIMPRI.lat) && d < (easy ? 14 : AIMPRI.latD) || wide > 0 && fwd > 0 && lat < wide; if (!okA && !okL) return null; /* (build 825) EASY: the 821-822 lock-on cone */ /* (build 823) HORIZONTAL is hers: H ASSIST deg; the close-in / overhead zone is tiny */
     cone.off = okA ? off : Math.atan2(lat, Math.max(d, 1)); cone.d = d; return d + cone.off * 8; };
   // (build 742, his: "my downward aim wouldn't target [the hive generator] because it's not an enemy, it's not a barrel ... same with the flying motors
   // that hold up the flying hive base ... make sure everything you'd want to shoot is added to the array the vertical auto-aim picks from") ONE
@@ -1517,7 +1517,7 @@ function aimPri(from, dir, loc) {
   const onScr = pos => { const w = W(pos).project(camera); return w.z < 1 && Math.abs(w.x) < 1.08 && Math.abs(w.y) < 1.08; };
   const t1 = [];
   const ballLead = () => { if (!GF.local && XH.tgtC && XH.tgtC.name === 'ball' && typeof arnLeadDir === 'function') arnLeadDir(from, dir); }; /* (05y BALL AIM LEAD) the ball, while she is on it: the shot to its intercept point */
-  for (const C of aimCands()) { if (AIRSHOT.t12 && C.tier > 2) continue; const pos = L(C.pt()); if (cone(pos, C.tier > 1 ? 1.3 : lwHeld(C) ? 1.8 : 1) === null) continue; const d = cone.d, off = cone.off, sc = Math.hypot(d, pos.y - from.y) + off * AIMV.offK + lwAim(C, off, 6, 4) /* (12zzx_wasps) in a swarm: the one nearest her line, and it stays on it */; if (!lowerOK(pos, d, C.tier)) continue; if (scrOnly && !onScr(pos)) continue; if (tp != null && Math.abs(Math.atan2(pos.y - from.y, Math.max(d, .3)) - tp) > ATP.win) continue; /* (ATP) only near the thumb's pitch */
+  for (const C of aimCands()) { if (AIRSHOT.t12 && C.tier > 2) continue; const pos = L(C.pt()); if (cone(pos, C.tier > 1 ? 1.3 : 1, lwLat(C)) === null) continue; const d = cone.d, off = cone.off, sc = Math.hypot(d, pos.y - from.y) + off * AIMV.offK + lwAim(C, off, 6, 4) /* (12zzx_wasps) in a swarm: the one nearest her line, and it stays on it */; if (!lowerOK(pos, d, C.tier)) continue; if (scrOnly && !onScr(pos)) continue; if (tp != null && Math.abs(Math.atan2(pos.y - from.y, Math.max(d, .3)) - tp) > ATP.win) continue; /* (ATP) only near the thumb's pitch */
     if (C.tier !== 1 && pick[C.tier] && sc >= pick[C.tier].sc) continue; if (seenR(pos, d, C.r)) { const q = { pos, sc, d, off, C }; if (C.tier === 1) { t1.push(q); if (!pick[1] || sc < pick[1].sc) pick[1] = q; } else pick[C.tier] = q; } }
   { let ch = pick[1] || pick[2] || pick[3]; for (const t of [2, 3]) { const q = pick[t]; if (q && ch && q !== ch && ch.C.tier !== 1 && q.d < ch.d && q.off < ch.off) ch = q; }   /* (Dec 9) a nearer prop never steals from an enemy */ if (ch) { best = ch.pos; ty = ch.pos.y; lwHold(ch.C); } XH.tgtC = ch ? ch.C : null; splitPick(ch, t1, from, W); /* (build 821) the pick itself: the release shot's lock */ }
   if (AIMT.mode === 'ENEMIES') { XH.tgt = best ? W(best.clone()) : null; if (best) { const dd = Math.hypot(best.x - from.x, best.z - from.z), h = Math.hypot(dir.x, dir.z) || 1; dir.x /= h; dir.z /= h; dir.y = (ty - from.y) / Math.max(1, dd); dir.normalize(); ballLead(); } return; }
