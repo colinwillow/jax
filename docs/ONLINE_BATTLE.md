@@ -123,3 +123,6 @@ PLAY > RACE > WITH: **RIVALS** (alone), **ONLINE** (whoever is there), **FRIENDS
 **Build "FRIENDS big" (Dec 24).** LOCAL: the friend opens the link before the host is there, both see each other in under a second, START, both race. The page upright and sideways, the garage's tab. NOT checked: JOIN typed on a real phone, SHARE's own window on a real phone.
 
 **Build "CUBE RACE + CITY LAP online" (Dec 24).** LOCAL, two people on each: waiting, count, GO, the same order and times, podium together; on the cube also a rematch and RACE ALONE while the other goes on. NOT checked: a whole lap driven (the finish was set by the test), two cars over an edge of the cube, a fall with somebody watching, three or four people there, a bad line there. Triangles: city 195k to 256k in the race (up to 313k in the waiting view), cube 212k to 274k: over the budget, and near it alone too.
+
+## THE RACE GARAGE IN FRONT OF IT
+FUN TRACK with FRIENDS or ONLINE starts in the race garage (`&rg=1`): the garage worker's `src/15o_rgonline.js`, described in docs/RACE_GARAGE.md "Online in the ring". THE PEAK, CUBE RACE and CITY LAP wait on the grid as before.

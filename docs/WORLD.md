@@ -4,7 +4,9 @@ Colin, Dec 24: *"everything exists in one area, meaning in free roam... all of t
 
 **Where it stands:** step 1, the map, is drawn. Step 2, the proof, drives: `?sb=world` (DEV PLACES, MODES, THE WORLD) = city, tunnel, country road, fun track and back, no loading screen (section 3).
 
-## 1. The map (two ways, Colin picks)
+**Colin picked THE BAY** (Dec 24).
+
+## 1. The map (two ways; THE BAY is the one)
 Pictures, made for a phone: `images/feedback/world/map_bay.webp`, `map_star.webp`. Drawn by `node tools/worldmap/map.mjs <bay|star> <out.png>`; where everything stands is the table `W` at its top (metres, x east, z south, 0 = the city's zero). The roads inside the places are the real ones (`tools/worldmap/places.json`).
 
 | | THE BAY (recommended) | THE STAR |
@@ -87,7 +89,16 @@ To join a third place: a snapshot with its own `RD` ... (`wldFresh`), its page's
 ## 4. A place is alive but quiet (`src/15x_worldplace.js`)
 ![the two cars, and who stands at the entrance](../images/feedback/world/quiet_track.jpg)
 
-- **Two cars do laps** at the fun track, a driver in each, over all jumps, the loop and the lake: the race's own rail (`frcRail`), slower (`WPL.pace`). They go round you. Blown up they come back; take one and it is yours. Perf VEHICLES/ROADS: CARS ON THE TRACK.
+- **Two cars do laps** at the fun track, a driver in each, over all jumps, the loop and the lake: the race's own rail (`frcRail`), slower (`WPL.pace`). They go round you. Blown up they come back; take one and it is yours. Perf VEHICLES/ROADS: CARS ON THE TRACK. People: `WPL.who` (hero, spot, lines, a second button).
 - **Somebody stands where the country road comes in** (a light hero of the city's, never the one you play). TALK = one line in a bubble (`WPL.lines`), then the same button says RACE HERE?
 - **RACE HERE?** opens the race's page with its garage and `&from=world`; that is a loading screen. On the result card there: BACK TO THE WORLD = `?sb=world&at=fun`: the track is laid under a still picture, then you stand at that spot again.
 - Open: leaving in the middle of a race still goes where it always went; the car you came in is not waiting when you come back.
+
+## 5. The country road (`src/15y_worldroad.js`)
+![LAST FUEL, the docks, the night hauler](../images/feedback/world/country_road_night.jpg)
+
+- **LAST FUEL** (map 800, -70), the island of light 300 m after the tunnel: sleepy pumps, a shop, a tall sign, somebody to talk to. **THE DOCKS** (1690, 98), where the road comes down to the water: boxes, a crane that nods off, a tug. You can drive on to both.
+- They are places of the city's open-air kit, laid with the land in small steps: one draw + the air each. A new stop = `opDef` + a row in `WRS.table` (`pad` = flat ground where nothing grows, `sea` = dug out to the water, `glow` = its light on the land).
+- **Light:** moon + the 8 nearest lamps are worked out in the materials the land already has (`wrlPatch`): no draw, no light in the scene. By day it is off. Perf: MOONLIGHT x.
+- **The night hauler** flies along the road every 38 to 70 s, its lamp on the ground. Perf: PASSING SHIP.
+- Whatever is to be seen past the city's fog (60 m) must be let off the far cull: `wrsFar`.

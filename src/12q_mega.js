@@ -16,7 +16,7 @@
 const MGC = { nw: (() => { try { return localStorage.getItem('jax.mcnew') !== 'OLD'; } catch (e) { return true; } })(),   /* SUPER CANNON: NEW (12qa) / OLD (the first body, the launcher's hold) */
   on: (() => { try { return localStorage.getItem('jax.mega') !== 'OFF'; } catch (e) { return true; } })(),
   cap: (() => { try { const v = +localStorage.getItem('jax.mcnCap'); return v >= 5 && v <= 30 ? v : 12; } catch (e) { return 12; } })(),
-  own: (() => { try { return localStorage.getItem('jax.mcnown') !== 'OFF'; } catch (e) { return true; } })(), gave: false, low: false, fillT: 12,
+  own: false /* only for this visit, never saved (Colin, Dec 24: "she probably shouldn't start out with" it) */, gave: false, low: false, fillT: 12,
   every: 240, R: 1.5 /* (Colin: a ~5 ft radius death beam) */, range: 46, chT: 1.6, capCells: 60, colT: .25, tick: .2, boomT: .3, pitchUp: 30, pitchDn: 45,
   ammo: 0, st: 'idle', t: 0, held: null, meshes: [], btn: null, sids: new Set(), edge: [], colAt: 0, tickAt: 0, boomAt: 0, splAt: 0, scorchAt: 0, len: 0, forceT: 0, whineT: 0, hapT: 0, playT: 0, drop: null, hid: new Set(),
   n: { cells: 0, kills: 0, deb: 0, fires: 0, picks: 0, drops: 0, booms: 0, frx: 0 },
@@ -63,7 +63,7 @@ function mcnBeamBuild() { const geo = new THREE.CylinderGeometry(1, 1, 1, 30, 56
         else { float w = n3(vec3(q * 2. , L * .7 - uT * 6.)), s = n3(vec3(q * 4. + w * 2., L * 3.2 - uT * 13.)); c = vec3(1.1, .5, .75); al = smoothstep(.5, .85, s) * smoothstep(.35, .6, w) * .1 * e * e * e * (1. - smoothstep(uLen * .3, uLen, L)); }   /* the heat round it: a faint boil, no ring */
         al *= tip * uA * (.9 + .25 * uP) * smoothstep(1.2, 3.6, vD);   /* nothing thin hangs right in front of the camera */
         gl_FragColor = vec4(c * al, al); }` });
-  const add = (g, M) => { const m = new THREE.Mesh(g, M); m.visible = mcnCover(); m.frustumCulled = false; m.renderOrder = 7; scene.add(m); MGC.meshes.push(m); return m; };
+  const add = (g, M) => { const m = new THREE.Mesh(g, M); m.visible = mcnCover() && !MGC.whip; m.frustumCulled = false; m.renderOrder = 7; scene.add(m); MGC.meshes.push(m); return m; };
   MGC.sheath = add(geo, mk(0, 1, .3)); MGC.core = add(geo, mk(1, .4, 1.7)); MGC.haze = add(haze, mk(3, 1, .9)); }
 function mcnMuzzle(out) { if (MGC.nw && LONG.mega) { longGun.updateWorldMatrix(true, false); return out.copy(LONG.mega.muzzle).applyMatrix4(longGun.matrixWorld); } MGC.held.updateWorldMatrix(true, false); return out.copy(MGC.muzL).applyMatrix4(launcher.matrixWorld); }
 // the aim: the RPG's -- the pad / mouse crosshair, else her facing + the touch assist's pitch (10 aimY); pitch clamped; her body bends onto it (09 tpsPitch)
@@ -77,9 +77,11 @@ function mcnAim() { const P = player; if (MGC.aimFix) { MGC.dir.fromArray(MGC.ai
 const MBN = { k: (() => { const v = parseFloat(localStorage.getItem('jax.mcnbend')); return v >= 0 && v <= 1.25 ? v : .75; })(), N: 24, st: 2, slope: .34, near: 4, off: new Float32Array(24), to: new Float32Array(24), tmp: new Float32Array(24), last: -1e9 };
 const mcnSm = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 function mcnOff(t) { const O = MBN.off, f = clamp(t / MBN.st, 0, MBN.N - 1.001), i = f | 0, u = f - i, p1 = O[i], p2 = O[i + 1], p0 = O[Math.max(0, i - 1)], p3 = O[Math.min(MBN.N - 1, i + 2)]; return p1 + .5 * u * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0))); }
-const mcnAt = (a, d, t, out) => { out.copy(a).addScaledVector(d, t); out.y += mcnOff(t); return out; };
-const mcnDirAt = (d, t, out) => { out.copy(d); out.y += (mcnOff(t + .5) - mcnOff(t - .5)); return out.normalize(); };
-function mcnBend(a, d, dt) { const B = MBN, { N, st, to, tmp, off } = B, now = performance.now(), snap = now - B.last > 300; B.last = now; to.fill(0);
+const mcnAt = (a, d, t, out) => { if (whOn()) return whAt(MGC.W, t, out); /* 12qh: the bent beam */ out.copy(a).addScaledVector(d, t); out.y += mcnOff(t); return out; };
+const mcnDirAt = (d, t, out) => { if (whOn()) return whDir(MGC.W, t, out); out.copy(d); out.y += (mcnOff(t + .5) - mcnOff(t - .5)); return out.normalize(); };
+/* how far along the beam the place nearest to c is: ask this, never a dot product */
+const mcnNear = (a, d, len, c) => { if (whOn()) return whNear(MGC.W, len, c); let t = 0; for (let i = 0; i < 3; i++) t = clamp((c.x - a.x) * d.x + (c.y - a.y - mcnOff(t)) * d.y + (c.z - a.z) * d.z, 0, len); return t; };
+function mcnBend(a, d, dt) { if (MGC.whip) return whStep(whMine(), a, d, dt); const B = MBN, { N, st, to, tmp, off } = B, now = performance.now(), snap = now - B.last > 300; B.last = now; to.fill(0);
   if (B.k > 0 && GF.kind === 'flat' && !GF.local) { const h = Math.hypot(d.x, d.z) || 1, tp = d.y / h, pd = Math.asin(clamp(d.y, -1, 1)) * 57.3, sky = 1 - mcnSm((pd - 5) / 10), dn = 1 - mcnSm((-pd - 4) / 9); let g0 = groundUnder(a.x, a.z, a.y + .3), near = B.near;
     if (a.y - g0 < 6) { for (const G of golems) { if (!G.alive || G.drop > 0) continue; const x = G.pos.x - a.x, y = G.pos.y + (G.h || 1.4) * .55 - a.y, z = G.pos.z - a.z, t = x * d.x + y * d.y + z * d.z; if (t > 2 && t < MGC.range && Math.hypot(x - d.x * t, y - d.y * t, z - d.z * t) < (G.r || .6) + .8) near = Math.max(near, t + 1); }
       let g = g0; for (let i = 1; i < N; i++) { const t = i * st, n = groundUnder(a.x + d.x * t, a.z + d.z * t, g + 2.5); if (Math.abs(n - g) < 1.5) g = n; const D = g - g0, run = h * t, e = D > 0 ? Math.max(0, D - Math.max(0, tp) * run) * dn : Math.min(0, D - Math.min(0, tp) * run) * sky; to[i] = e * B.k * mcnSm((t - near) / 9); }
@@ -89,13 +91,13 @@ function mcnBend(a, d, dt) { const B = MBN, { N, st, to, tmp, off } = B, now = p
 function mcnCarve(a, d, len, dt) { const R = MGC.R, R2 = R * R, gone = [], hit = new Set(); let n = 0, deb = 0;
   // a basis across the beam
   const ux = Math.abs(d.y) < .95 ? _mcnUp : _mcnW.set(1, 0, 0), s1 = _mcnS.crossVectors(d, ux).normalize(), s2 = new THREE.Vector3().crossVectors(d, s1);
-  let oy = 0; outer: for (let t = .6; t <= len; t += CELL * .9) for (let u = (oy = mcnOff(t), -R); u <= R; u += CELL * .8) for (let v = -R; v <= R; v += CELL * .8) { if (u * u + v * v > R2) continue;
-    const x = a.x + d.x * t + s1.x * u + s2.x * v, y = a.y + d.y * t + s1.y * u + s2.y * v + oy, z = a.z + d.z * t + s1.z * u + s2.z * v; const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL), ck = Math.floor(z / CELL); if (cj < 0) continue;
+  const C = new THREE.Vector3(); outer: for (let t = .6; t <= len; t += CELL * .9) for (let u = (mcnAt(a, d, t, C), -R); u <= R; u += CELL * .8) for (let v = -R; v <= R; v += CELL * .8) { if (u * u + v * v > R2) continue;
+    const x = C.x + s1.x * u + s2.x * v, y = C.y + s1.y * u + s2.y * v, z = C.z + s1.z * u + s2.z * v; const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL), ck = Math.floor(z / CELL); if (cj < 0) continue;
     const cl = cells.get(key(ci, cj, ck)); if (!cl) continue; const cx = (ci + .5) * CELL, cy = (cj + .5) * CELL, cz = (ck + .5) * CELL;
     if (deb < 6 && Math.random() < .35) { spawnDebris(cx, cy, cz, d.x * rand(6, 12) + rand(-3, 3), rand(2, 7), d.z * rand(6, 12) + rand(-3, 3), cl.color, CELL * rand(.35, .6), rand(1.2, 2.4), 10, cl.fam); deb++; }
     if (MGC.edge.length < 6 && (u * u + v * v > R2 * .45 || Math.random() < .12)) MGC.edge.push(new THREE.Vector3(cx, cy, cz)); /* where it bites: 12q mcnMolten */ lootCell(cl, cx, cy, cz); hit.add(cl.sid); MGC.sids.add(cl.sid); gone.push(ci, cj, ck); removeCell(cl); n++; if (n >= MGC.capCells) break outer; }
   if (n) { markHit(hit); cellsDirty(); if (typeof netTunnel === 'function') netTunnel(gone); MGC.n.cells += n; MGC.n.deb += deb; } return n; }
-function mcnHurt(a, d, len) { const R = MGC.R; for (const G of golems.slice()) { if (!G.alive || G.drop > 0 || MGC.kill.has(G)) continue; const c = _mcnV.set(G.pos.x, G.pos.y + (G.cy || (G.h || 1.4) * .55), G.pos.z);
+function mcnHurt(a, d, len) { if (whOn()) return whHurt(MGC.W, len); const R = MGC.R; for (const G of golems.slice()) { if (!G.alive || G.drop > 0 || MGC.kill.has(G)) continue; const c = _mcnV.set(G.pos.x, G.pos.y + (G.cy || (G.h || 1.4) * .55), G.pos.z);
     let t = 0; for (let i = 0; i < 3; i++) t = clamp((c.x - a.x) * d.x + (c.y - a.y - mcnOff(t)) * d.y + (c.z - a.z) * d.z, 0, len); const q = mcnAt(a, d, t, _mcnW), dd = q.distanceTo(c); if (dd > R + (G.r || .6)) continue;
     MGC.kill.add(G); const push = d.clone().multiplyScalar(6).add(new THREE.Vector3(0, 3, 0)); BLASTHIT.on = true; try { hurtGolem(G, 999, push, q.clone()); } finally { BLASTHIT.on = false; }
     try { enemyHitFx(G, 999, d.clone(), q.clone(), !G.alive, { blast: 1 }); } catch (e) {} MGC.n.kills++; } }
@@ -105,15 +107,15 @@ function mcnReach(a, d, len) { const R = MGC.R; for (let t = 1.5; t <= len; t +=
     try { if (typeof towerBlast === 'function') towerBlast(p, R + .4); } catch (e) {} try { const P = propAt(p, R * .6); if (P && P.alive) smashProp(P, d.clone().multiplyScalar(4)); } catch (e) {}
     try { const gy = groundUnder(p.x, p.z, p.y + .1); if (p.y - gy < R + 1.6 && typeof paintExplode === 'function') paintExplode(_mcnS.set(p.x, gy + .05, p.z), R + .6); } catch (e) {} } }   /* paint: only where the beam runs near the ground */
 /* (Colin: no camera shake) the cannon's own blasts leave the camera still */
-function mcnBoom(...a) { const k = shk; shk = () => {}; try { explode(...a); } finally { shk = k; } }
+/* WHIP: no fireball, no shock ring, no lens either; its end = sparks, debris and molten streaks */ function mcnBoom(...a) { const k = shk, w = warpBlast, q = STY.quiet; shk = () => {}; if (MGC.whip) { warpBlast = () => {}; STY.quiet = true; } try { explode(...a); } finally { shk = k; warpBlast = w; STY.quiet = q; if (MGC.whip) flash.intensity = Math.min(flash.intensity, 8); } }
 // how far the beam runs: the range, the ground, or a wide box (not blocks: those it carves)
-function mcnLen(a, d) { let len = MGC.range; for (let t = .5; t < len; t += .5) { const x = a.x + d.x * t, y = a.y + d.y * t + mcnOff(t), z = a.z + d.z * t; if (y < groundUnder(x, z, y + .05) - .05 || y < -.5) { len = t; break; }
-    if ((t * 2 | 0) % 4 === 0) for (const b of STATIC) { const mn = b.min, mx = b.max; if (!mn || b.jk || (mx.x - mn.x < 1.2 && mx.z - mn.z < 1.2)) continue; if (x > mn.x && x < mx.x && y > mn.y && y < mx.y && z > mn.z && z < mx.z) { len = t; break; } } }
+function mcnLen(a, d) { let len = MGC.range; const p = new THREE.Vector3(); for (let t = .5; t < len; t += .5) { mcnAt(a, d, t, p); const x = p.x, y = p.y, z = p.z; if (y < groundUnder(x, z, y + .05) - .05 || y < -.5) { len = t; break; }
+    if ((t * 2 | 0) % 4 === 0) for (const b of stNear(x, z, 0)) { const mn = b.min, mx = b.max; if (!mn || b.jk || (mx.x - mn.x < 1.2 && mx.z - mn.z < 1.2)) continue; if (x > mn.x && x < mx.x && y > mn.y && y < mx.y && z > mn.z && z < mx.z) { len = t; break; } } }
   return len; }
 function mcnTick(dt) { const t0 = performance.now(); try { mcnTick0(dt); } finally { if (MGC.st === 'fire') { const ms = performance.now() - t0; MGC.ms = (MGC.ms || ms) * .9 + ms * .1; MGC.msMax = Math.max(MGC.msMax || 0, ms); } } }   /* the measured cost while it fires */
 function mcnShowHeld(on) { if (MGC.nw) { on = false; if (!MGC.meshes.length) mcnBeamBuild(); } /* NEW: the gun is a long gun (09 longGunUpdate shows it) */ if (!MGC.held && on) mcnBuild(); if (!MGC.held) return; MGC.held.visible = on;
   for (const c of launcher.children) { if (c === MGC.held || c.isLight) continue; if (on) { if (c.visible) { MGC.hid.add(c); c.visible = false; } } else if (MGC.hid.has(c)) { c.visible = true; MGC.hid.delete(c); } } }
-function mcnTick0(dt) { const P = player; if (MGC.forceT > 0) MGC.forceT -= dt; mcnUI(); if (MTOP.list.length) mtopTick(dt); if (MGC.cov !== false && MGC.st === 'idle' && !mcnCover()) mcnBeamOff(); if (!MGC.on) { mcnShowHeld(false); mcnBeamOff(); return; } mcnOwn(dt); mcnDropTick(dt);
+function mcnTick0(dt) { const P = player; whTick(dt); if (MGC.forceT > 0) MGC.forceT -= dt; mcnUI(); if (MTOP.list.length) mtopTick(dt); if (MGC.cov !== false && MGC.st === 'idle' && !mcnCover()) mcnBeamOff(); if (!MGC.on) { mcnShowHeld(false); mcnBeamOff(); return; } mcnOwn(dt); mcnDropTick(dt);
   const out = mcnOut(); mcnShowHeld(out && launcher.visible); if (!out) { if (MGC.st !== 'idle') { MGC.st = 'idle'; mcnBeamOff(); } return; }
   P.fireCd = Math.max(P.fireCd || 0, .12);   /* the cannon owns the fire input */
   if (MGC.st === 'idle' && (MGC.ammo <= 0 || MGC.low)) { if (!mcnOwnOn()) { MGC.low = false; if (MGC.ammo <= 0) mcnSpent(); return; } MGC.low = true; if (MGC.ammo < MGC.cap * .25) return; MGC.low = false; }
@@ -139,13 +141,13 @@ function mcnTick0(dt) { const P = player; if (MGC.forceT > 0) MGC.forceT -= dt; 
     mcnCarve(a, d, len, dt); mcnMolten(d, dt); mcnHurt(a, d, len);
     if ((MGC.tickAt -= dt) <= 0) { MGC.tickAt = MGC.tick; mcnReach(a, d, len); mcnHouses(a, d, len); try { sfxSet('rumble', .45, .5, .6); } catch (e) {} }
     if (len < MGC.range - .5) mcnSplash(mcnAt(a, d, len - .2, new THREE.Vector3()), mcnDirAt(d, len, new THREE.Vector3()), dt);
-    if ((MGC.boomAt -= dt) <= 0 && len < MGC.range - .5) { MGC.boomAt = MGC.boomT; const e = mcnAt(a, d, len - .3, new THREE.Vector3()); try { mcnBoom(e, 2.6, 1.4, .8, false, MGC.n.booms % 2 ? 'boom' : 'xboom'); MGC.n.booms++; } catch (er) {} }
+    if ((MGC.boomAt -= dt) <= 0 && len < MGC.range - .5) { MGC.boomAt = MGC.whip ? .75 : MGC.boomT; const e = mcnAt(a, d, len - .3, new THREE.Vector3()); try { mcnBoom(e, MGC.whip ? 2 : 2.6, MGC.whip ? 1 : 1.4, .8, false, MGC.n.booms % 2 ? 'boom' : 'xboom'); MGC.n.booms++; } catch (er) {} }
     if ((MGC.colAt -= dt) <= 0 && MGC.sids.size) { MGC.colAt = MGC.colT; const S = new Set(MGC.sids); MGC.sids.clear(); try { collapse(S); markHit(S); cellsDirty(); } catch (e) { console.warn('[mega] collapse', e); } }
     if (P.recoil < .3) P.recoil = .3 + .14 * Math.sin(MGC.t * 23) * Math.sin(MGC.t * 7.3); P.vel.x -= d.x * 2.2 * dt; P.vel.z -= d.z * 2.2 * dt;   /* a steady recoil push */
     if (!fire || MGC.ammo <= 0) { MGC.st = 'idle'; MGC.t = 0; mcnBeamOff(); if (MGC.sids.size) { const S = new Set(MGC.sids); MGC.sids.clear(); try { collapse(S); markHit(S); cellsDirty(); } catch (e) {} } try { sfxSet('imp_metal', .4, .7, .8); } catch (e) {}
       if (MGC.ammo <= 0) mcnSpent(); } return; } }
 // the beam's meshes onto the muzzle -> end line; k = its opacity, r = the sheath's radius
-function mcnBeamSet(a, d, len, k, r) { MGC.U.uT.value += 1 / 60; MGC.U.uA.value = k; MGC.U.uLen.value = len; _mcnQ.setFromUnitVectors(_mcnUp, d);
+function mcnBeamSet(a, d, len, k, r) { if (MGC.whip) { whShow(a, d, len, k); return; } MGC.U.uT.value += 1 / 60; MGC.U.uA.value = k; MGC.U.uLen.value = len; _mcnQ.setFromUnitVectors(_mcnUp, d);
   { const A = MGC.aO, o = A.array, p = MGC.meshes[0].geometry.attributes.position, W = 31; for (let i = 0; i < p.count; i += W) { const t = p.getY(i) * len, y = mcnOff(t), s = mcnOff(t + .5) - mcnOff(t - .5); for (let q = 0; q < W; q++) { o[(i + q) * 2] = y; o[(i + q) * 2 + 1] = s; } } A.needsUpdate = true; }   /* a row of the tube at a time */
   for (const m of MGC.meshes) { m.visible = true; m.position.copy(a); m.quaternion.copy(_mcnQ); m.scale.set(1, len, 1); }
   MGC.sheath.material.uniforms.uR.value = r; MGC.core.material.uniforms.uR.value = r * .4; MGC.haze.material.uniforms.uR.value = r * 1.15; }
@@ -161,7 +163,12 @@ function mcnMolten(d, dt) { const E = MGC.edge; if (!E.length) return; for (cons
       spark(p.clone(), d.clone().multiplyScalar(-rand(4, 11)).add(new THREE.Vector3(rand(-5, 5), rand(0, 6), rand(-5, 5))), rand(.18, .4), rand(.05, .09), 0, [2.4, 1.2, 1.9]); } catch (e) {}
   if (Math.random() < .5) try { puffS(E[0].clone(), new THREE.Vector3(rand(-1, 1), rand(1, 2.4), rand(-1, 1)).addScaledVector(d, -1.5), rand(.6, 1.1), .4, rand(1.2, 2), 0xc8609a, 0x261d2c, false, .42, 1.5, 1.2); } catch (e) {} E.length = 0; }
 // out of beam time: the slot empties, she goes back to her other gun
-// ---- SHE CARRIES IT (Colin, Dec 23: "it should just be like another weapon at least until we find places to put it in the game ... I wanna be able to test it out"): it starts in her
+/* what older builds saved is cleared once: the test switch, and the super cannon as the gun she carries (15g) */
+try { if (localStorage.getItem('jax.mcnclr') !== '1') { localStorage.setItem('jax.mcnclr', '1'); localStorage.removeItem('jax.mcnown'); if (localStorage.getItem('jax.carry') === 'mega') localStorage.removeItem('jax.carry'); } } catch (e) {}
+/* to try it: GIVE HER THE SUPER CANNON (the debug panel, every test room's menu): in her hand, full, fills itself again, gone with the next start */
+function mcnTry(on) { MGC.on = true; MGC.own = on; MGC.gave = on; MGC.low = false; if (on) { mcnGive(); return; } mcnStop(); mcnSpentOff(); }
+function mcnSpentOff() { MGC.ammo = 0; const k = LOAD.slots.indexOf('mega'), held = weapon() === 'mega'; if (k >= 0) { LOAD.slots[k] = LOAD.slots.includes('pistol') ? null : 'pistol'; rackSync(); } if (held) setWeapon(WEAPONS.indexOf(LOAD.slots.find(w => w && w !== 'mega') || 'pistol')); }
+// ---- SHE CARRIED IT FROM THE START, Dec 23 to 24 (now only after mcnTry) (Colin, Dec 23: "it should just be like another weapon at least until we find places to put it in the game ... I wanna be able to test it out"): it starts in her
 // free slot, full, and fills itself again in MGC.fillT s while it is not firing (empty = it stays, and fires again from a quarter). Not in a shootout or online.
 const mcnOwnOn = () => MGC.own && MGC.on && !/[?&]fight=/.test(location.search) && !(typeof NET !== 'undefined' && NET.on);
 function mcnOwn(dt) { if (selecting || !model || !mcnOwnOn()) return;
@@ -174,7 +181,7 @@ function mcnSpent() { if (mcnOwnOn()) { MGC.ammo = 0; MGC.low = true; MGC.st = '
 function mcnHouses(a, d, len) { if (typeof frxImpact !== 'function') return; for (let t = 1.5; t <= len; t += 2.5) { try { MGC.n.frx += frxImpact(mcnAt(a, d, t, new THREE.Vector3()), MGC.R + .6, 2.2, d) || 0; } catch (e) {} } }
 /* under the loading cover the beam is DRAWN at zero strength: its programs are ready before the first shot */
 const mcnCover = () => typeof PLOAD !== 'undefined' && !!PLOAD.on;
-function mcnBeamOff() { const v = mcnCover(); MGC.cov = v; for (const m of MGC.meshes) m.visible = v; MGC.U.uA.value = 0; }
+function mcnBeamOff() { const v = mcnCover(); MGC.cov = v; for (const m of MGC.meshes) m.visible = v && !MGC.whip; if (MGC.whip) { if (v) whCover(true); else whOff(); } MGC.U.uA.value = 0; }
 function mcnStop() { mcnBeamOff(); MGC.st = 'idle'; }
 // ---- ON THE STREET: a world gun like any other (05g), its charge on it
 const mcnModel = () => { if (MGC.nw && LONG.mega) return LONG.mega.obj; mcnBuild(); return MGC.held; };
@@ -182,7 +189,7 @@ function mcnStow(D) { D.ammo = MGC.ammo; MGC.ammo = 0; mcnStop(); }   /* dropped
 function mcnRefill(D) { const n = Math.min(MGC.cap, MGC.ammo + (D && D.ammo > 0 ? D.ammo : MGC.cap)) - MGC.ammo; MGC.ammo += n; return Math.round(n); }   /* she has one already: the other one's charge */
 function mcnDrop(at, ammo) { mcnDropGone(); const D = worldGun('mega', new THREE.Vector3(at.x, groundUnder(at.x, at.z, at.y + 3) + .35, at.z)); D.v.set(0, 1, 0); D.ammo = ammo > 0 ? ammo : MGC.cap; MGC.drop = D; MGC.n.drops++; return D; }
 function mcnDropGone() { const D = MGC.drop, i = D ? drops.indexOf(D) : -1; if (i >= 0) { drops.splice(i, 1); scene.remove(D.m); } MGC.drop = null; }
-function mcnDropTick(dt) { const P = player; if (MGC.drop && !drops.includes(MGC.drop)) MGC.drop = null; if (MGC.drop || selecting || !model || GF.kind !== 'flat' || loadHas('mega')) return;
+function mcnDropTick(dt) { const P = player; if (MGC.drop && !drops.includes(MGC.drop)) MGC.drop = null; if (MGC.drop || selecting || !model || GF.kind !== 'flat' || loadHas('mega') || havMode() !== 'city') return;   /* the street find: in the city modes, not in a race, a match or a test room */
   MGC.playT += dt; if (MGC.playT < MGC.every) return; MGC.playT = 0; const a = P.yaw + (Math.random() - .5) * 1.2, r = 10 + Math.random() * 8, at = new THREE.Vector3(P.pos.x + Math.sin(a) * r, P.pos.y, P.pos.z + Math.cos(a) * r);
   if (!solidAt(at.clone().setY(at.y + 1))) { mcnDrop(at); try { lootToast('A SUPER CANNON NEARBY', 0xff5fd2); } catch (e) {} } }
 lootTake = (f => function (D) { const m = D && D.type === 'weapon' && D.sub === 'mega'; if (m) { MGC.ammo = D.ammo > 0 ? D.ammo : MGC.cap; MGC.n.picks++; if (MGC.drop === D) MGC.drop = null; } const r = f.apply(this, arguments); if (m) try { lootToast('SUPER CANNON: HOLD FIRE TO CHARGE', 0xff5fd2); } catch (e) {} return r; })(lootTake);
@@ -224,8 +231,8 @@ function mtopCrash(T, i) { MTOP.list.splice(i, 1); MTOP.n.crash++; T.g.updateMat
   scene.remove(T.g); T.m.dispose();
   try { const at = T.piv.clone().addScaledVector(T.d, T.H * .6); at.y = T.ground + .3; mcnBoom(at, 3.2, 1.2, .6, false, 'xboom'); sfxSet('crash', 1, .45, .55); sfxSet('rumble', .7, .45, .5); haptic(60); } catch (e) {} }
 setTimeout(() => { try { COLL.topple = mcnTopple; } catch (e) {} }, 0);
-(function mcnLoop() { requestAnimationFrame(mcnLoop); const now = performance.now(), dt = DBG && DBG.dt ? DBG.dt : Math.min(.05, (now - (MGC.lt || now)) / 1000); MGC.lt = now; if (typeof PAUSE !== 'undefined' && PAUSE.on) return; try { mcnTick(dt); if (MGC.scOn) scTick(dt); } catch (e) { if (!MGC.err) { MGC.err = String(e && e.message); console.warn('[mega]', e); } } })();
-setTimeout(() => { if (window.JAX) window.JAX.mega = { M: MGC, MBN, golem: (x, y, z) => { addGolem(x, z); const G = golems[golems.length - 1]; G.pos.set(x, y, z); G.drop = 0; return G; }, bend: (a, d) => { MBN.last = -1e9; mcnBend(a, d, .02); }, hurt: (a, d, l) => { MGC.kill = new Set(); mcnHurt(a, d, l); }, at: (t, o) => mcnAt(MGC.mz, MGC.dir, t, o || new THREE.Vector3()), floor: (x, z, y) => groundUnder(x, z, y), MTOP, give: mcnGive, fire: (s = 6) => { if (MGC.ammo <= 0) mcnGive(); else if (weapon() !== 'mega') setWeapon(WEAPONS.indexOf('mega')); MGC.forceT = s; return true; }, stop: () => { MGC.forceT = 0; }, drop: (x, z) => mcnDrop(new THREE.Vector3(x != null ? x : player.pos.x + Math.sin(player.yaw) * 4, player.pos.y, z != null ? z : player.pos.z + Math.cos(player.yaw) * 4)),
+(function mcnLoop() { requestAnimationFrame(mcnLoop); const now = performance.now(), dt = DBG && DBG.dt ? DBG.dt : Math.min(.05, (now - (MGC.lt || now)) / 1000); MGC.lt = now; if (typeof PAUSE !== 'undefined' && PAUSE.on) return; const X = STX && STX.on && STX.len >= 0 ? STX : null; if (X) X.live = true; /* the beam asks for the ground a few hundred times a frame: only the boxes near it (12zzzz_boxgrid), 10 ms -> 1 */ try { mcnTick(dt); if (MGC.scOn) scTick(dt); } catch (e) { if (!MGC.err) { MGC.err = String(e && e.message); console.warn('[mega]', e); } } finally { if (X) X.live = false; } })();
+setTimeout(() => { if (window.JAX) window.JAX.mega = { M: MGC, MBN, golem: (x, y, z) => { addGolem(x, z); const G = golems[golems.length - 1]; G.pos.set(x, y, z); G.drop = 0; return G; }, bend: (a, d) => { MBN.last = -1e9; mcnBend(a, d, .02); }, hurt: (a, d, l) => { MGC.kill = new Set(); mcnHurt(a, d, l); }, at: (t, o) => mcnAt(MGC.mz, MGC.dir, t, o || new THREE.Vector3()), floor: (x, z, y) => groundUnder(x, z, y), MTOP, give: mcnGive, try: mcnTry, fire: (s = 6) => { if (MGC.ammo <= 0) mcnGive(); else if (weapon() !== 'mega') setWeapon(WEAPONS.indexOf('mega')); MGC.forceT = s; return true; }, stop: () => { MGC.forceT = 0; }, drop: (x, z) => mcnDrop(new THREE.Vector3(x != null ? x : player.pos.x + Math.sin(player.yaw) * 4, player.pos.y, z != null ? z : player.pos.z + Math.cos(player.yaw) * 4)),
   /* (debug) the nearest block building at least h m tall within R m of (x, z): its column + the block count of its structure */
   tall: (x, z, R = 30, h = 8) => { let best = null; for (const c of cells.values()) { const cx = (c.i + .5) * CELL, cz = (c.k + .5) * CELL, d = Math.hypot(cx - x, cz - z); if (d > R || d < 6) continue; const top = (c.j + 1) * CELL; if (top >= h && (!best || d < best.d)) best = { x: cx, z: cz, d, sid: c.sid, top }; }
     if (best) best.n = (structs.get(best.sid) || { size: 0 }).size; return best; } };
@@ -233,7 +240,8 @@ setTimeout(() => { if (window.JAX) window.JAX.mega = { M: MGC, MBN, golem: (x, y
   row('SUPER CANNON', () => MGC.on ? 'ON (a normal gun: pick it up, hold fire to charge, then the beam)' : 'OFF', () => { MGC.on = !MGC.on; if (!MGC.on) { mcnStop(); mcnDropGone(); } try { localStorage.setItem('jax.mega', MGC.on ? 'ON' : 'OFF'); } catch (e) {} });
   if (typeof perfStep === 'function') perfStep('SUPER CANNON: BEAM FOLLOWS THE GROUND (0 = straight)', () => MBN.k, v => { MBN.k = v; try { localStorage.setItem('jax.mcnbend', v); } catch (e) {} }, .25, 0, 1.25, v => (+v).toFixed(2), 'PLAYER & MOVES');
   row('SUPER CANNON: THE GUN', () => MGC.nw ? 'NEW (a two-rail heavy rifle, ~1.2 m)' : 'OLD (the big tube)', () => { mcnStop(); MGC.nw = !MGC.nw; if (MGC.nw && MGC.held) mcnShowHeld(false); try { localStorage.setItem('jax.mcnew', MGC.nw ? 'NEW' : 'OLD'); } catch (e) {} try { if (MGC.drop) { const D = MGC.drop, a = D.ammo; mcnDrop(D.m.position.clone(), a); } } catch (e) {} });
-  row('SUPER CANNON: SHE STARTS WITH IT', () => MGC.own ? 'ON (in her second slot, recharges itself)' : 'OFF (found on the street)', () => { MGC.own = !MGC.own; MGC.gave = false; try { localStorage.setItem('jax.mcnown', MGC.own ? 'ON' : 'OFF'); } catch (e) {} });
+  { const b = document.createElement('button'), l = () => { b.textContent = 'GIVE HER THE SUPER CANNON: ' + (MGC.own ? 'SHE HAS IT (this visit only)' : 'OFF'); }; l(); setInterval(() => { if (b.offsetParent) l(); }, 700); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mcnTry(!MGC.own); l(); }); perfRow('COMBAT/WEAPONS', b); }
+  /* ... and in the test menu (15d) of every room she walks in */ if (SBISO.sb && !CYG.shop && !/^(fight|ball)$/.test(havMode())) { const d = document.createElement('div'); d.dataset.testbar = 'mega'; d.style.display = 'flex'; const b = document.createElement('button'), l = () => { b.textContent = 'SUPER CANNON'; b.classList.toggle('on', MGC.own); }; l(); setInterval(l, 700); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); mcnTry(!MGC.own); l(); }); d.appendChild(b); document.body.appendChild(d); }
   row('MEGA BEAM TIME', () => MGC.cap + ' s a pickup', () => { MGC.cap = MGC.cap >= 30 ? 6 : MGC.cap + 6; try { localStorage.setItem('jax.mcnCap', MGC.cap); } catch (e) {} });
   row('MEGA: DROP ONE HERE', () => (MGC.drop ? 'on the street' : 'none'), () => { MGC.on = true; window.JAX.mega.drop(); });
   row('MEGA: FILL (debug)', () => MGC.ammo.toFixed(1) + ' s', () => { MGC.on = true; mcnGive(); }); }, 0);

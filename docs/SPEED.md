@@ -191,6 +191,9 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    - What is left there: of 58,000 faces sent only 25,000 lay in the view (48,000 are sent now). Smaller squares would cost draws.
 
 ## Tried and left out
+
+- **Leaving objects alone that stand still** (a fight calls `updateMatrix` 11,700 times a frame, 95 % for things that did not move; the heroine's 195 bones are worked out ~14 times over). A version of `Object3D.updateMatrixWorld` that remembers
+  its inputs and skips gave the same matrices to the last bit (240 frames, four places), but the pass took as long as before (0.9 - 1.3 ms against 0.9 - 1.0 for 4,272 objects): walking the tree costs, not the sums. Only fewer objects help.
 - UASTC sheets with the coder's zip-friendly mode (RDO 1): 325 > 287 KB for 2 dB less. Not worth a second look at 48 sheets.
 
 - **Skipping the matrices of things that stand still.** Exact (0 of 4200 matrices differed) and 4200 > 1362 were worked out, but a walk over the scene only went
