@@ -37,9 +37,6 @@ A tap jumps to the next stage.
 - Camera under the road = only the garage and the sky are drawn. Above: the hall's walls go, then the hall.
 - Needs about 30 m of flat road, 24 m wide (hole 22.8 m).
 
-## Online (proposed Dec 24, no answer yet)
-`rgPick(seat, { h, r, l })` is the one door for every pick. Messages: `pick` (hero, outfit, ride, paint, ready), `go` (seat order + seed, the host's), `in` (my track is ready), `race` (the moment of GO). Seat = lane = grid box.
-
 ## Into the race (step 3): no page change
 The page is the race's own (`sb=roads&fun=1&race=1&rg=1`, 15j_racemode); its film is replaced by ours.
 - The ring's three bots ARE three of its five rivals (`RGBOX`: seat -> box on the grid); the other two wait in the front row.
@@ -137,4 +134,11 @@ Address: `sb=roads&fun=1&rg=1&race=1&online=1&lvl=medium` (open race) or `&match
 - The plate itself is still matt (no reflection).
 - Your car can be the same model as a rival's (his own art, his own driver).
 - Only CYAN has clothes; colour skins of other heroes, stickers and single car pieces are only in the workshop (`?sb=garage`).
-- 8 players (a second plate); online in the ring; the garage under THE PEAK and other tracks.
+- 8 players (a second plate); a ring for a rematch online (it uses the waiting card); the garage under THE PEAK and other tracks.
+
+## Handover (Dec 24)
+All steps are on main: grey, joined to the race, menu, the track building itself, the look, online in the ring. ARRIVE stays a replaceable piece (`RGARR`).
+- **Open for whoever goes on:** the menu's ONLINE and FRIENDS open the garage once `rcoUrl` (15o_raceonline) keeps `&rg=1`.
+- **Checked, all headless:** solo to GO (own bay; ALL IN THE RING up to the grid); online with two and with three browsers against our real server code, also with 150 ms and 3 % loss, the host leaving in the middle of the ring, a friends' room, off the plate and on again, back during a race, no server.
+- **Never checked:** a real phone (above all the speed of the wet floors, memory, the longest frame), sound by ear, pad and keys in the menu, bikes through to GO, a car with a real workshop paint job, picking another track, four people online, online sideways, a whole lap after the garage.
+- **Traps:** things of ours that move need a row in `FARCULL.B`, else they vanish. `tools/netplay.mjs` runs until it is killed: two on one folder steal each other's commands. This machine draws 3 to 6 frames a second, so films take three times as long here.

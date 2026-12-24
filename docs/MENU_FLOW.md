@@ -311,3 +311,12 @@ Not done or not checked:
 - Check: `node tools/menushot.mjs --nopad=1 --vp=390x844 --js=tools/titlesteady.mjs` (moves and turns per button; must be 0 for all but the logo's float and the arrows' slow pulse in size).
 - X-ray: `xrayGate` (`src/07_player.js`) on every twin; `xrayRoom()` says where there is none (title, hero page, car stage, wardrobe, the hub's swap stage).
 - The arrows are the flat drawings (`images/reference/select_title/flat`). CHOOSE YOUR BADDIE stays bent (`tools/bendart.py`).
+
+## The bent name card (Dec 24)
+Colin: "if you bent it you'd see a little more of [her feet]". Debug panel, TITLE: `NAME CARD: BENT / FLAT` (`jax.cardbend`, BENT default) and `NAME CARD BEND` (`jax.cardbendR`, the radius in m).
+- **Upright** (and sideways CENTRED) it is a real band in the scene (`chbCardBent`, 08e): a cylinder .52 m round, the picture even along the arc, top leaning out .2 rad. That is the bend `tools/bendart.py` drew
+  the lettering with. The stage's own radius (about 1.7 m) is hardly a bend at a card's width (4 px): dial it to see. No posts or top lip over it, only a bent foot.
+- **Where it stands** (`chbCardFitBent`): evenly between her soles and the lettering's middle. She stands on the iris, higher than the deck the flat card was measured from, which is why the flat one lay over her feet.
+  Lowest point of the heroes at 390x844: y 620-629, card top 636. The arrows stand at the card's middle (`chbCardArrows`, by `translate`).
+- **Short screens / a home bar**: the buttons keep their size, so there is less room; the title camera then puts her up to 8 % higher (`chbFeet`) and the card keeps its proportion (390x664, 393x852 with 34 px under SELECT).
+- **Sideways SPLIT**: the card is a DOM picture in the left column; `ncardPut` bends it on a canvas with the lettering's sum (`ncbDraw`), black corners cut off. The title line's height is now its true one, so the gaps are even.
