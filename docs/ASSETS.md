@@ -94,7 +94,7 @@ Things far too big for her, lying about. The first four break (110 to 160 streng
 | `burger` | 7.6 x 4.6 x 4.6 | 5.3k / 2.1k | fallen off its foot, thumb still up; the bun claps, the glasses slide down |
 | `robothand` | 5.8 x 5 x 9, palm 1.4 up | 7.5k / 2.6k | she can stand in the palm: the fingers close a little; twitches when hit |
 | `rockettank` | 10.4 x 5.8 x 4.2 | 5k / 1.9k | leaks where it was shot (four holes, 5 s each); USE opens the tap |
-| `bigphone` | 3.5 x 9.4, .95 up | 5.3k / 1.1k | a road of 12 keys that sink and beep under her; `dial: (key, count, A) => ...`, `sig` says yes after 12 |
+| `bigphone` | 3.6 x 6.6, 5.5 high | 11.6k / 6.5k | flipped open, its screen lit; 12 keys that sink and beep under her; `dial: (key, count, A) => ...`, `sig` says yes after 12 |
 
 Contact sheet: `images/feedback/bigpush/assets/junk.webp`.
 
@@ -148,6 +148,8 @@ asPlace('rollerlog', x, y, z, turn, { speed: 1.6 });               // carries he
 | `flipplate` | 3 x 2.2, 1.2 up | 1.7k / .7k | lies still `time` 3 s, buzzes .7 s, turns over |
 
 Contact sheet: `images/feedback/bigpush/assets/platforms.webp`.
+
+**Changed in the repaint round:** the `fan` leans 30 degrees, its face to the front, and lies flat for whoever steps within 2.6 m, so the lift stays straight up (`o.tilt` fixes it at an angle). `bigphone` flips open: the keys lie flat, the standing screen says HUNGRY, and THANKS after twelve keys. `lampshroom` lays warm light on the floor (one more draw). `snapper` rears back and rattles for .65 s before it bites. A def's `yaw` turns its showroom row. The `flamevent` flame leans, breathes unevenly, and licks tear off its tips and curl away (how it hurts is unchanged).
 
 ## 9. SIGNS AND MARKERS (`src/13j_markers.js`)
 Where to go, what is done, how many are left.
@@ -261,7 +263,7 @@ The shelter's solid leaves its floor open: she can stand in it. The jet leaves t
 
 ## Handover: machines and strange things (families 1 to 9)
 - **Files:** kit `src/13a_assetkit.js`, families `13b` to `13j`, one sheet `textures/assets/works.webp` (packed by `tools/assets/atlas.py` from paintings only: `images/reference/bigpush/assets/works_painted.webp`, the shared `surfaces_painted.webp`, seven carved emblems: cells `skull grin eyes frog cat wave bolt`). 57 assets. Nothing in the game places them yet: they are for level builders.
-- **Look at one:** `node tools/assets/studio.mjs <outdir> <ids> [t=1,2 move=NAME yaw= night=1 far=1]` (seconds). In the game: `node tools/assets/game.mjs <outdir> <modes> <family or ids>` (about 60 s to boot). Modes: scale, hit, use, cost, many, ride, eve, and per family wire, toys, rails, harm, plat, opts, marks. The headless game runs slower than the clock: measure in the asset's own time (`A.t`).
+- **Look at one:** `node tools/assets/studio.mjs <outdir> <ids> [t=1,2 move=NAME yaw= night=1 far=1]` (seconds). In the game: `node tools/assets/game.mjs <outdir> <modes> <family or ids>` (about 60 s to boot). Modes: scale, hit, use, cost, many, ride, eve, and per family wire, toys, rails, harm, mobs, plat, opts, marks, fanlift, burn. Run `mobs` last: its golems stay in the picture and in the cost count. The headless game runs slower than the clock: measure in the asset's own time (`A.t`).
 - **New parts and merges:** `python3 tools/assets/mergeparts.py` repairs the parts lists after a merge conflict.
-- **Known weak spots:** collision is plain boxes;  a bed of big plants is heavy; deck tops look bleached in strong daylight; the light tree is the heaviest landmark; the fan reads less than its picture.
+- **Known weak spots:** collision is plain boxes; a bed of big plants is heavy; the light tree is the heaviest landmark; the big doll and phone cost 11k to 14k triangles near.
 - **Never checked:** a real iPhone, sound by ear, a gamepad, a level with many of them at once, online play (each player would see their own copy move).
