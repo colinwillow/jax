@@ -26,4 +26,9 @@ Pictures: `images/reference/bigpush/hero_homes/`: `kilo_plan` (to scale), `kilo_
 - The drive billboard of sample 380 stood in the middle of the block: it moved 28 m to the driver's right (over the houses there).
 - Walls no longer flicker with daylight: the room's bounds in the kit got .1 m of slack.
 - No real pit: an indoor building has no dug floor yet. A glowing grate lies under the lift instead.
+- **What you do there (step 3, Dec 24).** The room's own toys are in `src/inside/bigshop.js` (`toyInit`, `toyTick`); what touches the real game is in `src/12zzzz_bigshop.js` (`BSH`, debug `JAX.bigshop`).
+  - THE PAD: drive on, stop: the arms work on the ride, its pieces fly home, it is new. On foot beside her own car: PAINT, the next ready-made look; her own look stays in the round (kept in `jax.paint.kilo.*`).
+  - THE BAYS: three real rides (`BSH.bays`), one lies in pieces: BUILD puts it together, TAKE IT sets it on the pad as her ride and her old one goes into the bay.
+  - THE BELT: START, then KICK the trash (bag, bear, pizza boxes) into the fire and let metal go to the crusher. A wrong one costs two. Five lamps = the hoist works from then on (`jax.kilohoist`).
+  - THE HOIST: the plate behind the gate carries her through the roof hole; a chest stands at the front edge (rich the first time, `jax.kilochest`, a little every 45 s after that).
 - **Triangles from behind the building looking north:** the street alone is 213k there, with it about 240k.
