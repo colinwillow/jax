@@ -91,7 +91,7 @@ WHAT IS NOT SENT: single bolts. The owner sends who a robot shoots at; each phon
 WHAT A GUEST DOES AT ONCE, before the answer: its throw leaves the hand, its chip flies to it, its hits spark. If the owner says no, the ball is put away and the chip lies there again.
 COMING AND GOING: a phone without a match says `hi` to all (match number + seat of the tab's last match, `jax.nbt`). An owner answers with `bs` when the seat fits, else the first phone starts a new match 3.5 s after somebody came. Somebody leaves: a machine hero takes that seat (`NBT.bots`).
 The owner leaves: the first person in the row of seats goes on with everything it has on its screen (`NBT.heir`); `ep` counts the owners, so one that slept and wakes up gives way to the later one.
-FRIENDS (`src/16o_battlefriends.js`): the card's page ALONE / FRIENDS; a code's first letter says which game (M, B; the races have F P Q L).
+FRIENDS: the menu does it (17a_onemenu, docs/MENU_FLOW.md): the row has `on: 'f', key: 'M'`, a code that starts with M opens Mother Match. `src/16o_battlefriends.js` opens the room and shows the waiting card. The room runs as `vs`.
 TEST: `node tools/netplay.mjs <dir> 2 'sb=roads&two=1&mom=1'` (MODE=vs), then `tools/netbattle_match.js` as `x.js`: two test players throw, buy, fight; both sides' numbers are written next to each other every 18 s and at the end.
 HEALING: every value is sent whole, never as a difference, so a phone that missed something is right again with the next message; a full `bs` follows a reconnect.
 
