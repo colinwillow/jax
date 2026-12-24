@@ -427,6 +427,7 @@
 12zzzzz_bgplan
 12zzzzz_battle
 12zzzzz_bgland
+12zzzzz_bghomes
 12zzzzz_bgmatch
 12zzz_supers
 12zzz_superorb
@@ -560,7 +561,10 @@
 15m_carram
 15n_prizes
 15j_racemode
+15p_racecube
 12zzzzz_rgkit
 12zzzzz_racegarage
+12zzzzz_rgmenu
 15n_cityrace
 15m_herolook
+15o_raceonline
