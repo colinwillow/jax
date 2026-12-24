@@ -66,6 +66,7 @@
 05zu_airstand
 05zv_boardkit
 05zw_boards
+05zx_jetblades
 05za_construct
 05zc_clam
 05zk_deploy
@@ -307,6 +308,7 @@
 12zzs_ofpaint
 12zzs_ultraunder
 12zzs_looks
+12zzs_hipplate
 12zzs_dressup
 12zzs_carcrate
 12zzs_cratecars
@@ -379,9 +381,11 @@
 12zzzz_cbrlife
 12zzzz_cbrhud
 12zzzz_unseen
+12zzzz_boxgrid
 12zzzzz_carsall
 12zzzzz_fleet
 12zzzzz_eggfly
+12zzzzz_fleetpaint
 12zzz_nightroad
 12zzz_peelout
 12zzzzz_twoside
@@ -390,6 +394,9 @@
 12zzzzz_tsways
 12zzzzz_tscourt
 12zzzzz_tsland
+12zzzzz_tsfar
+12zzzzz_tslean
+12zzzzz_tsmatch
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
@@ -398,11 +405,16 @@
 12zzz_supkilo
 12zzz_supbunny
 12zzz_suppeach
+12zzz_supgrim
+12zzz_supfuse
+12zzz_supcyan
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
 12zzz_teleport
 12zzz_funrace
+12zzz_peakline
+12zzz_peak
 12zzz_fxstyle
 12zzz_selfdestruct
 12zzz_maproads
@@ -421,6 +433,7 @@
 12zzzh_garageloads
 12zzzi_garagefx
 12zzzi_garagepieces
+12zzzi_garagerail
 12zzzz_cityads
 12zzzz_opkit
 12zzzz_opshapes
@@ -457,3 +470,5 @@
 14a_goalkit
 14b_goalshow
 14c_arenalook
+14d_goalmore
+14e_goalpick

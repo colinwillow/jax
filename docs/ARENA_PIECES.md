@@ -11,7 +11,10 @@ It stands on the ROAD KIT (12z_roads): its ground, lake water, trees, grass, car
 - A PIECE = `TS.P.<id> = { name, at, win, moves, build(C), tick, blast, stage }`. `C.k` a kit in the arena's paint, `C.g` its lights, `C.node(name, pos, parent)` a moving part, `C.solid(x0,x1,y0,y1,z0,z1)` a wall, `C.floor({...})` a deck or ramp you can also go UNDER.
 - ONE material (`textures/arena/kit.webp`, 1024 x 1280: 4 x 5 painted tiles + 8 swatches). A piece = 1 draw + 1 for its lights + 1 for ALL its moving parts (`tsRig`: each part is rigid on one bone).
 - `at: [x, z, turn]`: turn 0 to 3 = quarter turns, 4 = MIRRORED over the river (the other side's copy). `C.breaks(node, wall, hp, 'glass' | 'pump' | 'plate' | 'tank')` = a part that can be shot or blown off. `TS.flat` keeps the ground level under a piece, `dry: true` keeps it out of the river's mirror.
-- Lean: from 30 m off a piece draws only its big faces, past 14 m it casts no shadow, from the bases there is no mirror pass.
+- Lean (`12zzzzz_tslean.js`, arena only): each piece's triangles lie in order (over .22 m2, over .045 m2, the rest): whole within 9 m of its edge, two groups to 34 m, the biggest only beyond, and the biggest only in the river's mirror + the shadow. No shadow past 9 m, no mirror pass from the bases, low pieces not drawn from inside a base with its gate shut.
+  The hills outside the ring are laid in 10 m tiles (the height map too, so feet and picture agree). The grass, kerbs + empty pools use the fun track's savings (`FTN.arena`). The far mountains draw only the stretch in view. Parked cars: plainer wheels past 12 m, no coils / arms / cabins past 30 m. Two cars a side (truck + hero car, buggy + rambler).
+- What breaks comes back: `TS.mend` (45 s; the tank 72 s), only when nobody looks, stands or parks there. A piece may answer with `onBack(C, B)`.
+- Beyond the ring (`12zzzzz_tsfar.js`, piece `beyond`, 1 draw + 1 for its lamps, 2,930 triangles): the broken ring over the river's west end, the dead walker in the east, a mast behind each base (pink lamp, cyan lamp). The tree line = `TSWD.line`, the maples' own far cards.
 - Keep 16 textures a shader: the paint uses 7 at most.
 
 ## The pieces
@@ -26,10 +29,15 @@ It stands on the ROAD KIT (12z_roads): its ground, lake water, trees, grass, car
 | THE PUMP HOUSE | 12 x 9 m, 2 floors + roof, each side | drive straight through; stairs inside and outside, up to the roof; 9 windows, the shutter, 2 pumps (they explode) and the roof tank (rolls off the back) break | 4 / 8k |
 | THE BASE PLOT | 30 x 24 m, each side | walls 2.7 m, a firing step, a gate that slides open for her, cars and walkers (`C.S.lock = true` keeps it shut), a pad for a Mother, 3 for pods, a car crate, one drain as the back way in; a blast near it sets its lamps flashing | 4 / 8k |
 
-Whole arena, LOW upright, all pieces, nine eye-height spots: 64 to 135 draws, 147k to 220k triangles (the most: 219,767, on the pump house roof looking over everything). There is no room left: whatever the rules add (Mothers, pods, robots) needs its own saving.
+Whole arena, LOW upright, eight spots (roof, house, base at night, woods, court, bridge in the evening, ford, pipe): 78 to 103 draws, 111k to 136k triangles (woods, while the night sky still fades out: 143k). Before: up to 134 draws, 212k. Her see-through outline (12.3k) is in the 136k; it comes and goes with what stands in front of her. Leave the rest for the fight.
 
 ## For the rules (the MOTHER mode)
-`TS.bases()` gives both sides in world metres: `{ side, C, mother, pods[3], crate, gate, back, spawn[4], yaw, out[3] }`. Side 0 = +z. `out` = goals in steps from the gate to the bridge. The crate is only a model: opening it is for the rules. Nothing repairs what is broken in the house yet.
+`TS.bases()` gives both sides in world metres: `{ side, C, mother, pods[3], crate, gate, back, spawn[4], yaw, out[3] }`. Side 0 = +z. `out` = goals in steps from the gate to the bridge. The crate is only a model: opening it is for the rules.
+
+- **`TS.nav()`** (`12zzzzz_tsmatch.js`): lays the robots' walking grid (`navArena`) over the whole arena, about a second of work (headless), so call it behind the match's start screen. Both gates count as open. Deep water is no ground; the shallows (court arms, ford) cost double, so the bridge wins where it is near. `navOff()` ends it. Ways found in 0.2 to 15 ms.
+- **`TS.ways`**, `TS.way(i, side)`: the three crossings (bridge, pipe, ford) as points from that side's end to the other, to send squads different ways. Without them everybody takes the shortest: the bridge from the bases, the pipe from the right.
+- Walked by real walkers: base to base over the bridge both ways, 50 s each (113 m at 2.6 m/s); through the pipe; into the ford; off the court.
+- Memory, LOW: 121 MB of textures at the start, 124 MB after all eight spots (limit 135). The arena's own shapes: 4.6 MB.
 
 ## Checked (headless, the game's own update stepped by hand)
 - On foot: over the bridge, through + over the pipe, over the court + up its ramps + under its platforms, both wades, the drop. By car: bridge at 20 m/s, jump at 28 and 31 m/s, ford, across the drop.
@@ -41,10 +49,9 @@ Whole arena, LOW upright, all pieces, nine eye-height spots: 64 to 135 draws, 14
 ## Test it
 `node tools/twoside.mjs <dir>` keeps one browser open; drop `<dir>/x.js` bodies in, answers land in `x.txt` (`WIDE=1` landscape, `SB=sb=showroom` the lift). Only one at a time on a folder.
 
-## What is left (handover, build 2994)
+## What is left (handover)
 1. Colin's yes or no on the layout (`images/feedback/bigpush/arena/layout.jpg`).
-2. The pump house: closer to its drawing (sloped upper walls, brighter pumps, pipes on the corner); broken parts should come back. The car crate should open.
-3. The land outside the ring road is empty hills.
-4. Triangles are full (219,767 of 220k at the worst spot): save before the MOTHER mode moves in.
-5. `navArena` (12zzx_swarmnav) has not been tried here: the decks are the arena's own floors (`tsFloorAt`), not boxes in STATIC.
-6. Try on a phone, with a gamepad, with two players, with every weapon; the stepping stones on foot; memory.
+2. The MOTHER match here: the paths and places are ready (`TS.nav`, `TS.ways`, `TS.bases`); the match itself still counts in the battleground's own metres (`swgAt`).
+3. The car crate should open.
+4. Try on a phone, with a gamepad, with two players, with every weapon; the stepping stones on foot; memory.
+5. The arena's paint asks `HVKit.uv` where its cells land and lays its picture there (`tsMats`), so the hives' sheet may grow.

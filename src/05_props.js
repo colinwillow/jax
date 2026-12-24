@@ -305,7 +305,7 @@ function solidAt(p) {
   if (craneAt(p)) return true; // (build 202) the crane's parts stop rockets / grenades (05c)
   if (typeof FRX !== 'undefined' && FRX.on && frxAt(p)) return true; /* (12n) the fracture sandbox's standing chunks stop rockets / grenades */
   if (hiveSolid(p)) return true; /* (hive worker) the flyer base's hull stops grenades (its open top lets them in) */
-  for (const b of STATIC) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true;
+  for (const b of stNear(p.x, p.z, 0)) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true;
   for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .5 && Math.abs(p.y - b.pos.y) < .6) { b.fuse = .001; return true; }
   return false;
 }

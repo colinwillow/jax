@@ -17,6 +17,7 @@ Look at one: `?sb=<id>`. Showroom row: `inside-<id>` (a doll's house; OUTSIDE pu
 - Items: up to 64 things with a power, a crack, a frame and a flash of their own, without a draw of their own.
 - Inside and outside are three meshes. Doors and holes decide which are drawn. They are hidden, never freed.
 - Outer walls carry `nc`: the camera may pass them, and they are drawn from inside only. Everything else stops the camera at once; close to a wall it rises over her shoulder.
+- The leaves of a house door (`out: 1`) are not drawn while she is inside and the camera stands in the door or before it.
 - `K.take` gives a machine the controls and the camera (HEARTBURN); `K.offer` shows the prompt.
 
 ## Tool
@@ -76,5 +77,35 @@ Outside a giant robot head with a bandage and two tired eyes that blink (12.7 m 
 - Ways out: front, back door (3.6, 18), roof hatch (trolley, medicine cabinet, double jump).
 - Checked headless: OPERATE by a tap, the whole operation, a second one with the next heart; both doors on foot; up to the roof by jumps; 35 camera spots clean; 20 of 20 things break; day + night. Not checked: a real iPhone, gamepad, dream.
 - Cost: 47 to 63 draws, 94k to 118k triangles.
+
+### DROOL, the club (`?sb=club`)
+Outside the house is one loudspeaker (16.7 m wide, 11.7 m high, the sign to 16 m); its cone moves with the bass, and from 20 m away the music can be heard. A doorman, a red carpet.
+- **The floor** (25 tiles, 25 items) shows the song: one column per instrument (kick, clap, hat, bass, tune), the height is how loud. One tile blinks **white** on the beat: step on it, the song gets one more layer (`R.en` .12 .. 1). The eighth is **the drop**: 11 s, the mirror ball comes down, confetti, 6 volts, everybody jumps, the octopus throws its arms up. Standing still lets it sink again.
+- **NEXT SONG** at the mouth (three songs: `SONGS`, sixteenths; `step(R)` plays one; only sounds the game already has).
+- The speaker wall is a face: two cones as eyes, lips, an octopus at the decks in its mouth. Eight guests in five kinds dance more the louder it is (`guest(n)`, `GUEST`); shoot one, it hops. A guest right before the camera is not drawn.
+- Breaks: tables, bar stools, bottles, glasses, rope posts, small loudspeakers.
+- Ways out: front, back door (-6.2, 20), stairs to the left balcony, a box, the hatch.
+- **Its pictures are painted ones the game had already** (no credits for a new sheet on Dec 24): a sheet of its own can replace them, one line per cell in `tools/inside_pack.py`.
+- Checked headless: eight white tiles walked by key presses in 20 s, the drop; NEXT SONG by a tap; both doors on foot; up to the roof by jumps; 30 camera spots clean; all 18 things break; day + night. Not checked: how the music SOUNDS (nobody has listened to it), a real iPhone, gamepad, dream.
+- Cost: 48 to 73 draws, 94k to 122k triangles.
+
+### SLURP, the noodle kitchen (`?sb=noodles`)
+A dark wooden house that wears a 12 m bowl of noodles as its roof. Inside: one pot, 7.4 m wide, and a cook who stirs it with an oar.
+- **BOIL** (the yellow lever by the steps): five seconds, then the pot throws whoever is within 2.3 m of the egg in the middle out through the roof hatch. Above the bowl she is pushed the way she looks, so she lands beside the hatch. Four volts wait there. Timing: `T0`. The geyser is not drawn while the camera is within 2.9 m of its middle.
+- The soup is hot: she hops out of it, no damage. Rafts to stand on: three eggs, a fishcake, a steel nut. The oar pushes her.
+- The noodle machine stands to the side (`MX`), so its noodles do not hide the cook. Flat soup is drawn with `flat()`: triangles without an ink line, or it looks like a spider web.
+- Breaks: steam baskets, stools, bowls, bottles, drying noodles, the tank with the eye.
+- `R.g` belongs to the kit (the wall grid). A room must not use that name; the geyser's clock is `R.gy`.
+- Its sheet: `images/reference/bigpush/inside/noodles_sheet.webp`.
+- Weak: the painted floor cell is not used, its perspective is too strong. The eggs by the sticks are hard to see.
+
+### YAWN, the cinema (`?sb=cinema`)
+The front is a mouth that yawns (teeth on a moving jaw, a uvula, two eyes with lids, the tongue is the carpet). Foyer with an usher and a bucket of popcorn that looks at you, a hall where everybody sleeps, and behind the screen a paper film set.
+- **NEXT FILM** (left of the aisle, by the first step): the screen is twelve slats, each with a film on both sides; they turn one after the other. Four films, cells 16 to 23 of the sheet: `R.sl` holds two sets of slats, the set changes while a slat is edge-on.
+- **Walk into the picture**: slats within 1 m of her open, and so do the ones between her and the camera, so the screen never hides her.
+- **LAUNCH** (stand on the yellow stage): the rocket goes up through the roof, waits, comes back when nobody is on it (after 14 s at the latest). `stage()` moves the stage, its poles and its two solids; she is carried by moving `P.pos.y` with it.
+- Own painted sheet: `images/reference/bigpush/inside/cinema_sheet.webp`. The black cell was a poster girl who looked too much like a known character: not used, not kept.
+- For the next room: a solid made in `out()` for something on the roof starts at the ROOF, not at 0, or there is an invisible pillar in the hall. Parts that hang outside the front (`R.part` without `inn`) must be hidden while `R.in`, or the camera meets them when it stands in the doorway.
+- Weak: the films are still pictures. The sleepers are simple.
 
 `K.shot(R, seconds, from, look)`: a short camera shot when something big happens out of her view (hotel, workshop).
