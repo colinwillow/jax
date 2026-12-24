@@ -20,6 +20,17 @@ Try it: `?sb=swarm`, the test menu: TEAM-UPS OF: OURS / THEIRS, then the move's 
 | `snatch` SNATCH | two flyers (one yard flyer) against an enemy walker | one stands within 12 m, not in a team | they circle up, dive; it freezes and stares up; claws on, hauled up kicking (1.5 m a second) to 5.4 m, let go: it breaks. Only little walkers: everything bigger is too heavy | shoot one flyer: it is free at once. From low down it only staggers, from high up it breaks all the same. Four seconds from the grab to the drop |
 | `rider` RIDER | a little walker on a shield carrier, a brute or a BIG LUG of its own side | one within 9 m | runs over, crouches, jumps up, holds on with its feet, shoots from there (11 m); 45 s at most. The one below keeps its own brain. Does not count for the cap (`free`) | shoot the rider (a blow of 8 throws it off), or the one below: when that breaks it jumps clear |
 
+## Special moves (`src/12zzzzzz_teamspecial.js`)
+A team of one, rows of the same table, buttons in the same test menu. They do not count for the cap (`free`). `hurt(T, u, d)` = what a hit does to the wind-up.
+
+| row | who | when | what | what beats it |
+|---|---|---|---|---|
+| `pounce` POUNCE | little walker | a little enemy walker 1.8 to 4.6 m away | sinks down, wiggles (.85 s), springs onto it: 8 damage, the other one staggers | 3 damage while it crouches. It misses who walks away: then it lies on its back for 1.1 s |
+| `bash` BASH | shield carrier | one .8 to 3.6 m away | folds its wall, leans back, runs up to 4.8 m; little ones fly aside (7 damage), a big thing stops it (9) | 14 damage before it runs; its back; its wall is down for about 3 s |
+| `kick` KICK | brute | one within 2.6 m | the little one freezes; a leg goes far back, then it flies 7 m or into its friends, who fall over as well (9 and 4 damage) | 12 damage during the wind-up (.85 s), or gone before |
+
+Not built, in this order: wasp tower ARROW, hive SNAP, mine dog PLAY DEAD, builder PATCH-UP.
+
 **A new one** = `RTR.name = { n, cd, find(s, force), lost(T, u), tick(T, dt) }`. `find` gives `{ c, a, ... }` or null (`force` = the test button: whoever is nearest). `lost` = one of them is gone. `tick` moves them and calls `rtEnd(T)`.
 Building blocks: `rtFly` (a flyer with a weight), `rtHold` + `rtHang` (a load on a cable), `rtClaw` (cable and claw), `rtFall` (let a walker go in the air), `rtBomb`, `rtBoom`.
 **For other modes:** `rtBomb(point)` lays a bomb in the field (6 at most). `rtEv(name, team)` is called at call, latch, act, drop, end, broken: wrap it. `RTW.top` = free height in metres. `rtDo(key, side)` = now.
