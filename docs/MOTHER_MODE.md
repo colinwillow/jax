@@ -85,7 +85,16 @@ In a match between two machines side 1 won about 16 of 20. It was the NUMBER of 
 
 **Rule for new code:** ask `mtgSide(B)` / `swmSide(B)`, loop over the sides, never "ours or the rest". `explode()` belongs to the player's own weapons: a machine's blast is `bigBlast(p, side, R, {...})`.
 
-@@RESULT@@
+**Measured, two machines at medium, THE YARD (`?sb=roads&two=1&mom=1`), banks changed every second match:**
+
+| code | matches | side 0 won | side 1 won |
+|---|---|---|---|
+| before | 18 | 8 | 10 (an older script counted 4 : 16) |
+| one rule, the dog mended | 135 | 68 | 67 |
+| the first pods too = shipped | 48 | 24 | 24 |
+
+One series on the way gave 16 : 26, the next 49 : 35: chance alone is that wide. 66 battles of walkers only: 27 : 23.
+**Not the number but the PLACE still leans:** the south bank (`+z`, where side 0 stands when nobody changed banks) won 144 of 243, 59 %. The land of THE YARD is not a mirror: 5 % of the walkable cells and half of the ground heights differ between the banks, most of it the houses round x 24, z 30. The land stays as Colin likes it. In a real match the one who opens the room always stands south. A way without touching the land: draw lots for the bank, or change banks with every new match in a room (`NBT.setFlip` turns a side round already). Not built.
 
 **Measure it:** `PAGES=4 node tools/fair.mjs <out.json> 48` (about 25 minutes, no picture; with the map as the third word). It changes the banks every second match, so a lean of the number and a lean of the place show apart. `DUEL=1` = six robots against six, 45 s. `HZ=30` = twice as fast, to search with only. A fair coin itself gives a side more than 60 % in about one of eight series of 40: never judge one series, add them up (`tools/fair.mjs sum a.json b.json`).
 
