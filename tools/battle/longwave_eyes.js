@@ -17,3 +17,6 @@ window.lwCosts = async () => { const o = {}; for (const n in window.LWEYES) { lw
 /* THE EIGHT CAMERAS of b3_before_after.jpg (found again by eye), then the eight long roads */
 Object.assign(window.LWEYES, { a1: ['downA', 0, 1, { h: 9, up: -2.5 }], a2: ['loop', 82, 1], a3: { at: [-20, 5, -206, -6, 7, -246] }, a4: ['jumpN', 28, 1], a5: ['jumpS', 28, 1], a6: ['jumpE', 32, 1], a7: ['jumpW', 26, 1], a8: ['spokeD', 40, -1], c1: ['loop', 112, 1], c2: ['loop', 118, -1], c3: ['loop', 835, 1], c4: ['loop', 905, -1], c5: ['loop', 494, -1], c6: ['loop', 236, 1], c7: ['loop', 312, -1], c8: ['loop', 352, -1] });
 0
+/* THE TURNING BRIDGE: from its four roads, from the ring, from the isle */
+Object.assign(window.LWEYES, { b1: { at: [64, 6.5, 3, 140, 9, 3] }, b2: { at: [226, 14, 14, 160, 8, 3] }, b3: { at: [140, 8, -70, 140, 9, 0] }, b4: { at: [140, 8, 76, 140, 9, 0] }, b5: { at: [50, 5.5, -30, 150, 8, 5] }, b6: { at: [205, 4, 18, 140, 8, 0] } });
+0

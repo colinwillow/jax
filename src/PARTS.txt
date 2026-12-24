@@ -635,6 +635,7 @@
 12zzzzzz_moving2
 12zzzzzz_movingtest
 12zzzzzz_changing
+12zzzzzz_lwswing
 15r_sidedoor
 15s_racefriends
 15t_racetwo
