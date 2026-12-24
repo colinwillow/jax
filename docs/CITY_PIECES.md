@@ -31,6 +31,7 @@ The older blockout in the live city (`12zq_napyard`) is untouched; this is a new
 ## Open air: handover
 
 - **The parking spiral** (`opSpiral`, `opSpiralH`, `opSpiralTick` in `12zzzz_oppark`): the road is a formula, not colliders. A place that sets `A.reach` gets `floor(x, z, y, A)` with her height, so floors may lie over each other. The curved rails are a push in the tick (her and every car); only the straight walls are solid. `vehCam` is wrapped so that the chase camera ducks under the lid.
+- **The stair alley as a way through**: set `through: true` on your copy of its def. Then there is a real doorway in the eye's wall: middle x 0, 1.44 m wide, 2.5 m high, floor 7.2, its back face at z 25.4. The door opens when the eye shuts, or for her within 2 m behind it, and stays open while the place exists. The loot falls at x 1.5..3.1.
 - **Material 36** in the open-air shader = paint chipped down to dark steel, rust runs, no grain.
 
 All nine open-air places are built, each with a sandbox, a showroom row and a sheet in `images/feedback/bigpush/openair/` (`minis.webp` = the showroom rows).
