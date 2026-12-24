@@ -164,6 +164,12 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 24. **The graffiti sheet, compressed at its full 2048** (a row in tools/lowsheets.mjs, LOW): a 16 MB unpacked picture gone, 5.6 > 2.7 MB on the chip, 251 > 225 KB to download, 36.5 dB, no difference to see on the truck. Under SMALL SHEETS.
    - Still there, left alone: the hero's own 2048 picture beside its 1024 copy (16 MB unpacked). Whoever takes it: read the black-hero notes in 00_core first.
 
+25. **"She is black: reload every texture" went off by mistake** (07, HEROMAP; all phones on LOW since round 11, build 3141). The check looks at every picture on her and counted "not here yet" as black: when a gun's small sheet was
+   still loading 12 s into the game, every texture was fetched and unpacked again, and a second light picture (6 MB) stayed. Found by the street gate. Now a picture still on its way or a compressed one is not judged. Proven with the
+   sheets held back 15 s: build 3179 reloads, this one does not. The hero's own map is judged as before.
+   - `ctxReload` keeps the sky's first light picture (6 MB) beside the new one after a REAL lost context; others may still point at it, so left.
+   - The gate's texture line was saved again: the graffiti sheet was one channel, which the counter never counted (0), and is counted now. This server unpacks ETC1S to a byte a pixel, twice what a phone should use.
+
 ## Tried and left out
 - UASTC sheets with the coder's zip-friendly mode (RDO 1): 325 > 287 KB for 2 dB less. Not worth a second look at 48 sheets.
 
