@@ -28,9 +28,9 @@ const HB_HINTS = {
       for (const S of HIVE.live) { const c = S.cache; if (!c || !c.parent || HBH.used.has(c)) continue; const d = (c.position.x - P.pos.x) ** 2 + (c.position.z - P.pos.z) ** 2; if (d > bd) continue;
         if ((HBH.seen.get(c) ?? -99) > HB.t - HBH.again) continue; if (hbOccl(_hbB.copy(c.position).setY(c.position.y + .5)) < 0) continue; bd = d; best = c; }
       return best ? { p: best.position, o: best } : null; } } };
-function hbFaceDraw(g, x0, y0, W, H, kind, t = 0) { g.save(); g.translate(x0, y0); g.fillStyle = '#05070c'; g.fillRect(0, 0, W, H);
-  g.fillStyle = 'rgba(60,240,255,.05)'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2);
-  const warn = kind === 'warning', red = warn || kind === 'alert', C = red ? '#ff3048' : '#46f4ff',   /* (pass 3: ALERT + WARNING are RED) */ cx = W / 2, cy = H / 2, ex = W * .22, ey = H * .44, lw = H * .085; g.strokeStyle = C; g.fillStyle = C; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = C; g.shadowBlur = H * .12;
+function hbFaceDraw(g, x0, y0, W, H, kind, t = 0, col = null, back = '#05070c') { g.save(); g.translate(x0, y0); g.fillStyle = back; g.fillRect(0, 0, W, H);
+  if (!col) g.fillStyle = 'rgba(60,240,255,.05)'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2);
+  const warn = kind === 'warning', red = warn || kind === 'alert', C = col || (red ? '#ff3048' : '#46f4ff'),   /* (pass 3: ALERT + WARNING are RED) */ cx = W / 2, cy = H / 2, ex = W * .22, ey = H * .44, lw = H * .085; g.strokeStyle = C; g.fillStyle = C; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round'; g.shadowColor = C; g.shadowBlur = H * .12;
   const arcEye = s => { g.beginPath(); g.arc(cx + s * ex, ey + H * .1, H * .16, Math.PI * 1.08, Math.PI * 1.92); g.stroke(); };
   const bang = (h, y) => { g.beginPath(); g.moveTo(cx, y - h * .5); g.lineTo(cx, y + h * .2); g.stroke(); g.beginPath(); g.arc(cx, y + h * .45, lw * .62, 0, Math.PI * 2); g.fill(); };
   if (kind === 'happy') { arcEye(-1); arcEye(1); g.lineWidth = lw * .7; g.beginPath(); g.arc(cx, cy + H * .14, H * .07, Math.PI * .15, Math.PI * .85); g.stroke(); }
