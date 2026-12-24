@@ -57,7 +57,7 @@ SRMP({ id: 'mech', name: 'MECH', kind: 'ROBOTS', size: 1.3, r: .9, make: srmBot(
 
 // ---- THE PLACES one walks into: a big framed picture of the place, taken there from her eye height, on a stand; GO THERE opens it. One line a place: [its sandbox id, its name].
 //   The picture: node tools/placeshot.mjs <id>  ->  images/showroom/<id>.webp (480 x 512, drawn 3 : 4), loaded only while the row is on show. A place's own small-model row (op-<id>, inside-<id>) gives way to it.
-const SRMPLACES = [['napyard', 'THE NAP YARD'], ['carwash', 'THE CAR WASH'], ['stairalley', 'THE STAIR ALLEY'], ['canal', 'THE CANAL ALLEY'], ['rooflaundry', 'THE ROOF LAUNDRY'], ['noodlelane', 'THE NOODLE LANE'], ['scrapyard', 'THE SCRAPYARD CORNER'],
+const SRMPLACES = [['napyard', 'THE NAP YARD'], ['carwash', 'THE CAR WASH'], ['stairalley', 'THE STAIR ALLEY'], ['canal', 'THE CANAL ALLEY'], ['rooflaundry', 'THE ROOF LAUNDRY'], ['noodlelane', 'THE NOODLE LANE'], ['scrapyard', 'THE SCRAPYARD CORNER'], ['playground', 'THE DEAD PLAYGROUND'], ['parkdeck', 'THE PARKING DECK'],
   ['arcade', 'LAST LIFE, THE ARCADE'], ['laundry', 'LOST SOCK, THE LAUNDROMAT'], ['tubes', 'HOTEL OF TUBES']];
 /* the frame, 2.4 x 3.2 m of picture: thick rails, corner plates, a lamp bar on two arms; behind it ribs, a box, a cable. It hangs in two uprights and tips up from lying on its back */
 const SRMPIC = { w: 2.4, h: 3.2, y: .34 };

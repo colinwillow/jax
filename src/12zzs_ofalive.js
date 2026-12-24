@@ -1,0 +1,14 @@
+// ============ 12zzs_ofalive.js -- PARTS OF HER CLOTHES THAT MOVE BY THEMSELVES (round three of the outfits)
+// A grid in tools/outfits/junk.mjs may carry `anim`; the pack lists it per item: [{ k, at, n, c, ax }] (points at .. at + n of the item, a middle, an axis).
+//   k 'eye' : the sleepy screen. Shut and content most of the time, a slow blink, and now and then they open up into two happy arches (always when she is in the air)
+//   k 'key' : a wind-up key: turns about its axis, with a tick
+// ofRun (12zzs_outfit) asks before it writes her clothes: true = something moved, write them again. It moves the REST place of those points (S.pos0); under closed armour nothing is written.
+const OFAL = { on: true, blink: [2.6, 6], t: 0 };
+function ofAliveMake(S) { const L = []; let o = 0; for (const it of S.its) { for (const a of it.anim || []) { const i0 = (o + a.at) * 3, n = a.n * 3; L.push({ k: a.k, i0, n, c: a.c, ax: a.ax, p: S.pos0.slice(i0, i0 + n), nr: S.nor0 && S.nor0.slice(i0, i0 + n), v: 1, w: 1 }); } o += it.nv; } return { its: S.its, pos0: S.pos0, L, t: 0, next: 2, wake: 0, ang: 0 }; }
+function ofAlive(S, dt, sec) { let R = S.alive; if (!R || R.its !== S.its || R.pos0 !== S.pos0) R = S.alive = ofAliveMake(S); if (!R.L.length || !OFAL.on || sec > 1.2) return false; const h = Math.min(.05, dt || 0); R.t += h; let hit = false, eye = 1;
+  if (R.t > R.next + .22) { R.next = R.t + OFAL.blink[0] + Math.random() * (OFAL.blink[1] - OFAL.blink[0]); if (Math.random() < .3) R.wake = R.t + 1.8; } if (R.t > R.next) eye = .18; else if (R.t < R.wake || (S === (typeof RECS !== 'undefined' && RECS[charId] && RECS[charId].ofS) && typeof player !== 'undefined' && player.grounded === false)) eye = -1;
+  R.ang += h * .9; const tick = R.ang + .22 * Math.sin(R.ang * 6);
+  for (const a of R.L) { if (a.k === 'eye') { a.v += (eye - a.v) * Math.min(1, h * 26); if (Math.abs(a.v - eye) < .01) a.v = eye; const v = Math.abs(a.v) < .18 ? (a.v < 0 ? -.18 : .18) : a.v; if (Math.abs(v - a.w) < 1e-3) continue; a.w = v; for (let i = 0; i < a.n; i += 3) { const d = ((a.p[i] - a.c[0]) * a.ax[0] + (a.p[i + 1] - a.c[1]) * a.ax[1] + (a.p[i + 2] - a.c[2]) * a.ax[2]) * (v - 1); for (let e = 0; e < 3; e++) S.pos0[a.i0 + i + e] = a.p[i + e] + a.ax[e] * d; } hit = true; }
+    else if (a.k === 'key') { const C = Math.cos(tick), s = Math.sin(tick), [x, y, z] = a.ax, N = S.mesh.geometry.attributes.normal, spin = (P, i, c, out) => { const p = [P[i] - c[0], P[i + 1] - c[1], P[i + 2] - c[2]], d = (p[0] * x + p[1] * y + p[2] * z) * (1 - C), q = [y * p[2] - z * p[1], z * p[0] - x * p[2], x * p[1] - y * p[0]]; for (let e = 0; e < 3; e++) out[a.i0 + i + e] = c[e] + p[e] * C + q[e] * s + a.ax[e] * d; }; for (let i = 0; i < a.n; i += 3) { spin(a.p, i, a.c, S.pos0); if (a.nr) spin(a.nr, i, [0, 0, 0], N.array); } N.needsUpdate = true; hit = true; } }
+  return hit; }
+try { JAX.OFAL = OFAL; } catch (e) {}

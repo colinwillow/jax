@@ -248,6 +248,7 @@
 12zzm_hs_van
 12zzm_hs_flat
 12zzm_hs_needle
+12zzm_hs_scooter
 12zzn_carwater
 12zzo_hills
 12zzp_getinout
@@ -306,6 +307,7 @@
 12zzt_suitup
 12zzs_outfit
 12zzs_ofpaint
+12zzs_ofalive
 12zzs_ultraunder
 12zzs_looks
 12zzs_hipplate
@@ -343,7 +345,6 @@
 12zzx_hivewalker
 12zzx_hivebuilder
 12zzx_mother
-12zzx_motherkit
 12zzx_hiveball
 12zzx_lugkit
 12zzx_lugwalk
@@ -409,6 +410,8 @@
 12zzz_supgrim
 12zzz_supfuse
 12zzz_supcyan
+12zzz_supkuro
+12zzz_suprodeo
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
@@ -426,6 +429,7 @@
 12zzz_street
 12zzz_decals
 12zzz_walls
+12zzz_streetthings
 12zzzd_carparts
 12zzzd_garageroom
 12zzze_garage
@@ -435,6 +439,7 @@
 12zzzi_garagefx
 12zzzi_garagepieces
 12zzzi_garagerail
+12zzzj_carnet
 12zzzz_cityads
 12zzzz_opkit
 12zzzz_opshapes
@@ -450,6 +455,7 @@
 12zzzz_opplay
 12zzzz_oppark
 12zzzz_cityplaces
+12zzzz_downtown
 12zzzzz_showpieces
 12zzzzz_showroom
 12zzzz_drop
@@ -462,6 +468,8 @@
 13f_junk
 13g_landmarks
 12zzx_rides
+12zzx_homekit
+12zzx_homeportal
 12zzx_piecekit
 12zzx_piecelook
 12zzx_pieces
