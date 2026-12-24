@@ -2660,7 +2660,8 @@ function camPitch(P, dt, portrait) { if (selecting || GF.local) { CAMLK.a = CAML
   const pitch = -CAMRIG.pitch * Math.PI / 180 * (1 - TPS.k) + L.a; if (Math.abs(pitch) < 1e-5) return; camera.rotateX(pitch); camera.updateMatrixWorld(); }
 function lkUndo(v) { const a = CAMLK.a; if (!a || !isFinite(v.y)) return; const tH = Math.tan(camera.fov * Math.PI / 360); v.y = Math.tan(Math.atan(v.y * tH) + a) / tH; } /* her NDC as if the view had not looked up */
 function camFloor() { if (selecting || GF.local) return; let f = floorBelow(camPos.x, camPos.z, camPos.y + .5); if (typeof arrGround === 'function') f = Math.max(f, arrGround(camPos.x, camPos.z, camPos.y));
-  if (camPos.y < f + 1) camPos.y = f + 1; }
+  const c = SKV.on ? 1 - .55 * clamp(f - player.pos.y - .8, 0, 1) : 1;   /* (Dec 24, the blades twitch) a thing that stands up (a parked car: its top 1.8 m+ over her feet) needs .45 m, not the ground's 1 m: skating past one, the long boom was popped up .35 - .5 m and the look tipped 2 deg down, car after car */
+  if (camPos.y < f + c) camPos.y = f + c; }
 setTimeout(() => { const sec = 'CAMERA'; const b = document.createElement('button'), l = () => b.textContent = 'CAM LOWER: ' + (CAMRIG.lower ? 'ON (down 5.5 m, aimed up 4 deg)' : 'OFF (the old camera)'); l();
   const steps = [];
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CAMRIG.lower = !CAMRIG.lower; [CAMRIG.dh, CAMRIG.pitch] = CAMRIG.pre[CAMRIG.lower ? 'on' : 'off']; camRigSave(); l(); for (const r of steps) if (r) r(); }); perfRow(sec, b);
