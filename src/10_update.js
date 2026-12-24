@@ -416,7 +416,7 @@ function update(dt) {
     P.leanF = damp(P.leanF || 0, on * (clamp((ax * fxl + az * fzl) * LEAN.acc + spd * LEAN.run, -LEAN.max, LEAN.max) + (typeof FSPR !== 'undefined' && FSPR.feel.LEAN ? FSPR.lean * fsprK() : 0)), LEAN.rate, dt); /* (07b SPRINT LEAN) */
     P.bank = damp(P.bank || 0, on * clamp(-yr * spd * LEAN.bank, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.dip = damp(P.dip || 0, 0, 9, dt); P.dipS = damp(P.dipS || 0, P.dip, 28, dt); /* (614) the landing dip EASES in (it used to drop the body in one frame) */
-    model.rotation.set(P.leanF, 0, P.bank); model.position.set(0, -P.dipS, 0);   /* (05zt LAND ROLL) the rise out of the roll's tuck */
+    model.rotation.set(P.leanF, 0, P.bank); model.position.set(0, (P.danceY || 0) - P.dipS, 0); /* danceY: 14e, an upside-down dance */   /* (05zt LAND ROLL) the rise out of the roll's tuck */
     if (P.kd && P.kd.ph === 'fly') { // tipped about his HIPS so the arc is traced head-first (forward on his stomach, backward on his back)
       const th = (P.kd.back ? -1 : 1) * Math.min(P.kd.tilt, KD.tiltMax), h = KD.hip;
       model.rotation.set(th, 0, 0); model.position.set(0, h - h * Math.cos(th), -h * Math.sin(th));
