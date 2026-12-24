@@ -30,6 +30,28 @@ How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the
 
 **Where it stands (Dec 24):** the plan, the map, the match; THE LAND, THE FOUR HOMES, THE MIDDLE AND THE PADS, THE TOY BOX, RIVALS WHO DRIVE.
 
+## HANDOVER (Dec 24): is it fair, and what is left
+**24 whole matches played by themselves** (build 3369 with overheating from 4:30; medium; every favourite six times in every home; no errors):
+
+| | result |
+|---|---|
+| **Length** | 6:32 on average, 5:33 to 7:14; 18 of 24 between 5:30 and 6:59, none shorter |
+| **Wins by home** | WOODS 9, QUARRY 7, SWAMP 5, CITY 3 (even = 6). Average places: 2.38 / 2.25 / 2.88 / 2.5 |
+| **Wins by favourite** | WALKERS 7, CARS 7, TOWERS AND WALLS 6, WASPS 4. Average places: 2.54 / 2.25 / 2.33 / 2.88 |
+| **The core** | hooked 19 times, set off 17 times, in 14 of 24 matches; 16 hit a Mother, about 55 of her 420 each time. By QUARRY 8, WOODS 4, SWAMP 3, CITY 2 |
+
+- **CITY is not favoured.** It won 11 of 24 in the BIG ones' series, 3 of 24 here: 14 of 48, 29 %. The map was left as it is.
+- **WOODS and QUARRY together won 16 of 24 here**, and 9 of the 12 matches before it. That may be a lean of the east side or chance; the two series were on different builds. If you look for a lean, look there first: they are nearest to a core cradle (125 and 147 m by road), and QUARRY fetches it most.
+- **No favourite stands out.** Towers are not weak, wasps not too strong (six wins each would be even).
+- **The core turns a match, it does not win one alone.** No Mother was thrown out by it. The nearest thing: one match where, with two left, it took CITY from 99 to 41, 13 seconds before the end.
+- To repeat it: `tools/battle/match.js` in a `live.mjs`, then `bgmWatch(); bgmCore(); bgmFair(24)`; about two hours.
+
+**Left open**
+- Sideways, in the middle of a match, one look at the city's gate still reached 229k triangles (limit 220k).
+- No rival flies a ship: the game has no machine pilot for it.
+- Pale banner pictures by day; the high street is still plainer than the homes; dream has the flattest light.
+- Not checked: a real phone, real thumbs, the sounds, how heavy the core feels; LONGWAVE, which shares the match file, with overheating from 4:30.
+
 ## The land (`src/12zzzzz_bgland.js`)
 - Everything on it is the race track's: its ground, turf, painted cliffs, boulders, water, far mountains. New is only where they stand and where earth and rock show through the grass.
 - **Off the road at speed:** `tools/battle/offroad.js` (`bgOff('truck', 40)`) drives flat out in straight lines from 40 places. What stops a car are houses, the rock faces, the footbridge and the undersides of road bridges; never the ground itself.
@@ -122,7 +144,7 @@ Levers on striped stands with a mast and a lamp. Stand by one and use it, or kic
 ## The match (`src/12zzzzz_bgmatch.js`, on top of 12zzx_mothergame)
 - `?sb=battle` = `?sb=roads&bat=1&mom=1`; `?sb=roads&bat=1` alone = the empty map with three fighters. Card: play menu, BATTLEGROUND, VS BOTS.
 - **It is the Mother match, not a copy of it** (docs/MOTHER_MODE.md): same chips, prices, wheel, stages, brain. There are now SIDES 0 to 3 instead of ours / theirs; with two sides everything is as it was. 0 is always the player of this screen, side s lives in home s.
-- **Who wins:** the last Mother standing. A side whose Mother falls is out, its hero plays on without her. From 4:30 (`MTGR.heat`) all Mothers overheat, so a match always ends. "Most chips when the time runs out" is not built: overheating does that job.
+- **Who wins:** the last Mother standing. A side whose Mother falls is out, its hero plays on without her. From 4:30 (`MTGR.heat` in `12zzzzz_bgmatch.js`, for this map only; the Mother Match keeps 5:00) all Mothers overheat, so a match always ends. "Most chips when the time runs out" is not built: overheating does that job.
 - **Who goes for whom:** robots and machine heroes go for one Mother at a time (`bgmVs`): a hurt one, a near one, one that is not already everybody's. Yours go for the rival whose home you were near last. What is within 17 m is fought in any case (`MOM.pickK`).
 - **How they get about:** a grid of 1 m cells for the last metres (`bgmNav`, about 0.4 s once at the start), a net of points along the roads and the footbridge for the long way (`bgmNet`, `bgmWay`). Robots and heroes both use the throwers. Heroes ride the lift.
 - **The press and the power are on the Old Mother's back** (23.6 m up). The power comes every 75 s: whoever stands there 3.2 s first has it.
