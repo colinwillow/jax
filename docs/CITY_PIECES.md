@@ -28,6 +28,17 @@ The older blockout in the live city (`12zq_napyard`) is untouched; this is a new
 - Tools: `tools/oplive.mjs` (boots once, then rebuilds a place and takes frames in seconds: use this for look rounds), `tools/opshot.mjs` (a clean boot, frames, cost).
 - `JAX.op`: `stand(x, y, z, yaw)`, `cam({cam, at, fov, her})`, `hit(x, y, z)`, `time('DAY')`, `stat()`.
 
+## Open air: handover
+
+All nine open-air places are built, each with a sandbox, a showroom row and a sheet in `images/feedback/bigpush/openair/` (`minis.webp` = the showroom rows).
+
+- **The small ones**: no fog, more light, a house seen from behind steps aside (`A.face`; `opHouse` uses it by itself), low walls. A place with a lid leaves it off when `A.mini`. A row may give `yaw` and `pit` (the showroom's camera when it opens).
+- **A new place**: its own `src/12zzzz_op<name>.js`, then a line in `src/PARTS.txt` and in `index.html` (same order), `SANDBOXES` and `SBF` in `src/10_update.js`, `SBISO.list` in `src/00_core.js`. First look whether the link name is taken: `laundry` once clashed with the laundromat.
+- **Looking**: `tools/oplive.mjs` for rounds, a clean boot at the end, `tools/showroom.mjs <out> op-<id> up,evening` for the small one. In `JAX.op.stand` give four numbers; a word puts NaN into the camera until the page is loaded again.
+- **Not checked for any of the nine**: a real iPhone, texture memory, a gamepad, the sounds by ear. Also not: walking the stairs with the stick, the buggy through the wash, a trolley going over the deck's edge, shooting the playground's horse, duck, roundabout and see-saw.
+- **Weak**: the street stubs outside the side mouths are dark (noodle lane, playground); the deck's city looks dull by day; the scrapyard's far car walls are plain.
+- **All four reference pictures are used up.** Ideas in the same spirit, not started: a bus stop where the bus never comes, an underpass market, a dry fountain square, a tram that became a bar.
+
 ## Buildings you can go inside (kit: `src/inside/kit.js`, doc: `docs/INSIDE.md`)
 
 | Place | Link | File | Footprint | Mouths (middle, width, heading) | Light | To find or do | Cost near the start (phone, upright; whole frame with her) | State |
@@ -36,3 +47,5 @@ The older blockout in the live city (`12zq_napyard`) is untouched; this is a new
 | LOST SOCK, THE LAUNDROMAT | `?sb=laundry` | `src/inside/laundry.js` | x -6.4..6.4, z -0.8..20.4, 9 m high (washing line on the roof to 12 m) | doors: front (0, 0) 2.7 m -z; back (4.4, 20) 2.2 m +z; hole in the roof | cyan and green washers, pink lamp, amber in the hidden room | OPEN the giant machine and walk through its drum to the king of lost socks; give the robot on the bench its head back | 45 to 57 draws, 125k to 157k tris | finished, headless only |
 | HOTEL OF TUBES | `?sb=tubes` | `src/inside/tubes.js` | x -6.9..6.9, z -1.1..16.3, 21 m high (aerials to 24 m) | doors: front (0, 0) 2.7 m -z; back (-1.2, 15.5) 2.0 m +z; skylight | amber, cyan and pink windows, a pink tube in the middle, violet from above | RING the bell: 15 beds slide out into a staircase to the roof | 44 to 76 draws, 91k to 168k tris | finished, headless only |
 | CHOP CHOP, THE WORKSHOP | `?sb=chop` | `src/inside/chop.js` | x -9.4..9.4, z -3.8..18.8 (a car sticks out of the front, 6 m up), 11 m high (crane on the roof to 17 m) | roller door front (0, 0) 5.2 m -z, a car fits; back door (6.6, 18) 2.0 m +z; hole in the roof | pink from the paint booth, amber lamps, green screen | PAINT: a wreck gets painted, the old car gets crushed to a cube, the next comes through the roof | 46 to 67 draws, 85k to 118k tris | finished, headless only |
+| BAD EGG, THE DINER | `?sb=diner` | `src/inside/diner.js` | x -6.6..6.6, z -1..21.2, 7 m high (egg on the roof to 11.5 m) | doors: front (-0.6, 0) 2.4 m -z; back (-0.6, 20) 2.0 m +z; hatch in the roof | pink tubes, amber lamps, blue from the windows | ORDER an egg from the giant cook, EAT it; break too much and he throws plates; PLAY the jukebox | 45 to 63 draws, 92k to 114k tris | finished, headless only |
+| SPARE PARTS, THE CLINIC | `?sb=clinic` | `src/inside/clinic.js` | x -7.5..7.5 (the ears), z -4..19.3 (the thermometer), 8.6 m high, sign to 12.2 m | doors: front (0, 0) 3.4 m -z; back (3.6, 18) 2.0 m +z; hatch in the roof | green tubes, surgeon's white, four coloured tubes | OPERATE: a heart for the patient, it sits up and coughs out a duck | 47 to 63 draws, 94k to 118k tris | finished, headless only |
