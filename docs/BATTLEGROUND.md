@@ -25,6 +25,9 @@ How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the
 - **Off the road at speed:** `tools/battle/offroad.js` (`bgOff('truck', 40)`) drives flat out in straight lines from 40 places. What stops a car are houses, the rock faces, the footbridge and the undersides of road bridges; never the ground itself.
 - Night: the land has a small light of its own (`BGL.self`), so a hill is dark green, not black.
 - The worn tracks have no painted lines.
+- Checked: a whole match played by itself (5:21, CITY won, no errors), throwers, lifts, footbridge, breaches, side gates, the jump both ways, truck from every home to the middle and to the next home; day, evening, night, dream, upright and sideways. LOW upright, no fight in view: 76 to 118 draws, 109k to 207k triangles. Sideways it is up to 163 draws and 223k.
+- Weak: the worn tracks are very dark at night; a view straight at two hatcheries and a fight can reach 226k to 266k for a moment.
+- Pictures: `images/feedback/bigpush/battle/land_upright.jpg` (day, night), `land_wide.jpg`, `land_evening_dream.jpg`.
 
 ## The match (`src/12zzzzz_bgmatch.js`, on top of 12zzx_mothergame)
 - `?sb=battle` = `?sb=roads&bat=1&mom=1`; `?sb=roads&bat=1` alone = the empty map with three fighters. Card: play menu, BATTLEGROUND, VS BOTS.
