@@ -544,3 +544,5 @@
 15g_ridepaint
 15h_skysecret
 15i_cityrides
+12zzzzz_rgkit
+12zzzzz_racegarage
