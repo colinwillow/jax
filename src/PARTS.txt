@@ -395,6 +395,7 @@
 12zzx_rb3_shielder
 12zzx_rb4_manylegs
 12zzx_rb5_minedog
+12zzx_rb7_helper
 12zzy_cbrpath
 12zzy_cuberace
 12zzz_cbrlook
@@ -430,6 +431,7 @@
 12zzzzz_bghomes
 12zzzzz_bgmatch
 12zzzzz_bgmid
+12zzzzz_bgtoys
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
@@ -571,6 +573,7 @@
 12zzzzz_racegarage
 12zzzzz_rgmenu
 12zzzzz_rgtrack
+12zzzzz_rglook
 15n_cityrace
 15m_herolook
 15o_raceonline
