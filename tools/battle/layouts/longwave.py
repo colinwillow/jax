@@ -60,4 +60,4 @@ m.out('longwave_plan', ['THE LOOP: a closed race road of %.1f km, 24 m wide, up 
  'THE PASS: over the mountain from HIGHROCK to THE BANK, and a track up to the top.',
  'THE CUT: a slot through the mountain. The jump goes through the air, a lane runs along the floor with a WALL TO DRIVE THROUGH (red blocks: every home has one too).',
  'THE SWITCH in the middle: for 20 seconds decks rise in all four gaps. Then robots, feet and slow cars can cross too.',
- 'THE LAKE: hover cars go straight over it, to the back of HARBOUR, the front of THE PIT, and round the ring.  Homes: 116 m each. T = room for a tower, + = a pad to hold.'], 100)
+ 'THE LAKE: hover cars go straight over it, to the back of HARBOUR, the front of THE SINK, and round the ring.  Homes: 116 m each. T = room for a tower, + = a pad to hold.'], 100)
