@@ -9,6 +9,7 @@ See one: play that hero in `?sb=drive&car=hero`, or `?sb=showroom&piece=<hero>-c
 | STRETCH | THE LONG ONE, a 9 m limousine on 8 wheels, hot tub with no water | the back half hangs on a joint: straight like a train, in a bend it swings out and sweeps who stands there | `12zzm_hs_stretch.js` | 20.3k triangles near, 11.7k far |
 | FUSE (id `robot`) | THE VAN, tall and tired, one round orange eye like his own | the handbrake drops its back wall: a ramp that drags over the road in sparks, and his junk (tyre, crate, chair) tumbles out and hits who follows | `12zzm_hs_van.js` | 20.2k near, 9.6k far |
 | ROACH (id `roach`) | THE FLAT ONE, six wheels taller than the flat body between them, plates like a cockroach's back | it has no upside down: in a barrel roll the hull turns half a circle more than the car, lands on its bone belly and drives on; the next roll turns it back | `12zzm_hs_flat.js` | 17.4k near, 10.0k far |
+| SEVEN (id `peaches`) | THE NEEDLE, six metres long and as thin as a coffin, a rocket at one end | the fastest and the widest in a bend; the handbrake held on a straight throws out two parachutes, in a bend it is only a handbrake; the nose unfolds like a carpenter's ruler | `12zzm_hs_needle.js` | 14.7k near, 7.4k far |
 
 ## How one is made
 - `src/12zzm_hs.js` = the kit: hulls, bolts, rams, hoses, coils, turned shapes, wheels (`hsSide`, `hsLoft`, `hsBlock`, `hsLathe`, `hsWheelKit` ..), poses (`hsP`, `hsShow`), limbs, the showroom row (`hsShowRow`).
@@ -33,6 +34,14 @@ The tail is a weight on wheels with its own heading in the world (`HSLM` in `12z
 - Not done: a real crash onto the roof still uses the game's own righting; the body does not duck under low things.
 - Paint: `python3 tools/vehicles/paint_flat.py`, then `tools/herocar_crate.py flat`, then `tools/paintshop/make.py car:flat`. Sheet: `images/feedback/bigpush/vehicles/flat.jpg`.
 
+## SEVEN: the rocket and the two parachutes
+- `HSND` in `12zzm_hs_needle.js`: `vIn` = slower than this they stay in their bags, `wait` = how long the handbrake must be held, `drag` x speed squared up to `dragMax`, `again` = seconds until they are packed. They are cut loose when the handbrake is let go, in a bend (`V.yr`), in the air never opened, or almost standing.
+- The handbrake in a car today: right thumb pulled down + held, X on the pad, Space on keys (test it with a real Space key, `DRV.hbTouch` is reset every frame).
+- UNEVEN WHEELS: `hsNdWheel(g, front)` makes the framework's own four wheels small + thin or fat after they are put; a car's `view()` may return `fix: f` and the showroom + `tools/hs_view.mjs` use it. They stay real wheels, so they fly off when it breaks.
+- `drive`: top 43, arcR 9.5, arcA 31 (the others: 31..36, 4.9, 42).
+- Not done: the ordinary brake (stick back, LT) does not open them; the chutes catch nobody.
+- Paint: `python3 tools/vehicles/paint_needle.py`, then `tools/herocar_crate.py needle`, then `tools/paintshop/make.py car:needle`. Sheet: `images/feedback/bigpush/vehicles/needle.jpg`.
+
 ## Open on STRETCH
 - 9 m long: it meets kerbs and walls easily, and at full lock a fast bend can lift its wheels for a moment.
 - The tail lamps are small at phone size.
@@ -42,7 +51,7 @@ The tail is a weight on wheels with its own heading in the world (`HSLM` in `12z
 ## Handover (Dec 23): paused after STRETCH, nothing half-built
 - **Next: KILO, THE ROLLER** (6.4 x 2.8 x 3.4 m, a steel drum in front, two tyres behind; flattens robots, wrecks and block walls, flat robots stay on the drum for a turn or two). Not started. Its drawing is in `lineup2.webp`.
 - **Not ours:** BUG, THE EGG is made by the vehicles worker as its flyer. GRIM, THE CHOPPER waits for Colin's own motorcycle pictures.
-- **After that**, by the size table: BUNNY, HONEY, HAVOC, then PEACHES, R0-H4, MOUSSA, RELIC. FUSE and ROACH are done; SEVEN is with the vehicles worker (one sheet: `images/reference/bigpush/vehicles/needle_van_flat.webp`).
+- **After that**, by the size table: BUNNY, HONEY, HAVOC, then PEACHES, R0-H4, MOUSSA, RELIC. FUSE, ROACH and SEVEN are done by the vehicles worker (one sheet: `images/reference/bigpush/vehicles/needle_van_flat.webp`).
 - Pictures: 2 of the 4 allowed are used.
 - Testing: `tools/hs_shots.mjs` hides the page's panels; start it with `UI=1` for the paint shop, whose camera is aimed by them. `JAX.hs.mob(x, z)` puts an enemy at a place in the car's own frame. In the showroom, step a piece with `JAX.show.S.P.tick(.05)`: the software renderer is too slow to wait for a move.
 - `python3 tools/herocar_crate.py` always with a car's name: without one it writes everybody's textures again.
