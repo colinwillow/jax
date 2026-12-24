@@ -2451,6 +2451,9 @@ function nfPatch(m) { if (!m || m.userData.nf || m.isShaderMaterial || m.isRawSh
     if (L > .5) { vec3 u = ab / L; float t = dot(vNfW - cameraPosition, u); if (t > 0. && t < L - .8) f = min(f, mix(.12, 1., smoothstep(.35 * uNfR, .9 * uNfR, distance(vNfW, cameraPosition + u * t)))); }
     if (f < .999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) > f) discard; }`); };
   m.customProgramCacheKey = function () { return (ck ? ck.call(this) : '') + '|nf'; }; m.needsUpdate = true; }
+/* (docs/SPEED.md 36) the same test for something about to be compiled (09 warmObj): a material the sweep would patch up to 2.5 s later got its shader twice, the second one in the middle of play. Only a clear yes acts here; the sweep still looks at every mesh itself */
+function nfEarly(root) { root.traverse(o => { if (!(o.isMesh || o.userData.rweld) || o.userData.nfChk || o.isSkinnedMesh || o.userData.xray || !o.geometry) return; const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox; if (!bb) return; const s = o.getWorldScale(_nfS), fx = (bb.max.x - bb.min.x) * Math.abs(s.x), fz = (bb.max.z - bb.min.z) * Math.abs(s.z), fy = (bb.max.y - bb.min.y) * Math.abs(s.y);
+  if (Math.min(fx, fz) < SMC.thin && Math.max(fx, fz) < 1.2 && fy > 1.5) for (const m of [].concat(o.material)) nfPatch(m); }); }
 // every 2.5 s: new thin meshes (footprint under SMC.thin, taller than 1.5 m) + the street posts get the fade; each mesh checked once
 const _nfS = new THREE.Vector3();
 function nfSweep() { scene.traverse(o => { if (!o.isMesh || o.userData.nfChk || o.isSkinnedMesh || o.userData.xray) return; o.userData.nfChk = 1;

@@ -20,7 +20,7 @@ A lever or a button: `mvFire('mid', 0)`. That is an EVENT: the move starts after
 | part | k | needs |
 |---|---|---|
 | `bridge` | 1 = out, 0 = folded up, two walls | a gap of `len` along its own z |
-| `section` | 0 = flat, 1 = hill, -1 = pit; `ramp: 0` = a wall | a hole in the ground: (w + 1.1) x (len + 2 ramp + 1), 0.8 m deeper than `d` |
+| `section` | 0 = flat, 1 = hill, -1 = pit; `ramp: 0` = a wall | a hole in the ground: (w + 1.1) x (len + 2 ramp + 1), 0.8 m deeper than `d`. On a ROAD, only 0 and 1: `rim: false, flat: true` = no hole, no posts, the lamps lie in it (FUN TRACK, 15u_racemoves) |
 | `tower` | 0 = stands, 1 = lies along its own +z, its back is the way. Once a match: 60 hp, shots and blasts bring it down, else its plan. `link` = the id of a second tower that falls with it | its foot at y; its back ends 0.2 above y (over flat land it lies half sunk: step on from any side) |
 | `crane` | one step of k = half a turn; at x.5 both platforms hang low at the two ends of its own z, between them they lift 3.4 m | a clear circle of R + 4; a pier at each end from R + `pl` / 2 + 0.3 on |
 

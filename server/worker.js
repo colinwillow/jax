@@ -16,7 +16,7 @@
 // a socket silent IDLE_MS is closed (an alarm sweeps), room / code names are short and plain.
 const MAX_BYTES = 24000, RATE = 60, BURST = 120, MAX_PLAYERS = 12, IDLE_MS = 90000, FRESH_MS = 10000, CLAIM_MS = 15000;
 const INPUTS = ['touch', 'pad', 'kbm'], inpOf = v => INPUTS.includes(String(v)) ? String(v) : '';
-const ROOM_RE = /^[A-Z0-9-]{3,24}$/, MODES = ['ffa4', '1v1', '2v2', '3v3', 'zombies', 'coop', 'race'];
+const ROOM_RE = /^[A-Z0-9-]{3,24}$/, MODES = ['ffa4', '1v1', '2v2', '3v3', 'zombies', 'coop', 'race', 'mother', 'battle', 'pit'];
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' };
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json', ...CORS } });
 
