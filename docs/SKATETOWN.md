@@ -50,3 +50,25 @@ Cost, phone upright, in the race, measured again Dec 24 at 29 spots with straigh
 Next: Colin skates it; then the look: plan in docs/SKATETOWN_LOOK.md.
 
 Pictures: `images/feedback/skatetown/grey_above.jpg`, `grey_her_view.jpg`.
+
+## Getting on a rail (Dec 24, `src/07c_grind.js`, `src/06_audio_input.js`)
+Touch: swipe down on the right side near a rail. **Pad: press the right stick (R3) near a rail; before this there was no way to ask for a rail on a pad.** Keyboard: C. With no rail in reach the same input does what it always did.
+
+Tested by feeding touch events and a pad's state through the game's own input code: 13 rails, both sides, 2 m beside them, 10, 15 and 19 m/s, asked near the start and at the middle. Not a person's thumbs, not a real pad.
+
+| | tries | clean grind | caught, but the rail ends at once | missed | not in reach |
+|---|---|---|---|---|---|
+| touch, before | 142 | 61 | 27 | 44 | 10 |
+| touch, now | 142 | 122 | 18 | 1 | 1 |
+| pad, now (10 and 19 m/s) | 95 | 84 | 9 | 1 | 1 |
+
+Tries where the rail hangs over 2.6 m up are left out: those need a jump or a ramp first. What changed: she looks up to .35 s ahead for a rail, hops at the point where she will be (never at a short rail's last bit), is steered there, and keeps her speed. The derby's rails use the same code: every one in reach caught, touch and pad.
+
+## HANDOVER (Dec 24)
+- **State:** the grey build is done and waits for Colin to skate it. No look building before his yes. The look plan and its order of work: docs/SKATETOWN_LOOK.md. Dusk is the time it is tuned for, but it must hold in day, evening, night and dream; dream is the default.
+- **Open for Colin:** the name (CANAL STREET is a real place), and which pieces he wants more of.
+- **Seen, left for the look:** the canal's lip has a sawtooth shade (half-metre ground cells), which the steel edge will cover; the chevron road; broad colour steps on the ramps, which look like the game's stepped light.
+- **Not tested:** a person's thumbs, a real phone or pad, thrown grenades, tricks on the skateboard.
+- **Tests:** `node tools/live/page.mjs . 9861 "roads&skatetown=1"`, wait for READY, then `bash tools/skatetown/live/rails.sh "{mode:'touch',v:[10,15,19],fr:[.1,.5],off:2}"` (about 90 s; pad: `mode:'pad',btn:11`). `live/solid.js` probes ground and rails for holes; POST it to `/__ev`.
+- **Limits:** phone upright, LOW: 160 draws, 220k triangles, 135 MB of textures. Now 72, 187k, 118.
+- **THE PEAK** (round 2, build 3121): docs/NEW_TRACKS.md. **BLADE DERBY:** docs of its own; its look follows docs/PAINTED_STYLE.md and docs/SHAPE_PASS.md. The fun track points are not to be built until Colin says so.

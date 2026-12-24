@@ -1,0 +1,3 @@
+curl -s --data-binary "window.RT=$1;return 1" localhost:${PORT:-9861}/__ev >/dev/null; curl -s --data-binary @tools/skatetown/live/rails.js localhost:${PORT:-9861}/__ev >/dev/null
+echo 'if(!window.RTR)return null;const m=new Map(),t={};for(const [n,s,v,f,r] of RTR){const k=n;const c=(r||"").split(" ")[0];if(!r){m.set(n,["x"]);continue}t[c]=(t[c]||0)+1;if(!m.has(k))m.set(k,{});const q=m.get(k);if(r!=="ok"){(q[r]=q[r]||[]).push((s>0?"+":"-")+v+"@"+f)}}return JSON.stringify([t,[...m].map(([k,q])=>k+": "+Object.entries(q).map(([r,a])=>r+" ["+a.join(" ")+"]").join("; "))],null,1)' > /tmp/rtg.js
+for i in $(seq 1 100); do sleep 1; q=$(curl -s --data-binary @/tmp/rtg.js localhost:${PORT:-9861}/__ev); [ "$q" != '"null"' ] && [ "$q" != null ] && break; done; echo -e "$q"
