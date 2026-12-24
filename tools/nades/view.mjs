@@ -11,6 +11,7 @@ ${src('12zzr_paints')}
 ${src('12zzx_hivekit')}
 ${src('16x_nades')}
 ${src('16y_nadekinds')}
+${src('16z_nadebots')}
 const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.shadowMap.enabled=true;const sc=new THREE.Scene(),hemi=new THREE.HemisphereLight(0xffffff,0xa090b0,2.3);sc.add(hemi);const d=new THREE.DirectionalLight(0xffffff,2.2);d.position.set(-3,6,5);d.castShadow=true;d.shadow.mapSize.set(1024,1024);d.shadow.camera.left=d.shadow.camera.bottom=-1;d.shadow.camera.right=d.shadow.camera.top=1;d.shadow.bias=-.0005;sc.add(d);
 const fl=new THREE.Mesh(new THREE.PlaneGeometry(60,60).rotateX(-Math.PI/2),new THREE.MeshStandardMaterial({color:0xa9a6ad}));fl.receiveShadow=true;sc.add(fl);NDU.base='/';
 window.shot=async s=>{const w=s.w||420,h=s.h||420;await ndMat(s.col).ready;const X=ndRig(s.id),C=ndCrowd(s.id,s.col,s.far,2);Object.assign(X.P,s.P||{});ndPose(X);C.set([X]);sc.add(C.m);fl.position.y=-(s.stand===0?3:X.M.leg)*NDU.S;fl.visible=!s.clear;sc.background=s.clear?null:new THREE.Color(s.night?0x17101f:0xb9b6bb);hemi.intensity=s.night?.9:2.3;d.intensity=s.night?1:2.2;fl.material.color.set(s.night?0x2a2036:0xa9a6ad);

@@ -32,7 +32,8 @@ CLAW, WING NUT (a beetle), BIG HEAD (a skull bomb, the eye is in the mouth), SLU
 `ndNums()` = the numbers of one grenade: `o` unfolded 0..1, `pu` the plates' beat, `st` the eye's face, `lx ly` where it looks, `gr` how wide it stands. A model's `pose(R)` puts them on hinges and slides. Never a scale: every part has its real size from the first frame.
 
 - The eye is a drum with three painted faces: green, yellow, red = the three stages of the cooked fuse. It turns like a fruit machine.
-- In her hand: it sits in the palm (the plane of wrist + knuckles, like NGRIP), the legs straddle the fingers, the eye is on the side nearest to the target, never under the fingers.
+- In her hand: it sits in the palm (the plane of wrist + knuckles, like NGRIP), the legs straddle the fingers. THE FACE: for the first second (`NDS.lb`) it looks back at the player, blinks, snaps its jaw, then turns to the target: the eye on the side nearest to it, never under the fingers. A tap has thrown it long before that.
+- Its size in the hand is `NDS.hs` (.83) times the size on the ground, a little less for a hand smaller than `NDS.hl` (wrist to knuckles, .088 m). After the throw it is back at full size within half a second.
 - In the air: 05's own spin on top of the way it left her hand, so there is no jump at the release.
 - On the ground: it stands up on its claws and looks at her; the beat goes from 1.6 to 9 a second.
 - No glow band, no ring, no glow ball: the old cook band is hidden while the new look is on.
@@ -45,8 +46,14 @@ One draw a model, colour and distance: hers, the flying ones and the others' are
 
 A grenade already sent three spare zeros; they are now kind, style and fuse (0..9), each one digit, so not one byte more. Others see the same machine in the thrower's home colour (`netTeamCol`; the sheet's pink is turned to that colour once), her own side's stay pink. An older build ignores the numbers.
 
+The EMP flies on its own list (12zzx_empnade), so it has two small events a throw: `xg` { n, p, v } = thrown, the others fly their own copy from the same start; `xb` { n, p } = it burst here, the same burst on every phone (walkers stop, cameras sleep, missiles pop) minus the .5 damage, which only the thrower's phone deals. A copy never bursts by itself: without the word it is taken away after 9 s. (`eb` belongs to the end screen.) Hive robots in the battle modes do not react to an EMP, online or alone.
+
 ## Add one
 
 A model: `NDM.<id> = { leg, bones, build(K, far), pose(R) }` in 16y. A style: the same, named `nade_<style>`, plus a line in `NDSTY`. Look at it with `view.mjs`, then add it to `NDIC` and `icons.json` at the same place in the list.
 
 Debug panel, PLAYER & MOVES: GRENADES NEW / OLD, GRENADE STYLE, GRENADE BENCH (hold, throw, slow motion, all in a row; in the test menu of `?sb=dummy` by itself, anywhere with `&nadebench`).
+
+## Test it
+
+`HEROES=cyanb,kuro W=390 H=844 node tools/netplay.mjs <dir> 2 'sb=dummy'` = two phones in one room; `ev(0, "ndThrow('empnade')")` throws, `ndRow(true)` puts all of them in a row.

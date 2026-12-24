@@ -38,4 +38,4 @@ let m0 = 0, m1 = 0, g0 = 0, g1 = 0; for (const k of glbs) { const b = fs.readFil
     md[k] = { sha, info, was: b.length, now: fs.statSync(low).size }; console.log(k, b.length / 1024 | 0, '>', md[k].now / 1024 | 0, 'KB', info.map(i => `${i[0]} > ${i[1]}x${i[2]} ${i[3] ? 'UASTC' : 'ETC1S'} ${i[5]} dB`).join(' | ')); }
   m0 += md[k].was; m1 += md[k].now; for (const i of md[k].info) { g0 += i[1] * i[2] * 5.333; g1 += i[1] * i[2] * (i[3] || i[4] ? 1 : .5) * 1.333; } }
 for (const k in md) if (!glbs.includes(k)) delete md[k]; fs.writeFileSync(MD, JSON.stringify(md) + '\n'); fs.appendFileSync(R + '/src/00ta_sheetlist.js', 'const LOWGLB = new Set(' + JSON.stringify(Object.keys(md)).replace(/"/g, "'") + ');\n');
-console.log(`${Object.keys(md).length} models: on the chip ${M(g0)} > ${M(g1)} MB, files ${M(m0)} > ${M(m1)} MB`); process.exit(0);
+console.log(`${Object.keys(md).length} models: on the chip ${M(g0)} > ${M(g1)} MB, files ${M(m0)} > ${M(m1)} MB`); if (glbs.length) await import('./lowthin.mjs'); /* fewer triangles where a row asks for it */ process.exit(0);

@@ -201,7 +201,7 @@ function taKerbTex() { if (TA.kerbTex) return TA.kerbTex; const cv = document.cr
   for (let q = 0; q < 420; q++) { c.fillStyle = rn() < .5 ? 'rgba(80,74,78,.22)' : 'rgba(232,226,220,.2)'; const z = 1 + rn() * 2; c.fillRect(rn() * 1024, rn() * 256, z, z); } for (let q = 0; q < 16; q++) chip(rn() * 1024, 74 + rn() * 5, 1.5 + rn() * 3); c.restore();
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return TA.kerbTex = t; }
 const taKerbMat = () => TA.kerbMat || (TA.kerbMat = Object.assign(new THREE.MeshStandardMaterial({ vertexColors: true, map: taKerbTex(), roughness: .7, metalness: 0 }), { name: 'track kerb' }));
-const taKerbOn = (r, s, sd) => { s = (s + r.n) % r.n; return !(r.NK[s] & (sd < 0 ? 1 : 2)) && !r.GP[s] && s < r.segs; };
+let taKerbOn = (r, s, sd) => { s = (s + r.n) % r.n; return !(r.NK[s] & (sd < 0 ? 1 : 2)) && !r.GP[s] && s < r.segs; };
 function taKerbMesh(G) { const nv = TAK.NU * TAK.NT, V = nv * TAK.N, g = new THREE.BufferGeometry(), idx = []; for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) { const a = new THREE.BufferAttribute(new Float32Array(V * n), n); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); }
   for (let q = 0; q < TAK.N; q++) for (let j = 0; j < TAK.NT - 1; j++) for (let i = 0; i < TAK.NU - 1; i++) { const o = q * nv + j * TAK.NU + i, w = TAK.NU; idx.push(o, o + w, o + 1, o + 1, o + w, o + w + 1); } g.setIndex(idx); TAK.slot.clear(); TAK.free = Array.from({ length: TAK.N }, (_, q) => TAK.N - 1 - q); TAK.t = 0; TAK.x = 1e9;
   const m = new THREE.Mesh(g, taKerbMat()); m.name = 'track kerbs'; m.frustumCulled = false; m.receiveShadow = true; m.userData.noLook = true; TAK.mesh = m; G.add(m);
