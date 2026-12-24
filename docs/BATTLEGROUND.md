@@ -2,7 +2,18 @@
 
 Colin: "a design of a multiplayer level where we use kind of the road layout type design to start it... free-for-all, four people, everybody has one vehicle. You could drive, you can fight, it's a multi-terrain level: ups and downs, water and swamps and roads and trees... this is where the main hive is that you're trying to destroy... you can throw out robots and power-ups, drive your car around, grab the skateboard or your blades; there's jumps, there's gravity things that launch you, there's some streets."
 
-**Where it stands:** steps 1 (the plan) and 2 (the grey build) are done: you can walk, drive, fly, swim and be thrown round it, against three bots on foot. No Mothers and no match yet.
+**Where it stands (Dec 24):** steps 1 (the plan), 2 (the grey build) and 3 (the match) are done: four Mothers, you and three machine heroes, from the start card to a winner. Step 4, the look, waits until Colin has played it.
+
+## The match (`src/12zzzzz_bgmatch.js`, on top of 12zzx_mothergame)
+- `?sb=battle` = `?sb=roads&bat=1&mom=1`; `?sb=roads&bat=1` alone = the empty map with three fighters. Card: play menu, BATTLEGROUND, VS BOTS.
+- **It is the Mother match, not a copy of it** (docs/MOTHER_MODE.md): same chips, prices, wheel, stages, brain. There are now SIDES 0 to 3 instead of ours / theirs; with two sides everything is as it was. 0 is always the player of this screen, side s lives in home s.
+- **Who wins:** the last Mother standing. A side whose Mother falls is out, its hero plays on without her. From 5:00 (`MTGR.heat`) all Mothers overheat, so a match always ends. "Most chips when the time runs out" is not built: overheating does that job.
+- **Who goes for whom:** robots and machine heroes go for one Mother at a time (`bgmVs`): a hurt one, a near one, one that is not already everybody's. Yours go for the rival whose home you were near last. What is within 17 m is fought in any case (`MOM.pickK`).
+- **How they get about:** a grid of 1 m cells for the last metres (`bgmNav`, about 0.4 s once at the start), a net of points along the roads and the footbridge for the long way (`bgmNet`, `bgmWay`). Robots and heroes both use the throwers. Heroes ride the lift.
+- **The press and the power are on the Old Mother's back** (23.6 m up). The power comes every 75 s: whoever stands there 3.2 s first has it.
+- Fewer robots a side than in the two-sided match (`MTGR.cap` 2 to 4 at once from the Mother, 3 pods), twice as quick on their feet.
+- HUD: one plate, four bars in the four colours, the clock. End card: the four in their order, with chips.
+- **Test it without playing:** `tools/battle/match.js` in a `live.mjs` (`MGM.auto = 'medium'; mtgStart('medium')`, then `bgmRun(600)`): about 2.5 times real speed, one line of state every 15 s.
 
 ## The grey build
 `src/12zzzzz_bgplan.js` = every number of the map (the timing tool reads the same file). `src/12zzzzz_battle.js` = what is built from it, on the road kit and the arena's piece kit. Test buttons (stand in a home, go to a place, all rides home): the shared test menu. Console: `JAX.battle`.
@@ -26,10 +37,17 @@ Measured in the game at K = 1.3, by a simple autopilot, from the parked car:
 - **City to quarry on foot:** THE FOOTBRIDGE over the lake, 12 s bank to bank; high enough for a car to float under.
 - Throwers 3.8 to 3.9 s in the air, lifts, all four breaches and side gates: walked and landed. The jump: both sides, truck, buggy and rambler, 31 to 34 m/s, 2 s in the air.
 - **Three bots**, everyone for themselves, start in the homes that are not yours. In 30 s they covered 170 to 250 m each, fought, and none fell in the water. They do not drive, use the throwers on purpose, or know about homes. On / off: the test menu.
-- LOW, phone upright: at most 99 draws and 168k triangles alone. **With all three bots right in front of you 126 draws and 249k: over the 220k limit.** The fighters themselves are the heavy part.
-
-**Known weak:** neighbours are not equally far by car; the two ends of the jump have ugly banks of earth; the race kerbs are everywhere, even in the swamp; the grass stands inside the yards.
-**Not checked:** a real phone; evening and dream; night at the new size; the rails (nobody has ridden one); online.
+- **Handover (Dec 24):**
+  - **Ten whole matches played by themselves**, all ended with a winner. With the last code: 5:24, 5:40 and 6:13; winners WOODS, WOODS, CITY. So few say little about fairness.
+  - Tried by script as the player: hitting each rival Mother (your own cannot be hurt by you), buying guns, throwing a walker, a K.O. and coming back at home, losing your Mother and playing on, both end cards, PLAY AGAIN by its function.
+  - `?sb=mother` (5:23) and the two-sided arena (6:54) each played one whole match after the change to sides, both won by our side.
+  - **LOW, phone upright, in a match: 64 to 111 draws, 164k to 242k triangles.** Over the 220k limit at home beside the truck and in a rival's yard with its hero near. Afterwards the Mothers' fine version was cut to 9 m; not measured again. Next to save: the rails (7k, drawn from everywhere, `battle rails`), the heroes (12k each).
+  - A bug worth knowing: the throwers of SWAMP and QUARRY flung their robots into their own yard wall, so CITY won the first seven matches. `bgmWatch()` in `tools/battle/match.js` shows who reaches whom.
+  - **Weak:** machine heroes never drive; they walk home to buy; the two ends of the jump are still ugly banks of earth (a wall under the lip and cutting the bank were tried, the road kit's own bank comes back); at the thrower's plate its ring stands right in the camera; neighbours are not equally far by car.
+  - **Done with it:** no race kerbs in the southern half (woods, swamp), no grass inside the yards.
+  - **For online later:** the five functions already take a side number (`mtgThrow`, `mtgBuy`, `mtgTake`, `momHurt`, `momKid`); side 0 is "me" on each screen, so a host has to turn the numbers round for the others.
+**Not checked:** a real phone; real thumbs in a match; dream; the sounds; sideways; carrying the Mother; rides running into Mothers or robots; the rails (nobody has ridden one); online.
+Pictures: `images/feedback/bigpush/battle/match.jpg`.
 
 ## The three plans
 `images/feedback/bigpush/battle/plan.jpg` (all three, to scale, with the times). Numbers: `node tools/battle/measure.mjs`. The drawing: `node tools/battle/plan.mjs out.jpg`. The plans themselves: `tools/battle/plans.js` (metres, home = the middle of a base).
@@ -60,10 +78,7 @@ A dead Mother, 32 m tall, cyan, on legs over the crossing. She belongs to nobody
 ## The four sides
 Cyan stays the enemy machines, pink stays the good side: **you are always pink on your own screen.** The three others: amber `#ffa31a`, green `#86d62a`, violet `#8f6bff`. Each corner also gets its own emblem, so nobody needs to tell colours apart. Not tested yet for colour blindness or at night.
 
-## The match (proposal)
-Last Mother standing wins, or most chips when the time runs out. Your Mother dead = you play on without one until the end. One ride per home.
-
 ## Order of work
-1. The plan (done). 2. The grey build at `?sb=battle` (done). 3. The match with four Mothers and three bots, through `mtgThrow`, `mtgBuy`, `mtgTake`, `momHurt`, `momKid`; `?sb=mother` keeps working. 4. The look, one corner at a time.
+1. The plan (done). 2. The grey build at `?sb=battle` (done). 3. The match (done). 4. The look, one corner at a time, once Colin has played it.
 
 Budget: LOW, phone upright: 160 draws and 220k triangles at most.
