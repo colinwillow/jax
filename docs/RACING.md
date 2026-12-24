@@ -117,6 +117,8 @@ Measured with two browsers, 150 ms and 3 % loss: rivals within 1 to 2 m of each 
 | CUBE RACE | 1st by 4.4 and 5.1 s | 3rd | 5th |
 | CITY LAP | 1st by 4.1 s | 3rd, 3rd | 6th, 0.8 s behind 5th |
 
+On city and cube the rivals steer for the next power-up within 45 m. The cube's hang 7 m up over the edges for the player's jump; rivals jump lower and count from below (`RCI.hi`).
+
 ### MOVING PIECES (`src/15u_racemoves.js`, the shared kit of docs/MOVING_MAPS.md)
 **FUN TRACK: THE SWITCH**, 3,521 m, between the second and the third stomper. Two plates side by side, one always up as a 2.5 m ramp with a power-up over its end and chips coming down after it, the other flat. They swap every 8 s, 3 s of flashing arrows and lamps before. The arrow beside the road is green on the side that is up. First and last car meet it differently, and each race starts at another moment of it (one lap, so "from lap to lap" is "from race to race").
 Where they are = the race's clock and number, nothing is sent. Driven at 34 and 46 m/s: 0.75 s in the air, lands 60 m before the next stomper; the power-up is caught at 34 m/s, missed at 46. A plate that swaps under a car at 30 m/s does nothing bad. Three phones on a bad line: at most 2 % of the way (4 cm) apart. Cost: 5 draws, 6k triangles. Off: `jax.racemoves` = OFF. ![switch](../images/feedback/racing_switch.jpg)
