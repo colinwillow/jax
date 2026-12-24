@@ -1,5 +1,17 @@
 # THE DEPLOYABLE BOOMBOX
 
+## THE CASSETTE (the box you see today)
+Colin, Dec 24: "rebuild that now so that thing can fold up too and fold out better". The cube with lids below is the OLD one (perf PLAYER & MOVES, BOOM BOX: NEW / OLD, `jax.bxnew`, reloads).
+
+- **Body and fold**: `src/12zzx_rb8_boombox.js` (hive kit, her paint, 2 draws, about 5,000 triangles). **Everything else** (throwing, the button, the panel, the player, `bbxHear`) is still `src/05s_boombox.js`. In NEW mode rb8 replaces `bbxKit, bbxFoldPose, bbxLive, bbxFoldSfx, bbxMeasure` and wraps `bbgFold, bbgPress, bbgTick`.
+- **Folded = a giant cassette tape** (56 x 40 x 13 cm). Its front is two speaker boxes lying face down; the reel hubs are the magnets on their backs; its top edge is the handle; its back holds two horn pods, two feet, the antenna.
+- **`bxPose(R, T)`, T 0 .. 2.1**: the feet push it upright (they stay flat on the floor), the handle rises on its rods, the speakers pop and swing out one after the other, get deep like two drawers, the pods tip over the top edge, the antenna swings up and grows, then deck, display, dials, keys, faders; the tape door drops open and shuts; the cones come forward last. Nothing is scaled. Folding = backwards in `BXG.fold` (1.05 s), unfolding takes the BOOMBOX FOLD TIME setting. N or the button while it folds turns it round.
+- **Living** (`bxPlay`): cones, pods and the hop of the whole box follow the bass; the display, the lamps round the woofers, the faders and the dial follow the bands; the reels and hubs turn; the play key stays down while it plays, PREV / NEXT press their keys; the song's name is on the display. All its lights are one 256 x 128 canvas (`bxFace`), redrawn at most 18 times a second.
+- **Back to her**: it flies at its real size into her hand, then she tucks it away behind her (`BXG.tuck`).
+- **Tests**: `node tools/boombox.mjs out throw,play,fold,catch,turn,cost`, `?sb=boombox` (test menu: FOLD, CYCLE, PIECES, PLAY, NEXT), showroom row `boombox`, model only: `tools/hive/view.mjs` kind `boombox`.
+
+# THE OLD ONE, and everything both share
+
 Colin's concept: `images/reference/boombox/boombox_ref.webp`. His words: "build this highly complex audio system... in pieces, so a guy throws a little pad down and the pad unfolds into this boombox. Change the music, hit a button and it folds up into a ball or a cube, and he grabs it again."
 
 Code: `src/05s_boombox.js`. Sandbox: `?sb=boombox&go=1`. Headless frames: `node tools/bbxshot.mjs work/shots`.
