@@ -951,7 +951,7 @@ async function wuHero(rec) { if (!rec || !rec.scene || rec.playWarm) return; rec
     const T = new Set(), ms = []; c.traverse(o => { if (!o.isMesh) return; ms.push(o); for (const m of [].concat(o.material)) if (m) for (const k in m) if (m[k] && m[k].isTexture) T.add(m[k]); });
     await wuEach([...T], t => renderer.initTexture(t));
     if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
-    const both = o => { renderer.compile(o, camera, scene); const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); renderer.compile(o, camera, scene); renderer.setRenderTarget(pv); };
+    const both = o => wuPathCompile(o, scene); /* (SPEED 49) the path play draws with; the plain canvas one as well was a second shader per hero that nothing used */
     const box = new THREE.BoxGeometry(.1, .1, .1), seen = new Set();
     await wuEach(ms, o => { both(o); if (o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m && !seen.has(m)) { seen.add(m); const p = new THREE.Mesh(box, m); p.position.copy(c.position); scene.add(p); p.updateMatrixWorld(true); try { both(p); } finally { scene.remove(p); } } });
     scene.remove(c); c.traverse(o => { if (o.skeleton) o.skeleton.dispose(); }); box.dispose(); } catch (e) { console.warn('[warmup] hero', rec.def && rec.def.id, e); }

@@ -53,6 +53,18 @@ F P Q L are the race's letters. Compared = Mothers, chips, robots by kind, winne
 
 **Bytes** (kB/s, sends / receives): two people about 10 / 6 for the owner, the reverse for the guest. Four on LONGWAVE: a guest 2.6 / 12 to 13.5, the owner 7 / 8 (24 robots). With three or more, whoever has nobody within 70 m sends every second pose (`NPZ.far`, 16m).
 
+LONGWAVE with four homes, Dec 24, local, no bad line; kB/s and messages a second (limit 60 sent). These pages reached 11 to 12 poses a second; at the full 15 the poses cost about a third more.
+
+| Who is there | a guest sends | a guest gets | the owner sends | the owner gets |
+|---|---|---|---|---|
+| 4 people apart, 16 robots | 2.6 / 7 | 11.2 / 26 | 5.6 / 12 | 8.2 / 21 |
+| 4 people within 8 m, 20 robots | 4.8 / 13 | 19.5 / 43 | 9.2 / 16 | 15.0 / 40 |
+| 3 people + 1 rival, apart, 32 robots | 3.5 / 9 | 13.9 / 27 | 9.9 / 18 | 7.3 / 19 |
+| the same within 9 m | 4.8 / 13 | 17.9 / 32 | 12.5 / 19 | 10.1 / 26 |
+| 2 people + 2 rivals within 9 m | 4.7 / 12 | 15.1 / 23 | 14.7 / 23 | 4.9 / 12 |
+
+Nothing dropped, biggest message 1.9 kB. The worst case for a phone is four friends in one place, not the rivals.
+
 **The match list is live** (Colin's go, Dec 24): the server knows 'mother', 'battle' and 'pit', and `QBT.live` is true.
 
 **Open:**
@@ -64,7 +76,6 @@ F P Q L are the race's letters. Compared = Mothers, chips, robots by kind, winne
 - A friend's hero arriving in play: its textures are made smaller one a frame (`src/16v_friendload.js`). What is left is the cloth's measuring (07 `bodyCaps`, about 45 ms once on this machine).
 - Checked with a friend, 75 ms each way, 3 % loss: FUN TRACK, one lap by two and four rivals (same order and times on both, to the hundredth) and a SHOOTOUT (hits, knockouts, places to come back).
 - Checked with a friend: a car shot at, blown up and repaired (every piece the same on both phones); machines on raised ground (`NBT.high` keeps their height the owner's).
-- Four people near each other cost a guest about 20 kB/s: the poses (16m) are two thirds of that.
 - In the pit upright you hardly see your friend on the far stand.
 
 ## 5. TESTING
@@ -170,6 +181,12 @@ Measured on this machine, local relay, phones that draw nothing (seconds until s
 | page stands still 8 s | 8.6 | | | |
 
 With 75 ms, jitter 15, 3 % loss: guest 2 s = 3.0, host 10 s without a word = 14, both 6 s = 9.
+
+## THE BIG GUN (`src/16z_nettower.js`, `GUNN`)
+The owner's phone picks its target. It says so when the target changes, when the barrel draws back, when it fires, and every 2.5 s (act `gun`: `g` target in `NBT.code`'s numbers, `a` `p` yaw and pitch, `t` its clock, `w` draws back, `f` fires at). The others turn it with the same code and never pick or fire by themselves. Off: `localStorage jax.netgun = OFF`.
+Measured, two phones, 75 ms and 3 % loss: the barrels differ by about 1 degree typically (was 5 to 14), 2 to 15 at the worst tenth (was 18 to 34; it turns 72 degrees a second), every shot on both phones (8 of 8, 12 of 12; before, some or none).
+
+**Two packets of one millisecond** (somebody comes in: `bw` and `bs` together) made `NBT.at` divide 0 by 0: a guest's flyers got no place, then the robots and the gun that aimed at them, then debris there froze the page for minutes. Fixed in `NBT.at`; `updateDebris` (03_fx) drops a piece that is nowhere.
 
 ## THINGS OF A MAP (`src/16r_netthings.js`), every battle map
 Works by itself for a new map: parts that give way (`C.breaks`, 12zzzzz_twoside: `kb` [part, from where] fell, `km` [part] stands again, decided by the owner), moving parts (`mvAdd`, docs/MOVING_MAPS.md: `mv` [event], a guest's shots on one `bq` `md`).

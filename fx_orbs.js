@@ -31,7 +31,7 @@ float snoise(vec3 v){ const vec2 C=vec2(1./6.,1./3.); const vec4 D=vec4(0.,.5,1.
 // the noise ball: uAmp = how far the surface boils, uFreq = how fine, uTear = cut holes where the noise is low (a ball tearing apart)
 export function noiseBallMat(a, b, o = {}) {
   return new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: o.side ?? THREE.FrontSide,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: o.side ?? THREE.FrontSide, forceSinglePass: true,
     uniforms: { uT: { value: Math.random() * 10 }, uAmp: { value: o.amp ?? .25 }, uFreq: { value: o.freq ?? 2.2 }, uSpeed: { value: o.speed ?? .8 },
       uA: { value: new THREE.Color(a) }, uB: { value: new THREE.Color(b) }, uGlow: { value: o.glow ?? 1.6 }, uFade: { value: 1 }, uTear: { value: 0 } },
     vertexShader: NOISE + `
@@ -70,7 +70,7 @@ export function updateFX(dt) { for (let i = FX.length - 1; i >= 0; i--) if (!FX[
 function add(scene, fx) { FX.push(fx); return fx; }
 
 function shockRing(scene, p, col, R, life = .55) {
-  const m = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 64), new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(new THREE.RingGeometry(.86, 1, 64), new THREE.MeshBasicMaterial({ color: col, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true }));   /* light added to light: back and front in one draw are the same pixels as in two */
   m.rotation.x = -Math.PI / 2; m.position.copy(p); m.position.y += .05; scene.add(m); let t = 0;
   return add(scene, { update(dt) { t += dt; const u = t / life; m.scale.setScalar(.3 + R * (1 - (1 - u) * (1 - u))); m.material.opacity = 1 - u; return u < 1; }, dispose() { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } });
 }
@@ -129,10 +129,11 @@ export function vortexBlast(scene, p) {
   shockRing(scene, p.clone().setY(p.y - .2), K.b, K.R * 1.2, .6); shockRing(scene, p.clone().setY(p.y - .1), K.a, K.R * .8, .45);
   // the geometric shards: flat triangles flung out spinning
   const n = 26, tri = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, .32, 0), new THREE.Vector3(-.2, -.16, 0), new THREE.Vector3(.2, -.16, 0)]);
-  const shards = []; for (let i = 0; i < n; i++) { const s = new THREE.Mesh(tri, new THREE.MeshBasicMaterial({ color: new THREE.Color(i % 2 ? K.a : K.b).multiplyScalar(2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
-    s.position.copy(p); const d = new THREE.Vector3().randomDirection(); d.y = Math.abs(d.y) * .7 + .15; s.userData = { v: d.multiplyScalar(9 + Math.random() * 8), w: new THREE.Vector3().randomDirection().multiplyScalar(14) }; scene.add(s); shards.push(s); }
-  let t = 0;
-  add(scene, { update(dt) { t += dt; for (const s of shards) { const { v, w } = s.userData; v.y -= 8 * dt; v.multiplyScalar(Math.exp(-1.2 * dt)); s.position.addScaledVector(v, dt); s.rotation.x += w.x * dt; s.rotation.y += w.y * dt; s.material.opacity = Math.max(0, 1 - t / 1.1); } return t < 1.1; },
-    dispose() { for (const s of shards) { scene.remove(s); s.material.dispose(); } tri.dispose(); } });
+  /* (docs/SPEED.md 49) all of them one draw: each was its own, drawn back and front = 52 draws a blast */
+  const c = new THREE.Color(), I = new THREE.InstancedMesh(tri, new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true }), n); I.frustumCulled = false;
+  const shards = []; for (let i = 0; i < n; i++) { const s = new THREE.Object3D(); s.position.copy(p); const d = new THREE.Vector3().randomDirection(); d.y = Math.abs(d.y) * .7 + .15; s.userData = { v: d.multiplyScalar(9 + Math.random() * 8), w: new THREE.Vector3().randomDirection().multiplyScalar(14) }; I.setColorAt(i, c.set(i % 2 ? K.a : K.b).multiplyScalar(2)); s.updateMatrix(); I.setMatrixAt(i, s.matrix); shards.push(s); }
+  scene.add(I); let t = 0;
+  add(scene, { update(dt) { t += dt; for (let i = 0; i < n; i++) { const s = shards[i], { v, w } = s.userData; v.y -= 8 * dt; v.multiplyScalar(Math.exp(-1.2 * dt)); s.position.addScaledVector(v, dt); s.rotation.x += w.x * dt; s.rotation.y += w.y * dt; s.updateMatrix(); I.setMatrixAt(i, s.matrix); } I.instanceMatrix.needsUpdate = true; I.material.opacity = Math.max(0, 1 - t / 1.1); return t < 1.1; },
+    dispose() { scene.remove(I); I.dispose(); I.material.dispose(); tri.dispose(); } });
   sparks(scene, p, [K.a, K.b, 0xffffff], 50, 11, .8, 4);
 }
