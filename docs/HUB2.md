@@ -82,8 +82,13 @@ How the weight went: the wall is cut into eight slices so what is behind the cam
 - Upright: 113 to 150 draws from SELECT to the hall, two frames of 174 as the wall parts; 183k to 245k triangles (limit 220k); standing in the hall 114 to 126 draws, 200k. Sideways: 123 to 173 draws, 203k to 278k. Biggest camera step 0.15 m a frame, no jump at the hand-over.
 - What made it cheaper: hall parts flagged never-cull now cull; arms, card and iris are culled one by one; the hall's signs and lamps left the ink-mask pass; the people in the hall throw no shadow; the hall is not drawn until the wall has parted.
 
+## First picture
+- Software test, upright, LOW, cover gone: the title 40.8 and 44.1 s, the new hub 39.8 and 40.3 s (it was 49.7). Runs of the same build differ by about 3 s, so read it as "no later than the title".
+- How: `NOTITLE` pages (10_update) load no enemies, skip the second (canvas) set of shaders, and `placeEx` leaves the hall and the hidden play kit out of the loader. `h2Warm` makes them while she is being chosen: hall first, then the kit, paused while she walks off; longest slice 57 ms in software. SELECT pressed too early is remembered and goes when the hall is ready (17 s after the cover in software).
+- With everything warmed, nothing is compiled on the walk-off and back (284 programs before and after).
+
 ## Not done
 - Triangles pass 220k on some frames of the walk-off, draws 160 on two.
 - Her backpack and skates appear at once at the end of the walk-off (as in the old hub's swap). From the side the open leaves' backs are dark panels with small lights.
-- First picture time; the switch HUB: OLD / NEW; CUSTOMIZE without a page change; the home portal itself in its bay.
+- The switch HUB: OLD / NEW; CUSTOMIZE without a page change; the home portal itself in its bay.
 - Not checked: real phone, real gamepad, sound, a real longest frame, texture memory (143 to 150 textures).

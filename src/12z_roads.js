@@ -451,7 +451,7 @@ function rdNoise(x, z) { const i = Math.floor(x), j = Math.floor(z), u = x - i, 
 /* THE SURFACES (street, puddles, water): the shared SURFACE KIT's tables + ripples (12zs_surface: srfPud is read by the shader AND the grip, so the water you see
    IS the water you drive on) + the lap's own: the switch, the terrain's depth grid, the sea's height */
 const RDT = { on: (() => { try { return localStorage.getItem('jax.rdsurf') !== 'OLD'; } catch (e) { return true; } })(), U: { ...SRF.U, uSt: { value: 1 }, tD: { value: null }, uDb: { value: new THREE.Vector4() }, uSea: { value: 0 } } };
-const rdTable = srfTables, rdWetness = srfWet;
+const rdTable = srfTables, rdWetness = (x, z) => { srfTables(); return Math.max(0, Math.min(1, (srfPud(x, z) - RDT.U.srfLv.value) / .008 + .5)); };   /* (= srfWet, at the ROADS' own water level: 12zzzzz_tidy lowers the street's, the alleys keep theirs) */
 SRF.wet.push((x, z, y) => RD.built && RD.on && !(y && Math.abs(y - RD.O.y) > 14) && rdSurf(x, z) === 'wet');
 /* the RACING LINE: per sample, how far off the centre the cars run (m): pulled to the inside of each bend, eased over ~50 m */
 function rdLine(r) { if (r.LN) return r.LN; const n = r.n, at = i => r.closed === false ? Math.max(0, Math.min(n - 1, i)) : (i + n * 4) % n, K = new Float32Array(n), L = new Float32Array(n);
