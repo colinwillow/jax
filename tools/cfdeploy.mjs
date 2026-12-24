@@ -58,9 +58,9 @@ for (let i = 0; i < 4 && old === null; i++) { const raw = (() => { try { return 
   if (code === '200') { try { old = JSON.parse(body); } catch (e) {} } else if (code === '404') old = { files: {}, build: 0 }; }
 if (old === null) { console.error('cfdeploy: could not read the live manifest -- aborting (nothing changed)'); process.exit(1); }
 if (!PREFIX && old.build > build) { console.log(`cfdeploy: live is build ${old.build}, this is ${build} -- older, skipping`); process.exit(0); }
-/* LEAN CODE (tools/leancode.mjs, docs/SPEED.md): the game's code ships without its comments (same lines, same tokens, proven per file; a file that can't be proven ships as it is). CF_LEAN=0: ship the source.
+/* LEAN CODE (tools/leancode.mjs, docs/SPEED.md): the game's code ships without its comments (same lines, same tokens, proven per file; a file that can't be proven ships as it is). CF_LEAN=0: ship the source. CF_TIGHT=0: without comments but with its spaces (lean1).
    The mark after the sha makes a change of this rule re-upload the code once. */
-const LEAN = process.env.CF_LEAN !== '0', isCode = p => LEAN && codeFile(p), sig = f => f.sha + (isCode(f.path) ? ':lean1' : '');
+const LEAN = process.env.CF_LEAN !== '0', isCode = p => LEAN && codeFile(p), sig = f => f.sha + (isCode(f.path) ? (process.env.CF_TIGHT !== '0' ? ':lean2' : ':lean1') : '');
 /* ASSET STAMPS (index.html STAMP): assets.json = every picture / model / sound with a stamp of its content, so a new build downloads only what changed. CF_STAMPS=0: off (every asset again, each build) */
 const stamps = process.env.CF_STAMPS !== '0' ? stampList(tree) : {};
 const want = Object.fromEntries(tree.map(f => [f.path, sig(f)]));
