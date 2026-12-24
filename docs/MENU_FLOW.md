@@ -256,7 +256,7 @@ Colin: "I've seen so many cool things we created, but I can't find any of them..
 - The picked ride stands where a mode puts the hero car: city streets, fun track, the Peak, race track, drive lot, cube track, cube race, the story city (there hers is the nearest one now, near where she really lands). ON FOOT = none. BIG LUG stays out of the two cube modes (it walks, the road is for wheels). Not changed: CAR WRECKER, BIKE TRACK and the city pieces keep their own car.
 - THE GARAGE opens with the picked ride on the floor. All 22 can be painted there (buggy, rambler, 4x4, BIG LUG: `src/15g_ridepaint.js`).
 - One button under the name: on GUNS `CARRY THIS GUN` / `YOU CARRY THIS` (saved in `jax.carry`), on CAR `TAKE THIS RIDE` / `THIS IS YOUR RIDE` (the same `jax.ride` as the menu).
-- The carried gun takes her second slot, in the place of the super cannon everybody starts with, and is in her hand when the mode opens. Not in online matches, SHOOTOUT links with `match=`, or modes with their own guns (`CYG.skip` in `src/15g_ridepick.js`).
+- The carried gun takes her second slot, and is in her hand when the mode opens. Not in online matches, SHOOTOUT links with `match=`, or modes with their own guns (`CYG.skip` in `src/15g_ridepick.js`).
 - Picture: `images/feedback/menuflow/garage_carry.webp`.
 - The crate: every ride comes out of its box when it lands on the stage. Buggy, rambler and 4x4 use the cut and the moves of `src/12zzs_cratecars.js` (`crfCut`, `crfPose`), without its knocks. Picture: `images/feedback/menuflow/crate_rides.webp`.
 - Rambler + 4x4 have ONE model per page, and the story starts on the title's own page: `cyrGive` makes the stage let go of it before the game puts its own out. Keep that when a new vehicle loads its body from a file.
@@ -289,7 +289,7 @@ All thirteen: Garage, GUNS, then CARRY THIS GUN; all are in the showroom under W
 | Gun | Already on the hero without a pick |
 |---|---|
 | Pistol | yes, always the first slot |
-| Super cannon | yes, the second slot (not online, not in a shootout) |
+| Super cannon | only that one visit (the next start is normal again); not online, not in a shootout |
 | Uzi, sniper, auto rifle, machine gun, shotgun, rocket launcher, heat-seekers, flamethrower, water jet, arc gun, ink gun | no: the garage, or found on the ground and in crates in some modes |
 | Rocket hammer (THE BRICK), EMP grenade | not in the garage; showroom |
 
@@ -311,3 +311,12 @@ Not done or not checked:
 - Check: `node tools/menushot.mjs --nopad=1 --vp=390x844 --js=tools/titlesteady.mjs` (moves and turns per button; must be 0 for all but the logo's float and the arrows' slow pulse in size).
 - X-ray: `xrayGate` (`src/07_player.js`) on every twin; `xrayRoom()` says where there is none (title, hero page, car stage, wardrobe, the hub's swap stage).
 - The arrows are the flat drawings (`images/reference/select_title/flat`). CHOOSE YOUR BADDIE stays bent (`tools/bendart.py`).
+
+## The bent name card (Dec 24)
+Colin: "if you bent it you'd see a little more of [her feet]". Debug panel, TITLE: `NAME CARD: BENT / FLAT` (`jax.cardbend`, BENT default) and `NAME CARD BEND` (`jax.cardbendR`, the radius in m).
+- **Upright** (and sideways CENTRED) it is a real band in the scene (`chbCardBent`, 08e): a cylinder .52 m round, the picture even along the arc, top leaning out .2 rad. That is the bend `tools/bendart.py` drew
+  the lettering with. The stage's own radius (about 1.7 m) is hardly a bend at a card's width (4 px): dial it to see. No posts or top lip over it, only a bent foot.
+- **Where it stands** (`chbCardFitBent`): evenly between her soles and the lettering's middle. She stands on the iris, higher than the deck the flat card was measured from, which is why the flat one lay over her feet.
+  Lowest point of the heroes at 390x844: y 620-629, card top 636. The arrows stand at the card's middle (`chbCardArrows`, by `translate`).
+- **Short screens / a home bar**: the buttons keep their size, so there is less room; the title camera then puts her up to 8 % higher (`chbFeet`) and the card keeps its proportion (390x664, 393x852 with 34 px under SELECT).
+- **Sideways SPLIT**: the card is a DOM picture in the left column; `ncardPut` bends it on a canvas with the lettering's sum (`ncbDraw`), black corners cut off. The title line's height is now its true one, so the gaps are even.

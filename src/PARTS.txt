@@ -436,6 +436,7 @@
 12zzzzz_bgtoys
 12zzzzz_bgdrive
 12zzzzz_bgyards
+12zzzzz_bgswitch
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
@@ -578,6 +579,7 @@
 15q_racecity
 15r_cityjump
 15r_citycut
+15p_cubeducks
 15r_citysee
 12zzzzz_rgkit
 12zzzzz_racegarage
@@ -590,6 +592,8 @@
 15o_rgonline
 12zzzzzz_carbalance
 12zzzzzz_roadweld
+12zzzzzz_behind
+12zzzzzz_backs
 15r_sidedoor
 15s_racefriends
 15t_racetwo

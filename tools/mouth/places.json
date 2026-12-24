@@ -187,5 +187,68 @@
 "hw": 80,
 "top": 96,
 "foot": 190
+},
+"jax": {
+"glb": "jax",
+"yc": 0.8427,
+"x": 124,
+"line": 152,
+"hw": 212,
+"top": 108,
+"foot": 190
+},
+"gillie": {
+"glb": "gillie",
+"yc": 0.84,
+"x": 100,
+"line": 145,
+"hw": 75,
+"top": 128,
+"foot": 194
+},
+"cyan": {
+"glb": "cyanide",
+"yc": 0.8445,
+"x": 174,
+"line": 156,
+"hw": 64,
+"top": 130,
+"foot": 204
+},
+"cyber": {
+"glb": "cybergirl",
+"yc": 0.8635,
+"x": 146,
+"line": 146,
+"hw": 118,
+"top": 106,
+"foot": 202
+},
+"cyber2": {
+"glb": "cybergirl2",
+"yc": 0.848,
+"x": 152,
+"line": 153,
+"hw": 92,
+"top": 102,
+"foot": 216
+},
+"cyber3": {
+"glb": "cybergirl3",
+"yc": 0.854,
+"x": 150,
+"line": 155,
+"hw": 88,
+"top": 106,
+"foot": 208
+},
+"bunnymix": {
+"glb": "bunny_mix",
+"yc": 0.8737,
+"x": 154,
+"line": 149,
+"hw": 68,
+"top": 118,
+"foot": 198
 }
 }
