@@ -53,7 +53,7 @@ F P Q L are the race's letters. Compared = Mothers, chips, robots by kind, winne
 
 **Bytes** (kB/s, sends / receives): two people about 10 / 6 for the owner, the reverse for the guest. Four on LONGWAVE: a guest 2.6 / 12 to 13.5, the owner 7 / 8 (24 robots). With three or more, whoever has nobody within 70 m sends every second pose (`NPZ.far`, 16m).
 
-**Waiting for Colin's word:** the match list. `server/worker.js` knows 'mother', 'battle', 'pit' and is NOT deployed; after that `QBT.live = true`.
+**The match list is live** (Colin's go, Dec 24): the server knows 'mother', 'battle' and 'pit', and `QBT.live` is true.
 
 **Open:**
 - Never seen on a real phone or over the real relay. First thing to do.
@@ -133,7 +133,7 @@ Here is what the MAP does. The owner decides and says it once, in `bw`:
 THE RIDES: with friends every phone has only its own truck, in its own yard; the others see it there (15j). What a guest buys that is planted or worn (pylon, armour, ship) is paid with `bq` `pay`.
 Somebody who comes in the middle gets all of it in `bs`.`g` (`NBT.snap`, `NBT.putSnap`). ANOTHER MAP: `NBT.x.push([name, ...])` on the owner, `NBT.ev[name]` on the others, `NBT.wishes[name]` for what a guest asks, a row in snap and putSnap.
 
-## WHOEVER IS THERE (`src/16s_quickbattle.js`), ready, OFF
+## WHOEVER IS THERE (`src/16s_quickbattle.js`), ON since Dec 24
 Mother Match, battleground, LONGWAVE and THE PIT with strangers, through the match list. Two switches: `server/worker.js` must be deployed (its `MODES` now has `mother`, `battle` and `pit`), then `QBT.live = true` shows the ONLINE button. `?qb=1` = on for one phone.
 Menu: ONLINE asks the list; it finds one (any map: the code's letter is the map) or opens a room. The room: nobody in 15 s (`QBT.door`) = bots play, the list keeps hearing how many places are free, a late one takes a bot's place (Mother Match: a new match starts). Full or silent for 14 s = a room of one's own.
 
