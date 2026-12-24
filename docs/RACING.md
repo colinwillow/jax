@@ -30,7 +30,7 @@ How it was looked at: a headless browser on the LOW setting. FUN TRACK, THE PEAK
 | | track | its character | what it lacks |
 |---|---|---|---|
 | 1 | FUN TRACK | the toy box: jumps, loop, stompers, lake | done: dry road, boards, trees, bowling pins |
-| 2 | THE PEAK | climb, one huge launch, a mad way down | done: painted by height, boards, banners, snowmen. Left: the start and the way down are plain |
+| 2 | THE PEAK | climb, one huge launch, a mad way down | done: painted by height, boards, banners, snowmen, a road that tells the height, lamps |
 | 3 | CITY LAP | our city at night in the rain, flat and fast | done: race, big jump, short cut. Left: the corner at 3,790 m is over budget |
 | 4 | CUBE RACE | gravity: six sides of a cube | done: shared race, rubber ducks. Left: the start line is over budget |
 | 5 | TRINITY | Colin's own drawing | not built; only once the four are finished |
@@ -51,7 +51,7 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 | | EASY | MEDIUM | HARD |
 |---|---|---|---|
 | FUN TRACK | 1st by 11 s (at .98, now 1.01) | 2nd | 6th by .1 s (at 1.17, now 1.165) |
-| THE PEAK | 1st by 5 s | 3rd, 4th (at 1.1, now 1.095) | 6th by .6 s (at 1.125, now 1.115) |
+| THE PEAK | 1st by 4 s | 3rd | 4th |
 | CUBE RACE | 1st by 5 s | 3rd, 3rd, 3rd | 5th, 4th, 5th |
 | CITY LAP | 1st by 6 s | 2nd, 3rd, 3rd | 5th, 5th, 5th |
 
@@ -84,6 +84,12 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 - The big moment = the summit launch, the choice = the shortcuts, both as before. The laugh = 25 snowmen in crash helmets standing on the snow road: a car, a shot or a grenade bursts them, they cost no speed, back after half a minute. Tables: `pkaMen`.
 - Dec 24, autopilot: easy won by 2.4 s (30 m/s), medium 3rd, 1 s behind the winner (32 m/s). Her car alone, upright, about 25 looks by day and night: at most 157 draws / 215k triangles. With the five rivals close by it was not measured.
 
+### THE PEAK's road tells the height (`src/12zzz_peakroad.js`, goes with PEAK: PAINTED)
+- Painted in the road's own shader, no draw: earth and red leaves at the foot, repairs and rubber in the bends in the middle, snow with two cleared wheel tracks on top, three big arrows every 90 m. Another track can paint its tarmac the same way: `RD.paintX` (colour), `RD.paintV` (vertex) in `12z_roads`.
+- 18 m wide where nothing happens, 26 m in bends, at the start, by the jumps and the shortcuts' mouths.
+- Night: 81 lamps, one every 60 m, their light painted on the road; the moon on snow and rock. Snowmen have a blue shaded side.
+- Dec 24, her car alone: upright at most 112 draws / 172k; sideways at most 129 / 235k (at 3,300 m, the ridge, by night; over budget). Races: easy 1st by 4 s, medium 3rd, hard 4th; no rescues.
+
 ### THE FUN TRACK is tidied (`src/12zzz_funart.js`; perf VEHICLES/ROADS, FUN TRACK: TIDIED / AS IT WAS, next load)
 - The road is nearly dry (by day the puddles were flat purple sheets), 162 arrow boards round the bends (lit at night), a row of red trees close to the road.
 - The laugh = ten bowling pins, 3.5 m tall, on the long straight (sample 1160). A car, a shot or a blast knocks them over and they take each other down. In the middle, or 1 m beside it = all ten = STRIKE and her boost is full; 2.5 m beside it six, 4 m seven. They stand again when she has gone. Not on the battle, derby and skate pages.
@@ -102,7 +108,7 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 - Colours: evening and dream looked at on FUN TRACK and THE PEAK; the city in all four ([evening](../images/feedback/racing_city_evening.jpg)); the cube has its own six lights.
 
 ### Handover: the parts
-15j race mode and the hill tracks | 15p_racecube shared race for city + cube | 15q city | 15r_cityjump, 15r_citycut, 15r_citysee | 15p_cubeducks | 15p_rivalhit | 12zzz_peakart, 12zzz_funart | 15n_prizes. Tests: `tools/race/lap.sh` (hills), `cubelap.sh` (city, cube), `look.sh` (driver's eye), `citydiff.js`, `citysee.sh`. **Trap:** the light is `setTime('NIGHT')`, in capitals; `night` is no light at all and shows DREAM.
+15j race mode and the hill tracks | 15p_racecube shared race for city + cube | 15q city | 15r_cityjump, 15r_citycut, 15r_citysee | 15p_cubeducks | 15p_rivalhit | 12zzz_peakart, 12zzz_peakroad, 12zzz_funart | 15n_prizes. Tests: `tools/race/lap.sh` (hills), `cubelap.sh` (city, cube), `look.sh` (driver's eye), `citydiff.js`, `citysee.sh`. **Trap:** the light is `setTime('NIGHT')`, in capitals; `night` is no light at all and shows DREAM.
 
 ## 4. PRIZES (`src/15n_prizes.js`)
 ![won, bought, worn](../images/feedback/racing_prizes.jpg)
