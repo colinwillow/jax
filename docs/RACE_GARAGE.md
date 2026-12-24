@@ -121,11 +121,17 @@ What the night alley has and the bay had not: one big light that is a thing, a w
 ![the hall, upright](../images/feedback/racegarage/8_hall_upright.webp)
 ![the hall, sideways](../images/feedback/racegarage/8_hall_sideways.webp)
 
-## Online: what the online worker has ready (Dec 24, not joined yet)
-- Ride + hero records are in the pose already (`P.hl / P.hlk`, `P.ho`); inside a pick: `rideRec()`, `heroRec()` (plain text). A copy of somebody's ride: `rideDraw(P.hlk)`.
-- `NCR.hide = 1` hides the net cars + drivers while the ring runs; 0 at the hand-over.
-- `nrcPlate(true / false)` when you stand on the plate / reverse out; `NRC.S.plate` = 0 or the moment on the host's clock (`nrcNow()`); nobody counts as late for 20 s after it.
-- RACE ONLINE = `src/15o_raceonline.js` (`&race=1&online=1`, friends `&match=CODE&mode=race`): our ring takes the place of its waiting card (`RCM.st = 'lobby'`); to show: `RCO.pub`, `RCO.on`, `NRC.S.w`.
+## Online in the ring (`src/15o_rgonline.js`, `RGO`)
+Address: `sb=roads&fun=1&rg=1&race=1&online=1&lvl=medium` (open race) or `&match=FABC&mode=race[&host=1]` (friends). The menu's own way there: `rcoUrl` in `15o_raceonline.js` still takes `&rg=1` out; that is the switch.
+- **One event, `rg`** (every change, else every 2.5 s): `h` hero, `r` ride, `l` stands on the plate; then also `rr` = `rideRec()`, `ho` = `heroRec()`. In: `rgoHear` checks it, `rgoSeats` hands it to `rgPick`, the same door the rivals use.
+- **Seats**: a seat of the race takes the ring place of the rival whose box it is (`RGO.map`), the same on all phones; she herself is always the third, so whoever has that box stands in hers. A rival whose place is wanted drives back into its bay first.
+- **The moment**: on the plate = `nrcPlate(true)`, and 15o's waiting card (who is in, seconds, START, INVITE, ALONE, LEAVE) opens over the ring. The host's `NRC.S.plate` starts all rings (`RG.gate`); the film then runs on the host's clock, a slow phone leaves pictures out. Then everybody is in the box and 15l goes on: grid, 3 2 1, GO.
+- **Who dawdles**: in an open race the others' waiting shows as THEY WAIT FOR YOU with 30 s, then the pick counts as made; the host counts without a silent one after 60 s. Among friends START decides.
+- **No ring**: she comes while a race runs, or to a rematch = straight to the waiting card. No server in 12 s = the rivals' race in the same garage.
+- `NCR.hide` is 1 while the ring runs; the race's clock runs from the first second (`frcTick` with `RCM.st` 'wait').
+- Test: `ROOM=- node tools/netplay.mjs <dir> 2 '<query>'`.
+
+![online: the plate, up, the row, the grid, GO](../images/feedback/racegarage/9_online_upright.webp)
 
 ## Not there yet
 - The plate itself is still matt (no reflection).
