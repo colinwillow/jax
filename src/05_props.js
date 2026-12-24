@@ -19,7 +19,7 @@ function skyBlocks(px, py, pz, top) { const sid = nextSid++; if (CUR) CUR.sids.p
     const dx = (ci + a + .5) * CELL - px, dz = (ck + b + .5) * CELL - pz; if (!hex(dx, dz, r)) continue; const rim = !hex(dx, dz, r - .5);
     const fam = !rim ? 'pj0' : L === 0 ? ((((a + b) % 7) + 7) % 7 === 3 ? 'pj4' : (((a - b) % 9) + 9) % 9 === 5 ? 'pj9' : 'pj3') : L === 1 ? 'pj2' : 'pj5';   /* the city's own: grey pj0 deck, yellow pj3 rim, blue pj4 / pink pj9 accents, trim + foundation under */
     addCell(ci + a, jT - L, ck + b, FAMCOL[fam] ?? 0x56525e, sid, fam); }
-  const yTop = (jT + 1) * CELL, g = new THREE.Group(); g.position.set(px, yTop - SKYP.th / 2, pz); scene.add(g);
+  const yTop = (jT + 1) * CELL, g = new THREE.Group(); g.position.set(px, yTop - SKYP.th / 2, pz); g.userData._by = 'skyBlocks'; scene.add(g);
   const st = { min: new THREE.Vector3(px - R * .75, yTop - .3, pz - R * .75), max: new THREE.Vector3(px + R * .75, yTop, pz + R * .75), m: null, sky: 1 };   /* (not in STATIC: the cells are the floor) the claim box */
   const P = { g, st, noz: [], home: new THREE.Vector3(px, yTop, pz), ph: 0, slide: null, ch: CUR, top, prev: g.position.clone(), blocks: true, sid };
   if (top) { const gem = new THREE.Mesh(coreGemGeo(), new THREE.ShaderMaterial({ uniforms: { uT: GLOWU.uGT, uGlow: { value: .7 } }, vertexShader: CRYSTAL_VS, fragmentShader: CRYSTAL_FS, toneMapped: false }));

@@ -116,7 +116,7 @@ The front is a mouth that yawns (teeth on a moving jaw, a uvula, two eyes with l
 All in `images/feedback/bigpush/inside/`: arcade, laundry, tubes, chop, diner, clinic, club, noodles, cinema. `kit.js` now belongs to the METROPOLIS worker (buildings made in small steps in the live city).
 
 **Asked for and NOT done:**
-1. LAST LIFE and LOST SOCK still show hero and slackjaw portraits. Colin wants carved street art instead (`carved_icons`, `carved_critters`, `carved_tags`). It is mostly one line per cell in `tools/inside_pack.py`; the carved sheets are transparent, so check the cells that lie on a dark board. HOTEL OF TUBES, CHOP CHOP, BAD EGG and SPARE PARTS were not checked for the same rule.
+1. (done for LAST LIFE and LOST SOCK, Dec 24: carved street art, `'on'` and `'in'` in `tools/inside_pack.py`; the marquees DROOL RACER and ROBOT LILY keep their tiny drivers) HOTEL OF TUBES, CHOP CHOP, BAD EGG and SPARE PARTS were not checked for the same rule.
 2. HOTEL OF TUBES: a forgiving climb (wider landings or a lip at the corners; a fall lands on something that bounces her back to the last bed), tested with the stick.
 3. Showroom rows of LAST LIFE and LOST SOCK: a dark box seen from behind. Leave out the front wall and the thin rails, turn the row (`yaw`) so the star wall faces the first view, start it lit. Probably true for the other rows too.
 4. (done, see IN SMALL STEPS)
@@ -124,6 +124,7 @@ All in `images/feedback/bigpush/inside/`: arcade, laundry, tubes, chop, diner, c
 **Never checked for any building:** a real iPhone, a gamepad, the dream, the sounds by ear (the club's songs above all).
 
 ## IN SMALL STEPS (`at.slow`, the live city)
+A building with `city: 1` takes its compressed sheet there: `node tools/inside_ktx.mjs <id>` (1024 x 512, one byte a pixel, kept once loaded).
 `INS.open(id, { x, y, z, q, slow: true, tex: 1024 })` makes a building without holding a frame. The building files need nothing for it:
 - `build / fine / out / init` run at once, but their builder (`QB`) only writes the shapes down, each with its place; `pour` makes them, about 5 ms a frame. Whoever reads `B.P` and friends gets the real points (everything noted so far is made first). A geometry from `B.geo()` in `init` is empty until then: do not read it there.
 - The light grid, the uploads and the first draw of each big mesh have frames of their own. `tex: 1024` shrinks the sheet off the main thread (2.7 MB instead of 10.7).

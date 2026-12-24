@@ -651,7 +651,7 @@ function streetGrid(cx, cz) { const cs = CH.size, x0 = cx * cs - cs / 2, z0 = cz
     hwStatic(ch, x0 - H, y0 + Hh - .5, z0 - H, x0 + H, y0 + Hh, z0 + H);
     for (const s2 of [-1, 1]) hwStatic(ch, x0 - H, y0 + Hh - .5, z0 + s2 * H - (s2 > 0 ? .25 : 0), x0 + H, y0 + Hh + .9 + SW.h, z0 + s2 * H + (s2 < 0 ? .25 : 0)); }
   let piece = ''; if (arms.N || arms.S || arms.E || arms.W) { piece = kitNode(acc, x0, z0, arms); n++; }
-  if (!n) return 0; for (const m of streetMeshes(acc, GRID.road, cx * cs, cz * cs)) { if (m.userData.fmf == null) m.userData.street = 1; scene.add(m); CUR.decor.push(m); } /* (build 489) a street LAYS ITSELF in (02_mega layStreets) */ return piece || n; }
+  if (!n) return 0; for (const m of streetMeshes(acc, GRID.road, cx * cs, cz * cs)) { if (m.userData.fmf == null) m.userData.street = 1; m.userData._by = 'streetGrid'; /* (00_core WHOBY) its label without a call stack */ scene.add(m); CUR.decor.push(m); } /* (build 489) a street LAYS ITSELF in (02_mega layStreets) */ return piece || n; }
 for (const S of STREETS) streetBuild(S);
 // ---------------------------------------------------------------- breakable voxels
 const CELL = 0.5;
@@ -1165,9 +1165,16 @@ function cellUncover(n) { if (n.idx < 0) showCell(n); else if (n.fs && n.m && n.
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'); let want = BFACE.on; const lb = () => b.textContent = 'BLOCK FACES: ' + (want ? 'EXPOSED (only faces nothing covers)' : 'ALL (whole boxes)') + (want !== BFACE.on ? ' (reload to apply)' : ''); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); want = !want; lb(); try { localStorage.setItem('jax.bfaces', want ? 'exposed' : 'all'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 function cullKeys(keys) { for (const K of keys) { const c = cells.get(K); if (c) cullCell(c); } }
+/* (docs/SPEED.md 12) A CHUNK GOES A BATCH AT A TIME: cube by cube, each one leaving drew new faces on its neighbours, which left next (0.54 > 0.34 ms a frame while running through the city). RCB: while a batch is open the cubes only
+   leave; the ones that STAY get their faces once, when it closes -- the same city at every pause. jax.rcbatch = 0: as before. Perf PERFORMANCE: CHUNKS GO IN BATCHES, live */
+const RCBS = { on: (() => { try { return localStorage.getItem('jax.rcbatch') !== '0'; } catch (e) { return true; } })(), n: 0, saved: 0 }; let RCB = null;
+function rcbClose() { const L = RCB; RCB = null; if (!L) return; RCBS.n++; if (BSEAL.m.size) { const S = new Set(); for (const c of L) if (!S.has(c.sid) && BSEAL.m.has(c.sid)) { S.add(c.sid); bfUnseal(c.sid); } }
+  for (const c of L) for (const [a, b, d] of NB6) { const n = cells.get(key(c.i + a, c.j + b, c.k + d)); if (n) cellUncover(n); else RCBS.saved++; } }
+setTimeout(() => { if (window.JAX) window.JAX.rcbs = RCBS; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CHUNKS GO IN BATCHES: ' + (RCBS.on ? 'ON' : 'OFF (cube by cube)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); RCBS.on = !RCBS.on; try { localStorage.setItem('jax.rcbatch', RCBS.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PERFORMANCE', b); }, 0);
 function removeCell(c) {
   hideCell(c); if (REMOVED.length < 4000) REMOVED.push([c.i, c.j, c.k]);
-  cells.delete(c.K); structs.get(c.sid)?.delete(c.K); if (BSEAL.m.size && BSEAL.m.has(c.sid)) bfUnseal(c.sid);
+  cells.delete(c.K); structs.get(c.sid)?.delete(c.K); if (RCB) { RCB.push(c); return; } if (BSEAL.m.size && BSEAL.m.has(c.sid)) bfUnseal(c.sid);
   for (const [a, b, d] of NB6) { const n = cells.get(key(c.i + a, c.j + b, c.k + d)); if (n) cellUncover(n); } // uncovered: drawn again (BLOCK FACES: or its face toward the hole)
 }
 const cellAt = (x, y, z) => GF.local ? gravCellAt(x, y, z) : (cells.get(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL))) || voxAt(x, y, z)); /* (build 248) || the voxel sandbox (02b) */
@@ -1392,7 +1399,7 @@ setTimeout(() => { if (window.JAX) window.JAX.CFREE = CFREE; if (typeof perfRow 
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CFREE.on = !CFREE.on; l(); try { localStorage.setItem('jax.cfree', CFREE.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 /* (1927) CHUNK UNLOAD STAGED: the cells come out in batches of 150 a step (his 28-90 ms unload frames); in play updateChunks advances it within CHSTG.ms */
 function* unloadChunkG(ch) { if (typeof CHSTG !== 'undefined' && CHSTG.g && CHSTG.ch === ch) { CHSTG.g = null; CHSTG.ch = null; try { recording = false; CUR = null; } catch (e) {} } /* (1925) a chunk unloaded mid-build: its build stops */ try { gbUnload(ch); } catch (e) {} /* GUN BEACONS (05k) */ try { grUnload(ch); } catch (e) {} /* (968) its grind rails (07c) */
-  { let n = 0; for (const K of ch.keys) { const c = cells.get(K); if (c) removeCell(c); ORIG.delete(K); inFlight.delete(K); if (++n % 150 === 0) yield 1; } }
+  { const Ks = ch.keys; for (let i = 0; i < Ks.length; i += 150) { const e = Math.min(Ks.length, i + 150); if (RCBS.on) RCB = []; try { for (let q = i; q < e; q++) { const K = Ks[q], c = cells.get(K); if (c) removeCell(c); ORIG.delete(K); inFlight.delete(K); } } finally { rcbClose(); } if (e - i === 150) yield 1; } }
   REMOVED.length = 0; // (an unloaded chunk is not a collapse)
   const frBefore = CFREE.on ? new Set(scene.children) : null;   /* (2003) CHUNK FREE: what this unload takes out of the scene (no yield from here to the end) */
   for (const sid of ch.sids) { structs.delete(sid); SIDHIT.delete(sid); rebuildQ.delete(sid); BSEAL.m.delete(sid); }
