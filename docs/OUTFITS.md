@@ -170,6 +170,9 @@ Arrows beside her at the height of each piece; the panel changes the piece last 
 - Skirts are evened out over 7 cm of height (`roll`) and widen only below the hip (`flare`), or there is a corner at her hip. Pockets on an open jacket start past the opening's angle at the WAIST (46 deg), not at the chest, or they stick out over the edge.
 - The clothes of the OLD feet (`cyanbase_old*`) still have the old barrel cut.
 
+## THE SHORTS AND THE ARMOUR (Dec 24)
+CUT-OFF SHORTS and BIKE SHORTS end at 36% of the thigh (`yy(.36)`, a little higher outside): 13 to 16 cm below the hip joint, seat covered in every move looked at. Over them the fitted suit leaves a band of bare thigh: docs/ULTRA_SUIT.md THE BAND, checked by `node tools/outfits/thighgap.mjs`. After clothes change shape also run `node tools/armour/cloth.mjs cyanbase slots`, and with `runner`, `bruiser`, `street` in its place.
+
 ## What failed
 - **Tops with a radius of their own** (`prof`: jackets 17.4 to 22.6 cm all round, tees 15.5 to 20.5, from the chest to the hem) and a drape that never came back in: her waist is 7.5 cm to the side, so 10 to 14 cm of air = the belly. There is no cloth simulation; the shape was asked for.
 - `hangR` read the under side of a sleeve as the coat's waist: the belt stood 6 cm off. It leaves points near the arm out now.
