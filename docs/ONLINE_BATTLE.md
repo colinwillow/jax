@@ -57,4 +57,35 @@ Lost packets never lose a message, they hold up everything behind them (0.2 s an
 
 `tools/netplay.mjs <dir> <how many> '<query>'` keeps 1 to 4 browsers in one room and runs what is dropped into `<dir>`; `tools/netrelay.mjs` is the relay with a bad line in front (`/ctl?delay=75&jit=15&loss=.03` = 150 ms from phone to phone, 3 % lost each way) and a counter per socket (`/stat`).
 
+## THE SAME ON EVERY SCREEN: cars and drivers on the fun track (`?sb=roads&fun=1`)
+Checked with two browsers, the same car, the same camera, the same moment (`tools/netplay.mjs`). [x] = compared in a pair of pictures or by numbers. [ ] = not compared yet.
+- [x] which car, its place, height on its springs, steering, wheels turning
+- [x] paint: colours + patterns per zone, on the body and the wheels
+- [x] bought parts: antenna + flag, bull bar, lamps, speaker, star wheels
+- [x] ink lines, mirrors, antenna (others' cars switch to the coarse shape from 16 m, 8 m in a race; hers never does)
+- [x] steering wheel, scarf / skull / flag in the wind (the wind is not frame for frame the same)
+- [x] hover form, its jets, how far it is unfolded
+- [x] boost flames
+- [x] the power-up on its mast (kind, unfolding, turning, kick), its rockets, its mines
+- [x] pieces bent and off, blow-up, comeback (the loose pieces fly their own way on each phone)
+- [x] the driver: seat, outfit
+- [ ] armour change in mid game, tricks in the air (seen by position only), tyre marks + smoke + spray (built, not compared), engine sound of others (not built)
+
+## THE RACE (`src/15l_netrace.js`)
+- **The host runs the rivals and decides.** Everybody drives their own car and says how far they are; the host sends the order four times a second and the table. All times count on the host's clock (ping), so the countdown and GO fall together.
+- **Boxes:** person 1 to 4 get the two back rows; rivals fill to six cars. Two people = 4 rivals, four people = 2.
+- **Start:** everybody stopped in their own pink box, or 12 s after the first one. Who misses it drives along, not in the race, and gets in next time.
+- **Finish:** own time when over the line; the table fills as the others come in. It closes 60 s after the first.
+- **Rematch:** RACE AGAIN puts you in your box; same rule as the start.
+- **Leaving:** a racer's row goes. The host leaves: the next one takes over with the rivals where they were.
+- **Shared:** pick-ups taken, health of the hives on the road, stompers in step, mines go off under other people's cars.
+- **For a lobby or garage:** `NRC.S` (seat, racers, st), `NRC.my` my box, `NRB` the four boxes, `frcAgain()` = me into my box. When every phone has called it, the count starts by itself.
+
 ## BUILDS
+
+**Build "Cars and the race online" (Dec 24).** 15i one message a frame + the sender's clock; 15j everybody's own ride; 15k its fine things; 15l the race.
+- All tests LOCAL: headless browsers against our real relay code on one machine (this machine may not reach the real service). Slow frames (4 to 8 a second when drawing).
+- Two people, 75 ms each way, 3 % of packets sent again 250 ms later: two laps, order, times and table the same on both; rematch; host leaves in mid race = the other goes on. Host 18 messages and 16 kB a second, guest 19 and 9 kB; the relay's limit is 60. Nothing dropped.
+- Four people + 2 rivals start one race. LOW, upright, on the grid: 114 to 142 draws, 158 to 223k triangles (measured before others' cars in a race were told to go coarse earlier; not measured again).
+- Not checked: real phones, the real service, a third or fourth person's finish, bikes in the race, co-op rooms, `?sb=mother` with the new parts, cities without breaking cars.
+- A trap: `netSend` wrappers under 15i are skipped by packets. Fields of a pose go in through `cntOut`.
