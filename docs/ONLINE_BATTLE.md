@@ -1,6 +1,6 @@
 # THE BATTLEGROUND ONLINE: four players, each with a ride, robots and a mother hive
 
-Read from the code and measured on Dec 24 (build 3181). The newest state is at the end ("BUILDS").
+Battles: section 3. Races: "BUILDS" at the end. Sections 1 and 2 describe the line itself (Dec 24, build 3181).
 
 ## 1. WHAT ONLINE PLAY IS TODAY
 
@@ -40,18 +40,28 @@ Lost packets never lose a message, they hold up everything behind them (0.2 s an
 - **The host is nearly at the relay's limit before a single robot is sent.** Shots, robots and chips on top would be dropped silently. So: everything a phone has to say in one frame goes out as one message.
 - Only local: the environment these tests run in may not reach the real relay. Cloudflare's own delay, phones and mobile internet are NOT measured.
 
-## 3. WHAT IS MISSING FOR THE BATTLEGROUND
+## 3. BATTLES WITH FRIENDS: WHERE IT STANDS (handover)
 
-1. **Cars:** any ride but the hero's own; steering, hover form, boost; damage, parts off; shooting somebody else's car; a turn that is as late as the position; a parked car more than 60 m off; three others' cars on a small phone (the limit is two).
-2. **Mother mode has nothing online:** chips, buying, throwing, the robots and both mothers live on one phone, and it knows two sides, not four.
-3. **The match list** has no "battle". A private code works without a server change.
-4. **The end:** the result is a line of text in the status chip.
+| Mode | Code | People | Owner | Compared to the end, bad line |
+|---|---|---|---|---|
+| MOTHER MATCH | M | 2 | 16n | yes, also the changing map (`&chg=1`) |
+| BATTLEGROUND, four homes | B | 2 to 4, bots fill up | 16n + 16q | 2 and 3 people |
+| LONGWAVE | W | 2 to 4, bots fill up | 16n + 16q | 2, 3 and 4 people |
+| THE PIT | T | 2 | 16u | yes |
 
-## 4. THE PLAN
+F P Q L are the race's letters. Compared = Mothers, chips, robots by kind, winner, places, end card. All of it LOCAL: headless browsers, our real relay code, 75 ms each way, jitter 15, 3 % lost.
 
-- One message a frame per phone; the sender's own clock in it; each phone is drawn as late as its line needs, no later.
-- Each player owns their ride. Another phone shows a car that breaks (12zzv) in its place; hits on it are sent to the owner, the owner's word counts.
-- The host owns robots, chips and mothers. The robots go out as ONE packed swarm message, a few times a second; buys, throws and hits are asked of the host. Host gone = the next one takes over from the last swarm it saw.
+**Bytes** (kB/s, sends / receives): two people about 10 / 6 for the owner, the reverse for the guest. Four on LONGWAVE: a guest 2.6 / 12 to 13.5, the owner 7 / 8 (24 robots). With three or more, whoever has nobody within 70 m sends every second pose (`NPZ.far`, 16m).
+
+**Waiting for Colin's word:** the match list. `server/worker.js` knows 'mother', 'battle', 'pit' and is NOT deployed; after that `QBT.live = true`.
+
+**Open:**
+- Never seen on a real phone or over the real relay. First thing to do.
+- The changing map has no letter and no row in the menu.
+- Somebody whose phone sleeps for more than 6 s loses the owner's role, and with a third person waiting in the pit also the seat.
+- A big machine that lost plates or an arm looks whole to somebody who comes in later, until its next hit.
+- Four people near each other cost a guest about 20 kB/s: the poses (16m) are two thirds of that.
+- In the pit upright you hardly see your friend on the far stand.
 
 ## 5. TESTING
 
@@ -120,12 +130,28 @@ THE RIDES: with friends every phone has only its own truck, in its own yard; the
 Somebody who comes in the middle gets all of it in `bs`.`g` (`NBT.snap`, `NBT.putSnap`). ANOTHER MAP: `NBT.x.push([name, ...])` on the owner, `NBT.ev[name]` on the others, `NBT.wishes[name]` for what a guest asks, a row in snap and putSnap.
 
 ## WHOEVER IS THERE (`src/16s_quickbattle.js`), ready, OFF
-Mother Match, battleground and LONGWAVE with strangers, through the match list. Two switches: `server/worker.js` must be deployed (its `MODES` now has `mother` and `battle`), then `QBT.live = true` shows the ONLINE button. `?qb=1` = on for one phone.
+Mother Match, battleground, LONGWAVE and THE PIT with strangers, through the match list. Two switches: `server/worker.js` must be deployed (its `MODES` now has `mother`, `battle` and `pit`), then `QBT.live = true` shows the ONLINE button. `?qb=1` = on for one phone.
 Menu: ONLINE asks the list; it finds one (any map: the code's letter is the map) or opens a room. The room: nobody in 15 s (`QBT.door`) = bots play, the list keeps hearing how many places are free, a late one takes a bot's place (Mother Match: a new match starts). Full or silent for 14 s = a room of one's own.
 
 ## THINGS OF A MAP (`src/16r_netthings.js`), every battle map
 Works by itself for a new map: parts that give way (`C.breaks`, 12zzzzz_twoside: `kb` [part, from where] fell, `km` [part] stands again, decided by the owner), moving parts (`mvAdd`, docs/MOVING_MAPS.md: `mv` [event], a guest's shots on one `bq` `md`).
 LONGWAVE (code letter W) needs nothing else than the battleground's part and this: its bridges are the battleground's lever. Its chips over the jumps: `la` [which, seat]. A car counts on the phone that drives it, so any phone may say `kb` first.
+
+## THE PIT (`src/16u_netpit.js`)
+Codes with T (`?sb=pit&match=TXXX`, the creator adds `&host=1`), two people. Not over 16n: the pit's whole match is one object without a picture (`BPT.S`), so one phone owns it and the other shows it.
+- **pw**, 8 times a second from the owner: both sides' row, the robots that moved (7 bytes each, 9 in the air), the ones whose state changed (`r`), shots (3 bytes), what happened (`v`), team moves with a cable. `f` = all of it, for whoever comes in.
+- **pq** from the guest: where she is, and wishes (throw, bomb, buy, reserve, shot, blast, again), checked by the owner's own `bptAct`. A throw shows a ghost cube at once; the owner's cube takes its place (`tid`). A throw that finds its side full waits up to 1.5 s at the owner's (`NPT.held`), and the ghost stays up until then.
+- The guest shows everything `NPT.lag` late (0.15 s, more on a bad line) and glides between two messages; `bptStep` does nothing there. States start at their true moment (`tl`), not at the message.
+- Sides are the same on both phones. The guest stands at side 1; `NPT.dress` swaps paint and turns the floor, so ours is pink on both.
+- Gone: a robot plays on; whoever comes in takes its place. The owner gone or silent for 6 s: `NPT.heir`.
+- New in the pit's sim? A new array in `S` that is drawn has to be sent (`NPT.flush`, `NPT.row`); a new event travels by itself unless it is in `quiet`.
+
+## THE CHANGING ONE WITH A FRIEND
+Nothing of its own: the parts follow the match clock (`MOV.clock`), and the guest's clock follows the owner's. Checked with `&chg=1` on both pages. It has no code letter yet, so the menu can not open it for friends: it needs a second row in `maps` of `mother` in 17a, with a letter (C is free).
+
+## COLOURS
+Ours is pink on our own phone, always. A rival wears its HOME's colour on every phone (robots, bars, pads, drivers, end card): `NBG.dress` (16q) swaps the picture of the three rival paints when the seats turn; CITY as a rival is cyan, because pink is ours.
+The big machines have a sheet of their own, made when they are built: `bigTex` (16q) asks for the home's colours, not the side's. A new kind with its own sheet needs the same. Look at both phones, a comparison of numbers does not see it.
 
 ## THE SHIP (`src/16t_netship.js`)
 Somebody else's ship (05q), any room: `nsh` in the pose. Flown it hangs on her, so she never leaves its seat; standing it is said once and every 40th pose. A copy of three draws, its arms in one set pose; its guns are the shots everybody's guns send. Her seated pose goes out at the end of the frame, as in a car.
@@ -183,7 +209,7 @@ PLAY > RACE > WITH: **RIVALS** (alone), **ONLINE** (whoever is there), **FRIENDS
 
 **Build "CUBE RACE + CITY LAP online" (Dec 24).** LOCAL, two people on each: waiting, count, GO, the same order and times, podium together; on the cube also a rematch and RACE ALONE while the other goes on. NOT checked: a whole lap driven (the finish was set by the test), two cars over an edge of the cube, a fall with somebody watching, three or four people there, a bad line there. Triangles: city 195k to 256k in the race (up to 313k in the waiting view), cube 212k to 274k: over the budget, and near it alone too.
 
-**Build "Power-ups between people" (Dec 24).** `src/15u_raceitems.js`, docs/RACING.md "POWER-UPS IN A RACE". In a race everybody's car is projected forward by the measured delay (`NRP`). LOCAL, two people, 75 ms each way, 3 %: whole races on CITY LAP and THE PEAK. A trap: a field called `to` in a message sends it to that player alone. A trap for tests: without drawing (`lookRender` off) the phones run at 25 to 30 frames; with it at 4, and places look 30 m apart. NOT checked: three or four people, CUBE RACE and FUN TRACK with it, real phones.
+**Build "Power-ups between people" (Dec 24).** `src/15u_raceitems.js`, docs/RACING.md "POWER-UPS IN A RACE". In a race everybody's car is projected forward by the measured delay (`NRP`). LOCAL, two people, 75 ms each way, 3 %: whole races on CITY LAP and THE PEAK. A trap: a field called `to` in a message sends it to that player alone. A trap for tests: without drawing (`lookRender` off) the phones run at 25 to 30 frames; with it at 4, and places look 30 m apart. Then FUN TRACK with three people on the same line, a whole lap: everybody on average 1 to 2 m from their true place (12 m for a moment), one table. Two people of one name get their seat's number. CUBE RACE with three: other people's cars never said they were there (`o.up`, only the breakable build set it), so nobody could be aimed at or hit; fixed in 15j_netcars. Then: people 1 to 2 m from their true place, rivals 1 to 4 m, a wasp from person to person lands, one table. Four browsers ran a cube race before that fix, not after it. NOT checked: real phones.
 
 ## THE RACE GARAGE IN FRONT OF IT
 FUN TRACK with FRIENDS or ONLINE starts in the race garage (`&rg=1`): the garage worker's `src/15o_rgonline.js`, described in docs/RACE_GARAGE.md "Online in the ring". THE PEAK, CUBE RACE and CITY LAP wait on the grid as before.

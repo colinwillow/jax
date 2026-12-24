@@ -91,7 +91,7 @@ Better players still win: skill .9 against .7 wins 356 of 600, .7 against .4 win
 6. Last reserve: a choice of three. The sides take turns at moving first. The small kinds told apart by outline. The crowd's phones light up.
 
 ## For whoever makes it online
-Nothing of this is built. What is there to build on:
+Two people with a code: built, `src/16u_netpit.js`, docs/ONLINE_BATTLE.md (THE PIT). What it is built on:
 
 | | where |
 |---|---|
