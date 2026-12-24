@@ -58,3 +58,6 @@ They stand on the south side of the first block (not on the street at x 91 as pl
 - Paintings: 4 of 8 used (slurp, cat, skull, eye). All in the same 2048 sheet, no new texture. Free: x 1366..2048, y 1024..2048 and x 1536..2048, y 0..1024.
 - After repacking the sheet, restart the page: a hot reload keeps the old sheet and a new mural shows as a dark panel.
 - Cost at phone size upright: 71 to 137 draws, 104k to 219k (the most: from the gate looking west).
+
+## THE SIDE STREET, step 1 (Dec 24): grey masses, `?sb=street&side=1`
+`src/12zzzz_sidestreet.js` (`DSS`, `DSM`): one function per house, plan metres, x 6..50, z 111 (mouth) to 65 (gate). Off without `side=1`. It takes the place of the corner shop, the walk-up and the open lot. The two mural walls stand askew so they look at her from the mouth. `dsWin` draws a lit window and notes it for the mirror; `dsMirror` works out every window's image on the wet floor from her eye each frame, one draw. Test pictures: `images/feedback/bigpush/downtown/side_step1.jpg` (picture, wide, phone, each house as one flat grey).
