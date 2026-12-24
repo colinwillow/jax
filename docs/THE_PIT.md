@@ -11,12 +11,12 @@ Stand at the rim, throw robot balls into a pit, watch them fight. First generato
 ## What the phone pays (iPhone 13, LOW, measured headless in the game)
 | | draws | triangles | limit |
 |---|---|---|---|
-| **64 robots fighting, upright** | **71 to 74** | **173 to 186k** | 160 / 220k |
-| 64 robots, sideways | 70 to 73 | 197 to 210k | 160 / 220k |
-| down in the pit among 64 | 66 to 69 | 155 to 181k | 160 / 220k |
+| **64 robots fighting, upright** | **69 to 77** | **168 to 189k** | 160 / 220k |
+| 64 robots, sideways | 71 to 79 | 192 to 212k | 160 / 220k |
+| down in the pit among 64 | 66 to 75 | 155 to 178k | 160 / 220k |
 | 2:13 into a match, four times of day, upright | 75 to 79 | 165 to 173k | 160 / 220k |
 
-(Build 3. Lowest and highest of a few single frames; it varies from frame to frame. Speed on a real phone is not measured.)
+(Build 4, the first three rows. Lowest and highest of a few single frames; it varies from frame to frame. Speed on a real phone is not measured.)
 
 The robots are the real ones, but their movements are baked into a small picture once, and all robots of one kind and colour are one draw. So more robots cost triangles, hardly any draws. 64 is the match's own cap (32 a side), not the phone's.
 
@@ -69,7 +69,8 @@ What keeps it open: whoever is behind gets balls faster and more chips for a kil
 
 ## The look
 - **Paint** on the floor: ours pink, theirs cyan, thin enough that the robots stand out on it; a chip as big as the raised middle; acid green line and words.
-- **Floodlight** over the pit, on robots and place, stronger the darker the hour (`BPLU.uPitK`, set in `bpqTick`).
+- **Floodlight** over the pit, on robots and place, stronger the darker the hour (`BPLU.uPitK`, set in `bpqTick`), on a floor of worn pale metal. Robots have an edge of light in their side's colour. Brightness of the floor from the stand (0 to 255): dream 58 to 64, night 45 to 52, evening 49 to 57, day 75 to 80; keep it above 45.
+- **Fused robots** (`bpgBody`): a skull of a head pushed forward, a big painted shoulder and a spiked one, a grin across the chest, thin waist, flared legs, another weapon in each hand, pipes or a sign behind the shoulder. 1.4 to 1.7k triangles.
 - **Crowd**: 51 of the game's own slackjaws, 33 on the tiers and 18 at the corners of the stands, most on their phones. Four draws at most, only those in the picture; their shader moves them, nothing is computed for them. They do not react to anything. Debug panel: THE PIT, CROWD.
 - **Screens**: two over the tiers, one over the rival: robots alive, both generators, what just happened. One picture, redrawn 2.5 times a second.
 - **The rival**: the biggest machine, its cannons out.
@@ -78,11 +79,11 @@ What keeps it open: whoever is behind gets balls faster and more chips for a kil
 1. Grey: the pit, throwing, fighting, generators, chips, upgrades, a rival, win and lose, bomb, jump in.
 2. Fusing, the pit's three changes, the generator strikes back, balance.
 3. The look: paint, floodlight, crowd, screens, scrap, the rival's body, four times of day.
+4. Light at every hour, faces and shapes for the fused robots, robots 14 % bigger, the game's own bottom row and the hero's glow hidden on the stand. (Flyers and team moves: ROBOT TEAMWORK, docs/TEAMWORK.md.)
 
 ## Open (handover)
 - Never tried: a real phone (speed, heat, thumb), the sounds by ear, a whole match by hand.
 - The shared gunner and shield do not fold to a clean cube, so there is a small jump when three of them become one (dust covers most of it).
-- At night your own stand is dark, she stands out only by her own light.
 - On an upright phone the tiers and screens are outside the picture; you see the slackjaws at the corners. All of it shows sideways and from inside the pit.
 - The crane is two cables, no machine. The crowd could cheer, throw things or look up when a generator falls.
 - Colin's to decide by playing: is 4 and a half minutes right, and is the comeback strong enough.
