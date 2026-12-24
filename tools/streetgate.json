@@ -1,0 +1,61 @@
+{
+ "build": "3149",
+ "tex0": 88.7,
+ "tex1": 92.8,
+ "v": {
+  "start": [
+   177.3,
+   307
+  ],
+  "start, back": [
+   94.1,
+   179
+  ],
+  "downtown, side street mouth": [
+   96.8,
+   220
+  ],
+  "downtown, in the side street": [
+   90,
+   196
+  ],
+  "downtown, looking west": [
+   149.8,
+   280
+  ],
+  "downtown, looking east": [
+   119.4,
+   224
+  ],
+  "car wash": [
+   92.9,
+   182
+  ],
+  "rabbit": [
+   94.7,
+   189
+  ],
+  "canal": [
+   90.9,
+   205
+  ],
+  "arcade": [
+   86.6,
+   186
+  ]
+ },
+ "log": [
+  [
+   "3149",
+   "first line, after the small sheets",
+   88.7,
+   92.6
+  ],
+  [
+   "3149",
+   "first line, after the small sheets",
+   88.7,
+   92.8
+  ]
+ ]
+}

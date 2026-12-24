@@ -303,6 +303,7 @@
 12zzr_egg
 12zzr_chopper
 12zzr_fatwheels
+12zzr_ring
 12zzr_vehshow
 12zzr_gunpaint
 12zzs_ultrasuit
@@ -513,6 +514,9 @@
 14c_arenalook
 14d_goalmore
 14e_goalpick
+15a_skyhive
+15b_skyhplay
+15c_skyhbeats
 15a_skies
 15b_skybox
 15c_skythings

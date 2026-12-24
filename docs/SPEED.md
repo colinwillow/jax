@@ -117,6 +117,11 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    - `JAX.mem()` counted light pictures and shadow maps a third too big (smaller steps they don't have): fixed, about 7 MB less in the street. The numbers above are all with the new count.
    Perf PERFORMANCE: SMALL SHEETS (LOW) (`jax.smallsheets`), next load.
 
+15. **The street gate** (`bash tools/check.sh --street`, about 3 min; `tools/streetgate.mjs`, the line in `tools/streetgate.json`). `?sb=street` on LOW from 10 fixed cameras: fails at **+3 MB** of textures
+   (at the start, or after all ten places) or **+10 draws** in a view. The same build three times: textures equal, draws within 2.2. An agreed rise: `node tools/streetgate.mjs --save "why"`; the whys are kept.
+   What a switch costs: `--ls='{"jax.x":"0"}'`. The line (3149): 88.7 / 92.8 MB; start 177 draws and downtown looking west 150 are the heaviest views (**the start is over the 160 budget**).
+   It does not see: enemies, rooms you walk into (arcade, laundromat, mart), milliseconds, triangles (they are in the file, not judged).
+
 ## Tried and left out
 
 - **Skipping the matrices of things that stand still.** Exact (0 of 4200 matrices differed) and 4200 > 1362 were worked out, but a walk over the scene only went
