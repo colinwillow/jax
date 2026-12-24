@@ -1,0 +1,36 @@
+# BIG MOVING MAP PARTS: the shared kit
+
+Try them: `?sb=moving` (DEV PLACES, MECHANICS, MOVING PARTS). Test menu: "RUN: ..." for each part, robots over, a car. `&still=1` = nothing moves by itself.
+The kit: `src/12zzzzzz_moving.js`. The test place: `src/12zzzzzz_movingtest.js`. The plan of THE CHANGING ONE: `images/feedback/moving/changing_plan.jpg`.
+
+## Put one in your map
+
+```js
+MOV.clock = () => MGM.t;                                   // your MATCH clock in seconds, once. In an online match: the host's clock
+mvAdd('bridge',  { id: 'mid', x, y, z, yaw, len: 18, w: 6, plan: [[120, 0], [240, 1]] });   // world metres, y = the ground
+mvAdd('section', { id: 'hill', x, y, z, yaw, w: 8, len: 6, ramp: 6, h: 2.8, d: 2.2, plan: [[120, 1], [240, -1]] });
+```
+
+`plan` = [second the MOVE starts, where it goes]. The warning runs before it by itself. Something that repeats: `mvEvery(from, to, step, [0, 1])`.
+A lever or a button: `mvFire('mid', 0)`. That is an EVENT: the move starts after the warning. A new match: `mvClear()`. Take one away: `mvDrop(P)`.
+
+| part | k | needs |
+|---|---|---|
+| `bridge` | 1 = out, 0 = folded up, two walls | a gap of `len` along its own z |
+| `section` | 0 = flat, 1 = hill, -1 = pit; `ramp: 0` = a wall | a hole in the ground: (w + 1.1) x (len + 2 ramp + 1), 0.8 m deeper than `d` |
+
+## Online
+
+Where a part is follows from the clock and the events only, so send almost nothing: set `MOV.send = e => ...` and give what arrives to `mvHear(e)` (it refuses what cannot be true). Late joiner: `mvState()` on the host, `mvLoad(state)` there, and the host's clock.
+A clock that jumps more than 0.4 s puts the parts straight in place and lifts whoever is inside one.
+
+## A new kind of part = one row of `MVK`
+
+`{ warn, go (seconds for a step of 1), k0, range: [poses], keys, build(P, C, o), pose(P, k), show(P), onwarn(P), ongo(P), onend(P) }`
+- `build`: draw into nodes (`C.node(name, [x, y, z], parent)`, the arena's builders `tsB`, `tsT`, `tsBeam`, its paint) and hang the solid boxes on them: `P.slab(node, x0, x1, y0, y1, z0, z1, { deck: 1 })`. What stands still goes into the node `base` (`C.k`). The whole part is one draw, its lamps a second.
+- `pose`: set the nodes from k. **Only from k**: no `dt`, no `Math.random`, nothing kept from the last frame, or two phones differ.
+- The kit does the rest: walking, wheels, robots' ways, throws, shots, carrying, pushing out, sliding off what is too steep.
+
+## Rules
+
+A warning of 3 to 5 s. Nobody is hurt or pushed down by a part. No camera shake, no popups. A box thinner than 0.4 m can be missed by something fast.
