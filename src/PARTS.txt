@@ -660,4 +660,6 @@
 16u_netpit
 16v_friendload
 16w_netrivals
+16x_nades
+16y_nadekinds
 17b_endscreen
