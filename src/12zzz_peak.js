@@ -5,7 +5,7 @@ const PEAK = { on: FT.on && /[?&]peak=1\b/.test(location.search), pts: null, nea
 if (PEAK.on) {
   const L = PEAKLINE; FTLAP.cuts = L.cuts; FTT.at.length = 0; FTT.at.push(34, ...[700, 1300, 1900, 2450, 3130, 3990, 4110, 4800, 5400].map(m => Math.round(m / 3))); FT.lap.cps = FTT.at.length; FTT.key = 'jax.peaklaps'; try { FTT.best = JSON.parse(localStorage.getItem(FTT.key) || '{}') || {}; } catch (e) { FTT.best = {}; }
   TA.on = false; Object.assign(RDK.C, { grass: 0x86838b, grass2: 0x7f7c85, sand: 0x9a97a0 });
-  rdSize = function () { RDLAP.s = 1; RDLAP.cx = RDLAP.cy = 0; RDSZ.k = 1.6; RDSZ.w = L.hw / 8; FT.hw = RDK.hw = L.hw; RDK.bankR = 60; RDK.gs = 8; RD.ribD = 90; RDLAP.ponds = []; RDLAP.channels = []; RD.marg = 120; RD.nat = peakNat; };
+  rdSize = function () { RDLAP.s = 1; RDLAP.cx = RDLAP.cy = 0; RDSZ.k = 1.6; RDSZ.w = L.hw / 8; FT.hw = RDK.hw = L.hw; RDK.bankR = 60; RDK.gs = 8; RD.ribD = 90; RDLAP.ponds = []; RDLAP.channels = []; RD.margin = 120; RD.nat = peakNat; };
   ftPts = function () { PEAK.near = null; return FT.P = L.P.map(p => [p[0], p[1], p[2], 7, p[3] || L.hw, { sec: 0, ...(p[4] & 1 ? { gap: 1, nolamp: 1 } : {}), ...(p[4] & 2 ? { br: 1, wl: 3 } : {}) }]); };
   /* the heights are in the points already: only the jumps are looked up here */
   ftHeights = function (r) { FT.water.length = FT.jumps.length = 0; r.lake = new Uint8Array(r.n); for (let i = 0; i < r.n; i++) if (r.GP[i] && !r.GP[i - 1]) { let b = i; while (r.GP[b]) b++; FT.jumps.push({ a: i - 9, lip: i, land: b, end: b + 14, sky: (b - i) * RDK.ds > 60 }); i = b; } };

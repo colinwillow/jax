@@ -25,13 +25,13 @@ Colour = height (yellow high, violet low, blue under water). Orange = jump, gree
 ## THE PEAK, the grey drive: `?sb=peak`
 
 Dev menu VEHICLES > THE PEAK (GREY); the same as `?sb=roads&fun=1&peak=1`. Alone, no city. `src/12zzz_peak.js` (the page), `src/12zzz_peakline.js` (the line, written by `node tools/tracks/togame.mjs peak > src/12zzz_peakline.js`: never by hand).
-It is the fun track's page with another line under it, so the road kit, the rails, the rescue, the self-destruct, the launch pad, the cars that break, the lap timer (its own best times) and the race are the same code. New are the hills between the roads (`RD.nat`, `RD.marg` in the road kit: any page can bring its own).
+It is the fun track's page with another line under it, so the road kit, the rails, the rescue, the self-destruct, the launch pad, the cars that break, the lap timer (its own best times) and the race are the same code. New are the hills between the roads (`RD.nat`, `RD.margin` in the road kit: any page can bring its own).
 Found on the way: a launch pad only worked on a page that also had a ring flight; now it works on any (`flyUse`).
 
 Pictures from the driver's seat: `images/feedback/tracks/peak_drive.jpg`, upright: `peak_drive_upright.jpg`.
 
 Measured in the game with an autopilot in her car (34 m/s), headless:
-- A lap is 2:52 (the script had said 2:46 to 3:02), no rescue. With THE RIDGE 2:47, clean.
+- A lap is 2:52 (the script had said 2:46 to 3:02), no rescue. With THE RIDGE 2:47, with both shortcuts 2:42, both clean.
 - The summit pad fires every time (12 goes, 12 to 34 m/s, middle and both sides); 7 s in the air, and at three speeds she came down on the road. The river jump: 1.4 s, landed at 16, 26 and 34 m/s.
 - THE RIDGE 6 of 6 and THE CHUTE 6 of 6 from three lines at two speeds. Driving changed both: the ridge's end jumped 24 m up to the bridge above it, the chute left the road at 45 degrees and threw her off; its line in `layouts.mjs` is new.
 - One race: all six cars finish, her 172.2 s, the others 176 to 180.

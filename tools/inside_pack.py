@@ -3,13 +3,17 @@
 import sys, os, numpy as np
 from PIL import Image, ImageFilter
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); M = R + '/images/reference/style_guide/sheets/'; B = R + '/images/reference/bigpush/inside/'
-A2, LA, AP, MU, ST = B + 'arcade_sheet.webp', B + 'laundry_sheet.webp', M + 'arcade_painted.webp', M + 'murals_our_world.webp', M + 'street_our_world.webp'
+A2, LA, TU, AP, MU, ST = B + 'arcade_sheet.webp', B + 'laundry_sheet.webp', B + 'tubes_sheet.webp', M + 'arcade_painted.webp', M + 'murals_our_world.webp', M + 'street_our_world.webp'
 SHEETS = { 'arcade': [
   *[(A2, 4, i) for i in range(4)], (AP, 4, 4, .12, .12, .88, .84), (AP, 4, 5, .12, .12, .88, .84), 'sprites', (AP, 4, 7, .12, .12, .88, .84),
   *[(A2, 4, i) for i in range(4, 8)], (AP, 4, 8), (AP, 4, 9), (ST, 4, 11), (AP, 4, 12, .02, .14, .98, .74),
   *[(A2, 4, i) for i in range(8, 12)], (AP, 4, 13, .10, .05, .90, .97), (MU, 3, 4), (MU, 3, 8), (MU, 3, 7),
   *[(A2, 4, i) for i in range(12, 16)], (ST, 4, 9), (ST, 4, 10), (ST, 4, 14), (ST, 4, 7)],
- 'laundry': [*[(LA, 4, i) for i in range(16)], (ST, 4, 8), (ST, 4, 14), (ST, 4, 13), (ST, 4, 0), (MU, 3, 6), (ST, 4, 12), (LA, 4, 1, 'big'), None, (ST, 4, 9), (MU, 3, 8), (MU, 3, 7), None, (B + 'laundry_pile.webp', 0, 0, 'wide')] }
+ 'laundry': [*[(LA, 4, i) for i in range(16)], (ST, 4, 8), (ST, 4, 14), (ST, 4, 13), (ST, 4, 0), (MU, 3, 6), (ST, 4, 12), (LA, 4, 1, 'big'), None, (ST, 4, 9), (MU, 3, 8), (MU, 3, 7), None, (B + 'laundry_pile.webp', 0, 0, 'wide')],
+ 'chop': [(B + 'chop_car.webp', 0, 0, 'wide'), None, *[(B + 'chop_sheet.webp', 4, i) for i in range(2, 16)], (ST, 4, 11), (ST, 4, 1), (ST, 4, 14), (MU, 3, 5), (ST, 4, 8), (ST, 4, 13), (MU, 3, 6), (ST, 4, 5)],
+ 'clinic': [*[(B + 'clinic_sheet.webp', 4, i) if i != 10 else (B + 'clinic_floor.webp', 1, 0) for i in range(16)], (ST, 4, 12), (ST, 4, 13), (ST, 4, 8)],
+ 'diner': [*[(B + 'diner_sheet.webp', 4, i) for i in range(4)], (B + 'diner_city.webp', 0, 0, 'wide'), None, *[(B + 'diner_sheet.webp', 4, i) for i in range(6, 16)], (ST, 4, 11), (ST, 4, 14), (ST, 4, 12), (MU, 3, 6), (ST, 4, 8), (ST, 4, 5)],
+ 'tubes': [*[(TU, 4, i) for i in range(16)], (ST, 4, 8), (ST, 4, 14), (ST, 4, 11), (MU, 3, 5), (MU, 3, 6), (ST, 4, 12), (ST, 4, 1), (ST, 4, 13), (ST, 4, 6), (ST, 4, 5)] }
 def cut(f, n, i, x0=0, y0=0, x1=1, y1=1):
     im = Image.open(f); im = im.convert('RGBA'); c = im.width / n; x, y = i % n * c, i // n * c; t = .018
     if (x0, y0, x1, y1) == (0, 0, 1, 1): x0 = y0 = t; x1 = y1 = 1 - t

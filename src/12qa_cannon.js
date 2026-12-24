@@ -123,7 +123,7 @@ function scSteam() { const B = [[0, .19, .84, 1], [0, .1, .74, .8], [.01, .17, .
       void main() { float h = vQ.y, t = uGl.z; vec2 q = vec2(vQ.x * 1.3 + vQ.z * 7., h * 4.5 - t * 3.4); q.x += (n2(q * .8) - .5) * 1.6; float n = n2(q * vec2(1.5, 1.)) * .65 + n2(q * vec2(3.6, 2.2)) * .35, a = smoothstep(.36 + .3 * h, .85, n) * (1. - vQ.x * vQ.x) * smoothstep(0., .08, h) * pow(1. - h, 1.4) * smoothstep(.04, .5, uGl.y);
         gl_FragColor = vec4(mix(vec3(1.1, .5, .42), vec3(.55, .42, .62), smoothstep(0., .35, h)) * a * .75, a); }` })); m.frustumCulled = false; m.renderOrder = 6; m.visible = false; return m; }
 // into her rifle hold (the bar + the muzzle in the joint's space)
-function scMake() { if (SCG.on) return SCG.o; const k = scGeo(), g = UNF(k.geo(), 'mega'), o = new THREE.Group(), b = (LONG.rifle && LONG.rifle.bar ? LONG.rifle.bar.clone() : new THREE.Vector3(-.9534, .3017, 0)).normalize(), u = new THREE.Vector3(-b.y, b.x, 0).multiplyScalar(-1);
+function scMake() { if (SCG.on) return SCG.o; const k = scGeo(), g = gnpWeld(UNF(k.geo(), 'mega')), o = new THREE.Group(), b = (LONG.rifle && LONG.rifle.bar ? LONG.rifle.bar.clone() : new THREE.Vector3(-.9534, .3017, 0)).normalize(), u = new THREE.Vector3(-b.y, b.x, 0).multiplyScalar(-1);
   SCG.tris = k.tris(); const m = new THREE.Mesh(g, scMat()); m.name = 'superCannon'; m.castShadow = true; m.receiveShadow = false; o.add(m); SCG.mesh = m; o.add(SCG.steam = scSteam()); SCG.o = o; o.name = 'scGun';
   SCG.M.makeBasis(new THREE.Vector3().crossVectors(u, b), u, b); o.quaternion.setFromRotationMatrix(SCG.M); o.visible = false; longGun.add(o); LONG.mega = { obj: o, muzzle: new THREE.Vector3(0, .124, .85).applyMatrix4(SCG.M), bar: b, stand: 'rifle' }; SCG.on = true; return o; }
 // ---- ITS LIFE. Springs, one per mechanism: a = the target, w = how fast, z = how much it overshoots before it settles
@@ -143,4 +143,4 @@ function scTick(dt) { const G = SCG; if (!G.on) return; const st = weapon() === 
   G.steam.visible = G.heat > .05 || mcnCover();
   if (!ch && !fi && G.heat > .06 && (G.tickT -= dt) <= 0) { G.tickT = .16 + .5 * (1 - G.heat) * (.6 + Math.random()); try { sfxSet('ui', .05 + .07 * G.heat, 1.7, 2.3); } catch (e) {} }
   if (!ch && !fi && G.coolT > 7) { G.heat = 0; G.spinV = 0; G.open = G.plate = G.vent = G.kick = G.openV = G.plateV = G.ventV = G.kickV = 0; G.chg = 0; o.position.set(0, 0, 0); G.U.uMv.value.set(0, G.spin, 0, 0); G.U.uGl.value.set(0, 0, G.last % 200, 0); G.still = true; G.steam.visible = false; } }
-MGC.scOn = true; try { scMake(); } catch (e) { console.warn('[super cannon] the gun', e); MGC.nw = false; }
+MGC.scOn = true; /* built at the end of 12zzr_gunpaint: gnpWeld reads that part's tables, and here they don't exist yet (3010-3027 fell back to the OLD tube) */
