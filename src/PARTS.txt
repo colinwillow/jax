@@ -307,6 +307,7 @@
 12zzr_chopper
 12zzr_fatwheels
 12zzr_ring
+12zzr_battergun
 12zzr_vehshow
 12zzr_gunpaint
 12zzs_ultrasuit
