@@ -54,6 +54,7 @@ Checked: a whole lap by the autopilot after it (`tools/race/lap.sh`), finish, pl
 Measured (headless, software drawing): hall built in 180-350 ms, a ring car 100-126 ms, hero + ride put on 58 ms; textures in the scene about 88 MB by counting pixels (138-145 textures). No phone yet.
 
 ![to go](../images/feedback/racegarage/3_to_go_sideways.webp)
+![to go, upright](../images/feedback/racegarage/3_to_go_upright.webp)
 
 ## Not there yet
 - The track building itself ahead of you.
