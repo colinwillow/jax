@@ -470,3 +470,5 @@
 14a_goalkit
 14b_goalshow
 14c_arenalook
+14d_goalmore
+14e_goalpick
