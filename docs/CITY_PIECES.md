@@ -31,12 +31,13 @@ The older blockout in the live city (`12zq_napyard`) is untouched; this is a new
 ## Open air: handover
 
 - **The parking spiral** (`opSpiral`, `opSpiralH`, `opSpiralTick` in `12zzzz_oppark`): the road is a formula, not colliders. A place that sets `A.reach` gets `floor(x, z, y, A)` with her height, so floors may lie over each other. The curved rails are a push in the tick (her and every car); only the straight walls are solid. `vehCam` is wrapped so that the chase camera ducks under the lid.
+- **The stair alley as a way through**: set `through: true` on your copy of its def. Then there is a real doorway in the eye's wall: middle x 0, 1.44 m wide, 2.5 m high, floor 7.2, its back face at z 25.4. The door opens when the eye shuts, or for her within 2 m behind it, and stays open while the place exists. The loot falls at x 1.5..3.1.
 - **Material 36** in the open-air shader = paint chipped down to dark steel, rust runs, no grain.
 
 All nine open-air places are built, each with a sandbox, a showroom row and a sheet in `images/feedback/bigpush/openair/` (`minis.webp` = the showroom rows).
 
 - **The small ones**: no fog, more light, a house seen from behind steps aside (`A.face`; `opHouse` uses it by itself), low walls. A place with a lid leaves it off when `A.mini`. A row may give `yaw` and `pit` (the showroom's camera when it opens).
-- **Street art**: `A.tag(id or kind, [x, y, z], turn or 'floor', metres, turn, tint, {long, wet})` and `A.tags([...], ...)` in the place's own space; it wraps the shared DECAL kit, is lit by the place's lamps, comes off with it and stays away from the small ones.
+- **Street art**: `A.tag(id or kind, [x, y, z], turn or 'floor', metres, turn, tint, {long, wet})` and `A.tags([...], ...)` in the place's own space; on the floor, turn 3.14 = the right way up for someone walking to +z; it wraps the shared DECAL kit, is lit by the place's lamps, comes off with it and stays away from the small ones.
 - **A new place**: its own `src/12zzzz_op<name>.js`, then a line in `src/PARTS.txt` and in `index.html` (same order), `SANDBOXES` and `SBF` in `src/10_update.js`, `SBISO.list` in `src/00_core.js`. First look whether the link name is taken: `laundry` once clashed with the laundromat.
 - **Looking**: `tools/oplive.mjs` for rounds, a clean boot at the end, `tools/showroom.mjs <out> op-<id> up,evening` for the small one. In `JAX.op.stand` give four numbers; a word puts NaN into the camera until the page is loaded again.
 - **Not checked for any of the nine**: a real iPhone, texture memory, a gamepad, the sounds by ear. Also not: walking the stairs with the stick, the buggy through the wash, a trolley going over the deck's edge, shooting the playground's horse, duck, roundabout and see-saw.
