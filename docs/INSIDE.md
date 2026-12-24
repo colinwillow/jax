@@ -96,6 +96,16 @@ A dark wooden house that wears a 12 m bowl of noodles as its roof. Inside: one p
 - The noodle machine stands to the side (`MX`), so its noodles do not hide the cook. Flat soup is drawn with `flat()`: triangles without an ink line, or it looks like a spider web.
 - Breaks: steam baskets, stools, bowls, bottles, drying noodles, the tank with the eye.
 - `R.g` belongs to the kit (the wall grid). A room must not use that name; the geyser's clock is `R.gy`.
-- Weak: it has no painted sheet of its own yet, the art comes from the other rooms' sheets (image credits were used up). The word SLURP is built from pipes. The eggs by the sticks are hard to see.
+- Its sheet: `images/reference/bigpush/inside/noodles_sheet.webp`.
+- Weak: the painted floor cell is not used, its perspective is too strong. The eggs by the sticks are hard to see.
+
+### YAWN, the cinema (`?sb=cinema`)
+The front is a mouth that yawns (teeth on a moving jaw, a uvula, two eyes with lids, the tongue is the carpet). Foyer with an usher and a bucket of popcorn that looks at you, a hall where everybody sleeps, and behind the screen a paper film set.
+- **NEXT FILM** (left of the aisle, by the first step): the screen is twelve slats, each with a film on both sides; they turn one after the other. Four films, cells 16 to 23 of the sheet: `R.sl` holds two sets of slats, the set changes while a slat is edge-on.
+- **Walk into the picture**: slats within 1 m of her open, and so do the ones between her and the camera, so the screen never hides her.
+- **LAUNCH** (stand on the yellow stage): the rocket goes up through the roof, waits, comes back when nobody is on it (after 14 s at the latest). `stage()` moves the stage, its poles and its two solids; she is carried by moving `P.pos.y` with it.
+- Own painted sheet: `images/reference/bigpush/inside/cinema_sheet.webp`. The black cell was a poster girl who looked too much like a known character: not used, not kept.
+- For the next room: a solid made in `out()` for something on the roof starts at the ROOF, not at 0, or there is an invisible pillar in the hall. Parts that hang outside the front (`R.part` without `inn`) must be hidden while `R.in`, or the camera meets them when it stands in the doorway.
+- Weak: the films are still pictures. The sleepers are simple.
 
 `K.shot(R, seconds, from, look)`: a short camera shot when something big happens out of her view (hotel, workshop).

@@ -40,7 +40,7 @@ The tail is a weight on wheels with its own heading in the world (`HSLM` in `12z
 - The handbrake in a car today: right thumb pulled down + held, X on the pad, Space on keys (test it with a real Space key, `DRV.hbTouch` is reset every frame).
 - UNEVEN WHEELS: `hsNdWheel(g, front)` makes the framework's own four wheels small + thin or fat after they are put; a car's `view()` may return `fix: f` and the showroom + `tools/hs_view.mjs` use it. They stay real wheels, so they fly off when it breaks.
 - `drive`: top 43, arcR 9.5, arcA 31 (the others: 31..36, 4.9, 42).
-- Not done: the ordinary brake (stick back, LT) does not open them; the chutes catch nobody.
+- The ordinary brake held hard opens them too, after `waitB` seconds. Not done: the chutes catch nobody.
 - Paint: `python3 tools/vehicles/paint_needle.py`, then `tools/herocar_crate.py needle`, then `tools/paintshop/make.py car:needle`. Sheet: `images/feedback/bigpush/vehicles/needle.jpg`.
 
 ## Open on STRETCH
