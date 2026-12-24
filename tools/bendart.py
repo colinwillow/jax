@@ -17,4 +17,4 @@ def bend(name, t0, t1, tilt, far, W):
     o = samp(a, src_x, src_y); al = o[..., 3:]; o[..., :3] = np.where(al > 0, o[..., :3] / np.maximum(al, 1e-5), 0)
     r = Image.fromarray((np.clip(o, 0, 1) * 255).astype('uint8')); r = r.resize((W, round(H * W / n)), Image.LANCZOS); r.save(O + name, quality=88, method=6); print(name, im.size, '->', r.size)
 for n in ('neon', 'graffiti'): bend(f'select_title_{n}.webp', -42, 42, .3, .25, 1200)
-for l in ('', '_lit'): bend(f'arrow_left{l}.webp', -50, -24, .34, .3, 240); bend(f'arrow_right{l}.webp', 24, 50, .34, .3, 240)
+# (Dec 24, Colin: "they're 2D images and the bevels look weird now, the perspective is wrong") the arrows are the flat drawings again: images/ui/arrow_* = flat/arrow_*
