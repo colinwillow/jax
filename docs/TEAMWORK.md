@@ -39,7 +39,17 @@ Building blocks: `rtFly` (a flyer with a weight), `rtHold` + `rtHang` (a load on
 Mother Match, playing itself, medium, team-ups + special moves for ONE side only: that side won 6 of 10 (length 271 to 367 s). In a match one side starts about 26 pounces, 6 snatches (1 to 3 break their walker), 5 gunners, 2 bombs, 1 rider.
 
 ## The Pit
-Its own robots, its own rules file: `src/12zzzzz_bpt4_team.js` (SNATCH, BOMB DROP, BASH, RIDER, POUNCE; `BTM.on`). `node tools/pit/team.mjs 12` plays them without a picture.
+Its own cheap robots, so its own rules: `src/12zzzzz_bpt4_team.js` (numbers in `BTM`, moves in `BTMV`, pure numbers like the match itself; the drawing stands below `//@GAME`). The flyer's body: `src/12zzzzz_bpt1b_flyer.js` (578 triangles, a cube that folds out wings). Card FLYERS, 30 chips. Flyers never fuse.
+| move | who | how it is countered |
+|---|---|---|
+| SNATCH | two flyers lift a small enemy, let go: it breaks | shoot one flyer, the victim drops free |
+| BOMB DROP | a flyer fetches a bomb at its generator, drops it on a crowd | scrap it on the way: the bomb falls where it is |
+| BASH | a shield carrier runs a few steps, bowls small ones over | it cannot turn; fused robots stop it |
+| RIDER | a walker on a shield carrier or fused robot | break the one below |
+| POUNCE | a walker jumps onto a walker | it misses, lies on its back 1 s |
+
+`S.y` = height, `S.lm` = pose, `S.tb` = moved by a team; `bpsY(S, i)` = ground + height. Cables and bombs share the bolts' draw.
+`node tools/pit/team.mjs 26` (`ALL=0` = normal unlocks): the side with the moves wins 25 of 52 (48 %), all kinds from the start 24 of 52 (46 %). Both sides, normal match of 258 s: 25 pounces, 22 bashes, 20 riders, 10 bombs, 6.6 snatches. 64 robots with flyers, upright on LOW: 80 draws, 159k triangles (one frame, headless).
 
 ## Hidden hives
 The arenas do not draw a hive that is far away or behind the camera (`bgmTick`, `marTick`), and its flyers are part of its mesh. They ask `rtAt(B)`: where a flyer of that hive carries something.
