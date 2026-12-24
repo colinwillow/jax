@@ -212,7 +212,7 @@ Colin: "I've seen so many cool things we created, but I can't find any of them..
 
 ## THE PICK IN EVERY MODE, AND THE GUN (build 2 of the ride step)
 - The picked ride stands where a mode puts the hero car: city streets, fun track, the Peak, race track, drive lot, cube track, cube race, the story city (there hers is the nearest one now, near where she really lands). ON FOOT = none. BIG LUG stays out of the two cube modes (it walks, the road is for wheels). Not changed: CAR WRECKER, BIKE TRACK and the city pieces keep their own car.
-- THE GARAGE opens with the picked ride on the floor. Buggy, rambler, 4x4 and BIG LUG have no paint shop entry: another car stands there then.
+- THE GARAGE opens with the picked ride on the floor. All 22 can be painted there (buggy, rambler, 4x4, BIG LUG: `src/15g_ridepaint.js`).
 - One button under the name: on GUNS `CARRY THIS GUN` / `YOU CARRY THIS` (saved in `jax.carry`), on CAR `TAKE THIS RIDE` / `THIS IS YOUR RIDE` (the same `jax.ride` as the menu).
 - The carried gun takes her second slot, in the place of the super cannon everybody starts with, and is in her hand when the mode opens. Not in online matches, SHOOTOUT links with `match=`, or modes with their own guns (`CYG.skip` in `src/15g_ridepick.js`).
 - Picture: `images/feedback/menuflow/garage_carry.webp`.
@@ -253,3 +253,12 @@ All thirteen: Garage, GUNS, then CARRY THIS GUN; all are in the showroom under W
 
 ### Heroes
 All are on the first step, CHOOSE YOUR BADDIE: CYANIDE, HONEY, FUSE, ROACH, SEVEN, GRIM, PEACHES, MOUSSA, RELIC, R0-H4, STRETCH, BUNNY, RODEO, HAVOC, BUG, MAMMOTH, KILO, KURO. Other bodies of the same hero (CYANIDE, PEACHES, BUNNY) are her variants there. Each one's super attack: the card SUPER ATTACKS.
+
+## HANDOVER (Dec 24)
+
+Done: the ride step, the pick in every mode with vehicles, the carried gun, the garage opening with the picked ride, light + size on the stage, `cyrStand` for the hub, paint for all 22 rides (the last four: `src/15g_ridepaint.js`, picture `images/feedback/menuflow/ride_paint.webp`). DONE in the garage goes back to the menu with the pick and the paint kept (tapped, 4x4).
+
+Not done or not checked:
+- A real iPhone, for all of it.
+- BIG LUG in the city streets: one frame at 172 draws / 332k triangles, over the LOW budget (160 / 220k). Cause not looked for; the street gate runs without a picked ride.
+- The garage by gamepad; firing each carried gun; MOTHER MATCH with a pick; the two ends of the slow swing on the stage.
