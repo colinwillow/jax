@@ -38,10 +38,10 @@ Measured in the game at K = 1.3, by a simple autopilot, from the parked car:
 - Throwers 3.8 to 3.9 s in the air, lifts, all four breaches and side gates: walked and landed. The jump: both sides, truck, buggy and rambler, 31 to 34 m/s, 2 s in the air.
 - **Three bots**, everyone for themselves, start in the homes that are not yours. In 30 s they covered 170 to 250 m each, fought, and none fell in the water. They do not drive, use the throwers on purpose, or know about homes. On / off: the test menu.
 - **Handover (Dec 24):**
-  - **Ten whole matches played by themselves**, all ended with a winner. With the last code: 5:24, 5:40 and 6:13; winners WOODS, WOODS, CITY. So few say little about fairness.
+  - **Eleven whole matches played by themselves**, all ended with a winner. With the last code: 5:24, 5:40, 6:13 and 6:22; winners WOODS three times, CITY once. So few say little about fairness.
   - Tried by script as the player: hitting each rival Mother (your own cannot be hurt by you), buying guns, throwing a walker, a K.O. and coming back at home, losing your Mother and playing on, both end cards, PLAY AGAIN by its function.
   - `?sb=mother` (5:23) and the two-sided arena (6:54) each played one whole match after the change to sides, both won by our side.
-  - **LOW, phone upright, in a match: 64 to 111 draws, 164k to 242k triangles.** Over the 220k limit at home beside the truck and in a rival's yard with its hero near. Afterwards the Mothers' fine version was cut to 9 m; not measured again. Next to save: the rails (7k, drawn from everywhere, `battle rails`), the heroes (12k each).
+  - **LOW, phone upright, in a match: 64 to 111 draws, 164k to 242k triangles.** **Over the 220k limit at home beside the truck: 241k** (last build; the three rivals' yards 135k to 211k then). Next to save: the rails (7k, drawn from everywhere, `battle rails`), the heroes (12k each).
   - A bug worth knowing: the throwers of SWAMP and QUARRY flung their robots into their own yard wall, so CITY won the first seven matches. `bgmWatch()` in `tools/battle/match.js` shows who reaches whom.
   - **Weak:** machine heroes never drive; they walk home to buy; the two ends of the jump are still ugly banks of earth (a wall under the lip and cutting the bank were tried, the road kit's own bank comes back); at the thrower's plate its ring stands right in the camera; neighbours are not equally far by car.
   - **Done with it:** no race kerbs in the southern half (woods, swamp), no grass inside the yards.
