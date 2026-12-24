@@ -24,7 +24,7 @@ Picture: `images/feedback/bigpush/skyhive/01_plan_grey.jpg` (top view + grey 3-D
 - Small. One verb each, one she already has. No fourth beat, no timer, no health bar, no text.
 - Gravity: one ball in the game's own gravity table; solids are upright posts handed over in her frame, so nothing special happens at any pole. Her floor = `skhH(direction)`.
 - Phone upright LOW: at most 160 draws, 220k triangles. The whole hive is 2 draws, about 30k.
-- Cyan is theirs, pink is ours. No flat rings, glow balls, discs, crowns or camera shake.
+- Cyan is theirs, pink is ours (the only pink on the hive is the rail of the lift she rides). No flat rings, glow balls, discs, crowns or camera shake.
 
 ## State
 - [x] Step 1: this plan, the grey model
@@ -40,3 +40,4 @@ Picture: `images/feedback/bigpush/skyhive/01_plan_grey.jpg` (top view + grey 3-D
 - Bullets go 5 m a frame: they are put back at the height they were fired at after every step, for .45 s, then fly off.
 - On the hive only its own shapes stop a round (`bulletHit` returns early): the game's older lists swallowed every shot.
 - Test computers run it at about half speed: tests wait on the game's own clock (`SKHP.t`).
+- `JAX.skyh.put(th, az)` places her anywhere on it, the underside included; a real jump is needed to see a piston's hint.
