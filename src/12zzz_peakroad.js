@@ -35,3 +35,5 @@ if (PKR.on) {
   /* the snowmen: a lit side and a blue one */
   pkaManGeo = (f => function () { const g = f.apply(this, arguments), N = g.attributes.normal, C = g.attributes.color, a = [.55, .62, .56], b = [.52, .56, .92]; for (let i = 0; i < N.count; i++) { if (C.getX(i) < .5 || C.getY(i) < .5) continue; const d = clamp(.45 + .8 * (N.getX(i) * a[0] + N.getY(i) * a[1] + N.getZ(i) * a[2]), 0, 1), q = d * d * (3 - 2 * d); C.setXYZ(i, b[0] + (1 - b[0]) * q, b[1] + (.97 - b[1]) * q, b[2] + (1 - b[2]) * q); } return g; })(pkaManGeo);
 }
+/* POWER-UPS on the mountain (there were none): rows of three on the straights, clear of both jumps, with a trail of chips into four of them */
+if (PEAK.on) ftPut = (f => function () { const r = f.apply(this, arguments), P = RD.roads[0].put; for (const s of [420, 1000, 1700, 2380, 2940, 4440, 5230]) P.push({ k: 'pick', s, u: 0, n: 3, gap: 3.4 }); for (const [s, u] of [[1650, -3], [2325, 3], [4385, -3], [5170, 3]]) P.push({ k: 'chip', s, u, u1: 0, n: 8, gap: 5.5 }); return r; })(ftPut);
