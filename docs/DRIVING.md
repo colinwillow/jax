@@ -65,3 +65,6 @@ EXIT and HOVER are buttons. To get in: the GET IN button, the right thumb held s
 ## Open questions for Colin
 
 An up jet for the motorcycle; quicker slowing down while shooting; a slower camera when getting in and out; the car crate as the vehicle button's default in the city.
+
+## A small robot is thrown, not a wall (Dec 24, `src/15m_carram.js`)
+The city cars' rule (`ctcRam`) for every car she drives in every flat world. At 16 m/s with a 3 hp robot 13 m ahead: before, the car stood at 0; now it never drops under 16 and the robot is gone (hero car, buggy, 4x4; `?sb=roads`). Robots of 1 m radius and more are still walls.
