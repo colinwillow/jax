@@ -29,7 +29,7 @@ From code: `skySet('moon', { tint: 0x38d8f0, k: .5 })`, and `skySet(null)` = tod
 - Pictures: `node tools/skies.mjs <folder> sheet,hud,cost` (about 65 s), also `round:<sky>:<TIME>` and `wide:<sky>:<TIME>`.
 - Not touched: the cube race's own sky, the garage, the hub.
 
-# WHAT FLOATS (`src/15c_skythings.js`, `src/15d_skythings2.js`)
+# WHAT FLOATS (`src/15c_skythings.js`, `src/15d_skythings2.js`, `src/15e_skythings3.js`)
 
 Debug button, LOOK, **SKY SQUID: NEW / OLD** (OLD until Colin has judged). In `?sb=sky`: THING puts one near the roof and its far copies in the sky; SQUID: OLD shows the old flock from the same place.
 ```js
@@ -44,5 +44,7 @@ Heights count from her ground: a level that floats at 260 m gets them above it, 
 | `squid` THE SKY SQUID | FAR | 23.4k / 3.2k | swims in strokes; the lens looks at her, blinks, both lids shut when hit; arms wave, one winds itself up now and then; every 11 to 20 s the two hose arms reach out and the claws snap; fan, gears, pistons and a fire in the belly. Moves REACH, BLINK, SWIM, SOOT |
 | `station` THE JUNK STATION | FAR | 14.1k / 3.2k | the wheel of containers turns round a still core; a small tug flies in, the claw takes it, holds it, lets it go. Move TUG |
 | `tornblock` THE TORN BLOCK | NEAR | 13.6k / 2.3k | six lived-in floors on torn ground, drifting about a metre; pavement, balconies and roof carry her. Lights go on and off by themselves; every half minute the fuse goes: dark, the floors come back one by one, dirt drops. Move FUSE |
+| `drillmount` THE DRILLED MOUNTAIN | FAR | 7.4k / 2.8k | the bit turns and pushes in and out, rubble rides the belt and falls off; now and then it jams, all of it shakes, it breaks free at speed. Move JAM |
+| `deadboard` THE DEAD BILLBOARD | FAR | 5.7k / 2.5k | a tired burger on two coughing rockets, legs dangling; the lamps come back, it beams for four seconds, gives up. A hit wakes it. Move SMILE |
 
 Pictures they are built from: `images/reference/sky/things/`. New thing: a section in `15c_skythings.js` = `asDef(...)` + one `skyThing(...)` row; give the far version its own plain parts with `{ only: true }`.
