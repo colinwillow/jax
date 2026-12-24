@@ -1,4 +1,6 @@
 00_core
+00m_pshare
+00n_weld
 00c_backdrop
 00d_skylife
 00b_gravity
@@ -134,6 +136,7 @@
 12k_tervert
 12l_cubebase
 12l_skatepark
+12la_skateyard
 12m_nature
 12mc_capture
 12m_reach
@@ -240,6 +243,8 @@
 12zzm_herocar
 12zzm_hs
 12zzm_hs_stretch
+12zzm_hs_van
+12zzm_hs_flat
 12zzn_carwater
 12zzo_hills
 12zzp_getinout
@@ -294,6 +299,7 @@
 12zzs_ultragrow
 12zzs_ultrafit
 12zzs_ultrasets
+12zzs_ultraward
 12zzt_suitup
 12zzs_outfit
 12zzs_ofpaint
@@ -329,9 +335,11 @@
 12zzw_paintshop
 12zzx_hivekit
 12zzx_hivetower
+12zzx_waspkit
 12zzx_hivewalker
 12zzx_hivebuilder
 12zzx_mother
+12zzx_motherkit
 12zzx_hiveball
 12zzx_lugkit
 12zzx_lugwalk
@@ -349,8 +357,10 @@
 12zzx_podturret
 12zzx_swarmnav
 12zzx_swarm
+12zzx_wasps
 12zzx_swarmground
 12zzx_motherplay
+12zzx_mothergame
 12zzx_swarmcmd
 12zzx_rb0_robots
 12zzx_rb1_gunner
@@ -373,6 +383,21 @@
 12zzzzz_eggfly
 12zzz_nightroad
 12zzz_peelout
+12zzzzz_twoside
+12zzzzz_tsriver
+12zzzzz_tsbridge
+12zzzzz_tsways
+12zzzzz_tscourt
+12zzzzz_tsland
+12zzz_supers
+12zzz_superorb
+12zzz_suphavoc
+12zzz_supstretch
+12zzz_supmammoth
+12zzz_supkilo
+12zzz_supbots
+12zzz_supshow
+12zzz_supersbox
 12zzz_teleport
 12zzz_funrace
 12zzz_fxstyle
@@ -384,6 +409,7 @@
 12zzzg_hudbtn
 12zzz_street
 12zzz_decals
+12zzz_walls
 12zzzd_carparts
 12zzzd_garageroom
 12zzze_garage
@@ -400,6 +426,10 @@
 12zzzz_opstair
 12zzzz_opcanal
 12zzzz_oplaundry
+12zzzz_opnoodle
+12zzzz_opscrap
+12zzzz_opplay
+12zzzz_oppark
 12zzzz_cityplaces
 12zzzzz_showpieces
 12zzzzz_showroom
@@ -419,3 +449,5 @@
 13h_hazards
 13i_platforms
 13j_markers
+14a_goalkit
+14b_goalshow

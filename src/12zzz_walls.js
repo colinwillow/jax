@@ -1,0 +1,20 @@
+// ================================================================ THE PAINTED WALLS: Colin's carved pictures put up in the city and the alley with the decal kit (docs/PAINTED_STYLE.md)
+//   Each spot is chosen: one big one on a blank wall or a closed shutter, two small ones tucked round it, marks on the ground that lead somewhere (the mart's doors, the pump plate, the alley's bar).
+//   One place = one draw, shut off past its own distance. No picture twice in one view. Perf CITY/LOOK: DECALS + STREET ART. Debug: JAX.walls (put again after a change of WALLS.spots: JAX.walls.redo())
+const WALLS = { done: false, P: {}, err: null, t: 0, n: 0 };
+{ const W = WALLS, HP = Math.PI / 2;
+  /* a big one with its small ones: ids, middle, the way the wall looks (a turn), width */
+  const at = (pl, ids, p, f, w, o = {}) => ids.length > 1 ? DECAL.cluster(ids, p, f, w, { place: pl, ...o }) : DECAL.put(ids[0], p, f, w, o.turn || 0, null, { place: pl, ...o });
+  /* the shop row: every closed shutter is somebody's canvas (12zb_front, STF.plan) */
+  W.row = () => { const O = RD.O, SETS = [['hornskull', 'zee', 'bolt'], ['twosnake'], ['patchcat', 'zag'], ['lasheye', 'tooth'], ['crow', 'bulb'], ['wave', 'fishbone'], ['cactus'], ['dizzy', 'moon']]; let n = 0; W.at.row = [O.x - 125, O.z + 120, 95];
+    STF.plan.forEach((B, i) => { const x = B.x + B.w / 2, z = B.s > 0 ? STF.zN + (naaH(i, 3) - .5) * .5 : STF.zS - (naaH(i, 5) - .5) * .5; if (B.g === undefined) return; for (const [sx, sw, k] of B.shops) if (k === -1) { const S = SETS[n++ % SETS.length], lx = sx + sw / 2; at('row', S, [O.x + x + B.s * lx, B.g + 1.5, O.z + z - B.s * .16], B.s > 0 ? 0 : Math.PI, Math.min(sw * .62, 2.3), { torn: .12, seed: n }); } }); return n; };
+  W.city = () => { const O = RD.O, g = (x, z, y = 0) => [O.x + x, stHW(O.x + x, O.z + z) + y, O.z + z]; W.at.mart = [O.x - 210, O.z + 122, 60]; W.at.pit = [O.x - 40, O.z + 88, 62];
+    /* feet from the tram to the mart's doors */ for (const [x, z, t] of [[-203.5, 127.2, 1.0], [-206.6, 124.8, .95], [-209.8, 122.4, .85]]) at('mart', ['feet'], g(x, z, .02), 'floor', 1.5, { turn: t, long: 1.5, torn: .15 });
+    if (typeof MK !== 'undefined' && MK.on && MK.F) { /* the pit: the way down to the plate, a skull with a flower on the south wall */ at('pit', ['arrow'], mkW([-35.5, .02, 97.3]), 'floor', 2.6, { turn: Math.PI, long: 1.5, torn: .15 }); at('pit', ['flowerskull', 'spider', 'kite'], mkW([-38, 2.5, 103.66]), Math.PI, 2.7, { torn: .12 }); } };
+  W.alley = () => { const Y = NA.y; W.at.alley = [0, 0, 999]; at('alley', ['twosnake', 'bulb'], [4.97, Y + 2.3, -10], -HP, 2.3, { torn: .12 }); at('alley', ['patchcat', 'zag', 'tooth'], [-4.97, Y + 2.2, -22], HP, 2.2, { torn: .12 }); at('alley', ['feet'], [1.5, Y + .02, 6], 'floor', 1.6, { long: 1.5, torn: .15 }); at('alley', ['feet'], [2.3, Y + .02, 10], 'floor', 1.6, { turn: -.2, long: 1.5, torn: .15 }); at('alley', ['eyewalk'], [-2.4, Y + .02, -12], 'floor', 1.3, { long: 1.4, torn: .1 }); };
+  W.at = {}; W.go = () => { const c = typeof STF !== 'undefined' && STF.on && RD.city && RD.O; if (NA.sb) W.alley(); else if (c) { W.city(); W.row(); } };
+  W.redo = () => { for (const k in W.at) DECAL.clear(k); W.go(); };
+  update = (f => function (dt) { const r = f.apply(this, arguments); if (!CARVED.on || W.err) return r; try { W.t += dt;
+    /* once she walks about (never at the door of a load), then twice a second: which places are near */ if (!W.done) { if (W.t > 3 && !(typeof WARMUP !== 'undefined' && WARMUP.hold) && (NA.sb ? NA.built : typeof STF !== 'undefined' && STF.on && RD.city && RD.O && STF.plan[0].g !== undefined)) { W.done = true; W.go(); } }
+    else if (performance.now() > W.n) { W.n = performance.now() + 400; if (DECAL.D) for (const k in W.at) { const p = DECAL.D.places[k], [x, z, R] = W.at[k]; if (p) { p.on = Math.hypot(camera.position.x - x, camera.position.z - z) < R; if (p.mesh && !p.on) p.mesh.visible = false; } } } } catch (e) { W.err = String(e && e.stack || e); console.warn('WALLS', e); } return r; })(update);
+  setTimeout(() => { if (window.JAX) window.JAX.walls = W; }, 60); }

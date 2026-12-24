@@ -1,5 +1,6 @@
 // ================================================================ THE BUTTONS ON THE SCREEN, IN THE KIT'S STYLE (Colin: "cohesive with our buttons that I favored from the start menu"). docs/UI_KIT.md
 // Same places, sizes and jobs: only the skin. What you PRESS is a cut-corner plate, what you FIRE is round, the bottom row stands on the edge of the screen. The art is drawn here (no picture to load).
+// The health frame and the map frame go with it: images/ui/*_p.webp (tools/hud_painted.py), same outline and windows; TOP HUD TINT neutral / pink still win.
 // Debug panel, TITLE: BUTTONS ON THE SCREEN (jax.hudbtn; OLD = the thin grey circles).
 const HBT = { on: (() => { try { return localStorage.getItem('jax.hudbtn') !== 'OLD'; } catch (e) { return true; } })() };
 function hbtArt(kind, rim, fill, tick) { const u = s => 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (kind === 'tab' ? '58 46' : '52 52') + '" preserveAspectRatio="none">' + s + '</svg>') + '")';
@@ -21,10 +22,11 @@ function hbtArt(kind, rim, fill, tick) { const u = s => 'url("data:image/svg+xml
     html.hbt body #vcbbtn#vcbbtn::after { content: ''; position: absolute; left: 3px; right: 3px; bottom: 0; top: 10px; pointer-events: none; background: linear-gradient(0deg, rgba(25,238,248,.26) var(--c, 0%), transparent var(--c, 0%)); }
     html.hbt body #thrpick#thrpick.ld { box-shadow: inset 0 -3px 0 var(--tpc, #ffd0ee)${I}; } html.hbt #cam svg { fill: rgba(255,255,255,.82); } html.hbt #cam.on svg { fill: #d9fdff; }
     html.hbt #wpair .main > circle { fill: ${INK}; stroke: ${C}; stroke-width: 2px; } html.hbt #wpair .sub > circle { fill: ${INK}; stroke: ${P}; stroke-width: 1.8px; } html.hbt #wpair .rl > circle { fill: ${INK}; stroke: ${DIM}; stroke-width: 1.6px; }
+    html.hbt body .swch.swch { ${base} border-radius: 0${I}; font: italic 700 13px/1 ${NBFONT}; ${bg('plate', DIM, 'rgba(16,8,32,.9)', P)} } html.hbt body .swch.swch.on { ${bg('plate', C, LIT, P)} } html.hbt body #swbar#swbar .swch { font-size: 11.5px; } html.hbt body #swhint { font: italic 700 13px/1 ${NBFONT}; border-radius: 0; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); background: rgba(16,8,32,.86); }
     html.hbt :is(#rideExit, #hoverBtn, #rideIn, #powbtn) text, html.hbt :is(#fltbtn, #bbxbtn) small, html.hbt #carAway .t, html.hbt #wpair text { font-family: ${NBFONT}; font-style: italic; }`;
   document.head.appendChild(st); document.documentElement.classList.toggle('hbt', HBT.on); }
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => { b.textContent = 'BUTTONS ON THE SCREEN: ' + (HBT.on ? 'NEW (the menu style)' : 'OLD (thin grey circles)'); }; l();
-  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HBT.on = !HBT.on; try { localStorage.setItem('jax.hudbtn', HBT.on ? 'NEW' : 'OLD'); } catch (er) {} document.documentElement.classList.toggle('hbt', HBT.on); l(); }); perfRow('TITLE', b); }, 0);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HBT.on = !HBT.on; try { localStorage.setItem('jax.hudbtn', HBT.on ? 'NEW' : 'OLD'); } catch (er) {} document.documentElement.classList.toggle('hbt', HBT.on); HUDNEU.paint = HBT.on; try { thudApply(); } catch (er) {} l(); }); perfRow('TITLE', b); }, 0);
 /* A RACE COUNTS DOWN BY ITSELF: the game's own READY... GO! stays away while a race is waiting or counting */
 pfbRespawn = (f => function () { try { if (frcLive() && (FRC.st === 'grid' || FRC.st === 'count')) { pfbDim.style.opacity = 0; player.readyT = 0; PFB.phase = ''; return; } } catch (e) {} return f.apply(this, arguments); })(pfbRespawn);
 frcHud = (f => function () { if ((FRC.st === 'grid' || FRC.st === 'count') && PFB.phase === 'ready') { PFB.phase = ''; player.readyT = 0; pfbCard.style.opacity = 0; } return f.apply(this, arguments); })(frcHud);
