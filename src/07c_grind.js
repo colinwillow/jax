@@ -153,16 +153,25 @@ function grNearby(x, z, fn) { const cs = CH.size, cx = Math.round(x / cs), cz = 
    her on its own. A right-pad SWIPE DOWN with a rail in reach (GRTRIG.reach m sideways, its top from 3 m below her feet to 2.5 m above) asks: on the ground a solved
    HOP onto the rail's nearest point, in the air she DIVES at it; the catch is then open for GRTRIG.win s. No rail in reach: the swipe is the slide / slam it always
    was. (Hold-down is the blades' boost: the swipe never fights it.) GRIND TRIGGER: SWIPE DOWN (default) / AUTO (the old catch). */
-const GRTRIG = { mode: (() => { try { return localStorage.getItem('jax.grtrig') === 'AUTO' ? 'AUTO' : 'SWIPE'; } catch (e) { return 'SWIPE'; } })(), reach: 3.2, win: .7, asks: 0 };
+const GRTRIG = { mode: (() => { try { return localStorage.getItem('jax.grtrig') === 'AUTO' ? 'AUTO' : 'SWIPE'; } catch (e) { return 'SWIPE'; } })(), reach: 3.2, win: .7, ahead: .35, asks: 0 };
 function grindNearest(P) { if (!grOn()) return null; let best = null, bd = 1e9; grNearby(P.pos.x, P.pos.z, R => { if (!R.live) return; if (P.pos.x < R.x0 - GRTRIG.reach || P.pos.x > R.x1 + GRTRIG.reach || P.pos.z < R.z0 - GRTRIG.reach || P.pos.z > R.z1 + GRTRIG.reach) return;
     grNear(R, P.pos.x, P.pos.z, _grN); const dy = _grN.y - P.pos.y; if (_grN.d > GRTRIG.reach || dy < -3 || dy > 2.5) return; const d = _grN.d + Math.abs(dy) * .3; if (d < bd) { bd = d; best = { R, s: _grN.s, y: _grN.y }; } }); return best; }
-function grindAskReach(P) { return GRTRIG.mode === 'SWIPE' && !P.grind && !!grindNearest(P); }
-function grindAsk(P) { const T = grindNearest(P); if (!T) return; grAt(T.R, T.s, _grA, _grT); const g = 28, dx = _grA.x - P.pos.x, dz = _grA.z - P.pos.z, up = _grA.y + .15 - P.pos.y; let vx, vy, vz;
-  const sk = P.sk, onGnd = sk ? sk.gnd : P.grounded, cur = sk ? sk.v : P.vel;
-  if (onGnd || cur.y > 0) { const vy0 = Math.sqrt(2 * g * Math.max(.4, up + .5)), t = (vy0 + Math.sqrt(Math.max(0, vy0 * vy0 - 2 * g * up))) / g; vx = dx / t; vy = vy0; vz = dz / t; }   /* the HOP: over the top, down onto it */
-  else { const t = Math.max(.12, Math.min(.4, Math.hypot(dx, dz, up) / 14)); vx = dx / t; vz = dz / t; vy = (up - .5 * -g * t * t) / t; vy = Math.min(vy, cur.y); }   /* the DIVE */
-  const along = cur.x * _grT.x + cur.z * _grT.z; vx += _grT.x * along; vz += _grT.z * along;   /* her speed along the rail kept */
-  if (sk) { sk.v.set(vx, vy, vz); sk.gnd = false; sk.air = .1; } P.vel.set(vx, vy, vz); P.grounded = false; P.air = Math.max(P.air || 0, .1); P.grindWant = GRTRIG.win; GRIND.lastR = null; GRIND.cdT = 0; GRTRIG.asks++; }
+/* (Dec 24, skate district: 44 of 142 swipes missed) at speed a rail comes and goes faster than a thumb: look where she is now, then up to GRTRIG.ahead s further on */
+const _grP = { pos: new THREE.Vector3() };
+function grindFind(P) { let T = grindNearest(P); const v = P.sk ? P.sk.v : P.vel; for (let q = 1; q <= 3 && !T; q++) { _grP.pos.copy(P.pos); _grP.pos.x += v.x * GRTRIG.ahead * q / 3; _grP.pos.z += v.z * GRTRIG.ahead * q / 3; T = grindNearest(_grP); } return T; }
+function grindAskReach(P) { return GRTRIG.mode === 'SWIPE' && !P.grind && !!grindFind(P); }
+/* THE HOP: aimed at the point of the rail she will be beside when she comes down, never at its last bit (a short rail at speed), and steered there every frame (grHop), so a bend or a slope does not lose her */
+function grindAsk(P) { const T = grindFind(P); if (!T) return; const R = T.R, sk = P.sk, cur = sk ? sk.v : P.vel, onGnd = sk ? sk.gnd : P.grounded, g = 28; grAt(R, T.s, _grA, _grT);
+  const h = Math.hypot(_grT.x, _grT.z) || 1, along = (cur.x * _grT.x + cur.z * _grT.z) / h, dir = along >= 0 ? 1 : -1, len = R.len, v = Math.abs(along); let t = .4, s1 = T.s;
+  for (let q = 0; q < 4; q++) { s1 = T.s + dir * v * t; if (!R.loop) { const room = Math.min(len * .6, 4), from = dir > 0 ? T.s : len - T.s, to = Math.max(from, Math.min(from + v * t, len - room)); s1 = dir > 0 ? Math.min(len - .3, Math.max(.3, to)) : Math.max(.3, Math.min(len - .3, len - to)); }
+    grAt(R, s1, _grA, _grT); const up = _grA.y + .06 - P.pos.y; if (onGnd || cur.y > 0) { const vy0 = Math.sqrt(2 * g * Math.max(.4, up + .35)); t = (vy0 + Math.sqrt(Math.max(0, vy0 * vy0 - 2 * g * up))) / g; } else t = Math.max(.12, Math.min(.4, Math.hypot(_grA.x - P.pos.x, _grA.z - P.pos.z, up) / 14)); }
+  P.grHop = { R, s: s1, left: t, v, dir }; if (sk) { sk.gnd = false; sk.air = .1; } P.grounded = false; P.air = Math.max(P.air || 0, .1); P.grindWant = GRTRIG.win; GRIND.lastR = null; GRIND.cdT = 0; GRTRIG.asks++; grHop(P, 0); }
+/* one frame of the hop: true = she is on */
+function grHop(P, dt) { const H = P.grHop, sk = P.sk; if (!H) return false; H.left -= dt; const T = H.T = (H.T || 0) + dt; if (input.jump || P.kd || P.wr || P.slam || !H.R.live || (T > .1 && (sk ? sk.gnd : P.grounded))) { P.grHop = null; return false; }
+  grAt(H.R, H.s, _grA, _grT); const dx = _grA.x - P.pos.x, dz = _grA.z - P.pos.z, up = _grA.y + .06 - P.pos.y; if (H.left < .02) { P.grHop = null; if (Math.hypot(dx, dz) > 1.6 || Math.abs(up) > 1.3) return false; grOnto(P, H.R, H.s, H.v, H.dir); return true; }
+  const t = H.left, vx = dx / t, vz = dz / t, vy = (up + 14 * t * t) / t; if (sk) sk.v.set(vx, vy, vz); P.vel.set(vx, vy, vz); return false; }
+function grOnto(P, R, s, v, dir) { const G = GRIND; grAt(R, s, _grA, _grT); P.grHop = null; P.grind = { R, s, dir, v: Math.min(G.maxV, Math.max(G.minV, v) + G.boost), ox: P.pos.x - _grA.x, oy: P.pos.y - _grA.y, oz: P.pos.z - _grA.z, vy: 0 };
+  P.aflip = null; P.flipT = 9; P.jumpT = 9; P.evadeT = 0; P.lastVy = 0; P.dropPeak = 0; }   /* no hard landing / fall roll off the catch */
 function grCatch(P, dt) { const G = GRIND; if (GRTRIG.mode === 'SWIPE' && !(P.grindWant > 0)) return false; if (P.grounded || (P.sk && P.sk.gnd) || (P.air || 0) < .06 || P.kd || P.wr || P.slam) return false;   /* (2014) rising is allowed: a jump INTO a rail catches as her feet pass its top (below) */   /* (2014, his: caught street rails by accident just riding) never from the ground: on skates P.grounded is the skate model's (S.gnd), she must be in the AIR */
   const nx = P.pos.x + P.vel.x * dt, nz = P.pos.z + P.vel.z * dt, sn = G.snap; let pick = null, ps = 0, pd = 1e9;
   grNearby(nx, nz, R => { if (!R.live || (R === G.lastR && G.cdT > 0)) return; if (nx < R.x0 - sn || nx > R.x1 + sn || nz < R.z0 - sn || nz > R.z1 + sn) return;
@@ -172,9 +181,7 @@ function grCatch(P, dt) { const G = GRIND; if (GRTRIG.mode === 'SWIPE' && !(P.gr
   if (!pick) return false;
   grAt(pick, ps, _grA, _grT); const along = P.vel.dot(_grT), hs = Math.hypot(P.vel.x, P.vel.z);
   let dir = along >= 0 ? 1 : -1; if (Math.abs(along) < .5) dir = Math.sin(P.yaw) * _grT.x + Math.cos(P.yaw) * _grT.z >= 0 ? 1 : -1;
-  const v = Math.min(G.maxV, Math.max(G.minV, Math.abs(along), .85 * hs) + G.boost);
-  P.grind = { R: pick, s: ps, dir, v, ox: P.pos.x - _grA.x, oy: P.pos.y - _grA.y, oz: P.pos.z - _grA.z, vy: 0 };
-  P.aflip = null; P.flipT = 9; P.jumpT = 9; P.evadeT = 0; P.lastVy = 0; P.dropPeak = 0;   /* no hard landing / fall roll off the catch */
+  grOnto(P, pick, ps, Math.max(Math.abs(along), .85 * hs), dir);
   return true; }
 // the generated rails show (and catch) once their chunk has finished building itself in (02 appearing); the thrusters' flames flicker
 function grShow() { for (const E of GRIND.byChunk.values()) if (!E.mesh.visible && !appearing.includes(E.ch)) E.mesh.visible = true;
@@ -219,7 +226,7 @@ function grTick(P, dt) { const G = GRIND; if (selecting) return false;
     const R = g.R; grAt(R, g.s, _grA, _grT); P.vel.x = _grT.x * g.dir * g.v; P.vel.z = _grT.z * g.dir * g.v; P.vel.y += Math.max(0, g.vy);
     P.grind = null; G.lastR = R; G.cdT = G.cd; grSkOff(P); return false; }
   if (input.grindAsk) { input.grindAsk = false; try { grindAsk(P); } catch (e) { console.warn('grind ask', e); } } if (P.grindWant > 0) P.grindWant -= dt;   /* (2042) the swipe-down ask */
-  if (!g) { if (!grCatch(P, dt)) return false; g = P.grind; }
+  if (!g) { if (P.grHop ? !grHop(P, dt) : !grCatch(P, dt)) return false; g = P.grind; }
   const R = g.R; grAt(R, g.s, _grA, _grT);
   g.v = Math.min(G.maxV, Math.max(G.minV, g.v - GRAV * _grT.y * g.dir * G.slope * dt));   /* the SLOPE: downhill speeds her, uphill slows her (never under minV: no stalls) */
   g.s += g.dir * g.v * dt;

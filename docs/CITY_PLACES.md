@@ -42,6 +42,12 @@ Landmarks: `CPL.lands = [[id, x, z, turn, size]]`, ids from `docs/ASSETS.md` sec
 
 **Indoor buildings open without a stall** (`at.slow` in `src/inside/kit.js`, details in `docs/INSIDE.md`). `jax.cityinside` = `OFF` leaves the two out. In a room the street's camera rule (`rdCamClear`, which lifts the camera over houses) is off.
 
+**The city from inside a house** (`cplVeil`, `CPLS`): while the camera is in a room, the street is drawn only where an open door or the hole in the roof shows it, and at most 220 m far; put back right after each picture, nothing is freed. A room says where its hole is with `R.holeR` (`K.shell` sets it; a room with a hole and no `holeR` is left alone). Doors shut: 205k to 66k triangles. Looking out through the arcade's door: 181 to 208k, was 230 to 255k. Checked by drawing the same moment with and without it: no pixel differs but a speck at the far end of the street and hairline cracks round the doors.
+**A place with its own bed** (`sink`): the street's ground is cut out under it (`ST.cp.hole`), it used to poke through the canal's water at the back.
+**Alley mouths**: `cplMouth(A, { x1, h, seed, awn })`: foot stones, a stacked corner, a broken top, pipe, leaning planks, from pieces already loaded.
+**The eye signs** (`src/street/eyes.js`, showroom row EYE SIGNS): `signs: [[kind, x, y, z, turn, opts]]` in a place's def, made by `opEyes`. `grin` over the red door in the stair alley, `three` over the canal alley's mouth, `sleepy` over the door at the top, seen from the flyover. All break in parts and grow back. Options: `city: 1` only in the city, `sees` how far it looks, `poke` what a hit does.
+**The canal**: front steps up from the bed (every pocket has a way out), and at the back way out THE CATCH: hit the crank, a chest with teeth comes up and spits out loot (rich the first time, a little after that; it bites again after about 25 s).
+
 ## Measured (`tools/route.mjs street --counts`, ON against OFF, Dec 24)
 Worst look 146 draws / 281k triangles against 134 / 261k (the city alone is over the 220k limit there); moving 131 / 212k against 125 / 205k. Textures at the start +1.3 MB, near an alley about +4, near the wash about +13. Longest building step 11 ms. Three rounds of waking and sleeping both alleys: every count comes back.
 

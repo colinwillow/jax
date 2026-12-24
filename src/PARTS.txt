@@ -1,7 +1,7 @@
 00_core
 00m_pshare
 00n_weld
-00q_offcard 00s_lightver
+00q_offcard 00s_lightver 00ta_sheetlist 00t_smallsheets
 00c_backdrop
 00d_skylife
 00b_gravity
@@ -68,6 +68,7 @@
 05zw_boards
 05zwa_carve
 05zwb_tricks
+05zwc_forms
 05zx_jetblades
 05za_construct
 05zc_clam
@@ -376,6 +377,7 @@
 12zzx_camyard
 12zzx_camyard2
 12zzx_camcity
+12zzx_empnade
 12zzx_motherplay
 12zzx_mothergame
 12zzx_motherarena
@@ -432,6 +434,7 @@
 12zzz_suprelic
 12zzz_suphoney
 12zzz_supbug
+12zzz_supseven
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
@@ -508,3 +511,6 @@
 14c_arenalook
 14d_goalmore
 14e_goalpick
+15a_skies
+15b_skybox
+15c_skythings
