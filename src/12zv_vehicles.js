@@ -86,6 +86,11 @@ function vehFrame(V) { _vhE.set(-V.pitch, V.yaw, -V.roll); V.q.setFromEuler(_vhE
 function vehLocal(V, lx, ly, lz, out) { return out.set(lx, ly, lz).applyQuaternion(V.q).add(V.pos); }
 function vehPlace(V, p, yaw) { if (V.ride) vehOff(V, player); V.pos.copy(p); V.pos.y += V.rest * .7 + V.wR - V.mountY + .1; V.vel.set(0, 0, 0); V.yaw = V.camYaw = yaw; V.yr = V.pitch = V.pv = V.roll = V.rv = 0; V.root.visible = true; V.camSnap = true; for (const W of V.wheels) { W.s = V.rest; W.lenPrev = undefined; } vehOrient(V); }
 function vehSpawn(id, p, yaw = 0) { const V = VEH.byId[id] || vehMake(id); vehPlace(V, p, yaw); return V; }
+/* one wheel's arms + coilover, from the body to its hub (the menu's stage poses a parked one with it too, 15g) */
+function vehLeg(V, W) { const hubY = V.mountY - W.s, hx = W.sx * (V.track - V.tyreW / 2 - .04), z = W.lz;
+    tkLink(W.armU, _vhA.set(W.sx * .5, V.mountY - .02, z), _vhB.set(hx, hubY + .1, z), .03); tkLink(W.armL, _vhA.set(W.sx * .5, V.mountY - .32, z), _vhB.set(hx, hubY - .1, z), .03);
+    const top = _vhA.set(W.sx * .56, V.mountY + .32, z - W.sz * .2), bot = _vhB.set(W.sx * (V.track - V.tyreW / 2 - .14), hubY - .06, z - W.sz * .06), d = _vhC.copy(top).sub(bot), L = d.length();
+    W.coil.position.copy(bot); W.coil.quaternion.setFromUnitVectors(_vhU, d.divideScalar(L)); W.coil.scale.set(1, L, 1); }
 function vehOrient(V) { const o = V.root; o.position.copy(V.pos); o.rotation.order = 'YXZ'; o.rotation.set(-V.pitch, V.yaw, -V.roll); ctrOrient(V, o); }
 
 // ---- THE PHYSICS (substeps of <= 1/120 s)
@@ -124,10 +129,7 @@ function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 12
   const L0 = V.mass * V.g / 4;
   for (const W of V.wheels) { W.sq = (W.sq || 0) + (clamp((W.load / L0 - 1.25) * .07, 0, V.squash || 0) - (W.sq || 0)) * Math.min(1, 22 * dt);   /* TYRE SQUASH: a hard landing flattens the tyre (about its hub; the hub drops by as much) */
     W.g.scale.set(1, 1 - W.sq, 1 + W.sq * .6); W.g.position.y = V.mountY - W.s - V.wR * W.sq; W.spin += W.front || !(V.hbOn && V.ride && typeof DRV !== 'undefined' && DRV.ebWhip) ? V.speed * dt / V.wR : 0; /* the e-brake locks the REAR wheels */ W.sp.rotation.x = W.spin; W.g.rotation.y = W.front ? (typeof drvWheelSteer === 'function' ? drvWheelSteer(V, W, st) : st * .45) : 0;
-    if (V.D.rig) continue; const hubY = V.mountY - W.s, hx = W.sx * (V.track - V.tyreW / 2 - .04), z = W.lz;
-    tkLink(W.armU, _vhA.set(W.sx * .5, V.mountY - .02, z), _vhB.set(hx, hubY + .1, z), .03); tkLink(W.armL, _vhA.set(W.sx * .5, V.mountY - .32, z), _vhB.set(hx, hubY - .1, z), .03);
-    const top = _vhA.set(W.sx * .56, V.mountY + .32, z - W.sz * .2), bot = _vhB.set(W.sx * (V.track - V.tyreW / 2 - .14), hubY - .06, z - W.sz * .06), d = _vhC.copy(top).sub(bot), L = d.length();
-    W.coil.position.copy(bot); W.coil.quaternion.setFromUnitVectors(_vhU, d.divideScalar(L)); W.coil.scale.set(1, L, 1); }
+    if (!V.D.rig) vehLeg(V, W); }
   if (V.D.rig) V.D.rig(V, dt); }
 
 /* (2552) THE ROAD KIT'S WALLS stop the buggy too (12z_roads rdWalls knows only the truck + the bike: it drove through the barriers): its 4 corners, the deepest one pushes; true = a touch */

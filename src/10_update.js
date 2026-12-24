@@ -750,7 +750,7 @@ setTimeout(() => { if (window.JAX) window.JAX.SHW = SHW; if (typeof perfRow !== 
 function warmAll() { if (LOWWARM.act()) return; const ex = placeDetach(); try { warmAll0(); } finally { placeAttach(ex); } }
 function warmAll0() {
   giSweep(scene);
-  const t0 = performance.now(), shown = [], tmp = new THREE.Group(), WST = !(LOADLEAN.on && MEMSAFE.low && !selecting); /* (1446) LOW: the title stage is not warmed during the play load */
+  const t0 = performance.now(), shown = [], tmp = new THREE.Group(), WST = !NOTITLE && !(LOADLEAN.on && MEMSAFE.low && !selecting); /* (1446) LOW: the title stage is not warmed during the play load */
   tmp.position.copy(camera.position).addScaledVector(camera.getWorldDirection(new THREE.Vector3()), 6);
   const r = new THREE.Group(); r.add(new THREE.Mesh(rocketGeo, rocketMat), new THREE.Mesh(noseGeo, noseMat)); tmp.add(r);
   const nd = new THREE.Mesh(nadeGeo, nadeMat); nd.position.x = 1; tmp.add(nd, new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 4), nadeLed));
@@ -766,7 +766,7 @@ function warmAll0() {
   // (frame-rate pass) un-culled for this one frame: everything off screen / outside the shadow box compiles its program AND its shadow-depth program too
   const culled = []; for (const root of (WST ? [scene, stage] : [scene])) root.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
   try { renderer.shadowMap.needsUpdate = true; } catch (e) {}   /* (2295) the warm render always redraws the shadow map: a phone redraws it every SECOND frame (12f, 1278), so a warm on the off frame drew no casters = their shadow-depth programs (the flyer, the mech batch) compiled in play, now and then */
-  try { postDraw(renderer, scene, camera); renderer.render(scene, camera); if (WST) { postDraw(renderer, stage, camera); renderer.render(stage, camera); } } catch (e) { console.warn('warm', e); }
+  try { const _t = performance.now(), _p = renderer.info.programs.length; postDraw(renderer, scene, camera); if (NOTITLE) console.log('[warm] look', Math.round(performance.now() - _t), 'ms +' + (renderer.info.programs.length - _p), 'calls', renderer.info.render.calls); if (!(NOTITLE && KL.on)) /* the canvas path: a second set of shaders the look never draws with */ renderer.render(scene, camera); if (WST) { postDraw(renderer, stage, camera); renderer.render(stage, camera); } } catch (e) { console.warn('warm', e); }
   /* (1059) and the LOOK path's variants (a render target = linear, no tone map) for everything shown, compiled outright: measured, a count-0 mesh (the flying
      chunks) still came out of this frame with only its canvas variant, and compiled its look variant on the first blast in play */
   if (WARMUP.on) try { if (!WARMUP.rt) WARMUP.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType }); const pv = renderer.getRenderTarget(); renderer.setRenderTarget(WARMUP.rt); renderer.compile(scene, camera); renderer.setRenderTarget(pv); } catch (e) { console.warn('warm rt', e); }
@@ -853,12 +853,12 @@ const PLACEW = { on: (() => { try { return localStorage.getItem('jax.placew') !=
 const LOWWARM = { on: (() => { try { return localStorage.getItem('jax.lowwarm') === '1'; } catch (e) { return false; } })() }; LOWWARM.act = () => (LOWWARM.on || SAFEBOOT.on) && MEMSAFE.low && !selecting; /* (1736, his safe-mode death in COMPILE SCENE at 470 programs) SAFE BOOT (after a crash) loads near-only too: measured peak 584 -> 414 */
 setTimeout(() => { if (window.JAX) window.JAX.LOWWARM = LOWWARM; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'LOW WARM: ' + (LOWWARM.on ? 'NEAR ONLY (LOW: the loader warms what is near + in view; the rest in the background up to the cap)' : 'FULL (the whole game, as before)') + ' -- next load'; lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); LOWWARM.on = !LOWWARM.on; lb(); try { localStorage.setItem('jax.lowwarm', LOWWARM.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
-function placeEx() { if (LOWWARM.act()) { const near = new Set(rstlNear()); return scene.children.filter(o => !near.has(o) && o !== GFROOT && !o.isLight && !o.isCamera && !o.isInstancedMesh && !o.isPoints); }
+function placeEx() { if (NOTITLE) return h2Ex();   /* the hub that opens on its own stage: only the stage is warmed under the cover, the hall behind its closed wall while she is being chosen (12zzzk h2Warm) */ if (LOWWARM.act()) { const near = new Set(rstlNear()); return scene.children.filter(o => !near.has(o) && o !== GFROOT && !o.isLight && !o.isCamera && !o.isInstancedMesh && !o.isPoints); }
   if (!PLACEW.on || !SBNOW) return []; const P = player.pos, B = new THREE.Box3(), out = [];
   for (const o of scene.children) { if (o === GFROOT || o.isLight || o.isCamera || o.isInstancedMesh || o.isPoints) continue; try { B.setFromObject(o); } catch (e) { continue; } if (B.isEmpty() || B.max.y < -50) continue;
     if (B.distanceToPoint(P) > PLACEW.r) out.push(o); } return out; }
-function placeDetach() { const ex = placeEx(); for (const o of ex) scene.remove(o); PLACEW.last = ex.length; return ex; }
-function placeAttach(ex) { for (const o of ex) scene.add(o); }
+function placeDetach() { const ex = placeEx(); for (let i = 0; i < ex.length; i++) { const o = ex[i], p = o.parent; ex[i] = [o, p]; p.remove(o); } PLACEW.last = ex.length; return ex; }
+function placeAttach(ex) { for (const [o, p] of ex) p.add(o); }
 setTimeout(() => { if (window.JAX) window.JAX.PLACEW = PLACEW; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'PER-PLACE WARM: ' + (PLACEW.on ? 'ON (a sandbox warms only what is within ' + PLACEW.r + ' m + her kit + the pools' + (PLACEW.last ? '; ' + PLACEW.last + ' far sets left out' : '') + ')' : 'OFF (the whole game, everywhere)'); lb(); setInterval(lb, 3000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); PLACEW.on = !PLACEW.on; lb(); try { localStorage.setItem('jax.placew', PLACEW.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 async function wuTextures() { const ex = placeDetach(); let pr; try { pr = wuTextures0(); } finally { placeAttach(ex); } return pr; }
@@ -930,7 +930,7 @@ function stageRelease() { if (!STGREL.on || !MEMSAFE.low || typeof spdRel !== 'f
 setTimeout(() => { if (window.JAX) window.JAX.STGREL = STGREL; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'TITLE RELEASE (LOW: the title stage\'s own programs let go at jack-in): ' + (STGREL.on ? 'ON' + (STGREL.n ? ' (' + STGREL.freed + ' freed, ' + STGREL.before + ' -> ' + STGREL.after + ')' : '') : 'OFF') + ' -- next load'; l(); setInterval(l, 3000);
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); STGREL.on = !STGREL.on; l(); try { localStorage.setItem('jax.stgrel', STGREL.on ? '1' : '0'); } catch (er) {} }); perfRow('PERFORMANCE', b); }, 0);
 function ldBudget(step) { try { if (!MEMSAFE.low) return; const p = renderer.info.programs.length, t = Math.round(JAX.mem ? JAX.mem(1).mb : 0); if (p > LDB.progs || t > LDB.texMB) { const m = 'OVER BUDGET ' + step + ': progs ' + p + '/' + LDB.progs + ' tex ' + t + '/' + LDB.texMB + ' MB'; console.warn('[budget]', m); if (typeof bbEv === 'function') bbEv(m); if (typeof BB !== 'undefined') BB.ovb = m; } } catch (e) {} }
-async function wuCompile(sc, safe) { if (renderer.extensions.has('KHR_parallel_shader_compile')) { const ex = sc === scene ? placeDetach() : []; let pr; try { pr = safe(sc); } finally { placeAttach(ex); } return pr; } const skip = new Set(sc === scene ? placeEx() : []), kids = [...sc.children].filter(o => !skip.has(o)), p0 = renderer.info.programs.length;
+async function wuCompile(sc, safe) { if (NOTITLE || renderer.extensions.has('KHR_parallel_shader_compile')) { const ex = sc === scene ? placeDetach() : []; let pr; try { pr = safe(sc); } finally { placeAttach(ex); } return pr; } const skip = new Set(sc === scene ? placeEx() : []), kids = [...sc.children].filter(o => !skip.has(o)), p0 = renderer.info.programs.length;
   if (LDSTG.last) { /* staged: mesh by mesh (one per material + kind), a slice ends at LDSTG.prog new programs */ const seen = new Set(), L = [];
     for (const k of kids) k.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine || o.isSprite) || !o.material) return; const key = [].concat(o.material).map(m => m && m.uuid).join() + (o.isInstancedMesh ? 'i' : '') + (o.isSkinnedMesh ? 's' : '') + (o.morphTargetInfluences ? 'm' : '') + (o.isPoints ? 'p' : o.isLine ? 'l' : o.isSprite ? 'S' : ''); if (!seen.has(key)) { seen.add(key); L.push(o); } });
     let n0 = renderer.info.programs.length, t0 = performance.now(); for (const o of L) { try { wuPathCompile(o, sc); } catch (e) {} if (renderer.info.programs.length - n0 >= LDSTG.prog) { await stgYield(t0); n0 = renderer.info.programs.length; t0 = performance.now(); } }
@@ -1031,7 +1031,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       /* a spawn's own model load still in flight would land AFTER ours and replace the warmed model (new textures = uploads at the next spawn): wait for it */
       bbStep('enemies'); { const tq = performance.now(); while ((spawnWasp.q || FLYER.loading) && performance.now() - tq < 8000) await wait(100); } if (typeof GWK !== 'undefined' && GWK.modelP) await Promise.race([GWK.modelP, wait(8000)]); /* (12z) the slackjaws' model, behind the cover */ setP(.2); bbStep('models');
       const get = f => new Promise(res => { const t = setTimeout(() => res(null), 9000); gltfLoader.load(f + '?v=' + BUILD, g => { clearTimeout(t); res(g); }, undefined, () => { clearTimeout(t); res(null); }); });
-      const want = [...(typeof lwOn === 'function' && lwOn() ? [] : [['wasp', () => WASPGLB, g => { WASPGLB = g; }, WASP.file]]) /* the big wasp's model only with its switch on */, ['flyer', () => FLYGLB, g => { flyPrep(g); FLYGLB = g; }, FLYER.file], ['robot', () => ROBOGLB, g => { ROBOGLB = g; }, ROBOT.file],
+      const want = NOTITLE ? [] /* no enemy ever stands in the hub */ : [...(typeof lwOn === 'function' && lwOn() ? [] : [['wasp', () => WASPGLB, g => { WASPGLB = g; }, WASP.file]]) /* the big wasp's model only with its switch on */, ['flyer', () => FLYGLB, g => { flyPrep(g); FLYGLB = g; }, FLYER.file], ['robot', () => ROBOGLB, g => { ROBOGLB = g; }, ROBOT.file],
         ['kasa', () => KASAGLB, g => { KASAGLB = g; }, KASA.file], ['green', () => GREENGLB, g => { GREENGLB = g; }, GREENP.file]];
       await Promise.all(want.map(async ([n, has, put, f]) => { if (has()) return; const g = await get(f); if (g && !has()) { try { put(g); } catch (e) { console.warn('[pload] keep', n, e); } } }));
       const zoo = new THREE.Group(); zoo.position.copy(camera.position).addScaledVector(camera.getWorldDirection(new THREE.Vector3()), 6);
@@ -1051,8 +1051,8 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       /* the GOLEM's shared stone + glow (every golem / robot-kind body wears them) and every shared HIVE / BASE material (bunker, generator line,
          drum, pipes, the flyer base, the field) -- compiled the first time one came into view in play */
       const enemyP = [];
-      try { for (const [geo, mat] of [[golemParts.torso.stone, golemMat], [golemParts.torso.glow, golemGlow]]) if (geo && mat) { const p = new THREE.Mesh(geo, mat); p.scale.setScalar(.2); zoo.add(p); enemyP.push(p); } } catch (e) {}
-      try { const box = new THREE.BoxGeometry(.1, .1, .1); box.userData.zooOwn = 1; const _zb = box, mats = new Set(); const add = m => { if (m && m.isMaterial) mats.add(m); };
+      if (!NOTITLE) try { for (const [geo, mat] of [[golemParts.torso.stone, golemMat], [golemParts.torso.glow, golemGlow]]) if (geo && mat) { const p = new THREE.Mesh(geo, mat); p.scale.setScalar(.2); zoo.add(p); enemyP.push(p); } } catch (e) {}
+      if (!NOTITLE) try { const box = new THREE.BoxGeometry(.1, .1, .1); box.userData.zooOwn = 1; const _zb = box, mats = new Set(); const add = m => { if (m && m.isMaterial) mats.add(m); };
         for (const k in HVM) add(HVM[k]); for (const k in HVK) { add(HVK[k].neon); add(HVK[k].glassM); } for (const k in HFM) add(HFM[k]); add(HIVEFIELD.mat);
         for (const m of mats) zoo.add(new THREE.Mesh(box, m)); PLOAD.hive = mats.size; } catch (e) { console.warn('[pload] hive', e); }
       for (const c of zoo.children) if (c.isGroup || c.isObject3D) { const isEnemy = c.userData.zooEnemy; if (isEnemy) enemyP.push(c); }
@@ -1066,6 +1066,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       newObjPatch(scene); try { kSweep(zoo); giSweep(zoo); for (const o of enemyP) o.traverse(q => { if (q.isMesh) for (const m of [].concat(q.material)) ehitPatch(m); }); } catch (e) { console.warn('[pload] ehit', e); }   /* enemies wear the hit flash too: same patch order as in play (look, gi, hit) */
       setP(.25); if (typeof sbIsoPlace === 'function') sbIsoPlace(); /* (12zz) a floating sandbox is built + she stands in it HERE, under the cover: its materials warm too, and the first picture is the sandbox */ bbStep('pools');
       giSweep(scene); warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {}
+      if (NOTITLE) h2Kit();
       for (const root of [scene, stage]) root.traverse(o => { if (!o.visible && !o.isLight) { o.visible = true; shown.push(o); } if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
       setP(.35); bbStep('textures');
       /* three's compile() gathers lights with a plain traverse (hidden ones too): the hidden lights step out of the scene for it, so it compiles the
@@ -1080,12 +1081,12 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       const compileSafe = async (sc) => { let set; try { set = wuPathCompile(sc, sc); } catch (e) { console.warn('[pload] compile', e); return; }
         const P = renderer.properties, t0 = performance.now();
         while (set.size && performance.now() - t0 < 6000) { await wait(10); for (const m of set) { let pr = null; try { pr = P.get(m).currentProgram; } catch (e) {} if (!pr || !pr.isReady || pr.isReady()) set.delete(m); } } };
-      if (WU) { WARMUP.noDraw = true; try { await wuTextures(); setP(.45); bbStep('compile scene'); await wuCompile(scene, compileSafe); setP(.6); bbStep('compile stage'); ldBudget('compile scene'); try { ldGuard(); } catch (e) { console.warn('[ldguard]', e); } if (!(LOADLEAN.on && MEMSAFE.low)) await wuCompile(stage, compileSafe); } finally { WARMUP.noDraw = false; } }
+      if (WU) { WARMUP.noDraw = true; try { await wuTextures(); setP(.45); bbStep('compile scene'); await wuCompile(scene, compileSafe); setP(.6); bbStep('compile stage'); ldBudget('compile scene'); try { ldGuard(); } catch (e) { console.warn('[ldguard]', e); } if (!NOTITLE && !(LOADLEAN.on && MEMSAFE.low)) await wuCompile(stage, compileSafe); } finally { WARMUP.noDraw = false; } }
       else { await compileSafe(scene); setP(.6); await compileSafe(stage); }
       for (const [o, p] of offL) p.add(o);
       for (const o of culled.splice(0)) o.frustumCulled = true; for (const o of shown.splice(0)) o.visible = false;
       setP(.7); bbStep('warm 1'); await frame(); warmAll(); setP(.8); bbStep('warm 2');
-      await wait(1200); newObjPatch(scene); warmAll(); setP(.9); await frame(); await frame();
+      await wait(NOTITLE ? 200 : 1200); newObjPatch(scene); warmAll(); setP(.9); await frame(); await frame();
       /* (hitch hunt 4, his 720: "a hitch right before the little flying robots show up, and during the fight") the proxies can't reproduce every
          variant a LIVE enemy builds (the wasp's merged skinned body + its hit flash, its death pieces, the grenade's fx): so under the cover, sound muted,
          ONE real wasp + ONE real flyer spawn 7 m ahead, a small real blast goes off above them, a warm render, then both die (death pieces, power burst,
