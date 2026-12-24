@@ -98,6 +98,10 @@ HEALING: every value is sent whole, never as a difference, so a phone that misse
 WHAT A NEW ROBOT HAS TO KEEP so that it works here: its place in `B.site`, its heading in `B.yaw`, its health in `B.hp`, its target in `B.swm.G`; its decisions in `swmWalk` / `swmPlan` / `K.post` (these do not run on a guest), its looks in `K.gait` / `K.live`
 (these run everywhere and may only read). Something it does once (jumps on another, is thrown, opens) = `nbtAct(B, 'name', {numbers})`, played on every phone by `NBT.act.name(B, o)`. Who carries it: `B.on` = the carrier (a B), nothing else.
 
+## ROBOT TEAM-UPS (`src/16p_netteams.js`)
+The owner decides. In `bw`: `ts` [id, row, seat, what the row's find() gave], `tp` [id, phase], `te` [id, broken], `tb` [place] = a bomb went off in somebody's hands. A guest runs the same row's tick for the looks (as `NBT.sim`: nothing there is a hit), its flyers held to the owner's places; behind on a phase, it hurries. A guest who shoots a bomb asks (`bq` `bm`).
+A NEW ROW works by itself when its find() gives robots, hives, targets or plain numbers, and it changes phase with `rtPh`.
+
 ## THE RACE (`src/15l_netrace.js`)
 - **The host runs the rivals and decides.** Everybody drives their own car and says how far they are; the host sends the order four times a second and the table. All times count on the host's clock (ping), so the countdown and GO fall together.
 - **Boxes:** person 1 to 4 get the two back rows; rivals fill to six cars. Two people = 4 rivals, four people = 2.
