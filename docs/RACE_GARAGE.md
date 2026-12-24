@@ -101,6 +101,26 @@ From the start line on, 45 m of road stand on edge when you come out of the grou
 ![upright](../images/feedback/racegarage/6_track_upright.webp)
 ![sideways](../images/feedback/racegarage/6_track_sideways.webp)
 
+## The look (step 5, first part: the bay, `src/12zzzzz_rglook.js`)
+What the night alley has and the bay had not: one big light that is a thing, a warm lamp against it, a wet floor that shows both.
+- **The screen** on the back wall (`RGS`) shows what is being picked: the track with its level, the hero's card, the ride, the paint. A canvas of 768 x 323, painted again only when a pick changes.
+- **The wet floor** draws nothing twice: each point of the floor looks up along the mirrored line of sight and finds the screen, the lamp trays or the lamp; the car and the hero stand in the way as dark shapes (two boxes, `uCar`, `uHe`). Puddles are sharp, the rest draws the light out long.
+- **The light**: cyan from the screen (it also lights the hero and the car from behind, `RGLT`), warm from the lamp, pink from the left; baked into the corners for walls and things (`RGLB`), worked out per point on the floor.
+- **On the walls**: Colin's carved pictures (DECAL place `rgbay`, one draw), cleared when the race starts.
+- The bay = 25-27 draws, about 60k triangles (it had 98k).
+- Fixed: after the page's first load a car could stand in the bay without its wheels.
+
+![the bay, upright](../images/feedback/racegarage/7_bay_upright.webp)
+![the bay, sideways](../images/feedback/racegarage/7_bay_sideways.webp)
+
+## The look (step 5, second part: the hall) and BACK
+- **The hall's floor** between plate and walls is the same wet steel (`rghFloorMat`): the two furnaces with their bars and the cyan tubes beside the doors stand in it. **The light** (`RGL`) is orange from the furnaces against cyan at the doors.
+- **The shutters over the four doors** carry Colin's carved pictures, one set per crew (`rghArt`, DECAL place `rghall`, one draw), cleared when the race starts.
+- **BACK** top left with a small line saying where she is: the shared bar of the rooms (`czBar`, `12zzzc_customize.js`). In the bay it goes to the PLAY page, on the plate back to the bay. Escape and the pad's B call the same.
+
+![the hall, upright](../images/feedback/racegarage/8_hall_upright.webp)
+![the hall, sideways](../images/feedback/racegarage/8_hall_sideways.webp)
+
 ## Online: what the online worker has ready (Dec 24, not joined yet)
 - Ride + hero records are in the pose already (`P.hl / P.hlk`, `P.ho`); inside a pick: `rideRec()`, `heroRec()` (plain text). A copy of somebody's ride: `rideDraw(P.hlk)`.
 - `NCR.hide = 1` hides the net cars + drivers while the ring runs; 0 at the hand-over.
@@ -108,7 +128,7 @@ From the start line on, 45 m of road stand on edge when you come out of the grou
 - RACE ONLINE = `src/15o_raceonline.js` (`&race=1&online=1`, friends `&match=CODE&mode=race`): our ring takes the place of its waiting card (`RCM.st = 'lobby'`); to show: `RCO.pub`, `RCO.on`, `NRC.S.w`.
 
 ## Not there yet
-- The look (5).
+- The plate itself is still matt (no reflection).
 - Your car can be the same model as a rival's (his own art, his own driver).
 - Only CYAN has clothes; colour skins of other heroes, stickers and single car pieces are only in the workshop (`?sb=garage`).
 - 8 players (a second plate); online in the ring; the garage under THE PEAK and other tracks.
