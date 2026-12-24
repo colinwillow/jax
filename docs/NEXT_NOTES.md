@@ -29,5 +29,5 @@ Kept for later (his ideas, not started):
 - **BATTLE LEVELS IN DIFFERENT SIZES:** small ones on foot, no vehicles; big open ones you drive across. Each with its own dynamic: platforms, switches, vantage points, power-ups, robots, towers, hives. After the first battleground plays well.
 - **X-RAY GOGGLES AS THE HINT TOOL everywhere:** stuck = pull out the goggles and see which things belong together (power lines, glowing screens). The alley is the first.
 - **THE EVIL SCREENS:** an AI has everybody glued to TVs; you shut the screens down. Could be the thread through the alley-size places.
-- The robot ball game needs a NAME.
+- The ball game keeps the name SMASHBALL (Colin, Dec 24).
 - Plain (undressed base) versions of the other heroes are coming from Colin, for outfits.
