@@ -432,6 +432,7 @@
 12zzz_supmous
 12zzz_suprelic
 12zzz_suphoney
+12zzz_supbug
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
