@@ -376,6 +376,7 @@
 12zzx_camyard
 12zzx_camyard2
 12zzx_camcity
+12zzx_empnade
 12zzx_motherplay
 12zzx_mothergame
 12zzx_swarmcmd
