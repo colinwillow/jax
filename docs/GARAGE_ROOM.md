@@ -86,7 +86,7 @@ Budget: 160 draws, 220k triangles.
 - The paint shop's functions sit in a block: from other files use `JAX.paintShop.*`.
 - What the camera stands behind is hidden per station (`grgCam`): the left wall, the rail, the car from GUNS.
 - The city 120 m under the floor is not drawn while she is in here (`grgOut`): it cost about 120k triangles.
-- A new clothes slot needs no work here: it comes in a box (`GRSW`), and the three-column panel wraps long names.
+- A new clothes slot needs no work here: it comes in a box (`GRSW`), a picture (docs/OUTFITS.md, the wardrobe's panel) and a row in `DRSROW` + `DRSGRP`.
 
 ## Open
 - FX: Kuro's car, a real pad, and the frame rate with several styles loaded are unchecked. The car's own flames are small in the BOOST view.
