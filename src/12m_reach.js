@@ -114,7 +114,7 @@ function rchTick(dt) { const P = player; if (RCH.sb && !RCH.built && model && !s
   const R = P.rch;
   if (!R) { if (!RCH.on) return; const best = P.grounded && !P.mel && !P.kd ? rchPick() : null; RCH.near = best;
     for (const it of RCH.items) it.m.traverse(o => { if (o.isMesh && o.material && o.material.emissive) { if (!o.userData.e0) o.userData.e0 = [o.material.emissive.getHex(), o.material.emissiveIntensity]; const on = it === best; o.material.emissive.setHex(on ? 0xffc23a : o.userData.e0[0]); o.material.emissiveIntensity = on ? .35 + .25 * Math.sin(clock * 7) : o.userData.e0[1]; } });
-    const Rp = pads.R, thumb = Rp.id !== null && !Rp.pend && Rp.trav < .35 && Rp.t0 > RCH.armT, held = !!best && (thumb || keys.KeyG || LOAD.padHold);
+    const Rp = pads.R, thumb = ixThumb(Rp) && Rp.t0 > RCH.armT, held = !!best && (thumb || keys.KeyG || LOAD.padHold);
     if (held) { RCH.hold += dt; if (RCH.hold >= RCH.holdT) { RCH.hold = 0; RCH.armT = Rp.id !== null ? Rp.t0 : RCH.armT; rchGo(best); } } else RCH.hold = Math.max(0, RCH.hold - dt * 4);
     if (best && !LOAD.near) { LOAD.hold = RCH.hold / RCH.holdT * LOAD.holdT; try { eqPromptTick({ sub: 'grab' }); } catch (e) {} } return; }
   R.t += RCH.freeze ? 0 : dt; const B = R.B;

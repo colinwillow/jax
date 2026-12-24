@@ -42,3 +42,4 @@ Picture: `images/feedback/bigpush/skyhive/01_plan_grey.jpg` (top view + grey 3-D
 - On the hive only its own shapes stop a round (`bulletHit` returns early): the game's older lists swallowed every shot.
 - Test computers run it at about half speed: tests wait on the game's own clock (`SKHP.t`).
 - `JAX.skyh.put(th, az)` places her anywhere on it, the underside included; a real jump is needed to see a piston's hint.
+- The home barrel is dark (`lchLive`) from the throw home until the hive is back: before that it fired her at empty air.

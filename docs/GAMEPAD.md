@@ -69,6 +69,7 @@ RB shoot, LB grenade, Y in / out, R3 boost. In the mech, a Y tap gets out. BIG L
 
 ## How it works
 - `06_audio_input` readInput reads the pad; `06b_padfoot` gpFoot is the on-foot part. Switch: perf GAMEPAD > PAD ON-FOOT BUTTONS (`jax.padfoot`); OLD brings back PAD LAYOUT + FACE BUTTONS. PAD MELEE (`jax.padmel`): UNARMED LUNGE / BLADE (the saber slash with a gun out).
+- **Y does what the interact button says** (`src/15z_onebutton.js`, docs/UI_KIT.md "The interact button"): a new thing needs an `ixAdd` there. The next lines are the old ring's way (debug panel INTERACT BUTTON: OLD RING).
 - Every interaction in the game is a hold with its own clock. A Y tap finds the one in reach (`gpIxFind`), fills its clock and presses `LOAD.padHold` until it goes off, so touch and keyboard are unchanged.
   **A new thing to interact with needs a row in `gpIxFind`**, or a Y tap will not see it.
 - Prompts show the key with `gpIxKey()` / `gpIxHint()`. Never write a letter into a prompt.

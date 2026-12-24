@@ -8,7 +8,7 @@ One place: the title's own set stands on the old hub's stage. She is chosen ther
 Code: `src/12zzzk_hub2.js`. It builds nothing of its own for the look. `CON.h2` (05za) switches the old hub's world to this version, `CHB.keep` (08e) makes the title's set stand in the play world. The first version, a plain metal hall, is gone.
 
 ## Order of work
-- **A. The stage = the title's set: done.** **C. The hall = the old hub's pieces, calmer: done.** B. The set opens as she walks off: next.
+- **A. The stage = the title's set: done.** **C. The hall = the old hub's pieces, calmer: done.** **B. The set opens as she walks off: done** (below).
 - Pairs, old hub first, new hall under it or beside it, same cameras: `images/feedback/bigpush/hub2/hall_wide.webp`, `hall_up.webp`. The table with a place chosen, the garage, the bay: `hall_uses.webp`.
 
 ## Every piece of the title's set
@@ -73,8 +73,22 @@ How the weight went: the wall is cut into eight slices so what is behind the cam
 - A dance is fitted to a hero with directions read in the world. Built on a hero who faces the gate, every limb is turned. `danceActBuild` is wrapped at the end of 12zzzk.
 - The title turns the set with its slowly swaying camera. The new hub's camera stands still, so the set must too (08e, `CHB.keep`).
 
+## The walk-off (step B)
+- The stage is turned so its front looks AWAY from the gate. SELECT sends her away from the title's camera, through her own back wall and on to the gate; the camera only follows, it never swings round.
+- **The book** (`h2Book`, `h2BookTick` in 12zzzk): everything behind her is cut down the middle into two leaves, hinged at the outer edges, 172 degrees in 1.9 s. The TVs click on and the arms fold up with the title's own wake (08h), run from this clock. The hanging cables reel up; the tube of light on the deck goes out before the camera passes through it. Open, the leaves are two walls of live screens facing the hall. Stepping back on runs it all backwards.
+- The play buttons slide in from the nearest screen edge (`h2HudIn`).
+- Pictures: `images/feedback/bigpush/hub2/walk_wide.webp`, `walk_up.webp`, `back_wide.webp` (stepping back on), `open_from_hall.webp`.
+- Measured with `tools/hub2walk.mjs` (`WIDE=1`, `BACK=1`): it stops the game's clock and steps it 1/30 s at a time, so the strip shows every stage. Its frame times are therefore NOT a longest frame for a real machine.
+- Upright: 113 to 150 draws from SELECT to the hall, two frames of 174 as the wall parts; 183k to 245k triangles (limit 220k); standing in the hall 114 to 126 draws, 200k. Sideways: 123 to 173 draws, 203k to 278k. Biggest camera step 0.15 m a frame, no jump at the hand-over.
+- What made it cheaper: hall parts flagged never-cull now cull; arms, card and iris are culled one by one; the hall's signs and lamps left the ink-mask pass; the people in the hall throw no shadow; the hall is not drawn until the wall has parted.
+
+## First picture
+- Software test, upright, LOW, cover gone: the title 40.8 and 44.1 s, the new hub 39.8 and 40.3 s (it was 49.7). Runs of the same build differ by about 3 s, so read it as "no later than the title".
+- How: `NOTITLE` pages (10_update) load no enemies, skip the second (canvas) set of shaders, and `placeEx` leaves the hall and the hidden play kit out of the loader. `h2Warm` makes them while she is being chosen: hall first, then the kit, paused while she walks off; longest slice 57 ms in software. SELECT pressed too early is remembered and goes when the hall is ready (17 s after the cover in software).
+- With everything warmed, nothing is compiled on the walk-off and back (284 programs before and after).
+
 ## Not done
-- B above. Seen from the hall, the set's side walls are two black panels until then, and sideways the camera goes through an arm just after SELECT.
-- Draws just after SELECT touch 163 upright (limit 160).
-- First picture time; the play buttons still pop in when she leaves the stage; the switch HUB: OLD / NEW; the home portal itself in its bay.
-- Not checked: real phone, real gamepad, sound, texture memory (the test warns about it: 134 to 138 textures while choosing).
+- Triangles pass 220k on some frames of the walk-off, draws 160 on two.
+- Her backpack and skates appear at once at the end of the walk-off (as in the old hub's swap). From the side the open leaves' backs are dark panels with small lights.
+- The switch HUB: OLD / NEW; CUSTOMIZE without a page change; the home portal itself in its bay.
+- Not checked: real phone, real gamepad, sound, a real longest frame, texture memory (143 to 150 textures).

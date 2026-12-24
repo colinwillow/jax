@@ -3,7 +3,7 @@
 import os, sys
 from PIL import Image, ImageDraw, ImageFilter
 D = 'textures/vehicles/herocar_'; K = 4; N = 96 * K; INK = (11, 9, 16, 255); PINK = (255, 58, 168, 255); CREAM = (242, 234, 216, 255); YEL = (240, 176, 32, 255); CYAN = (90, 238, 255, 255)
-BASE = dict(cyan=(520, 456, 200, 140), kuro=(576, 740, 200, 110), mammoth=(300, 480, 130, 90), plain=(524, 470, 170, 110), stretch=(20, 20, 200, 120), van=(330, 40, 100, 60), flat=(80, 6, 60, 36), needle=(30, 250, 60, 36), scooter=(20, 20, 60, 36), chopper=(20, 20, 60, 36), fatwheels=(20, 20, 60, 36), ring=(776, 640, 100, 50), battergun=(776, 640, 100, 50))   # a clean piece of that car's own paint
+BASE = dict(cyan=(520, 456, 200, 140), kuro=(576, 740, 200, 110), mammoth=(300, 480, 130, 90), plain=(524, 470, 170, 110), stretch=(20, 20, 200, 120), van=(330, 40, 100, 60), flat=(80, 6, 60, 36), needle=(30, 250, 60, 36), scooter=(20, 20, 60, 36), chopper=(20, 20, 60, 36), fatwheels=(20, 20, 60, 36), ring=(776, 640, 100, 50), battergun=(776, 640, 100, 50), rat=(776, 232, 100, 100), stub=(776, 232, 100, 100))   # a clean piece of that car's own paint
 def car(w):   # a chunky off-road car from the side, as a die-cut sticker
     im = Image.new('RGBA', (w, w)); d = ImageDraw.Draw(im); q = w / 100; P = lambda *a: [(x * q, y * q) for x, y in a]; L = lambda a, c, t: d.line(P(*a), fill=c, width=int(t * q), joint='curve')
     body = [(7, 60), (9, 47), (30, 42), (72, 42), (92, 48), (94, 61), (80, 66), (20, 66)]; cage = [(30, 43), (39, 23), (66, 23), (77, 43)]
@@ -35,6 +35,11 @@ def bike(w, kind):   # the motorcycles' own sticker: the bike from the side, in 
     elif kind == 'battergun':
         [(O(x, 64, 16, INK), O(x, 64, 8, CREAM), O(x, 64, 3, INK)) for x in (17, 44)]; poly(GREY, (52, 46), (70, 46), (72, 72), (54, 72)); [B([(68, y), (96, y)], CREAM, 2.6) for y in (51, 57, 63)]; L([(95, 48), (95, 66)], INK, 5); L([(74, 47), (74, 67)], INK, 3)
         poly(PINK, (44, 40), (54, 25), (72, 27), (90, 38), (86, 46), (56, 48)); poly(PINK, (66, 66), (76, 66), (88, 84), (66, 84)); B([(18, 40), (42, 41)], GREY, 6); B([(52, 26), (45, 23)], CREAM, 3)
+    elif kind == 'stub':
+        [(O(x, 64, 21, INK), O(x, 64, 10, CREAM), O(x, 64, 3, INK)) for x in (23, 77)]; B([(23, 64), (48, 58)], GREY, 6); B([(63, 26), (77, 64)], CREAM, 5); poly(GREY, (38, 48), (60, 48), (56, 70), (42, 72)); poly(PINK, (34, 34), (44, 28), (60, 27), (64, 42), (58, 50), (36, 48)); poly(PINK, (8, 34), (32, 38), (32, 46), (14, 42)); B([(62, 26), (50, 21)], CREAM, 3); O(78, 28, 12, INK); O(78, 28, 8.5, YEL)
+    elif kind == 'rat':
+        [(O(x, 68, 15, INK), O(x, 68, 9, CREAM), O(x, 68, 3, INK)) for x in (20, 72)]; B([(20, 68), (42, 60)], GREY, 5); B([(56, 26), (72, 68)], CREAM, 4); poly(GREY, (36, 46), (56, 44), (56, 64), (38, 64)); poly(PINK, (36, 36), (56, 28), (60, 42), (38, 46)); B([(58, 24), (47, 22)], CREAM, 3); poly(CREAM, (14, 20), (32, 20), (32, 42), (14, 42)); poly(PINK, (4, 42), (30, 42), (28, 52), (6, 52))
+        poly(PINK, (70, 62), (80, 54), (99, 84), (76, 84)); [poly(CREAM, (x, y), (x + 5, y - 13), (x + 7, y + 5)) for x, y in ((79, 57), (87, 69))]
     else:
         O(20, 61, 21, INK); O(20, 61, 11, CREAM); O(80, 61, 21, INK); O(80, 61, 11, CREAM); B([(24, 61), (50, 57), (74, 61)], GREY, 6); O(50, 56, 11, INK); O(50, 56, 7, GREY); O(50, 56, 3, INK)
         poly(PINK, (14, 32), (30, 30), (36, 36), (46, 37), (54, 26), (70, 29), (78, 35), (66, 42), (62, 54), (54, 44), (32, 44)); B([(70, 34), (95, 34)], CREAM, 4); B([(54, 28), (47, 27)], CREAM, 3)
@@ -53,7 +58,7 @@ def art(lid, who='car'):
     im.paste(h, (0, 0), m)
     for a, b in (((c, 0), (0, c)), ((N - c, 0), (N, c)), ((c, N), (0, N - c)), ((N - c, N), (N, N - c))): d.line([a, b], fill=INK, width=2 * K)
     d.rectangle([0, 0, N - 1, N - 1], outline=INK, width=int(2.5 * K)); w = int(N * .74); im.alpha_composite(car(w) if who == 'car' else bike(w, who), ((N - w) // 2, (N - w) // 2 + (0 if lid else int(N * .05)))); return im
-ART = {w: [art(True, w), art(False, w)] for w in ('car', 'chopper', 'fatwheels', 'ring', 'battergun')}
+ART = {w: [art(True, w), art(False, w)] for w in ('car', 'chopper', 'fatwheels', 'ring', 'battergun', 'rat', 'stub')}
 for k in (sys.argv[1:] or BASE):   # names = only those cars
     A = ART.get(k, ART['car'])
     for ink in ('', '_ink'):
