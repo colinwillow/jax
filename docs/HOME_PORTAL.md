@@ -97,3 +97,12 @@ How: what lies wholly behind the pane is not drawn in the old place (`hphMask`, 
 Still over 300k into the hub: the hub's floor + walls are few, big, merged pieces. It is less than the hub costs on its own a moment later.
 
 **The post at a slant**: the nearer the camera is to the frame, the nearer it is held to its middle (.85 -> .28 m), it turns to keep her in the picture (`hmpAim`), and eases back to its own line afterwards (`HPT.sx`). Picture 12.
+
+
+## BUILD 2c: SHOTS THROUGH THE DOOR (`src/12zzx_homeshots.js`)
+Bullets, rockets and grenades, hers and the bots', go in by an open doorway and out by the other, both ways. Picture 13. Test: `node tools/homehub.mjs <out> shots "&portal=1"` (`CLOSE=1`: close camera, pictures only).
+- A shot that reaches a pane in this frame is stepped in two halves by the game's own step function: up to the pane, turned and moved with `hmpMap`, then the rest. So blocks, bots, blasts and the ball over there react as always. Only shots near a pane pay for it.
+- Aim help and homing let go at the door (their target stays on the old side): from there it flies straight.
+- Hub -> arena: the arena sleeps while she is in the hub, so it is woken for the step of that shot only. The ball then flies and bounces by itself (no goals, no score while she is away) and carries on without a jump when she steps in. Its wall and floor sounds are off.
+- While shots are over there the light loose things (smoke, streaks, bits) are drawn in the door's view: hub with the door open 147 draws / 437k triangles standing still, up to 193 / 573k around a burst.
+- Not done: online (the other phones see the shot in the first place only), melee and thrown weapons, vehicles, a beam weapon.
