@@ -28,6 +28,17 @@ The older blockout in the live city (`12zq_napyard`) is untouched; this is a new
 - Tools: `tools/oplive.mjs` (boots once, then rebuilds a place and takes frames in seconds: use this for look rounds), `tools/opshot.mjs` (a clean boot, frames, cost).
 - `JAX.op`: `stand(x, y, z, yaw)`, `cam({cam, at, fov, her})`, `hit(x, y, z)`, `time('DAY')`, `stat()`.
 
+## Open air: handover
+
+All nine open-air places are built, each with a sandbox, a showroom row and a sheet in `images/feedback/bigpush/openair/` (`minis.webp` = the showroom rows).
+
+- **The small ones**: no fog, more light, a house seen from behind steps aside (`A.face`; `opHouse` uses it by itself), low walls. A place with a lid leaves it off when `A.mini`. A row may give `yaw` and `pit` (the showroom's camera when it opens).
+- **A new place**: its own `src/12zzzz_op<name>.js`, then a line in `src/PARTS.txt` and in `index.html` (same order), `SANDBOXES` and `SBF` in `src/10_update.js`, `SBISO.list` in `src/00_core.js`. First look whether the link name is taken: `laundry` once clashed with the laundromat.
+- **Looking**: `tools/oplive.mjs` for rounds, a clean boot at the end, `tools/showroom.mjs <out> op-<id> up,evening` for the small one. In `JAX.op.stand` give four numbers; a word puts NaN into the camera until the page is loaded again.
+- **Not checked for any of the nine**: a real iPhone, texture memory, a gamepad, the sounds by ear. Also not: walking the stairs with the stick, the buggy through the wash, a trolley going over the deck's edge, shooting the playground's horse, duck, roundabout and see-saw.
+- **Weak**: the street stubs outside the side mouths are dark (noodle lane, playground); the deck's city looks dull by day; the scrapyard's far car walls are plain.
+- **All four reference pictures are used up.** Ideas in the same spirit, not started: a bus stop where the bus never comes, an underpass market, a dry fountain square, a tram that became a bar.
+
 ## Buildings you can go inside (kit: `src/inside/kit.js`, doc: `docs/INSIDE.md`)
 
 | Place | Link | File | Footprint | Mouths (middle, width, heading) | Light | To find or do | Cost near the start (phone, upright; whole frame with her) | State |
