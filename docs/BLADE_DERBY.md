@@ -9,9 +9,30 @@ Sheet: `images/feedback/derby/derby_all_four.jpg` (and one picture a layout besi
 | THE SKEWER | a straight street with a snake on top | 37 s | 29 s | one rail through four bends | a tram in the street |
 | THE BOW TIE | two double bowls, a figure 8 | 36 s | 29 s | two flights through the crossing, one over, one under | a wrecking ball |
 
-The times are worked out from her measured skates by `tools/derby`, not skated yet.
+The times are worked out from her measured skates by `tools/derby`. Only THE BRAID is built and measured (below).
+
+## THE BRAID, greybox: `?sb=derby` (DEV PLACES: BLADE DERBY)
 
 **Pick for the greybox: THE BRAID.** It is the one where other skaters go over and under you all lap long, its trick pieces are spread over the whole lap (six chances, not one), and a miss always lands on a floor.
+
+Built in `src/12zzz_derby.js`, the line in `src/12zzz_derbyline.js` (written by `node tools/derby/togame.mjs braid > src/12zzz_derbyline.js`; never edit it by hand). Picture: `images/feedback/derby/derby_greybox.jpg`.
+
+**How to skate it.** Green stripes on a kicker (orange = THE EYE, the big one): ride up it, it throws you onto the line of the rail. SWIPE DOWN near a rail to catch it. Where a rail stops in the air (TWO WIRES, THE EYE), jump off its end, swipe down again for the next one. HANG WALL is ridden with no button. Off the lap: back at the start of the piece, rolling.
+
+**Measured in the game** (a pilot script, phone upright, not a person):
+
+| | first lap, from standing | flying lap |
+|---|---|---|
+| floor only | 47.3 s | 46.6 s |
+| all six pieces | 36.4 s (23 % faster) | 34.6 s (26 % faster) |
+
+- What each piece wins alone (measured with a slightly stronger kicker push, so a little less now): OUTER WIRE .9 s, HANG WALL .7, TWO WIRES .9, SHORT WIRE 2.3, THE EYE 3.9, HOME WIRE 1.3. Rail not caught: 1.7 to 4 s lost. HANG WALL needs no catch.
+- Race of 2 laps against ROSA, LIMO, AZUL (pilot): floor only = 4th by 5 to 10 s, the two big pieces = 2nd, all six = 1st. The ball costs about 1.5 s; after a knock she keeps rolling.
+- Solid: 1130 points of floor and kicker, 255 of rail, no hole; 18 of 18 bullets stopped. Grenades ask the same question but were not thrown.
+- Cost, phone upright: at most 90 draws / 209k triangles at 31 spots.
+- Camera: pulled in before a floor that would hide her; about 2 % of a trick lap still hidden (passing THE EYE).
+
+**Not in it:** a pipe (it belongs to THE PLUGHOLE), a look (grey until Colin has skated it), rivals that shoot.
 
 ## Her skates, measured (flat slab, 60 steps a second)
 - push: 13.6 / 17.8 / 20.5 / 22.2 / 23.6 / 24.6 m/s after 1 to 6 s, top 27. Boost: 24 after one second, top about 27

@@ -15,6 +15,7 @@ import { cbox, kitMats, kitBuild, kitTick, irisHatch } from './kit.js?v=64';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=612';
 if (/[?&]sb=pieces\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=pieces', 'sb=roads&pc=1') + location.hash); } catch (e) {}   /* (12zzx_pieces) the TRACK PIECES' test strip */
+if (/[?&]sb=derby\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=derby', 'sb=roads&derby=1') + location.hash); } catch (e) {}   /* (12zzz_derby) THE BLADE DERBY: the road kit's page */
 if (/[?&]sb=peak\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=peak', 'sb=roads&fun=1&peak=1') + location.hash); } catch (e) {}   /* (12zzz_peak) THE PEAK is the fun track's page with another line */
 if (/[?&]sb=funtrack\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=funtrack', 'sb=roads&fun=1') + location.hash); } catch (e) {}   /* (12zzt) the FUN TRACK is the road kit's page with its own data */
 if (/[?&]sb=twoside\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=twoside', 'sb=roads&two=1') + location.hash); } catch (e) {}   /* (12zzzzz) the TWO-SIDED ARENA too */
