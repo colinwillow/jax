@@ -18,6 +18,17 @@ if (/[?&]sb=pieces\b/.test(location.search)) try { history.replaceState(history.
 if (/[?&]sb=peak\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=peak', 'sb=roads&fun=1&peak=1') + location.hash); } catch (e) {}   /* (12zzz_peak) THE PEAK is the fun track's page with another line */
 if (/[?&]sb=funtrack\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=funtrack', 'sb=roads&fun=1') + location.hash); } catch (e) {}   /* (12zzt) the FUN TRACK is the road kit's page with its own data */
 if (/[?&]sb=twoside\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=twoside', 'sb=roads&two=1') + location.hash); } catch (e) {}   /* (12zzzzz) the TWO-SIDED ARENA too */
+/* CLONES TRAVEL LIGHT (docs/SPEED.md 11). three copies userData through JSON: a mesh, geometry, material or texture kept there was written out WHOLE, its pictures as PNGs in letters. One copy of the
+   hero = 53 MB of text and ~0.7 s, for every bot and online player as it appears, every warm-up, every mirrored clip; and the copy kept it. What comes back out of JSON was never a mesh or a texture
+   again, so nobody could use it: the copy now gets { lite: 1 } in its place (still "there" for a test like if (userData.src)); numbers, flags, lists are copied as before.
+   Perf PERFORMANCE: LIGHT CLONES (jax.udlite), live. JAX.udlite { n: things left out } */
+const UDL = { on: (() => { try { return localStorage.getItem('jax.udlite') !== '0'; } catch (e) { return true; } })(), n: 0 };
+function udLite(v) { if (v === null || typeof v !== 'object' || ArrayBuffer.isView(v)) return v; if (typeof v.toJSON === 'function' || v.isObject3D || v.tracks) { if (v instanceof Date) return v; UDL.n++; return { lite: 1 }; }
+  if (Array.isArray(v)) { let o = null; for (let i = 0; i < v.length; i++) { const a = v[i], b = udLite(a); if (b !== a) { if (!o) o = v.slice(); o[i] = b; } } return o || v; }
+  let o = null; for (const k in v) { const a = v[k]; if (a === null || typeof a !== 'object') continue; const b = udLite(a); if (b !== a) { if (!o) o = Object.assign({}, v); o[k] = b; } } return o || v; }
+for (const C of [THREE.Object3D, THREE.Material]) { const f = C.prototype.copy; C.prototype.copy = function (s, r) { const u = s.userData, l = UDL.on && u ? udLite(u) : u; if (l === u) return f.call(this, s, r); s.userData = l; try { return f.call(this, s, r); } finally { s.userData = u; } }; }
+setTimeout(() => { if (window.JAX) window.JAX.udlite = UDL; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'LIGHT CLONES: ' + (UDL.on ? 'ON (' + UDL.n + ' things not written out)' : 'OFF (a copy of a hero = ~50 MB of text)'); l(); setInterval(() => { if (b.isConnected && b.offsetParent) l(); }, 2000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); UDL.on = !UDL.on; try { localStorage.setItem('jax.udlite', UDL.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PERFORMANCE', b); }, 0);
 /* (2295, Colin: option C) FIXED PATCH ORDER: the material patches (look, hit flash, enemy hit, spot, facade, GI, glow, wet, warp, accents ...) each wrap
    onBeforeCompile + customProgramCacheKey (prev.call / pk + '|tag'), so a material's shader + program key were the ORDER its sweeps happened to reach it --
    the same gun got 'klook|hit|fac|gi' one load and 'klook|fac|gi|hit' the next: a second program, compiled the first time play drew it. Here both become
@@ -132,7 +143,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 3075; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 3078; // (build 179) the game is CYANIDE (his working title + her name)
 /* (2010, Colin for footage: "every page needs a new tap before audio plays ... if he does tap, the tap makes his hero JUMP") FIRST TAP UNLOCK ONLY: while
    this page's audio has never run, the FIRST gesture (touch / pointer / mouse / key) ONLY unlocks audio: it resumes the AudioContext inside the gesture and
    is swallowed whole (down, moves, up and the synthesised mouse / click, until 400 ms after the last finger lifts) before any game handler sees it -- no jump,

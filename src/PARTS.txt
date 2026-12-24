@@ -307,6 +307,7 @@
 12zzt_suitup
 12zzs_outfit
 12zzs_ofpaint
+12zzs_ofalive
 12zzs_ultraunder
 12zzs_looks
 12zzs_hipplate
