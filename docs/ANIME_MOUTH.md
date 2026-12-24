@@ -26,3 +26,10 @@ Still has her first mouth (08 `MOUTH`, a card pinned to a lip triangle). What wa
 ## Checks
 - `node tools/mouth/shots.mjs <out> <hero> [title|face|shapes|times|far|live]`: the real game (2 min a start). `VIEW='sb=dressup&go=1'` = another place.
 - `node tools/mouth/sheet.mjs <out> [hero ...]`: every hero with and without, no game, 15 s.
+- `node tools/mouth/board.mjs <faces> <out>`: the sorted, named sheet out of those pictures.
+
+## Who else (waiting for Colin's pick; only `cyanb` and `cyanbase` are on)
+Sheets: `images/feedback/anime_mouth/who_1_works.webp`, `who_2_cyan_skins.webp`, `who_3_doesnt_and_covered.webp`. To give a hero one: `on: 1` in `AMT`.
+- **Works**: pink (PEACHES, replaces her first mouth), peaches (SEVEN), cyber4 (HONEY), bug, rodeo, kuro, bunny, bunnymix, bunnybase, mammoth, r0h4, moussa, gillie, jax, and all Cyan's other skins.
+- **Doesn't**: kilo (clean, but he turns friendly), hero_new (GRIM), relic, stretch (the cover smudges their beards).
+- **Covered**: havoc, roach (gas masks), pink2 (hood and mask), robot (no face).
