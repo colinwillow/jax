@@ -80,7 +80,9 @@ const OFLOOKS = [
   ['BUZZKILL', { outer: { id: 'honeycomb', c: 'HONEY' }, top: { id: 'tank', c: 'INK' }, bottom: { id: 'bloomers', c: 'CREAM' }, bag: { id: 'beebelt', c: 'BRASS + HONEY' }, extra: { id: 'rubbers', c: 'INK' }, head: { id: 'beehat', c: 'HONEY' }, feet: { id: 'wellies', c: 'TANGERINE' } }],
   /* round three: the junkyard (tools/outfits/junk.mjs) */
   ['SLEEP MODE', { outer: { id: 'sleepy', c: 'JUNK TEAL' }, top: { id: 'tank', c: 'INK' }, bottom: { id: 'pleats', c: 'INK / PINK' }, feet: { id: 'slouchers', c: 'TEAL / PINK' } }],
-  ['SPARE PARTS', { outer: { id: 'scrapjacket', c: 'PINK / BONE' }, top: { id: 'zipneck', c: 'INK' }, bottom: { id: 'scrapcargo', c: 'INK / PINK' }, extra: { id: 'gloves', c: 'INK' }, feet: { id: 'scrapboots', c: 'INK / PINK' } }]].map(([name, look]) => ({ name, look }));
+  ['SPARE PARTS', { outer: { id: 'scrapjacket', c: 'PINK / BONE' }, top: { id: 'zipneck', c: 'INK' }, bottom: { id: 'scrapcargo', c: 'INK / PINK' }, extra: { id: 'gloves', c: 'INK' }, feet: { id: 'scrapboots', c: 'INK / PINK' } }],
+  ['BIG MOUTH', { outer: { id: 'gremlin', c: 'ACID' }, top: { id: 'tank', c: 'INK' }, bottom: { id: 'gremshorts', c: 'INK / ACID' }, pads: { id: 'plateknees', c: 'INK / ORANGE' }, extra: { id: 'gloves', c: 'INK' }, feet: { id: 'gremboots', c: 'ACID / PINK' } }],
+  ['DEAD AIR', { outer: { id: 'piratecoat', c: 'BONE / VIOLET' }, top: { id: 'zipneck', c: 'INK' }, bottom: { id: 'piratepants', c: 'VIOLET / TEAL' }, extra: { id: 'gloves', c: 'INK' }, feet: { id: 'pirateboots', c: 'INK / BONE' } }]].map(([name, look]) => ({ name, look }));
 /* ids + names -> a look that can be worn */
 function ofMake(M, L) { const o = {}; for (const s of OF.slots) { const w = L[s], it = w && M.items[w.id]; if (!it) { o[s] = null; continue; } const r = o[s] = { id: w.id, c: ofC(it, w.c), d: -1 }; for (const k of ['p', 'p2']) if (w[k] !== undefined) r[k] = w[k]; if (w.c2 !== undefined) r.c2 = ofC(it, w.c2); if (w.pr) r.pr = JSON.parse(JSON.stringify(w.pr)); } return o; }
 
