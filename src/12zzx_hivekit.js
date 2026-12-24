@@ -203,5 +203,5 @@ function hvOver(R) { for (const e of R.over) { const n = e.n, p = n.parent; _huA
 /* a flyer's wings: 0 = folded back along its hull, 1 = out; flap = their beat */
 function hvWings(b, f, flap = 0) { b.f = f; b.wl.rotation.set(0, 1.45 * (1 - f), flap * f); b.wr.rotation.set(0, -1.45 * (1 - f), -flap * f); }
 /* near / far: the far version leaves out the small parts + the lights (their paint stays) */
-function hvLod(R, far) { const cr = !!R.cr; if (R.far === far && R.crq === cr) return; R.far = far; R.crq = cr; const u = R.geo.g.userData; R.mesh.geometry.setDrawRange(far || cr ? 0 : u.skip, far ? u.far : cr ? u.mid : u.all - u.skip); R.lmesh.visible = !far; }
+function hvLod(R, far) { const u = R.geo.g.userData, cr = !!(R.cr && u.mid); /* the BIG LUG has no middle shape: asked for one it was not drawn at all */ if (R.far === far && R.crq === cr) return; R.far = far; R.crq = cr; R.mesh.geometry.setDrawRange(far || cr ? 0 : u.skip, far ? u.far : cr ? u.mid : u.all - u.skip); R.lmesh.visible = !far; }
 //@GAME

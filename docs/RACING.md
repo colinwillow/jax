@@ -124,7 +124,8 @@ On city and cube the rivals steer for the next power-up within 45 m. The cube's 
 Where they are = the race's clock and number, nothing is sent. Driven at 34 and 46 m/s: 0.75 s in the air, lands 60 m before the next stomper; the power-up is caught at 34 m/s, missed at 46. A plate that swaps under a car at 30 m/s does nothing bad. Three phones on a bad line: at most 2 % of the way (4 cm) apart. Cost: 5 draws, 6k triangles. Off: `jax.racemoves` = OFF. ![switch](../images/feedback/racing_switch.jpg)
 **CITY LAP: THE BARRIERS**, 2,108 m, the last long straight, about 3,290 m into the race. A striped wall, 2.1 m, stands across one half of the street; every 7 s they swap sides, 3 s of flashing arrows and horn before. The green arrow = the open half. Rivals (`cbaAim`) look 95 m ahead to the moment they will be there: 78 passes watched, none through a wall. Into it at 34 m/s: thrown back 5 m, standing, about 4 s lost. Down the very middle a car slips between the two. A car the wall lifts rolls off forward. Three phones on a bad line: walls at most 6 % of their way apart, one table. The spot: at most 125 draws / 205k. ![barriers](../images/feedback/racing_barriers.jpg)
 **THE PEAK: THE CHUTE'S GATE**, 4,113 m. The short cut that wins 6 s is shut by the same wall 8 s out of 16; two arrows at its mouth tell it from 130 m before. Into it at 34 m/s: standing, gas held = the car is over it after about 3 s. THE RIDGE (3 s) stays open. Rivals do not use short cuts here. ![chute](../images/feedback/racing_chute.jpg)
-All are off with `jax.racemoves` = OFF. `rmvSigns`, `rmvFace` = the arrows and the striped face any new one can use. CUBE RACE has none yet.
+**CUBE RACE: THE THREE DOORS**, 3,636 m, the last side before the finish. Three doors fill the road, one is open: left, middle, right, middle, a new one every 6 s. The new one is open a whole second before the old one shuts. An arrow hangs over each. The kit stands in the cube's flat world like anywhere (`cbrSpot`); a race is always lap 0 there. Rivals (`cbdAim`): 58 readings, none in a shut door. Four phones on a bad line, a whole race: doors at most 4 % apart, one table. Also raced with it: THE PEAK's gate with two phones. ![doors](../images/feedback/racing_doors.jpg)
+All are off with `jax.racemoves` = OFF. `rmvSigns`, `rmvFace` = the arrows and the striped face any new one can use.
 (For tests: never `vehPlace` a car she sits in without `T.ride = false` first, she climbs out.)
 
 ### Night and light, all hill tracks
@@ -138,6 +139,26 @@ All are off with `jax.racemoves` = OFF. `rmvSigns`, `rmvFace` = the arrows and t
 - Online each phone has its own snowmen, pins, boxes and ducks.
 - Colours: evening and dream looked at on FUN TRACK and THE PEAK; the city in all four ([evening](../images/feedback/racing_city_evening.jpg)); the cube has its own six lights.
 
+### THE LINE BREAKS IN THE MIDDLE OF A RACE (15u_raceline, Dec 24, evening)
+- Before: two seconds without a line threw a phone into the waiting room, in an open race even into a room of its own. Now she drives on, her phone runs the rivals meanwhile (the other people are not there, a small sign says NO LINE), and she comes back under her old name with seat, place and time.
+- How: the server gives a new number at every dial; her hello says who she was (`was`) and every phone goes on calling her that (`RLN.as`). Whoever runs the race remembers who fell out of it (`RLN.left`) and puts them back. The server is unchanged. A phone on an older build does not know `was` and sees her as somebody new.
+- Silent line: nothing heard for 5 s while others are there = hang up and dial again.
+- Tried at 150 ms / 3 % with browsers: CUBE RACE, three: a guest drops, then the host, one table of all three at the end. FUN TRACK, two: 10 s away; a line that goes silent; both out at once; out just before the line (podium of her own, both in the next race together).
+- Known: finished while away and the race ended before she was back = the two tables differ, she is missing in theirs. **A page that is loaded anew** in the middle of a race is still a new person: friends' room = a place at the side and in the next race, open race = one of her own.
+- Off: perf menu, or `jax.raceline` = OFF.
+
+### THE PEAK's chute: the gate and the rivals (Dec 24, evening)
+- **Shut is shut** (`hold` in 15u_racemoves): with the gas held a car used to climb the 2.4 m wall. Who comes from before it stays before it; jumping over from above still counts, and who is behind it is never held.
+- **Rivals take the chute**: 1 of the five would like to on EASY, 2 on MEDIUM, 3 on HARD (`PKG.odds`, drawn anew each race); they turn in only when the gate will be open as they get there. On the race's rail, `C.rc.cut` = 1; it wins them about 4 s. Online the flag travels with the rival (5th number in `bt`), so a new host keeps them in the chute.
+- Places of the test driver after it: easy 1, 1; medium 3, 3; hard 4, 2, 4. The same evening, HARD on CUBE RACE 5, 5, 5 and on FUN TRACK 6, 5, 4.
+
+### Handover: what is new since build 3350, and how it was checked
+- Power-ups for rivals and between people: `15u_raceitems` (above). Moving pieces: `15u_racemoves` (above). A new race starts with an empty hand and all pick-ups back (`rciFresh`).
+- **The host leaves in the middle of a race** (his page closed, three phones, cube and FUN TRACK): another one takes over, rivals drive on without a jump, both others finish with one table. **AGAIN** takes everybody into the next race together, on the cube a rival gets the free seat; on FUN TRACK it stays free when the only rival left looks like somebody's own car (`nrcSlots`).
+- Traps of the online rig: a rig draws 4 pictures a second, so places look 30 m wrong; switch the drawing off (`renderer.render` skipped) before measuring places. Compare places at the same shared time (`nrcNow()`), not at the same moment of asking. A message field called `to` sends it to that player alone.
+- Cars of other people on the cube are another build (`o.c`, not `o.V`): anything that asks "is he there" must take both.
+- Still open: a real phone and real network, four people on city / FUN / PEAK, motorbikes as rivals, sounds by ear, questions to Colin (how hard, do prizes stay locked until won).
+
 ### ONLINE RACING: handover (Dec 24, build 3350; the long version is `docs/ONLINE_BATTLE.md`)
 Parts: `15l_netrace` (NRC: seats, clock, start, results), `15o_raceonline` (RCO: waiting card, links), `15t_racetwo` (RC2: cube + city online, the host's rivals), `15s_racefriends` (FRIENDS), `15j_netcars` (NCR: other people's cars), `15o_rgonline` (RGO: the ring in the garage). Room code's first letter = track: F fun, P peak, Q cube, L city.
 
@@ -149,7 +170,7 @@ Parts: `15l_netrace` (NRC: seats, clock, start, results), `15o_raceonline` (RCO:
 
 **Open, in this order:**
 1. City with three: "NETCAR cyan" 24.6k AND "NETCAR kuro" 17.0k triangles in one measurement. Likely, from reading the code only: two rules mean two "nearest" cars, and `FRY.one` leaves the body itself whole. Not proven.
-2. FUN TRACK and THE PEAK online have not been run since `NCR.fine` came in.
+2. Done Dec 24 (builds 3361 to 3387): all four tracks raced online to the end with 2 to 4 browsers at 150 ms, 3 % loss.
 3. Cube with four: 259k to 305k, measured BEFORE the 9 m rule; measure again. Its houses and trees alone are about 100k in that view.
 4. City waiting card: 249k to 283k. The city's hiding (`15r_citysee`) does not run there; letting it run on state 'lobby' alone did nothing (`RCY.u` is still null then, and it still did nothing once I set that by hand).
 5. The merged build 3350 itself had only `check.sh`; the tests ran on 3333 plus these changes. The fair-rivals table (23dcb061) was not looked at online (level, grid places).
@@ -177,7 +198,7 @@ L.push(await Promise.all(I.map(i=>until(i,`RCM.st==='podium'`,70000)))); await w
 Good = the same table on all, `RC2.snap` 0 (no rival jumped), all errors 0. (`rc2Mine`, `RC2` and the lap line are for cube and city; FUN TRACK and THE PEAK use `NRC` / `FRC` only.) Message rates: `await stat(5)`.
 
 ### Handover: the parts
-15j race mode and the hill tracks | 15p_racecube shared race for city + cube | 15q city | 15r_cityjump, 15r_citycut, 15r_citysee | 15p_cubeducks | 15p_rivalhit | 12zzz_peakart, 12zzz_peakroad, 12zzz_funart | 15n_prizes. Tests: `tools/race/lap.sh` (hills), `cubelap.sh` (city, cube), `look.sh` (driver's eye), `citydiff.js`, `citysee.sh`. **Trap:** the light is `setTime('NIGHT')`, in capitals; `night` is no light at all and shows DREAM.
+15j race mode and the hill tracks | 15u_raceitems | 15u_racemoves | 15u_raceline | 15p_racecube shared race for city + cube | 15q city | 15r_cityjump, 15r_citycut, 15r_citysee | 15p_cubeducks | 15p_rivalhit | 12zzz_peakart, 12zzz_peakroad, 12zzz_funart | 15n_prizes. Tests: `tools/race/lap.sh` (hills), `cubelap.sh` (city, cube), `look.sh` (driver's eye), `citydiff.js`, `citysee.sh`. **Trap:** the light is `setTime('NIGHT')`, in capitals; `night` is no light at all and shows DREAM.
 
 ## 4. PRIZES (`src/15n_prizes.js`)
 ![won, bought, worn](../images/feedback/racing_prizes.jpg)

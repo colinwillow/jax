@@ -985,7 +985,7 @@ try { if (localStorage.getItem('jax.jetart') === 'old') JFB.art = false; if (loc
     const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, -200, 0)); scene.add(m);
     return { m, fr, kk, n, start: Array.from({ length: n }, () => Math.random() * 32), i: 0 }; };
   JFB.boot = mk('jet_boot', 4, 8, 4, false, 'jetfeet'); JFB.pack = mk('jet_pack', 4);
-  JFB.boot2 = mk('jet_boot2', 4, 8, 4, true, 'jetfeet'); JFB.pack2 = mk('jet_pack2', 4, 8, 4, true); JFB.burst = mk('jet_burst', 8, 4, 4, true);
+  JFB.boot2 = mk('jet_boot2', 4, 8, 4, true, 'jetfeet'); JFB.pack2 = mk('jet_pack2', 12, 8, 4, true) /* hers + five friends' (12zzs_jetpack) */; JFB.burst = mk('jet_burst', 8, 4, 4, true);
   setTimeout(() => { if (typeof perfRow !== 'function') return;
     const sw = (txt, get, set) => { const b = document.createElement('button'); const lbl = () => b.textContent = txt(); lbl();
       b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); lbl(); }); perfRow('LOOK', b); };

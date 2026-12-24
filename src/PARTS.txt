@@ -340,6 +340,7 @@
 12zzu_breakaway
 12zzv_breaksuit
 12zzs_ultratier
+12zzs_jetpack
 12zzu_cubeworld
 12zzv_cubelife
 12zzv_carbreak
@@ -451,6 +452,9 @@
 12zzzzz_bgwild
 12zzzzz_bgram
 12zzzzz_longwave
+12zzzzz_lwlook
+12zzzzz_lwsights
+12zzzzz_lwwave
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
@@ -624,6 +628,9 @@
 12zzzzzz_rigweld
 12zzzzzz_outside
 12zzzzzz_crowdfar
+12zzzzzz_outline
+12zzzzzz_arenaweld
+12zzzzzz_robotweld
 12zzzzzz_moving
 12zzzzzz_moving2
 12zzzzzz_movingtest
@@ -633,6 +640,7 @@
 15t_racetwo
 15u_raceitems
 15u_racemoves
+15u_raceline
 16a_sideview
 16b_reveal
 15wa_things
@@ -654,4 +662,8 @@
 16s_quickbattle
 16t_netship
 16u_netpit
+16v_friendload
+16w_netrivals
+16x_nades
+16y_nadekinds
 17b_endscreen
