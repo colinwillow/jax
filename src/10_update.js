@@ -1467,6 +1467,20 @@ function gfHeal() { if (typeof GF === 'undefined') return; const fin = q => q &&
     if (v.isQuaternion && !fin(v)) { if (good) v.copy(good); else v.set(0, 0, 0, 1); GF.healN = (GF.healN || 0) + 1; }
     else if (v.isVector3 && !fin(v)) { if (k === 'up') v.set(0, 1, 0); else if (k === 'camP') v.copy(player.pos); else v.set(0, 0, 0); GF.healN = (GF.healN || 0) + 1; } }
   if (GF.camT !== undefined && !isFinite(GF.camT)) GF.camT = 9; }
+// (3123) the same for what the camera is BUILT FROM: one NaN here is damped into itself every frame, so the picture stayed black for good
+// (?sb=dummy, about 1 load in 5). Each is put back to a finite value; the FIRST bad names are kept (JAX.camBad()) and shown in the guard's line.
+const CAMBAD = { names: '', n: 0 };
+function camHeal() { const P = player, bad = [], v3 = (n, v, g) => { if (v && v.isVector3 && !isFinite(v.x + v.y + v.z)) { bad.push(n); if (g) v.copy(g); else v.set(0, 0, 0); } };
+  for (const k in CAM) if (typeof CAM[k] === 'number' && !isFinite(CAM[k])) { bad.push('CAM.' + k); const t = camTo && isFinite(camTo[k]) ? camTo[k] : CAMS.close[k]; CAM[k] = isFinite(t) ? t : 1; }
+  if (!isFinite(CAMAUTO.k)) { bad.push('auto.k'); CAMAUTO.k = 0; } if (!isFinite(CAMAUTO.airT)) CAMAUTO.airT = 0; if (!isFinite(CAMAUTO.gndT)) CAMAUTO.gndT = 9;
+  if (P.sprintK !== undefined && !isFinite(P.sprintK)) { bad.push('sprintK'); P.sprintK = 0; } if (!isFinite(camYaw)) { bad.push('camYaw'); camYaw = isFinite(P.yaw) ? P.yaw : 0; }
+  v3('vel', P.vel); v3('camLead', P.camLead); const g = isFinite(P.pos.x + P.pos.y + P.pos.z) ? P.pos : null; if (!g) bad.push('pos'); v3('camLook', camLook, g); v3('camPos', camPos, CAMGOOD.ok ? CAMGOOD.p : g);
+  /* the camera's spring and layers, and the fog / sky colours that follow it (black fog = the black world): any number in them that is not one -> 0 */
+  const sc = (n, o, d) => { if (!o || typeof o !== 'object' || d > 3 || o.isObject3D || o.isMaterial || o.isTexture || ArrayBuffer.isView(o)) return; for (const k of Object.keys(o)) { const v = o[k]; if (typeof v === 'number') { if (Number.isNaN(v)) { o[k] = o.isQuaternion && k === '_w' ? 1 : n === 'CS' && k === 'yaw' ? camYaw : 0; bad.push(n + '.' + k); } } else sc(n + '.' + k, v, d + 1); } };
+  const L = [['CS', () => CS], ['WRC', () => WRC], ['SMC', () => SMC], ['WALLB', () => WALLB], ['TPS', () => TPS], ['ACF', () => ACF], ['AFOG', () => AFOG], ['CYBU', () => CYBU], ['NSU', () => NSU], ['HZT', () => HZT.U], ['DUM', () => DUM.L]];
+  for (const [n, f] of L) { try { sc(n, f(), n === 'DUM' ? 2 : 0); } catch (e) {} } try { const fc = scene.fog && scene.fog.color; if (fc && !isFinite(fc.r + fc.g + fc.b)) { fc.set(0x140a24); bad.push('fog'); } } catch (e) {}
+  if (bad.length) { CAMBAD.n++; if (!CAMBAD.names) { CAMBAD.names = bad.join(' '); console.warn('[camera] not a number: ' + CAMBAD.names); } } }
+setTimeout(() => { if (window.JAX) window.JAX.camBad = () => CAMBAD; }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.camT = { WALLB, SMC, OCC, CAMDT: () => CAMDT, boom: (x, y, z, R = 2.3) => explode(new THREE.Vector3(x, y, z), R, 1, 0, false), shake: v => { if (v != null) shake = v; return shake; }, sh: () => CS.sh.toArray(), camPos: () => camPos.toArray() }; }, 0); /* (debug, the camera fps test) */
 const LOOPERR = { n: 0 }, CAMGOOD = { p: new THREE.Vector3(), q: new THREE.Quaternion(), ok: false, n: 0 };
 renderer.setAnimationLoop(() => {
@@ -1474,7 +1488,7 @@ renderer.setAnimationLoop(() => {
   const hs = HST.t > 0; HST.t -= dt; const tu0 = performance.now(); try { if (!PAUSE.on) update(DBG.dt || (hs ? dt * .05 : SLOW.t > 0 ? (SLOW.t -= dt, dt * SLOW.k) : dt)); /* SLOW: the death beat (12b); (872) PAUSE: the world holds */ } catch (e) { LOOPERR.n++; LOOPERR.msg = String(e && e.message).slice(0, 100) + ' ' + ((e && e.stack || '').split('\n')[1] || '').trim().slice(0, 80); LOOPERR.t = performance.now(); if (LOOPERR.n < 4) { console.error('[frame]', e); const el = document.getElementById('err'); if (el) el.textContent = 'frame error (game kept running): ' + (e && e.message) + ' ' + ((e && e.stack || '').split('\n')[1] || ''); } } /* (build 303) one bad system must never freeze the game */ const tr0 = performance.now(); PERF.tu += tr0 - tu0; PERF.fn = (PERF.fn || 0) + 1;
   { const c = camera, q = c.quaternion, o = c.position; /* (build 314) NaN CAMERA GUARD (his: "went over an edge and the whole screen went white, still making noises"): a non-finite camera renders a blank / white frame forever -- restore the last good camera and count it (perf panel: CAM NaN n) */
     if (isFinite(o.x + o.y + o.z + q.x + q.y + q.z + q.w)) { CAMGOOD.p.copy(o); CAMGOOD.q.copy(q); CAMGOOD.ok = true; }
-    else { CAMGOOD.n++; gfHeal(); if (CAMGOOD.ok) { o.copy(CAMGOOD.p); q.copy(CAMGOOD.q); } else { o.set(0, 5, -10); q.set(0, 0, 0, 1); } c.updateMatrixWorld(true); const el = document.getElementById('err'); if (el) el.textContent = 'CAM NaN x' + CAMGOOD.n + ' (restored) -- P ' + [player.pos.x, player.pos.y, player.pos.z].map(v => (+v).toFixed(1)).join(','); } }
+    else { CAMGOOD.n++; gfHeal(); try { camHeal(); } catch (e) {} if (CAMGOOD.ok) { o.copy(CAMGOOD.p); q.copy(CAMGOOD.q); } else { o.set(0, 5, -10); q.set(0, 0, 0, 1); } c.updateMatrixWorld(true); const el = document.getElementById('err'); if (el) el.textContent = 'CAM NaN x' + CAMGOOD.n + ' (restored) ' + CAMBAD.names + ' -- P ' + [player.pos.x, player.pos.y, player.pos.z].map(v => (+v).toFixed(1)).join(','); } }
   if (NET.on) try { bkPuppets(); } catch (e) {} /* (05m) other players' bikes under their puppets */
   if ((BIKE.on || BIKE.city) && !PAUSE.on) { try { bikePost(camera, player, dt); } catch (e) { if (BIKE.err < 2) { BIKE.err = 2; console.warn('bike post', e); } } } /* (05m) her pose on the bike + the chase cam, after update */
   if (!PAUSE.on) { try { if (typeof truckPost === 'function') truckPost(camera, player, dt); } catch (e) { if (TRK.err < 2) { TRK.err = 2; console.warn('truck post', e); } } } /* (05mt) the chase cam */
@@ -1632,6 +1646,7 @@ lookSet(LOOK.mode);
 /* (792, his: "any test stuff -- a SANDBOX button on the start screen, all our sandboxes / test levels / new dynamics in there, so we can always find it")
    SANDBOXES: one row per test level. A new sandbox = one row here (id = its ?sb= / query, name, one line of what it is). */
 const SANDBOXES = [
+  { q: 'sb=sky', name: 'THE SKY ROOM', d: 'one small roof, six painted skies, all four times, a tint on top; the new squid and the floating things' },
   { q: 'sb=drop', name: 'THE DROP', d: 'open a crate: four crates from common to rare, seven kinds of things inside. Tap = skip, hold = faster; OPEN 5 / 10, SLOW, the ODDS' },
   { q: 'sb=showroom', name: 'SHOWROOM', d: 'every new piece alone on a lift: arrows = the next one, buttons = its moves, drag = turn, pinch = zoom, all four times of day, TURNTABLE, CLEAN (no buttons)' },
   { q: 'sb=neon01', name: 'NEON DISTRICT', d: 'World 1 remix · Clear the crossing, jump the pink rooftops and power the gravity launchers.' },
@@ -1696,6 +1711,7 @@ const SANDBOXES = [
   { q: 'sb=voxel', name: 'VOXEL MESHER', d: 'the voxel mesher test' },
   { q: 'sb=supers', name: 'SUPER GROUND', d: 'every hero\'s SUPER: pick a HERO, slam the canister on her hip (the button; pad L3 + R3 together; keys U); STRAY = the flying machine that carries one, CRATE, ENDLESS, dummies that stand, move or fight back' },
   { q: 'sb=mother', name: 'MOTHER', d: 'two big machines that make little robots, one on each side: guard yours, break theirs; the same ground as the robot battleground' },
+  { q: 'sb=roads&two=1&mom=1', name: 'MOTHER MATCH, BIG ARENA', d: 'the Mother match in the two-sided arena: the plate by your Mother throws you on to the court; first there has the power' },
   { q: 'sb=cameras', name: 'SECURITY CAMERAS', d: 'three cameras on one cable: sneak past their light, or shoot the lens, knock the head off, send an EMP (X), cut the box; spotted = the tower sends wasps; the start plate puts it all back' },
   { q: 'sb=homeportal', name: 'HOME PORTAL', d: 'throw a puck: it unfolds into a doorway, you see the other yard through it, walk in and you are there; it folds up behind you' },
   { q: 'sb=swarm', name: 'ROBOT BATTLEGROUND', d: 'your little walkers, flyers and wasps against an enemy base 64 m away: watch them attack, retreat, get patched up and go back; buttons RESET, DUMMIES (stand / move / fight back), HOW MANY, AUTO RESET; every throwable is unlimited' },
@@ -1746,6 +1762,7 @@ const SBFOLDERS = [['WORLD 1', 'the World 1 sector and its pieces + kits'], ['CI
   ['CHARACTERS', 'dress a hero, look at a hero, shoot the armour off one'], ['ENEMIES', 'one enemy or base, alone'], ['VEHICLES', 'ride + fly'], ['NATURE & LOOK', 'nature, water, the start-screen set'], ['MECHANICS', 'one move or mechanic on a clean pad, tools'],
   ['ARCHIVE', 'old prototypes and tests']];
 const SBF = {
+  'sb=sky': ['NATURE & LOOK', 'six painted skies and what floats in them'],
   'sb=drop': ['CHARACTERS', 'open a crate: scrap box, tool case, vault drum, Big Bite'],
   'sb=showroom': ['MECHANICS', 'every new piece alone on a lift, its moves, all four times of day'],
   'sb=world1': ['WORLD 1', 'the whole Sector 01 blockout: drop in, first street, first spider fight'],
@@ -1832,6 +1849,7 @@ const SBF = {
   'sb=sigilpad': ['MECHANICS', 'the turning sigil platform: land, it dips + expands'],
   'sb=supers': ['MECHANICS', 'every hero\'s super attack, the stray that carries one, dummies'],
   'sb=mother': ['MODES', 'two Mothers, one a side: guard yours, break theirs'],
+  'sb=roads&two=1&mom=1': ['MODES', 'MOTHER MATCH, BIG ARENA: race for the court, guard yours, break theirs'],
   'sb=cameras': ['ENEMIES', 'three security cameras, their cable box, a wasp tower, a prize'],
   'sb=homeportal': ['MECHANICS', 'throw a doorway, walk through it to another place'],
   'sb=swarm': ['MECHANICS', 'your thrown robots against an enemy base: attack, defend, follow'],

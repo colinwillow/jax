@@ -56,3 +56,19 @@ STILL PLAIN: the stair towers up to the flyover, free walls between lots, the la
 Small notes on the street things (Dec 24, picture d_small_notes.webp, top row before): less pink in the bike rack and the ladder, teal manhole hose, all hoses fatter and lighter, fan casing bone and pink,
 the generator's rails closed, the dumpster's eyes open wider. One pole in three (not the telephone poles, wires hang on them) leans 1.5 to 4 degrees (`o.lean`, core.js mat()).
 STILL OPEN there: thicker ink, darker undersides at night.
+
+## BUILT: A2, the bold houses + the flyover's surface
+- **Bold houses** (`src/12za_shapes.js`, `HSHB`): 14 houses by hand behind the canal mouth and round the rabbit (plan middle + what): lean 5.7-6.6 degrees, top floor shoved 1.15 m out + .7 m sideways, one or two smaller storeys stacked on top, a tilted cap, a tank or a two-storey shack. Matched to the nearest house within 3 m; `HSH.bold` must read 14 after a build. The rest stays quiet.
+- **Start straight** (`HSHT`, `hshTops`): the fronts are downtown's and untouched; on the roofs of three houses: a storey pushed out 1 m with one upper corner missing (x 12-24 and 81-92), a shack, two tanks. Only while downtown is on. From the very start spot (-46, 121) the flyover's deck hides most roofs: the change is seen from about x -15 on.
+- **Windows**: styles 2 and 3 have real walls between the floors, the rain and rust runs are fainter (swapped in the `stMat` wrapper; `HSH.err` names a part not found).
+- **Flyover, style 26** (`HSHC`): painted concrete by numbers in the city's own program: paint off in places, joints, stains from the joints, chipped edges with steel, hazard paint on the feet. No texture. Style 26 is not in the far or puddle rules of other files.
+- **Street art**: `HSH.art`, 16 of 50 piers, the decal kit's sheet, one draw for all, hung up when she first comes within 90 m.
+- **Rabbit's slab**: `_asSlab` in `src/13g_landmarks.js`: painted concrete in two courses, a broken lip.
+- Pictures: `images/feedback/bigpush/shapes/e_bold_day.webp`, `e_bold_night.webp` (before, after; the night one still shows the slab before its last paint).
+- Open: thicker ink and darker undersides at night; a real phone; cars against the new corners, rails and piers.
+
+## The start view's triangles (-46, 121, night)
+- Heaviest: the squids in the sky 28.6k, the city's blocks 28.3k, the road 22.8k, the food pit 21.6k and AGAIN 21.6k in the wet road's mirror.
+- **Cut**: the mirror draws the pit's own far version (4.4k; `src/12zc_market.js`, `cam === RDM.cam`). Same picture.
+- **Measuring**: a debug camera (`DBG.camHook`, all our test pictures) switches off the squids' view test, so it draws all 6 (28.6k); in play only those in view are drawn (one, 4.8k, at this spot). Test numbers in the city are up to about 24k too high.
+- Now: 234k in the test count, 211k to 223k with the squids' view test on.

@@ -16,7 +16,7 @@
 //   conFloor via 01 ugFloor, step-up within .35 m; sides: conPush after her axis moves, 10), ANNULUS surfaces (galleries, wall top, the ring: jump-through
 //   from below) and a RADIAL wall clamp by height. No allocation per frame.
 // Built once at the sandbox's first play frame, every program compiled then (renderer.compile). Debug: JAX.construct (CON, stat()).
-var CON = { on: /[?&]sb=construct\b/.test(location.search), built: false, c: new THREE.Vector3(0, 0, -1500), R: 36, s: 1, H: 24, ringY: 16, ringR: 12,
+var CON = { on: /[?&]sb=(construct|hub2)\b/.test(location.search), h2: /[?&]sb=hub2\b/.test(location.search) /* THE NEW HUB (12zzzk_hub2, docs/HUB2.md): this same place, trimmed, with the real title set on its stage */, built: false, c: new THREE.Vector3(0, 0, -1500), R: 36, s: 1, H: 24, ringY: 16, ringR: 12,
   ringSpin: Math.PI * 2 / 90, ringA: 0, ride: true, her: true, wrun: true, spin: true, refl: 'PAINTED', cubesN: 140, beam: true, fog: true, ao: true, exp: 1, g: null, draws: 0, tris: 0,
   boxes: [], ann: [], hide: null, env: null, bg: new THREE.Color(0xf1f0f6), t: 0, err: 0,
   st: 'hall', go: null, skySet: new Set(), act: new Array(8).fill(0), hidVis: new Map(), cityOn: new Set(), buildR: 0, bg0: null, env0: null, prevLz: [] };
@@ -192,7 +192,7 @@ function kitMat(gk = 2.2) { if (CONTEX.kit) return CONTEX.kit; const m = new THR
 const _cM = new THREE.Matrix4(), _cM2 = new THREE.Matrix4(), _cQ = new THREE.Quaternion(), _cE = new THREE.Euler(), _cP = new THREE.Vector3(), _cS = new THREE.Vector3(1, 1, 1), _cC = new THREE.Color(), _cV = new THREE.Vector3();
 // F = a frame {x, y, z, ry} (world, a turn about y); a piece at local (x, y, z) turned (rx, ry, rz); col = register a ROTATED BOX collider (her floor + sides)
 function conBlk(L, F, w, h, d, x, y, z, col, opt = {}) { const glow = opt.glow || 0, ch = opt.ch ?? Math.min(.09, w * .1, h * .1, d * .1);
-  let g = glow ? new THREE.BoxGeometry(w, h, d) : cbox(w, h, d, ch).clone(); if (g.index) { const n = g.toNonIndexed(); g.dispose(); g = n; } g.deleteAttribute('uv'); g.clearGroups(); if (g.attributes.uv1) g.deleteAttribute('uv1');
+  let g = glow || opt.plain ? new THREE.BoxGeometry(w, h, d) : cbox(w, h, d, ch).clone(); if (g.index) { const n = g.toNonIndexed(); g.dispose(); g = n; } g.deleteAttribute('uv'); g.clearGroups(); if (g.attributes.uv1) g.deleteAttribute('uv1');
   _cE.set(opt.rx || 0, opt.ry || 0, opt.rz || 0); _cM.compose(_cP.set(x, y, z), _cQ.setFromEuler(_cE), _cS.set(1, 1, 1));
   _cM2.compose(_cP.set(F.x, F.y || 0, F.z), _cQ.setFromAxisAngle(_cV.set(0, 1, 0), F.ry || 0), _cS.set(1, 1, 1)).multiply(_cM); g.applyMatrix4(_cM2);
   const p = g.attributes.position, n = p.count, C = new Float32Array(n * 3), G = new Float32Array(n), A = new Float32Array(n); _cC.setHex(col);
@@ -253,7 +253,7 @@ function kitCables(L, c, r0, r1, phis = [1.22, 1.6, 2.75, -1.22, -1.6, -2.4, -2.
 // Perf LOOK: CONSTRUCT CENTRE: SIGIL / PAD (reloads), CONSTRUCT SIGIL MOTION.
 const SGK = .073, SGC = { cy: 0x36f4ff, rune: 0x8ff6ff, mg: 0xff3ad2, hot: 0xff9fe6 };
 CON.sig = (() => { try { return localStorage.getItem('jax.conSig') !== 'PAD'; } catch (e) { return true; } })();
-CON.padR = CONLAY.on ? CONLAY.padR : CON.sig ? 16.5 : 12.8; CON.callZ = CON.sig ? 21 : 10.4;   /* (hub) behind the middle pad, on her way in */ CON.hubY = CON.sig ? .24 : .6;   /* the pads + the call plate stand clear of the bigger base */
+CON.padR = CONLAY.on ? CONLAY.padR : CON.sig ? 16.5 : 12.8; CON.callZ = CON.sig ? 21 : 10.4;   /* (hub) behind the middle pad, on her way in */ CON.hubY = CON.h2 ? 0 : CON.sig ? .24 : .6;   /* the pads + the call plate stand clear of the bigger base */
 /* (1728, Colin: the sigil "reads as flat 2-D on the ground: nothing is extruded, it looks horrendous") SIGIL 3-D (default): every layer is a SOLID band too --
    EXTRUDED + bevelled (white ceramic / brushed gold, emissive light on the sides), stacked from .24 m to ~3.3 m, some TILTED (a slow wobble), the rings ORBIT /
    ratchet, the triangles + the core BREATHE (expand / contract, the corners attract in + push out), everything RISES + FALLS out of step. The light lines (cyan /
@@ -440,16 +440,16 @@ function conWallArc(L, cx, cz, R, a0, a1, dy = 0) { const W = CONC.white, PA = C
   const T = [[R, 0, 7.6, 2], [R + 1.5, 8, 15.6, 2], [R + 3, 16, 24, 1]];
   for (let i = 0; i < N; i++) { const a = a0 + (i + .5) * da, sn = Math.sin(a), cs = Math.cos(a);
     for (const [r, y0, y1, n] of T) { const F = { x: cx + r * sn, z: cz + r * cs, ry: a + Math.PI }, w = 2 * r * Math.sin(da / 2) * 1.02, h = (y1 - y0) / n;
-      for (let k = 0; k < n; k++) conBlk(L, F, w * (1 - .015 * ((i + k) % 2)), h - .04, 1.0 + .12 * ((i + k) % 2), 0, y0 + h * (k + .5), -.5, (i + k) % 3 ? W : PA, { ch: .1 });
-      const wc = F.x - CON.c.x > 6 ? 0xffb84a : CY;   /* the MODES half (+x): warm */
+      for (let k = 0; k < n; k++) conBlk(L, F, w * (1 - .015 * ((i + k) % 2)), h - .04, 1.0 + .12 * ((i + k) % 2), 0, y0 + h * (k + .5), -.5, (i + k) % 3 ? W : PA, { ch: .1, plain: CON.h2 });
+      const wc = F.x - CON.c.x > 6 ? 0xffb84a : CY;   /* the MODES half (+x): warm */ if (CON.h2) { if (i % 4 === 1) conGlow(L, F, .16, (y1 - y0) * .7, .05, 0, (y0 + y1) / 2, .04, wc, 1.2); continue; }   /* the new hub: one tall light every fourth panel, dark between */
       if (i % 2 === 1) conGlow(L, F, .16, (y1 - y0) * .55, .05, 0, (y0 + y1) / 2, .04, wc, 1.2); else conGlow(L, F, w * .55, .1, .05, 0, y0 + (y1 - y0) * .3, .04, i % 4 ? wc : CONC.pink, 1.1); }
     for (const [ri, ro, y, lip] of [[R - 2.2, R + 1.5, 8, 1], [R - .5, R + 3, 16, 1], [R + 3, R + 6.5, 24.6, 0]]) { const rc = (ri + ro) / 2, F = { x: cx + rc * sn, z: cz + rc * cs, ry: a + Math.PI }, w = 2 * ro * Math.sin(da / 2) * 1.02;
-      conBlk(L, F, w, .4, ro - ri, 0, y - .2 + (i % 2) * .014 + dy, 0, PA, { ch: .06 });   /* (z-fight) neighbours overlap 2 %: alternate 14 mm; a room's arcs +dy where they meet the main circle's */ if (lip) conGlow(L, F, 2 * ri * Math.sin(da / 2) * 1.04, .07, .05, 0, y - .3 + dy, (ro - ri) / 2 + .02, CY, 1.3); } }
+      conBlk(L, F, w, .4, ro - ri, 0, y - .2 + (i % 2) * .014 + dy, 0, PA, { ch: .06, plain: CON.h2 });   /* (z-fight) neighbours overlap 2 %: alternate 14 mm; a room's arcs +dy where they meet the main circle's */ if (lip) conGlow(L, F, 2 * ri * Math.sin(da / 2) * 1.04, .07, .05, 0, y - .3 + dy, (ro - ri) / 2 + .02, CY, 1.3); } }
   for (const [r0, r1, y] of [[R - 2.2, R + 1.5, 8], [R - .5, R + 3, 16], [R + 3, R + 6.5, 24.6]]) CON.ann.push({ r0, r1, y, cx, cz, a0, a1 }); }
 // the CIRCLE hall's walls: the main circle's four arcs between the doorways, each room's arc outside the main circle, a PYLON on every seam (solid, lit)
 function conLayWalls(L) { const c = CON.c, R = CON.R, rm = CONLAY.rooms.slice().sort((p, q) => p.a - q.a);
   for (let k = 0; k < rm.length; k++) { const A = rm[k], B = rm[(k + 1) % rm.length], a0 = A.a + A.be, a1 = B.a - B.be + (k === rm.length - 1 ? Math.PI * 2 : 0); conWallArc(L, c.x, c.z, R, a0, a1); }
-  for (const Q of rm) { conWallArc(L, Q.x, Q.z, Q.r, Q.a - Q.th, Q.a + Q.th, .03);
+  for (const Q of rm) { if (!CON.h2 || Q.id === 'portal') conWallArc(L, Q.x, Q.z, Q.r, Q.a - Q.th, Q.a + Q.th, .03); else if (Q.id !== 'garage') h2Bay(L, Q);
     for (const sd of [-1, 1]) { const a = Q.a + sd * Q.be, F = { x: c.x + (R + .9) * Math.sin(a), z: c.z + (R + .9) * Math.cos(a), ry: a + Math.PI };
       conBlk(L, F, 3.6, 25.4, 3.6, 0, 12.7, 0, CONC.purple2, { solid: 1, ch: .14 }); conBlk(L, F, 4.2, .5, 4.2, 0, 25.65, 0, CONC.tan, { ch: .1 });
       for (const y of [8, 16]) conBlk(L, F, 4.0, .5, 4.0, 0, y, 0, CONC.tan, { ch: .08 });
@@ -466,6 +466,7 @@ function conLayBlocks(L, rng) { const c = CON.c, W = CONC.white, PA = CONC.pale,
     const L2 = big ? [[0, 0, 2.2, 1.6, 2.2], [2.0, .4, 1.6, 1.0, 1.8], [-.4, -1.9, 1.6, 1.2, 1.4]] : [[0, 0, 1.4, 1.1, 1.4]];
     for (const [x, z, w, h, d] of L2) { conBlk(L, F, w, h, d, x, h / 2, z, rng() < .5 ? W : PA, { solid: 1, ch: .1 }); conGlow(L, F, w * .9, .06, .05, x, .1, z + d / 2 + .01, CY, 1.3);
       if (w > 1.5) conSigil(L, F, x, h * .55, z + d / 2 + .02, Math.min(.8, h * .5), PK, 1.3); } };
+  if (CON.h2) return;   /* the new hub: the floor stays clear */
   const at = (phi, r, big) => cluster(c.x + r * Math.sin(phi), c.z + r * Math.cos(phi), phi, big);
   for (const sd of [-1, 1]) { at(sd * 1.0, CONLAY.inner ? 21.5 : 17, 0); at(Math.PI + sd * .5, CONLAY.inner ? 21.5 : 17, 0); at(sd * 2.0, 18.5, 1); }   /* (PAD RING INNER) the small clusters out of the pads' way */
   const E = CONLAY.rooms.find(q => q.id === 'east'), Wr = CONLAY.rooms.find(q => q.id === 'west');
@@ -567,12 +568,12 @@ if (CONPC.on && CONPAL.dark) { const M = CONPC.ref ? { story: 0xff7a2a, arena: 0
 // -- a destination pad LOCKS the set down + the hologram to that place (stays after she steps off; another destination pad switches it); the new CHARACTER pad
 // (only with the hub title set) brings the set back up, the hologram down and disarms the gate. OFF = 1849 (the set rises as soon as she steps off).
 CON.padLock = (() => { try { return localStorage.getItem('jax.padLock') !== 'OFF'; } catch (e) { return true; } })();
-if (CON.padLock && (() => { try { return localStorage.getItem('jax.hubTitleSet') !== 'OFF'; } catch (e) { return true; } })()) CON_DEST.push({ id: 'garage', name: 'CHARACTER', col: 0xff4fd8, phi: -.62, holo: 'garage', hs: 1.2, set: 1 });
+if (!CON.h2 && CON.padLock && (() => { try { return localStorage.getItem('jax.hubTitleSet') !== 'OFF'; } catch (e) { return true; } })()) CON_DEST.push({ id: 'garage', name: 'CHARACTER', col: 0xff4fd8, phi: -.62, holo: 'garage', hs: 1.2, set: 1 });
 CONLAY.inner = CONLAY.on && (() => { try { return localStorage.getItem('jax.padRing') !== 'OUTER'; } catch (e) { return true; } })();   /* (Colin: "scattered round the perimeter, you wouldn't even know they're there") PAD RING: INNER (default: round the courtyard, at the diagonals) / OUTER */
 if (CONLAY.inner) { CONLAY.padR = 16.2; CON.padR = CONLAY.padR; }
-if (CONLAY.on) { const B = CONLAY.inner ? { story: 320, arena: 40, cube: 140, garage: 220, territory: 270, cubepaint: 90, cubebase: 57 } : { story: 327, arena: 33, cube: 303, garage: 237, territory: 270, cubepaint: 90, cubebase: 57 }; for (const D of CON_DEST) if (B[D.id] != null) D.phi = Math.PI - B[D.id] * Math.PI / 180; }   /* (HUB LAYOUT CIRCLE) compass slots (deg from north, clockwise): HAZARD CITY 327 + BALL 33 either side of the north path, CUBE 303, CHARACTER 237 (by the garage); free: 57, 123 */
+if (CONLAY.on) { const B = CON.h2 ? { story: 325, arena: 35, cube: 298, territory: 242, cubepaint: 62, cubebase: 118 } /* the new hub: three plates each side, the doors at 90 and 270 left clear */ : CONLAY.inner ? { story: 320, arena: 40, cube: 140, garage: 220, territory: 270, cubepaint: 90, cubebase: 57 } : { story: 327, arena: 33, cube: 303, garage: 237, territory: 270, cubepaint: 90, cubebase: 57 }; for (const D of CON_DEST) if (B[D.id] != null) D.phi = Math.PI - B[D.id] * Math.PI / 180; }   /* (HUB LAYOUT CIRCLE) compass slots (deg from north, clockwise): HAZARD CITY 327 + BALL 33 either side of the north path, CUBE 303, CHARACTER 237 (by the garage); free: 57, 123 */
 CONLAY.slots = [33, 57, 123, 147, 213, 237, 303, 327];
-CON.hub = /[?&]hub=1(&|$)/.test(location.search);
+CON.hub = CON.h2 || /[?&]hub=1(&|$)/.test(location.search);
 // (Colin after 1755: "the hub is pretty messy ... we got ahead of ourselves") THE STRIP-BACK: from her spawn it reads "three pads, pick one". Every removed
 // piece is on its own switch (perf LOOK, reloads), all OFF: HUB SIGIL (the 3-D loader sigil; the dark deck stays), HUB MOTES (the floating cubes, the particle
 // zones + river; the knockable blocks stay only out by the wall, framing the space), HUB EXTRA HOLOS (the presence in the beam, the beam, the CALL plate, the
@@ -943,7 +944,7 @@ function conTsArms(R) { if (!CONARM.on || typeof RARM === 'undefined' || !RARM.o
   let inR = false; for (let a = AN.ring[0]; a; a = a.parent) if (a === R) inR = true; if (!inR) return; R.updateMatrixWorld(true);
   if (CONBIG.on) { const y0 = CHB.DECK + 1.95, V = new THREE.Vector3(); for (const m of AN.ring) { m.getWorldPosition(V); R.worldToLocal(V); if (V.y > y0) { V.y = y0 + CONBIG.LIFT + (V.y - y0) * CONBIG.KY; R.localToWorld(V); m.parent.worldToLocal(V); m.position.copy(V); } } R.updateMatrixWorld(true); }   /* the mounts ride the lifted ring */
   const kinds = ['claw', 'grip3', 'drill', 'laser']; for (let i = 0; i < 4; i++) { const A = RARM.make(kinds[i], { parent: AN.ring[i], home: new THREE.Vector3(0, -1.75, i < 2 ? 1.05 : .85), cables: [] }); A.hubArm = 1; CONARM.arms.push(A); } }
-function conTsBuild(G, La, mat) { if (!CONTS.on || typeof chbBuild !== 'function' || typeof CHB === 'undefined') return; const t0 = performance.now(), c = CON.sc;
+function conTsBuild(G, La, mat) { if (CON.h2) return h2SetBuild(G, La, mat); if (!CONTS.on || typeof chbBuild !== 'function' || typeof CHB === 'undefined') return; const t0 = performance.now(), c = CON.sc;
   if (CHB.gen || CHB.g) { const o = CHB.g; CHB.gen = null; CHB.g = null; CHB.ready = false; CHB.layers = {}; CONTS.rebuilt = 1;   /* a title-side build started first (a slice at a time) without the hub's hook: start the hub's own, the old one freed (geometry; the materials are shared) */
     if (o) { if (o.parent) o.parent.remove(o); o.traverse(q => { if (q.geometry && !q.isSkinnedMesh) q.geometry.dispose(); }); } }
   const b0 = CHB.budget; CHB.budget = 1e9; CHB.platK = CONTS.platK; CHB.hubBuild = true; let R = null; try { R = chbBuild(); } finally { CHB.budget = b0; CHB.platK = 1; CHB.hubBuild = false; }   /* (STAGE SIZE) the hub's chamber built with the bigger platform; the title's never */ if (!R) throw new Error('chamber did not finish');
@@ -1121,13 +1122,13 @@ function conInPose(base, u) { conInPose2(base, u); try { if (KL.hiK && KL.boxCro
 function conInPose2(base, u) { const I = CONIN, cam = camera; conInHook();
   if (!I.sv) I.sv = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 0, vo: null };
   I.sv.p.copy(cam.position); I.sv.q.copy(cam.quaternion); I.sv.fov = cam.fov; I.sv.vo = cam.view && cam.view.enabled ? cam.view.offsetY : null; I.sv.on = true;   /* the game's own camera, put back after the render */
-  const piv = _cinB.set(base.x, base.y + 1.0, base.z), A = _cinA.set(base.x - .43, base.y + .97, base.z - 6.32), LA = _cinL.set(base.x + .21, base.y + (CONIN.lookY != null ? CONIN.lookY : 1.32), base.z + 3.66);   /* the title pose (the matched one) */
-  if (u <= 0) { cam.position.copy(A); cam.lookAt(LA); cam.fov = 34; cam.updateProjectionMatrix(); cam.setViewOffset(innerWidth, innerHeight, 0, 9, innerWidth, innerHeight); cam.updateMatrixWorld(); return; }
+  const piv = _cinB.set(base.x, base.y + 1.0, base.z), A = _cinA.set(base.x - .43, base.y + .97, base.z - 6.32), LA = _cinL.set(base.x + .21, base.y + (CONIN.lookY != null ? CONIN.lookY : 1.32), base.z + 3.66);   /* the title pose (the matched one) */ let fov0 = 34, vo0 = 9; if (CON.h2) { const T = h2Title(base, A, LA); fov0 = T.fov; vo0 = T.vo; }
+  if (u <= 0) { cam.position.copy(A); cam.lookAt(LA); cam.fov = fov0; cam.updateProjectionMatrix(); cam.setViewOffset(innerWidth, innerHeight, 0, vo0, innerWidth, innerHeight); cam.updateMatrixWorld(); return; }
   const B = I.sv.p, aA = Math.atan2(A.x - piv.x, A.z - piv.z), aB = Math.atan2(B.x - piv.x, B.z - piv.z), rA = Math.hypot(A.x - piv.x, A.z - piv.z), rB = Math.hypot(B.x - piv.x, B.z - piv.z);
   let da = aB - aA; while (da <= -Math.PI) da += Math.PI * 2; while (da > Math.PI) da -= Math.PI * 2; if (Math.abs(da) > Math.PI * .9) da = Math.abs(da);   /* round her side: one way, never through her */
   const a = aA + da * u, r = rA + (rB - rA) * u, y = A.y + (B.y - A.y) * u; cam.position.set(piv.x + Math.sin(a) * r, y, piv.z + Math.cos(a) * r);
-  _cinF.set(0, 0, -10).applyQuaternion(I.sv.q).add(B); LA.lerp(_cinF, u); cam.lookAt(LA); cam.fov = 34 + (I.sv.fov - 34) * u; cam.updateProjectionMatrix();
-  const vo = 9 + ((I.sv.vo ?? 0) - 9) * u; cam.setViewOffset(innerWidth, innerHeight, 0, vo, innerWidth, innerHeight); cam.updateMatrixWorld(); }
+  _cinF.set(0, 0, -10).applyQuaternion(I.sv.q).add(B); LA.lerp(_cinF, u); cam.lookAt(LA); cam.fov = fov0 + (I.sv.fov - fov0) * u; cam.updateProjectionMatrix();
+  const vo = vo0 + ((I.sv.vo ?? 0) - vo0) * u; cam.setViewOffset(innerWidth, innerHeight, 0, vo, innerWidth, innerHeight); cam.updateMatrixWorld(); }
 function conInRestore() { try { conSwGearShow(); } catch (e) {} const I = CONIN; if (!I.sv || !I.sv.on) return; I.sv.on = false; const cam = camera; cam.position.copy(I.sv.p); cam.quaternion.copy(I.sv.q); cam.fov = I.sv.fov; if (I.sv.vo == null) cam.clearViewOffset(); else cam.setViewOffset(innerWidth, innerHeight, 0, I.sv.vo, innerWidth, innerHeight); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
 // (Colin via the orchestrator, after 2003: "walking back onto it is the in-world, live version of the select screen, so there's no going back to the title")
 // PLATFORM SWAP: ON (default) / OFF (live). On the stage deck the SHARED interact prompt (05s ridePromptWant, the right-thumb ring) offers SWAP; held (the
@@ -1195,7 +1196,7 @@ const CONSWB = { done: 'DONE', gear: 'GEAR UP', lit: { done: 1 } };   /* (on 202
 function conSwBtnId(l) { return String(l).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
 function conSwGear(on) { const S = CONSW; if (!S.ui) return; if (typeof S.parts.open === 'function' && on !== false) { try { S.parts.open(); } catch (e) {} return; }
   const el = S.ui.soon, v = on === undefined ? !el.classList.contains('on') : on; el.classList.toggle('on', v); clearTimeout(S.soonT); if (v) { S.soonT = setTimeout(() => el.classList.remove('on'), 2600); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} } }
-function conSwUi(on) { const S = CONSW; if (!S.ui) { const st = document.createElement('style'); st.textContent = `body.conswap #select { display: block !important; z-index: 30; }
+function conSwUi(on) { const S = CONSW; if (CON.h2) return h2Ui(on); if (!S.ui) { const st = document.createElement('style'); st.textContent = `body.conswap #select { display: block !important; z-index: 30; }
       body.conswap #select > *:not(.row):not(#skbar):not(.conswbtn):not(#conswsoon) { display: none !important; }
       body.conswap #select .row { position: fixed !important; display: flex !important; left: 0 !important; right: 0 !important; top: auto !important; bottom: calc(env(safe-area-inset-bottom) + 13%) !important; width: auto !important; transform: none !important; justify-content: center; align-items: center; gap: 10px; }
       body.conswap #select .row > * { position: relative !important; left: auto !important; top: auto !important; right: auto !important; bottom: auto !important; transform: none !important; }
@@ -1301,7 +1302,7 @@ function conSwLiftTick(dt) { const S = CONSW, L = S.lift, G = CONDG.U && CONDG.U
 function conSwGearList() { const S = CONSW, now = performance.now(); if (S.gearL && S.gearFor === model && now - S.gearT < 500) return S.gearL; const L = [], rec = RECS[charId]; S.gearFor = model; S.gearT = now;
   try { if (typeof JETPK !== 'undefined' && JETPK.root) L.push(JETPK.root); } catch (e) {} try { L.push(pick, swordPivot); } catch (e) {}
   if (model) model.traverse(o => { if (o.isBone && (/weapon_root/.test(o.name) || (rec && o === rec.holster))) for (const c of o.children) if (!c.isBone && !c.isSkinnedMesh) L.push(c); });   /* whatever is mounted in her hands + on her holster */
-  return S.gearL = L; }
+  return S.gearL = CON.h2 ? h2Gear(L) : L; }
 function conSwGearHide() { const S = CONSW; if (S.hidOn) return; S.hidOn = true; const L = conSwGearList();
   for (const o of L) if (o && o.visible) { o.visible = false; S.hid.push(o); } S.hidN = S.hid.length; if (S.liftY && model) { S.liftP = model.position.y; model.position.y += S.liftY; model.updateMatrixWorld(true); } }
 function conSwGearShow() { const S = CONSW; if (!S.hidOn) return; S.hidOn = false; for (const o of S.hid) o.visible = true; S.hid.length = 0; if (S.liftP != null && model) { model.position.y = S.liftP; S.liftP = null; model.updateMatrixWorld(true); } }
@@ -1321,7 +1322,7 @@ function conSwTick(dt) { const S = CONSW, P = player; if (!P || !CONTS.root) ret
     if (S.walk) { const W = S.walk; W.t = Math.min(1, W.t + dt / S.walkT); const t = W.t, e = t * t * (3 - 2 * t), de = 6 * t * (1 - t) / S.walkT, dx = S.base.x - W.x0, dz = S.base.z - W.z0;
       P.pos.x = W.x0 + dx * e; P.pos.z = W.z0 + dz * e; P.vel.x = dx * de; P.vel.z = dz * de; if (W.t >= 1) { S.walk = null; P.vel.x = P.vel.z = 0; } }
     else { P.pos.x = S.base.x; P.pos.z = S.base.z; P.vel.x = P.vel.z = 0; }
-    if (S.turn) { const T = S.turn; T.t = Math.min(1, T.t + dt / S.turnT); const e = T.t * T.t * (3 - 2 * T.t); P.yaw = T.y0 + T.da * e; if (T.t >= 1) { P.yaw = Math.PI; S.turn = null; } } else P.yaw = Math.PI; camYaw = P.yaw;
+    if (S.turn) { const T = S.turn; T.t = Math.min(1, T.t + dt / S.turnT); const e = T.t * T.t * (3 - 2 * T.t); P.yaw = T.y0 + T.da * e; if (T.t >= 1) { P.yaw = Math.PI; S.turn = null; } } else P.yaw = Math.PI; camYaw = P.yaw; if (CON.h2) P.yaw += h2Yaw();
     if (S.ph === 'in') { if (!S.walk && !S.turn && !S.riseOK) { S.riseOK = true; S.riseT = 0; if (conSwShared()) conSwTitleOn(true); }   /* at the mark, facing front: the deck rises (its own motor sound) */
       if (S.riseOK) { S.riseT += dt; const up = (CONRISE.dy || 0) >= .97 * ((CONRISE.P[0] && CONRISE.P[0].H) || .4) || !CONRISE.on || S.riseT > 2.5; if (up && S.k >= 1) { S.ph = 'sel'; conSwUi(true); } } }   /* risen: the swap UI */
     if (S.moveLock && input.move.lengthSq() < .04) S.moveLock = false;   /* the stick that walked her on has to be let go first */
@@ -1757,7 +1758,7 @@ function conSetSides(R) { if (!CONSS.on || !R) return; const W = R.getObjectByNa
   const sg = mergeGeometries(S); S.forEach(q => q.dispose()); const fm = new THREE.Mesh(sg, conScrMat()); fm.name = 'set.sidefaces'; fm.frustumCulled = false; R.add(fm);
   CONSS.meshes = [body, fm]; CONSS.tris = Math.round((body.geometry.attributes.position.count + sg.attributes.position.count) / 3); }
 /* (districts) the tier-3 band over the billboards: a ring of lit windows + a long sign strip, per district arc */
-function conDistUpper(G) { if (!CONDS.on) return; const c = CON.c, R = CON.R, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1);
+function conDistUpper(G) { if (!CONDS.on || CON.h2) return; const c = CON.c, R = CON.R, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1);
   for (const A of CONDS.arcs) { const L = [], S = [], rng = conRng(A.id === 'SW' ? 91 : 92), r = R + 3 - .06, n = 7;
     const F = (a, rr) => ({ x: c.x + rr * Math.sin(a), z: c.z + rr * Math.cos(a), ry: a + Math.PI });
     for (let i = 0; i < n; i++) { const a = A.a0 + .05 + (A.a1 - A.a0 - .1) * (i + .5) / n, w = 1.7 + rng() * 1.1, h = 1.2 + rng() * .9, y = 20.2 + (rng() - .5) * 1.4;
@@ -1769,7 +1770,7 @@ function conDistUpper(G) { if (!CONDS.on) return; const c = CON.c, R = CON.R, M 
 // ---- (the 1900 audit) the GARAGE ROOM's own wall (r 15 round the set, 24 m tall) shows above the 11 m set + beside its towers: black. Dressed as the den's
 // "far skyline": on its 8 m gallery a balcony railing (lit kick strip; clear of the towers), on tier 2 a row of lit WINDOWS, signs + screen clusters, on tier 3
 // a sparser window band, two signs, vertical light strips + cable runs between the tiers. 2 draws (hall material + the shared screen program).
-function conGarageWall(G) { if (!CONDS.on) return; const Q = CONLAY.rooms.find(q => q.id === 'garage'); if (!Q) return; conDistAtlas(); const L = [], S = [], rng = conRng(515), M = new THREE.Matrix4(), Qt = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1);
+function conGarageWall(G) { if (!CONDS.on || CON.h2) return; const Q = CONLAY.rooms.find(q => q.id === 'garage'); if (!Q) return; conDistAtlas(); const L = [], S = [], rng = conRng(515), M = new THREE.Matrix4(), Qt = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1);
   const PK = CONC.pink, CY = CONC.cyan, AM = 0xffb84a, MT = 0x3a3440, MT2 = 0x55505e, t0 = -Q.th + .14, t1 = Q.th - .14;
   const F = (t, rr) => ({ x: Q.x + rr * Math.sin(t), z: Q.z + rr * Math.cos(t), ry: t + Math.PI }), Mt = (t, rr, y, rx = 0) => M.compose(V.set(Q.x + rr * Math.sin(t), y, Q.z + rr * Math.cos(t)), Qt.setFromEuler(E.set(rx, t + Math.PI, 0, 'YXZ')), S1);
   const r1 = Q.r, r2 = Q.r + 1.5, r3 = Q.r + 3, ri = Q.r - 2.15;
@@ -1886,7 +1887,7 @@ function conCoreBuild(G) { const C = CONCORE; if (!C.on || typeof irisHatchMake 
       vertexShader: 'varying vec3 vW; void main() { vW = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }',
       fragmentShader: 'uniform sampler2D uTex; uniform vec2 uRes, uC; uniform float uK; varying vec3 vW; void main() { vec3 t = texture2D(uTex, gl_FragCoord.xy / uRes).rgb; float r = length(vW.xz - uC) / 3.25; gl_FragColor = vec4(t * uK * smoothstep(1., .85, r) + vec3(.3, .9, 1.) * smoothstep(.9, 1., r) * uK * .6, 1.); }' });   /* the shaft: the hole target, screen-mapped */
     const W = CONPORT.well = new THREE.Mesh(wg, wm); W.position.set(c.x, CON.hubY + .8 - .12, c.z); W.visible = false; W.frustumCulled = false; W.onBeforeRender = (rr, sc, cam) => { CONHOLE.floorC = W.position; try { conHoleRender(rr, sc, cam); } finally { CONHOLE.floorC = null; } if (CONHOLE.rt) { wm.uniforms.uTex.value = CONHOLE.rt.texture; rr.getDrawingBufferSize(wm.uniforms.uRes.value); } }; G.add(W); }
-  const h = C.h = irisHatchMake({ p: new THREE.Vector3(c.x, .8 + CON.hubY + .005, c.z), r: 3.4 }); G.add(h.g); irisHatchSet(h, 0);
+  const h = C.h = irisHatchMake({ p: new THREE.Vector3(c.x, .8 + CON.hubY + .005, c.z), r: 3.4, lo: CON.h2 ? .5 : 0 }); G.add(h.g); irisHatchSet(h, 0);
   // the light column (the hole -> the hologram) + the dark backing volume round the hologram
   { const hc = C.Y + .3, cg = new THREE.CylinderGeometry(1.5, 2.3, hc, 28, 1, true).translate(0, hc / 2, 0); const cm = new THREE.ShaderMaterial({ uniforms: Object.assign({ uL: CONHL.U }, C.U), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
       vertexShader: `varying float vY, vF; void main() { vY = position.y / ${hc.toFixed(2)}; vec4 w = modelMatrix * vec4(position, 1.); vec3 n = normalize(mat3(modelMatrix) * normal); vF = abs(dot(n, normalize(cameraPosition - w.xyz))); gl_Position = projectionMatrix * viewMatrix * w; }`,
@@ -1923,7 +1924,7 @@ function conStationBuild(G) { const T = CONSTN; if (!T.on || !CON.pads || !CON.h
     const st = { p, x: sx, z: sz, e: 0, open: false, tv: null, tex: null, tT: 0 };
     if (p.D.set) { const M = new THREE.Matrix4().compose(new THREE.Vector3(sx + ux * -.18, 4.15, sz + uz * -.18), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, p.D.phi + Math.PI, 0)), new THREE.Vector3(1, 1, 1)); conScrUnit(S, M, 3.7, 2.08, .1, 3, rng); }
     else { const tv = new THREE.Mesh(new THREE.PlaneGeometry(3.7, 2.08), new THREE.MeshBasicMaterial({ color: new THREE.Color(p.D.col).multiplyScalar(.08), toneMapped: false })); tv.position.set(sx - ux * .14, 4.15, sz - uz * .14); tv.rotation.set(0, p.D.phi + Math.PI, 0); tv.frustumCulled = true; G.add(tv); st.tv = tv; }
-    const ix = p.x + ux * T.irisAt, iz = p.z + uz * T.irisAt, h = irisHatchMake({ p: new THREE.Vector3(ix, .01, iz), r: .62, ry: p.D.phi + Math.PI }); irisHatchSet(h, 0); G.add(h.g); st.h = h; st.ix = ix; st.iz = iz;
+    const ix = p.x + ux * T.irisAt, iz = p.z + uz * T.irisAt, h = irisHatchMake({ p: new THREE.Vector3(ix, .01, iz), r: .62, ry: p.D.phi + Math.PI, lo: CON.h2 }); irisHatchSet(h, 0); G.add(h.g); st.h = h; st.ix = ix; st.iz = iz;
     p.icon.position.set(ix, -.5, iz); p.icon.visible = false; p.icon.scale.setScalar(.2); T.list.push(st); }
   const m = new THREE.Mesh(conMerge(L), CON.hall.material); m.frustumCulled = true; m.geometry.computeBoundingSphere(); G.add(m);
   if (S.length) { const sg = mergeGeometries(S); S.forEach(q => q.dispose()); const sm = new THREE.Mesh(sg, conScrMat()); sm.frustumCulled = true; G.add(sm); }
@@ -2087,7 +2088,7 @@ function conMuralTick() { conMuralWant(); const Q = CONPLQ.q; if (!Q.length || C
 // hop route); each slot { cx, cz: its circle's centre, r: inset from that wall, a: its angle }, centred along each arc, sp m apart, clear of the seam pylons
 function conMuralSlots(inset, sp) { const L = [], c = CON.c, R = CON.R, rm = CONLAY.rooms.slice().sort((p, q) => p.a - q.a), mg = 4.4;
   const arc = (cx, cz, r, a0, a1) => { const span = (a1 - a0) * r; if (span < 0) return; const n = Math.floor(span / sp) + 1, st = (a0 + a1) / 2 - (n - 1) * sp / 2 / r; for (let i = 0; i < n; i++) L.push({ cx, cz, r, a: st + i * sp / r }); };
-  const rr = R - inset; for (let k = 0; k < rm.length; k++) { const A = rm[k], B = rm[(k + 1) % rm.length], up = CONDS.on && inset > 2 && (A.id === 'garage' || B.id === 'garage'), r = up ? R + 1 : rr, n0 = L.length; arc(c.x, c.z, r, A.a + A.be + mg / r, B.a - B.be + (k === rm.length - 1 ? Math.PI * 2 : 0) - mg / r); if (up) for (let i = n0; i < L.length; i++) L[i].y = 14.6; }   /* (HUB DISTRICTS) their two murals: BILLBOARDS up on the upper wall */
+  const rr = R - inset; for (let k = 0; k < rm.length; k++) { const A = rm[k], B = rm[(k + 1) % rm.length], up = CONDS.on && inset > 2 && (A.id === 'garage' || B.id === 'garage'), r = up ? R + 1 : rr, n0 = L.length; arc(c.x, c.z, r, A.a + A.be + mg / r, B.a - B.be + (k === rm.length - 1 ? Math.PI * 2 : 0) - mg / r); if (up) for (let i = n0; i < L.length; i++) L[i].y = 14.6; }   if (CON.h2) return L.filter(q => { const x = q.cx + q.r * Math.sin(q.a), z = q.cz + q.r * Math.cos(q.a); return z < c.z - 14 && Math.abs(x - c.x) > 14; });   /* the new hub: only the murals either side of the gate; the rest of the walls stay dark */   /* (HUB DISTRICTS) their two murals: BILLBOARDS up on the upper wall */
   const W = rm.find(q => q.id === 'west'), E = rm.find(q => q.id === 'east');
   if (W) { const r = W.r - inset; arc(W.x, W.z, r, W.a - W.th + mg / r, W.a + W.th - mg / r); }
   if (E) { const r = E.r - inset; arc(E.x, E.z, r, E.a - E.th + mg / r, E.a - .70); arc(E.x, E.z, r, E.a + 1.06, E.a + E.th - mg / r); }   /* (the hop route's sector left clear) */
@@ -2454,7 +2455,7 @@ function conPartTick(dt) { const m = CONPZ.pts; if (!m || !CONPZ.on || dt <= 0) 
 function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, R = CON.R, s = CON.s, G = CON.g = new THREE.Group(); G.name = 'the construct'; scene.add(G);
   const rng = conRng(77), L = [], La = [], Lt = [], PL = [], mat = conMat(), arches = [];
   CON.arches = arches;   /* (Dec 11) no bay arches: ONE GATE + the PADS (conGateBuild / conPadsBuild) */
-  if (CON.sig) { conSigilBase(Lt, c); if (CONHUB.sigil) conSigilBuild(G); } else conCenterPad(Lt, c); if (CONLAY.on) conLayWalls(L); else conWall(L, c, R);   /* (1680) the flat pad replaced the stepped tower */ if (CONLAY.on) conLayBlocks(La, rng); else conBlocks(La, c, R, rng);
+  if (CON.h2) conBlk(Lt, { x: c.x, z: c.z, ry: 0 }, .1, .1, .1, 0, -1, 0, 0, {}); /* no tiled disc: the dark circuit floor runs through under the table */ else if (CON.sig) { conSigilBase(Lt, c); if (CONHUB.sigil) conSigilBuild(G); } else conCenterPad(Lt, c); if (CONLAY.on) conLayWalls(L); else conWall(L, c, R);   /* (1680) the flat pad replaced the stepped tower */ if (CONLAY.on) conLayBlocks(La, rng); else conBlocks(La, c, R, rng);
   try { conTsBuild(G, La, mat); } catch (e) { console.warn('hub title set', e); CONTS.err = String(e && e.message || e); } conPadsBuild(G, La, mat); if (CONTS.root) try { conStandBuild(G); } catch (e) { console.warn('hub stand', e); } try { conTilesBuild(G); } catch (e) { console.warn('hub tiles', e); } conHoloBootMake(G); try { conPlaques(G); } catch (e) { console.warn('construct plaques', e); } CON.callL = La; if (CONHUB.holos) conPresenceBuild(G);
   const hall = new THREE.Mesh(conMerge(L), mat), tower = new THREE.Mesh(conMerge(Lt), mat), archM = new THREE.Mesh(conMerge(La), mat);   /* the wall / the hub / the arches + blocks: 3 draws, one program */
   for (const m of [hall, tower, archM]) { m.frustumCulled = false; G.add(m); } CON.hall = hall; CON.tower = tower; CON.archM = archM; try { conDestBuild(G); } catch (e) { console.warn('dest screen', e); CONDSC.err = String(e && e.message || e); } try { conStationBuild(G); } catch (e) { console.warn('stations', e); CONSTN.err = String(e && e.message || e); } try { conCoreBuild(G); } catch (e) { console.warn('hub core', e); CONCORE.on = false; CONCORE.err = String(e && e.message || e); } try { conDistricts(G); conDistUpper(G); conGarageWall(G); } catch (e) { console.warn('hub districts', e); CONDS.err = String(e && e.message || e); }
@@ -2473,7 +2474,7 @@ function conBuild() { if (CON.built) return; CON.built = true; const c = CON.c, 
         if (r < CON.ringR + 3.5 && r > CON.ringR - 3.5 && y > 15 && y < 22) continue; if (r < 4 && y < 36) continue; if (!hi && y < 13 && arches.some(A => Math.abs(Math.atan2(Math.sin(a - A.phi), Math.cos(a - A.phi))) < .3)) continue; break; }
       x = c.x + r * Math.sin(a); z = c.z + r * Math.cos(a); CON.cubeD.push({ x, y, z, sz: .6 + Math.pow(rng(), 1.6) * 1.9, ph: rng() * 7, sp: (rng() - .5) * .5, ry: rng() * 7, rx: (rng() - .5) * .3 }); }
     m.count = Math.min(N, CON.cubesN); conShades(m, 17); G.add(m); conCubesTick(0); m.visible = CONHUB.motes; }
-  conBreakables(); conLooseBuild(G, mat); if (CONHUB.motes) conPartBuild(G); else CONPZ.on = false;
+  if (!CON.h2) conBreakables(); else { CON.sids = []; h2Hall(G); } conLooseBuild(G, mat); if (CONHUB.motes) conPartBuild(G); else CONPZ.on = false;
   // the MIRROR set (the hall drawn flipped under the floor; shares every geometry + material)
   { const M = CON.mir = new THREE.Group(); M.scale.y = -1; M.position.set(0, 0, 0); const add = o => { o.frustumCulled = false; M.add(o); return o; };
     add(new THREE.Mesh(tower.geometry, mat)); add(new THREE.Mesh(archM.geometry, mat)); CON.mirHer = add(new THREE.Group()); CON.ringMir = add(new THREE.Mesh(rg, mat)); CON.ringMir.position.copy(ring.position);
@@ -2500,7 +2501,7 @@ function conHideList() { const L = [], t = o => { if (o && o.isObject3D) L.push(
   try { t(SL.group); } catch (e) {} try { t(staticGroup); } catch (e) {}
   for (const o of L) if (o !== ground && !(typeof SL !== 'undefined' && o === SL.group) && o !== staticGroup) CON.skySet.add(o);
   for (const o of scene.children) if (o !== CON.g && (o.renderOrder <= -2 || o.renderOrder === 5) && !L.includes(o)) { L.push(o); CON.skySet.add(o); }
-  for (const o of scene.children) if (o !== CON.g && !L.includes(o) && /^(street_|slm |crane$|sky freighter$|armCables$)/.test(o.name || '')) { L.push(o); if (/^(street_|crane$)/.test(o.name || '')) CON.cityOn.add(o); }   /* the city's own pieces (1.5 km off, still drawn when in the frustum) */   /* the sky layers (clouds, sky traffic, far rings) + the rain / snow sheets */
+  for (const o of scene.children) if (o !== CON.g && !L.includes(o) && (CON.h2 ? /^(street_|slm |crane$|sky freighter$)/ : /^(street_|slm |crane$|sky freighter$|armCables$)/).test(o.name || '')) { L.push(o); if (/^(street_|crane$)/.test(o.name || '')) CON.cityOn.add(o); }   /* the city's own pieces (1.5 km off, still drawn when in the frustum) */   /* the sky layers (clouds, sky traffic, far rings) + the rain / snow sheets */
   return L; }
 const _cnlC = new THREE.Color(), _cnlS = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /* the hall's light rig (conLight + the build-up's start): DARK = the title stage's -- a dim violet hemisphere, a cool lilac key, a CYAN rim fill, dark fog close in */
@@ -2542,7 +2543,7 @@ function conLight() { if (!CON.on || !CON.built || selecting) return; if (CONSD.
   if (QT) { hemi.color.copy(QT.hc); hemi.groundColor.copy(QT.hg); hemi.intensity = QT.hi; sun.color.copy(QT.sc); sun.intensity = QT.si; fill.color.copy(QT.fc); fill.intensity = QT.fi; if (!CONSD.ph) CON.bg.copy(QT.bg); } /* (TIME OF DAY) the hall's own variant */
   else { const Q = CONRIG; hemi.color.setHex(Q.hc); hemi.groundColor.setHex(Q.hg); hemi.intensity = Q.hi; sun.color.setHex(Q.sc); sun.intensity = Q.si; fill.color.setHex(Q.fc); fill.intensity = Q.fi; }
   if (bgPass) scene.background = CON.bg; if (CON.env) { scene.environment = CON.env; scene.environmentIntensity = QT ? QT.env : CONRIG.env; } scene.fog.color.copy(CON.bg);
-  scene.fog.near = CON.fog ? CONRIG.fn * CON.s : 4000; scene.fog.far = CON.fog ? CONRIG.ff * CON.s : 5000; KL.exposure = 1.0 * CON.exp * (QT ? QT.exp : 1); }
+  scene.fog.near = CON.fog ? CONRIG.fn * CON.s : 4000; scene.fog.far = CON.fog ? CONRIG.ff * CON.s : 5000; KL.exposure = 1.0 * CON.exp * (QT ? QT.exp : 1); if (CON.h2) h2Light(bgPass); }
 // ---- her: the floor (01 ugFloor), the sides (10, after her axis moves), the ring carrying her (00b GF.mover)
 const CONTOL = .35;
 function conFloor(x, z, y) { if (!CON || !conPhys()) return null; const dx = x - CON.c.x, dz = z - CON.c.z, r = Math.hypot(dx, dz); if (CONLAY.on ? !CONLAY.C.some(C => Math.hypot(x - C.x, z - C.z) < C.r + 9) : r > CON.R + 9) return null;
@@ -2623,7 +2624,7 @@ function conDeresMake() { if (CONDR.deb) return CONDR.deb; const N = CONDR.N, g 
   const M = new THREE.Mesh(g, m); M.frustumCulled = false; M.visible = false; M.renderOrder = 7; scene.add(M); CONDR.deb = M; return M; }
 function conDeresStart(o) { const R = CONDR; if (!R.on || !CON.g) return; R.t = 0; R.list = []; const dis = CONGO.dis, rng = Math.random;
   CON.g.updateMatrixWorld(true);
-  CON.g.traverseVisible(q => { if (!(q.isMesh || q.isPoints || q.isLine) || q === CON.hall || q === CON.tower || q === CON.archM) return; const m = Array.isArray(q.material) ? q.material[0] : q.material; if (!m || m.userData.dis || (m.uniforms && m.uniforms.uDis)) return;
+  CON.g.traverseVisible(q => { if (!(q.isMesh || q.isPoints || q.isLine) || q === CON.hall || q === CON.tower || q === CON.archM || q.name === 'hub2 wall') return; const m = Array.isArray(q.material) ? q.material[0] : q.material; if (!m || m.userData.dis || (m.uniforms && m.uniforms.uDis)) return;
     if (q.geometry && q.geometry.attributes.position) { if (!q.geometry.boundingBox) q.geometry.computeBoundingBox(); _drB.copy(q.geometry.boundingBox).applyMatrix4(q.matrixWorld); if (_drB.isEmpty()) _drB.setFromCenterAndSize(q.getWorldPosition(_drV), _drV.set(.1, .1, .1)); } else return;
     _drB.getCenter(_drV); const d = _drV.distanceTo(o), th = Math.pow(Math.max(0, d - 2) / 130, 1 / 1.6) * dis + rng() * .15;
     R.list.push({ q, th, p0: q.position.clone(), s0: q.scale.clone(), done: false }); });

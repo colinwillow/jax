@@ -771,7 +771,7 @@ function updateRobots(dt) {
   updateRobotBits(dt); robotLinksDraw(); updateCores(dt); updateBolts(dt);
   const P = player;
   for (const R of robots) {
-    if (!R.alive) continue; if (R.G && R.G.dorm && DORM.on) continue; /* (1399) left far behind: frozen as it is (05 DORM) */ const J = R.J, rp = R.root.position;
+    if (!R.alive) continue; if (R.empT > 0 && !R.dying && emnStopped(R, dt)) continue; /* the EMP grenade holds it (12zzx_empnade) */ if (R.G && R.G.dorm && DORM.on) continue; /* (1399) left far behind: frozen as it is (05 DORM) */ const J = R.J, rp = R.root.position;
     R.cdP -= dt; R.cdL -= dt; R.cdF -= dt; R.flash = Math.max(0, R.flash - dt);
     for (const H of R.holes) { H.t -= dt; if (H.t > 0) continue; H.t = rand(.05, .11); const p = H.j.getWorldPosition(new THREE.Vector3());   // SMOKING HOLES where a section was
       puff(p, new THREE.Vector3(rand(-.4, .4), rand(1.5, 2.6), rand(-.4, .4)), rand(1, 1.6), .3, 1.4, facE(0x3a3530), facE(0x161412), false, .55, .8, .5);
