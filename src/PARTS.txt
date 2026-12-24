@@ -568,6 +568,7 @@
 12zzzzz_racegarage
 12zzzzz_rgmenu
 12zzzzz_rgtrack
+12zzzzz_rglook
 15n_cityrace
 15m_herolook
 15o_raceonline
