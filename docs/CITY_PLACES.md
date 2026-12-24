@@ -45,8 +45,15 @@ Landmarks: `CPL.lands = [[id, x, z, turn, size]]`, ids from `docs/ASSETS.md` sec
 ## Measured (`tools/route.mjs street --counts`, ON against OFF, Dec 24)
 Worst look 146 draws / 281k triangles against 134 / 261k (the city alone is over the 220k limit there); moving 131 / 212k against 125 / 205k. Textures at the start +1.3 MB, near an alley about +4, near the wash about +13. Longest building step 11 ms. Three rounds of waking and sleeping both alleys: every count comes back.
 
+With the arcade and the laundromat (Dec 24, one run each on the same code): worst look 177 draws / OFF 172 (**over the 160 limit; the city alone already is**), average draws 113 / 113, moving 116 / 114 draws and 191k / 189k triangles, textures at the start +1.3 MB. In the rooms 77 to 111 draws, 157 to 230k triangles, textures 182 MB. Loading time differs more between runs than between ON and OFF.
+
 ## Not checked
 A real phone; sound; a car driven at the bridge's gap (the wall's bit was read, not hit).
+
+## Next (map: `images/feedback/cityplaces/map.png`, drawn by `tools/placeplan.py`)
+- Built and waiting, with a rough spot (not surveyed): the Nap Yard (-47, -64), the noodle lane (50, 9), the workshop (130, -14), the cinema (-150, -116).
+- The arcade's and laundromat's fronts still show portraits Colin does not want: item 1 of the handover in `docs/INSIDE.md`.
+- **Ways to the race tracks, for Colin to choose** (nothing built): R1 the race track, straight on at the flyover's bend (214, -84), the drive in `docs/LONG_DRIVE.md`; needs two road worlds at once, test that on his phone first. R2 the cube race, a cabinet in the arcade. R3 the water track (`?sb=pieces`), the pipe at the canal's end. R4 the fun track, a hole beside the rabbit. R2 to R4 can start behind a short fade, one world let go before the other loads.
 
 ## Tools
 - `node tools/placelive.mjs &` boots the city once (about 95 s here), then takes views and code over http; see its head.
