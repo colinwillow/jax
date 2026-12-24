@@ -299,6 +299,7 @@ const fill = new THREE.DirectionalLight(0x9fc0ff, .55); scene.add(fill, fill.tar
   scene.environment = pm.fromScene(envScene, .02).texture; scene.environmentIntensity = .75;
   pm.dispose();
 }
+const ENV0 = scene.environment;   /* 00q: let go when the painted sky's light is in */
 // THE SELECT STAGE: a three-point light on him (warm key, cool rim from behind, soft fill), the world pulled back into haze
 const selKey = new THREE.DirectionalLight(0xffe2c0, 0), selRim = new THREE.DirectionalLight(0x9fd0ff, 0), selFill = new THREE.DirectionalLight(0xffc9a0, 0);
 scene.add(selKey, selKey.target, selRim, selRim.target, selFill, selFill.target);
@@ -635,7 +636,7 @@ function skyLoad(file, turn) { const my = ++SKYLD.n; new THREE.TextureLoader().l
   const pm = new THREE.PMREMGenerator(renderer); const ps = pmSrc(), env = pm.fromEquirectangular(ps).texture; pmKeep(pm); pm.dispose(); if (ps !== t) ps.dispose();
   try { SKY.envH = env.image && env.image.height || 0; } catch (e) {}   /* (1994) the city env's cube-UV height: the day sky's env is made at it (dskyBuild) */
   SKYLD.env = env; const wasE = scene.environment; if (!oldE || wasE === oldE) { scene.environment = env; scene.environmentIntensity = SKY.env; } if (!oldE || stage.environment === oldE) { stage.environment = env; stage.environmentIntensity = SKY.env; }
-  try { if (typeof DSKY !== 'undefined' && DSKY.neb === oldE) DSKY.neb = env; } catch (e) {} if (oldT) { try { oldT.dispose(); } catch (e) {} } if (oldE) { try { oldE.dispose(); } catch (e) {} }
+  try { if (typeof DSKY !== 'undefined' && DSKY.neb === oldE) DSKY.neb = env; } catch (e) {} if (oldT) { try { oldT.dispose(); } catch (e) {} } if (oldE) { try { oldE.dispose(); } catch (e) {} } try { envStandIn(ENV0, env); } catch (e) { console.warn('[stand-in light]', e); }
   let envRT = null; CTXL.envRebuild.push(() => { const pm2 = new THREE.PMREMGenerator(renderer), ps2 = pmSrc(), rt2 = pm2.fromEquirectangular(ps2), e2 = rt2.texture; pm2.dispose(); if (ps2 !== t) ps2.dispose(); const old = scene.environment; if (envRT) try { envRT.dispose(); } catch (e) {} envRT = rt2;
     if (scene.environment === old) scene.environment = e2; if (stage.environment === old || stage.environment === env) stage.environment = e2; }); /* CONTEXT RESTORE: the PMREM is a render target -- lost */
 }); }
