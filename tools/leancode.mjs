@@ -5,6 +5,7 @@
 // - IT PROVES ITSELF: the result is read again and must give exactly the same tokens (kind + value) as the original, else the original ships and `why` says so.
 // Test: node tools/leancode.mjs [--write=<dir>] : every part + the whole joined game; --write puts a playable copy of src/ there.
 import { parse, tokenizer } from './vendor/acorn.mjs';
+import { createHash } from 'crypto';
 const OPT = { ecmaVersion: 'latest', sourceType: 'module', allowAwaitOutsideFunction: true, allowReturnOutsideFunction: true, allowHashBang: true };
 const esc = s => s.replace(/[^\x00-\xff]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
 const val = t => t.value && t.value.pattern !== undefined ? t.value.pattern + '/' + t.value.flags : t.value;
@@ -20,6 +21,8 @@ export function leanJS(src) { const r = { code: src, was: src.length, now: src.l
 export const isCode = p => /^src\/[^/]+\.js$/.test(p) || /^(look|gi|kit|nightsky|slice_arch|fx_orbs)\.js$/.test(p);
 export const isStamped = p => /^(models|images|textures|audio|animations|ui)\//.test(p) && !/^images\/feedback\//.test(p);
 export function stampList(files) { const L = {}; for (const { path, sha } of files) if (isStamped(path)) { const i = path.lastIndexOf('/'), d = path.slice(0, i); (L[d] = L[d] || {})[path.slice(i + 1)] = sha.slice(0, 8); } return L; }
+/* CODE STAMPS (index.html CODE): the first 10 letters of the sha-256 of each part AS SHIPPED, in the page's own PARTS order. ship(path) = the bytes this deploy puts at that path; '' if anything is missing (the page then asks for every part, as before) */
+export function codePage(html, ship) { const m = html.match(/PARTS = (\[[^\]]*\])/); if (!m || !html.includes("const CODE = ''")) return html; try { return html.replace("const CODE = ''", `const CODE = '${m[1].match(/'([^']+)'/g).map(q => createHash('sha256').update(ship('src/' + q.slice(1, -1) + '.js')).digest('hex').slice(0, 10)).join('')}'`); } catch (e) { console.log('  no code stamps: ' + e.message); return html; } }
 export const stampPage = (html, id) => html.replace("const STAMPS = ''", `const STAMPS = 'assets.json?v=${id}'`);
 if (process.argv[1] && process.argv[1].endsWith('leancode.mjs')) { const fs = await import('fs'), path = await import('path'), zlib = await import('zlib'), root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..'), w = (process.argv.find(a => a.startsWith('--write=')) || '').slice(8), parts = fs.readFileSync(root + '/src/PARTS.txt', 'utf8').trim().split(/\s+/); if (w) fs.mkdirSync(w, { recursive: true });
   let was = 0, now = 0, z0 = 0, z1 = 0, bad = 0, wide = 0; const t0 = Date.now(), all = []; for (const p of parts) { const s = fs.readFileSync(`${root}/src/${p}.js`, 'utf8'), r = leanJS(s); all.push(r.code); was += r.was; now += r.now; z0 += zlib.gzipSync(s, { level: 9 }).length; z1 += zlib.gzipSync(r.code, { level: 9 }).length; if (r.why) { bad++; console.log('RAW ' + p + ': ' + r.why); } if (/[^\x00-\xff]/.test(r.code)) { wide++; console.log('wide ' + p); } if (w) fs.writeFileSync(`${w}/${p}.js`, r.code); }

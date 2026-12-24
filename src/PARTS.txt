@@ -343,7 +343,6 @@
 12zzx_hivewalker
 12zzx_hivebuilder
 12zzx_mother
-12zzx_motherkit
 12zzx_hiveball
 12zzx_lugkit
 12zzx_lugwalk
@@ -436,6 +435,7 @@
 12zzzi_garagefx
 12zzzi_garagepieces
 12zzzi_garagerail
+12zzzj_carnet
 12zzzz_cityads
 12zzzz_opkit
 12zzzz_opshapes

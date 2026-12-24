@@ -27,6 +27,7 @@ The camera glides (.72 s). It never cuts. On an upright phone she fills the spac
 | `src/12zzzi_garagefx.js` | the FX station |
 | `tools/garage/carve.py` | lays the carved street art over the shutter and the posters, packs the carved sticker sheet and the FX pictures |
 | `src/12zzzi_garagerail.js` | her real clothes on the rail |
+| `src/12zzzj_carnet.js` | other players' hero cars, with parts and paint |
 | `src/12zzzi_garagepieces.js` | showroom rows: `bored-robot`, `car-parts-1` to `3` |
 
 The wardrobe and the paint shop are hosted: `DRS.free`, `PS.garage`, `PS.off` / `DRS.off` say who has the screen. `node tools/garage/view.mjs shots.json out.png` draws the room alone, without the game, in seconds.
@@ -36,6 +37,13 @@ The wardrobe and the paint shop are hosted: `DRS.free`, `PS.garage`, `PS.off` / 
 Pick a move (or EVERYTHING), pick a drawing: her own, the eight styles of `docs/FX_STYLES.md`, PLASMA (the old one). ON EVERY MOVE copies the lit one to all ten, RANDOM mixes. She does the move at once, on a loop, through the game's own calls, so the preview is what the game draws. CAR BOOST and TYRES play on the car, GUNFIRE on the gun stand. The three looks keep the choice too. It is saved on the device only (`jax.fxseq`): other players do not see it yet.
 - `GRG.fxOn` = this panel is shown; `GRG.at` stays `cloth`, `car` or `gun`, the view under it. A new move: a row in `GRFSL`, its view in `grfView`, its play in `grfPlay` (once) or `grfHold` (all the time).
 - Her strikes load when FX opens (`heroClipsFull`); until then MELEE shows the drawing alone.
+
+## Online: other players see the car
+![Rail, stickers, wreck, and the car on another player's screen](../images/feedback/bigpush/garage/garage3.webp)
+Until build 3045 no other player saw a hero car at all, only bikes. Now each state carries where the car is and if it is out, folded or blown up (`hc`), and every 15th state or on a change what it is made of (`hl`: car, parts, paint). On the other phone it is a standing showroom car (`vshCar`) that unfolds, folds and flies apart by itself. At most 2 on LOW, 6 otherwise. Perf VEHICLES: OTHERS' CARS.
+- Everything received goes through the same cleaners as a saved look.
+- Check: `node tools/carnet.mjs outdir` (two players, local relay, about 5 minutes).
+- Not in it: hits on another player's car, single pieces coming off before the blow-up, FX choices, engine sound. Not tried over the real relay or on phones.
 
 ## Walls and panels
 - **The rail** holds nine of her real pieces in the paint of her ready-made looks (`GRHL`: look, slot), arms turned down, one draw, about 40k triangles with ink. What she wears is off its hanger. The drawn garment (`grpCloth`) is only what the robot brings her.
@@ -83,5 +91,5 @@ Budget: 160 draws, 220k triangles.
 ## Open
 - FX: Kuro's car, a real pad, and the frame rate with several styles loaded are unchecked. The car's own flames are small in the BOOST view.
 - Never run on a real iPhone: the first visit to a station, the 1024 px paint pictures and the frame rate are unmeasured.
-- Parts break off with both cars (`tools/carbreak.mjs <out> mine`, with `jax.car.parts.<car>` set). Not yet: parts online (other players see the car without them).
+- Parts break off with both cars (`tools/carbreak.mjs <out> mine`, with `jax.car.parts.<car>` set).
 - Parts are not loot yet. CONSTRUCT's GARAGE pad does not lead here yet.
