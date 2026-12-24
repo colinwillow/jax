@@ -7,6 +7,32 @@ One place: the title's own set stands on the old hub's stage. She is chosen ther
 
 Code: `src/12zzzk_hub2.js`. It builds nothing of its own for the look. `CON.h2` (05za) switches the old hub's world to this version, `CHB.keep` (08e) makes the title's set stand in the play world. The first version, a plain metal hall, is gone.
 
+## HANDOVER (Dec 24, build 3199: work stopped here)
+
+Stopped on request, because racing online comes first and the hub may become an open square in the city (`docs/PLAZA.md`). Everything is on main. The old hub is still the default; this one is reached by its card in PLAY > JUST ADDED or with HUB: NEW.
+
+State of the last run (3199, upright, LOW, software, there and back): no errors; at most 184 draws and 249k triangles, so **still over the limit** of 160 / 220k; biggest camera step 0.15 m; cover gone after 47.3 s in this one run (39.8 to 51.2 s over all runs, the title 40.8 and 44.1). SELECT pressed before the play kit is warm (about 70 s in software) can still compile a few shaders during the walk (30 there and back in this run); with everything warmed it was none.
+
+If someone goes on: 1. the budget (hide what is behind the wall until it shows, the hall's far half later), 2. the ride beside her (`cyrStand`), 3. the "Not done" list.
+
+### How a set opens without loading (for any other set, e.g. the race garage)
+
+The trick: there is never a second scene or page. The room behind already stands in place, warmed but not drawn, and the wall that hides it is the thing that moves.
+
+1. **One world, one camera.** Build the set INSIDE the place it opens into, at its real spot. Turn it so the way out leads straight away from the menu camera: then the camera only has to follow, with no cut and no swing.
+2. **Draw the set only.** While the wall is shut, what is behind it is `visible = false` (`h2Cull`; here until 0.28 s into the opening). This is what keeps the menu cheap.
+3. **Keep the hidden part out of the loader, warm it afterwards.** `h2Ex()` lists the objects the loader must skip (`placeEx` in 10_update, also 12zzzz). After the cover is gone `h2Warm()` does the work in small slices, one per frame: upload each texture (`renderer.initTexture`), compile one object per material (`wuPathCompile`), wait until the shaders are linked, then draw three objects at a time into a 4x4 target on a spare layer (29). That last draw matters: without it the first real frame still stalls.
+   - **Never hide or add a lamp with it.** A different number of lamps rebuilds every shader. `h2Lit` keeps anything with a lamp in the scene all the time.
+   - An instanced mesh with count 0 needs count 1 for its warm-up draw.
+4. **Do not go before it is ready.** `h2Select` remembers an early press (`H2.want`) and goes by itself when `H2.ready` is set. The warm-up pauses while she walks.
+5. **Cut the wall, do not fade it.** `h2Book(root)` makes two hinge groups; `h2Leaf(root, mesh, mode)` cuts a mesh's triangles down the middle into them and leaves the rest behind. The leaves keep the SAME materials, so nothing new is compiled. Loose pieces go whole to their side, only wide ones are cut. Modes: `'wall'` (cut the shell at both hinges), `'hang'` (hanging things, reeled up), `'tv'` (everything), none (only what stands behind the line `H2B.back`).
+6. **One clock drives it all.** `H2.op` runs 0 to `H2B.dur` and back (`h2BookTick`): leaves, screens, arms, cables, light. Because every part is a function of that number, closing is the same thing backwards. Set the numbers in `H2B`: hinge x and z, angle, time.
+7. **Afterwards**: add colliders for the open leaves; set `noInkMask` on see-through things in the hidden room and let its never-cull pieces cull (`h2NoMask`), or the opening costs far more than the sum of both rooms.
+
+A garage door that rolls up or a wall that slides needs only 1 to 4, 6 and 7; step 5 is for splitting a finished set down the middle. The functions read this hub's own names (`CONTS.root`, `CON.sc`, `WAKE`), so copy the method and `h2WarmL`, do not call `h2Book` from outside.
+
+Check it with `tools/hub2walk.mjs`: it steps the clock, saves a strip of pictures and prints draws, triangles, camera steps and what was compiled on the way.
+
 ## Order of work
 - **A. The stage = the title's set: done.** **C. The hall = the old hub's pieces, calmer: done.** **B. The set opens as she walks off: done** (below).
 - Pairs, old hub first, new hall under it or beside it, same cameras: `images/feedback/bigpush/hub2/hall_wide.webp`, `hall_up.webp`. The table with a place chosen, the garage, the bay: `hall_uses.webp`.
@@ -89,6 +115,13 @@ How the weight went: the wall is cut into eight slices so what is behind the cam
 
 ## Not done
 - Triangles pass 220k on some frames of the walk-off, draws 160 on two.
-- Her backpack and skates appear at once at the end of the walk-off (as in the old hub's swap). From the side the open leaves' backs are dark panels with small lights.
-- The switch HUB: OLD / NEW; CUSTOMIZE without a page change; the home portal itself in its bay.
+- From the side the open leaves' backs are dark panels with small lights.
+- CUSTOMIZE without a page change; the fighting HUD hidden until she takes a weapon out; the home portal itself in its bay (the west bay is empty); the garage's car was never seen in a picture.
 - Not checked: real phone, real gamepad, sound, a real longest frame, texture memory (143 to 150 textures).
+
+## Finding it, and her gear (Dec 24)
+
+- **PLAY > JUST ADDED > THE NEW HUB** (`images/modes/hub2.webp`, a frame of the walk). Perf TITLE: **HUB: OLD / NEW** (`jax.hub`, OLD by default): NEW sends JACK IN, THE HUB card and every BACK TO HUB to `?sb=hub2&go=1` (`HUBSEL.url`, 05za). The ride step stays on the title; the ride picked there will come along through `cyrStand(p, yaw)` (15g_ridepick, on main since 3190; nothing here calls it yet, and it was never tried in hub2. `p` = a Vector3 on the floor; call it at run time once the hall is built; it needs `VEH.on`, and a fleet car can wait up to about 15 s for the car-break part).
+- **Nothing pops onto her.** Walking off, the pack comes down out of the rig and lands on her back, the folded skates roll after her from the back of the stage, reach her heels and fold out (`h2GearTick`, `h2GearPose`, the `jbPose` wrap; clock `H2.gk`). Stepping back on runs it the other way.
+- The "reading '0'" error blamed on the old hub was **not in the game**: it came from a camera line in a private test script (`JAX.camHook` called before the page had a camera list).
+- `tools/hub2walk.mjs` no longer waits for the whole play kit; `ALL=1` does.
