@@ -709,7 +709,9 @@ async function warmPaced(root) { const L = []; root.traverse(o => { if ((o.isMes
     if (n >= TWARM.step || performance.now() - t > 10) { TWARM.peak = Math.max(TWARM.peak, n); await nextFrame(); TWARM.frames++; p0 = renderer.info.programs.length; t = performance.now(); } }
   TWARM.peak = Math.max(TWARM.peak, renderer.info.programs.length - p0); }
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
-async function warmTitleAsync() { bbStep('title warm'); setTimeout(() => { if (BBSTEP.s === 'title warm' || BBSTEP.s === 'title first frames') bbStep(''); }, 30000); const t0 = performance.now(), ph = TWARM.ph = [['start', Math.round(t0)]]; warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene); ph.push(['sweeps', Math.round(performance.now())]); await nextFrame();
+/* the new hub started by its address never shows the old title: warming its stage was a third of the wait (docs/HUB2.md) */
+const NOTITLE = /[?&]sb=hub2(&|$)/.test(location.search) && /[?&]go=1(&|$)/.test(location.search);
+async function warmTitleAsync() { if (NOTITLE) return; bbStep('title warm'); setTimeout(() => { if (BBSTEP.s === 'title warm' || BBSTEP.s === 'title first frames') bbStep(''); }, 30000); const t0 = performance.now(), ph = TWARM.ph = [['start', Math.round(t0)]]; warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene); ph.push(['sweeps', Math.round(performance.now())]); await nextFrame();
   const culled = []; stage.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
   ph.push(['compile0', Math.round(performance.now())]); try { if (TWARM.paced && (SAFEBOOT.on || MEMSAFE.low)) await warmPaced(stage); else if (renderer.compileAsync) await renderer.compileAsync(stage, camera); } catch (e) { console.warn('warm title async', e); } ph.push(['compiled', Math.round(performance.now())]); await nextFrame();
   /* (1530, the stress run: a 1.4 s frame right after STORY, +10 programs: the stage's chamber pieces, her, the pistol and her arm drawn through the LOOK's
@@ -1089,7 +1091,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
          ONE real wasp + ONE real flyer spawn 7 m ahead, a small real blast goes off above them, a warm render, then both die (death pieces, power burst,
          drops) and another warm render. */
       bbStep('room heroes'); if (WU) { try { await wuRoomHeroes(); } catch (e) { console.warn('[warmup] room heroes', e); } } /* (1077) online: every hero in the room, loaded + warmed for play */
-      { const M = (typeof AC !== 'undefined' && AC) ? OUT() : null; PLOAD.mute = M ? [M, M.gain.value] : null; if (M) M.gain.value = 0;
+      if (!NOTITLE) /* no fight in the hub: the places behind its gate are pages of their own and rehearse it themselves */ { const M = (typeof AC !== 'undefined' && AC) ? OUT() : null; PLOAD.mute = M ? [M, M.gain.value] : null; if (M) M.gain.value = 0;
         /* (his, 737: "the wasp always explodes in the very beginning... and then the arch also explodes") the warm-up must leave NO trace: it runs 600 m
            away, outside the loaded chunks (no blocks / props / arch there to carve -- warmAll draws it un-culled, so the compiles still happen); the kills'
            power motes are dropped and the COMBO restored */
@@ -1148,6 +1150,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
     try { patchPrune(); } catch (e) { console.warn('[pprune]', e); }   /* (2447) */
     try { if (typeof stMerge === 'function' && !STM.hub) { STM.hub = true; const inCh = new Set(); for (const ch of chunks.values()) for (const b of ch.statics) inCh.add(b); stMerge(STATIC.filter(b => !inCh.has(b))); } } catch (e) { console.warn('[stmerge hub]', e); }   /* (2490) the hub's static boxes (no chunk) merged once */
     try { stageRelease(); } catch (e) { console.warn('[stgrel]', e); }   /* (2444) before PROGRAM KEEP starts holding (from the fade) */
+    try { await lastCall(); } catch (e) {}   /* (12zzzz_lastcall) what stands round her and came after the compile */
     const p1 = renderer.info.programs.length; console.log('[pload] programs', p0, '->', p1, Math.round(performance.now() - t0) + ' ms'); PLOAD.fade = p1; PLOAD.ms = Math.round(performance.now() - t0);
     setTimeout(() => { PLOAD.after20 = renderer.info.programs.length; console.log('[pload] programs 20 s after the fade', PLOAD.after20, '(+' + (PLOAD.after20 - p1) + ')'); }, 20000);
     WARMUP.ms = Math.round(performance.now() - t0);
@@ -1156,7 +1159,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
     el.classList.add('out'); try { ldlog('PLAY LOADER #' + PLOAD.n + ' out ' + Math.round(performance.now() - t0) + ' ms'); } catch (e) {} setTimeout(() => { el.remove(); PLOAD.on = false; }, SKY ? 1500 : 500);
     WARMUP.hold = false; if (LDSTG.last) WARMUP.noDraw = false; clearInterval(wuIv); wuWatch(); bbStep(''); if (LOWWARM.act()) try { rstbStart(); } catch (e) { console.warn('[lowwarm]', e); } /* (1609) the black box's step: the loader is over (the chip said '[room heroes]' in play) */
     /* READY... GO! as the cover lifts (her sticks held until GO, 12b), the music back */
-    if (WU && !selecting && !/[?&]sb=(dressup|paintshop|showroom|sounds)(&|$)/.test(location.search) /* a menu room, not a fight (Colin: "it said ready, fight, which was hilarious") */) { try { if (typeof pfbRespawn === 'function') pfbRespawn(player); else { player.readyT = HURTSND.goAt; sfxReadyGo(); } } catch (e) {} /* 12b: the sting, READY... -> GO! on its hit, the sticks held till then */
+    if (WU && !selecting && !/[?&]sb=(dressup|paintshop|showroom|sounds|hub2)(&|$)/.test(location.search) /* a menu room, not a fight (Colin: "it said ready, fight, which was hilarious") */) { try { if (typeof pfbRespawn === 'function') pfbRespawn(player); else { player.readyT = HURTSND.goAt; sfxReadyGo(); } } catch (e) {} /* 12b: the sting, READY... -> GO! on its hit, the sticks held till then */
       setTimeout(() => wuMusic(true), HURTSND.goAt * 1000 + 250); } /* (1060: her catchphrase is said at the hero pick, not here) */
     else wuMusic(true);
   })(); }
@@ -1464,6 +1467,20 @@ function gfHeal() { if (typeof GF === 'undefined') return; const fin = q => q &&
     if (v.isQuaternion && !fin(v)) { if (good) v.copy(good); else v.set(0, 0, 0, 1); GF.healN = (GF.healN || 0) + 1; }
     else if (v.isVector3 && !fin(v)) { if (k === 'up') v.set(0, 1, 0); else if (k === 'camP') v.copy(player.pos); else v.set(0, 0, 0); GF.healN = (GF.healN || 0) + 1; } }
   if (GF.camT !== undefined && !isFinite(GF.camT)) GF.camT = 9; }
+// (3123) the same for what the camera is BUILT FROM: one NaN here is damped into itself every frame, so the picture stayed black for good
+// (?sb=dummy, about 1 load in 5). Each is put back to a finite value; the FIRST bad names are kept (JAX.camBad()) and shown in the guard's line.
+const CAMBAD = { names: '', n: 0 };
+function camHeal() { const P = player, bad = [], v3 = (n, v, g) => { if (v && v.isVector3 && !isFinite(v.x + v.y + v.z)) { bad.push(n); if (g) v.copy(g); else v.set(0, 0, 0); } };
+  for (const k in CAM) if (typeof CAM[k] === 'number' && !isFinite(CAM[k])) { bad.push('CAM.' + k); const t = camTo && isFinite(camTo[k]) ? camTo[k] : CAMS.close[k]; CAM[k] = isFinite(t) ? t : 1; }
+  if (!isFinite(CAMAUTO.k)) { bad.push('auto.k'); CAMAUTO.k = 0; } if (!isFinite(CAMAUTO.airT)) CAMAUTO.airT = 0; if (!isFinite(CAMAUTO.gndT)) CAMAUTO.gndT = 9;
+  if (P.sprintK !== undefined && !isFinite(P.sprintK)) { bad.push('sprintK'); P.sprintK = 0; } if (!isFinite(camYaw)) { bad.push('camYaw'); camYaw = isFinite(P.yaw) ? P.yaw : 0; }
+  v3('vel', P.vel); v3('camLead', P.camLead); const g = isFinite(P.pos.x + P.pos.y + P.pos.z) ? P.pos : null; if (!g) bad.push('pos'); v3('camLook', camLook, g); v3('camPos', camPos, CAMGOOD.ok ? CAMGOOD.p : g);
+  /* the camera's spring and layers, and the fog / sky colours that follow it (black fog = the black world): any number in them that is not one -> 0 */
+  const sc = (n, o, d) => { if (!o || typeof o !== 'object' || d > 3 || o.isObject3D || o.isMaterial || o.isTexture || ArrayBuffer.isView(o)) return; for (const k of Object.keys(o)) { const v = o[k]; if (typeof v === 'number') { if (Number.isNaN(v)) { o[k] = o.isQuaternion && k === '_w' ? 1 : n === 'CS' && k === 'yaw' ? camYaw : 0; bad.push(n + '.' + k); } } else sc(n + '.' + k, v, d + 1); } };
+  const L = [['CS', () => CS], ['WRC', () => WRC], ['SMC', () => SMC], ['WALLB', () => WALLB], ['TPS', () => TPS], ['ACF', () => ACF], ['AFOG', () => AFOG], ['CYBU', () => CYBU], ['NSU', () => NSU], ['HZT', () => HZT.U], ['DUM', () => DUM.L]];
+  for (const [n, f] of L) { try { sc(n, f(), n === 'DUM' ? 2 : 0); } catch (e) {} } try { const fc = scene.fog && scene.fog.color; if (fc && !isFinite(fc.r + fc.g + fc.b)) { fc.set(0x140a24); bad.push('fog'); } } catch (e) {}
+  if (bad.length) { CAMBAD.n++; if (!CAMBAD.names) { CAMBAD.names = bad.join(' '); console.warn('[camera] not a number: ' + CAMBAD.names); } } }
+setTimeout(() => { if (window.JAX) window.JAX.camBad = () => CAMBAD; }, 0);
 setTimeout(() => { if (window.JAX) window.JAX.camT = { WALLB, SMC, OCC, CAMDT: () => CAMDT, boom: (x, y, z, R = 2.3) => explode(new THREE.Vector3(x, y, z), R, 1, 0, false), shake: v => { if (v != null) shake = v; return shake; }, sh: () => CS.sh.toArray(), camPos: () => camPos.toArray() }; }, 0); /* (debug, the camera fps test) */
 const LOOPERR = { n: 0 }, CAMGOOD = { p: new THREE.Vector3(), q: new THREE.Quaternion(), ok: false, n: 0 };
 renderer.setAnimationLoop(() => {
@@ -1471,7 +1488,7 @@ renderer.setAnimationLoop(() => {
   const hs = HST.t > 0; HST.t -= dt; const tu0 = performance.now(); try { if (!PAUSE.on) update(DBG.dt || (hs ? dt * .05 : SLOW.t > 0 ? (SLOW.t -= dt, dt * SLOW.k) : dt)); /* SLOW: the death beat (12b); (872) PAUSE: the world holds */ } catch (e) { LOOPERR.n++; LOOPERR.msg = String(e && e.message).slice(0, 100) + ' ' + ((e && e.stack || '').split('\n')[1] || '').trim().slice(0, 80); LOOPERR.t = performance.now(); if (LOOPERR.n < 4) { console.error('[frame]', e); const el = document.getElementById('err'); if (el) el.textContent = 'frame error (game kept running): ' + (e && e.message) + ' ' + ((e && e.stack || '').split('\n')[1] || ''); } } /* (build 303) one bad system must never freeze the game */ const tr0 = performance.now(); PERF.tu += tr0 - tu0; PERF.fn = (PERF.fn || 0) + 1;
   { const c = camera, q = c.quaternion, o = c.position; /* (build 314) NaN CAMERA GUARD (his: "went over an edge and the whole screen went white, still making noises"): a non-finite camera renders a blank / white frame forever -- restore the last good camera and count it (perf panel: CAM NaN n) */
     if (isFinite(o.x + o.y + o.z + q.x + q.y + q.z + q.w)) { CAMGOOD.p.copy(o); CAMGOOD.q.copy(q); CAMGOOD.ok = true; }
-    else { CAMGOOD.n++; gfHeal(); if (CAMGOOD.ok) { o.copy(CAMGOOD.p); q.copy(CAMGOOD.q); } else { o.set(0, 5, -10); q.set(0, 0, 0, 1); } c.updateMatrixWorld(true); const el = document.getElementById('err'); if (el) el.textContent = 'CAM NaN x' + CAMGOOD.n + ' (restored) -- P ' + [player.pos.x, player.pos.y, player.pos.z].map(v => (+v).toFixed(1)).join(','); } }
+    else { CAMGOOD.n++; gfHeal(); try { camHeal(); } catch (e) {} if (CAMGOOD.ok) { o.copy(CAMGOOD.p); q.copy(CAMGOOD.q); } else { o.set(0, 5, -10); q.set(0, 0, 0, 1); } c.updateMatrixWorld(true); const el = document.getElementById('err'); if (el) el.textContent = 'CAM NaN x' + CAMGOOD.n + ' (restored) ' + CAMBAD.names + ' -- P ' + [player.pos.x, player.pos.y, player.pos.z].map(v => (+v).toFixed(1)).join(','); } }
   if (NET.on) try { bkPuppets(); } catch (e) {} /* (05m) other players' bikes under their puppets */
   if ((BIKE.on || BIKE.city) && !PAUSE.on) { try { bikePost(camera, player, dt); } catch (e) { if (BIKE.err < 2) { BIKE.err = 2; console.warn('bike post', e); } } } /* (05m) her pose on the bike + the chase cam, after update */
   if (!PAUSE.on) { try { if (typeof truckPost === 'function') truckPost(camera, player, dt); } catch (e) { if (TRK.err < 2) { TRK.err = 2; console.warn('truck post', e); } } } /* (05mt) the chase cam */
@@ -1670,6 +1687,7 @@ const SANDBOXES = [
   { q: 'sb=cuberace', name: 'CUBE RACE', d: 'one lap over all six faces of a see-through cube, each face twice: a low road + a high one over it; every edge throws you into the air, faster = longer; off the road = the black hole, then the drone; perf VEHICLES/ROADS: CUBE RACE' },
   { q: 'sb=roads&two=1', name: 'TWO SIDES', d: 'THE TWO-SIDED ARENA, piece by piece: a river, a dead freight machine for a bridge, a court on an island, a jump, a ford (also ?sb=twoside)' },
   { q: 'sb=roads&pc=1', name: 'TRACK PIECES', d: 'one showpiece after another on a short strip, water under each: a corkscrew, a half pipe, a tube, a hover pad; a drone brings you back (also ?sb=pieces, &p=cork puts one first)' },
+  { q: 'sb=roads&skatetown=1', name: 'SKATE DISTRICT (GREY)', d: 'a skate park with a street round it, only its shape: canal, pool, pipes, roofs, rails, stairs, dirt. Skate where you like; the RACE button is by the start line (also ?sb=skatetown)' },
   { q: 'sb=roads&derby=1', name: 'BLADE DERBY (GREY)', d: 'a rollerblade race lap, only its shape: three rounds plaited into one ring, a safe floor all the way, and rails, kickers and curved walls that are faster if you hit them (also ?sb=derby)' },
   { q: 'sb=roads&fun=1&peak=1', name: 'THE PEAK (GREY)', d: 'a new track, only its shape: 5.6 km up a mountain in hairpins, once round the tip, a 255 m launch down over the climb, a fast descent; two shortcuts (also ?sb=peak)' },
   { q: 'sb=roads&fun=1', name: 'FUN TRACK', d: 'THE FUN TRACK: one long lap -- three big jumps, a real loop, stompers, a stretch over the lake, two risky shortcuts; a drone puts you back when you fall (also ?sb=funtrack)' },
@@ -1691,6 +1709,7 @@ const SANDBOXES = [
   { q: 'sb=voxel', name: 'VOXEL MESHER', d: 'the voxel mesher test' },
   { q: 'sb=supers', name: 'SUPER GROUND', d: 'every hero\'s SUPER: pick a HERO, slam the canister on her hip (the button; pad L3 + R3 together; keys U); STRAY = the flying machine that carries one, CRATE, ENDLESS, dummies that stand, move or fight back' },
   { q: 'sb=mother', name: 'MOTHER', d: 'two big machines that make little robots, one on each side: guard yours, break theirs; the same ground as the robot battleground' },
+  { q: 'sb=roads&two=1&mom=1', name: 'MOTHER MATCH, BIG ARENA', d: 'the Mother match in the two-sided arena: the plate by your Mother throws you on to the court; first there has the power' },
   { q: 'sb=cameras', name: 'SECURITY CAMERAS', d: 'three cameras on one cable: sneak past their light, or shoot the lens, knock the head off, send an EMP (X), cut the box; spotted = the tower sends wasps; the start plate puts it all back' },
   { q: 'sb=homeportal', name: 'HOME PORTAL', d: 'throw a puck: it unfolds into a doorway, you see the other yard through it, walk in and you are there; it folds up behind you' },
   { q: 'sb=swarm', name: 'ROBOT BATTLEGROUND', d: 'your little walkers, flyers and wasps against an enemy base 64 m away: watch them attack, retreat, get patched up and go back; buttons RESET, DUMMIES (stand / move / fight back), HOW MANY, AUTO RESET; every throwable is unlimited' },
@@ -1793,6 +1812,7 @@ const SBF = {
   'sb=cuberace': ['VEHICLES', 'one lap over all six faces of a cube, on two layers; the edges throw you'],
   'sb=roads&two=1': ['VEHICLES', 'THE TWO-SIDED ARENA: river, bridge, court, jump, ford'],
   'sb=roads&pc=1': ['VEHICLES', 'track showpieces, one after another: corkscrew, half pipe, tube, hover pad'],
+  'sb=roads&skatetown=1': ['VEHICLES', 'THE SKATE DISTRICT, grey: skate, grind and jump where you like, or race round the block'],
   'sb=roads&derby=1': ['VEHICLES', 'THE BLADE DERBY, grey: a skate race on a plaited ring, rails and kickers are the short cuts'],
   'sb=roads&fun=1&peak=1': ['VEHICLES', 'THE PEAK, grey: a mountain climb, a huge launch, a mad descent'],
   'sb=roads&fun=1': ['VEHICLES', 'THE FUN TRACK: jumps, a loop, stompers, the lake, shortcuts, a rescue drone'],
@@ -1825,6 +1845,7 @@ const SBF = {
   'sb=sigilpad': ['MECHANICS', 'the turning sigil platform: land, it dips + expands'],
   'sb=supers': ['MECHANICS', 'every hero\'s super attack, the stray that carries one, dummies'],
   'sb=mother': ['MODES', 'two Mothers, one a side: guard yours, break theirs'],
+  'sb=roads&two=1&mom=1': ['MODES', 'MOTHER MATCH, BIG ARENA: race for the court, guard yours, break theirs'],
   'sb=cameras': ['ENEMIES', 'three security cameras, their cable box, a wasp tower, a prize'],
   'sb=homeportal': ['MECHANICS', 'throw a doorway, walk through it to another place'],
   'sb=swarm': ['MECHANICS', 'your thrown robots against an enemy base: attack, defend, follow'],

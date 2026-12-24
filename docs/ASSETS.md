@@ -307,6 +307,17 @@ All duck shut when an enemy is within 7 m. `seed % 4` = body colour (bone, teal,
 | manhole | manhole | 1.7 x .75 x 1.6 | the lid breathes, a cable comes up and looks | the lid jumps |
 | callbox | call box | 1.35 x 2.75 x 1.25 | rings when she comes near | rings |
 
+### Family 11: billboards (`boards`; `images/reference/bigpush/downtown/boards.webp`)
+The ads: `images/street/boardads` (one sheet, `python3 tools/street/adsheet.py`, the places in `AD`), material `M.ad` in `core.js`: a branch of the one shader. Never stretched: keep a picture's own shape.
+| id | what | ad | size w x h x d (m) | what it does | hit |
+|---|---|---|---|---|---|
+| hoard | the hoarding, walkway, ladder, three lamps | OUTSIDE | 7.6 x 7.2 x 2.2 | one lamp hangs loose | shakes, its light flickers |
+| disc | the round one on two arms | NOW WITHOUT SOAP / SWIM SCHOOL | 3.2 x 4.6 x 1.8 | turns to her, nods | spins |
+| slats | the folding board | SWIM SCHOOL / NOW WITHOUT SOAP | 4.0 x 4.4 x 1.0 | every 9 s the slats fold over to the other ad | folds faster |
+| tvwall | a wall of old sets (hangs on a wall) | Colin's square ones | 3.0 x 3.0 x 1.0 | sets lose the picture and find it again | all flicker, sparks |
+| blade | the hanging blade, two faces | WHY WALK + a square one | 2.6 x 5.4 x 1.0 | swings in the wind | swings hard |
+| walker | an A-board on four legs; `o.path` = metres to each side, `o.walked(S)` after a step | SWIM SCHOOL / NOW WITHOUT SOAP | 2.3 x 2.75 x 1.7 | walks up and down, rests, stops for her and taps a foot | runs away |
+
 ### Making more (for whoever goes on)
 - A type = `parts`, each modelled round its own pivot with the alley's `naaKit` + the helpers in `core.js` (`K.b` box, `K.t` turned, `K.hose`, `K.decal`, `K.vent`, `K.wheel`). Then `init / tick / hit / broke` move parts with `S.pose(part, dx, dy, dz, rx, ry, rz)`, `S.size`, `S.eject(part, velocity)`. At most 48 parts.
 - Decals: `python3 tools/street/sheet.py sheet<N> <4x4 picture.png> 16 names`. Wear: `images/street/wear.webp`.

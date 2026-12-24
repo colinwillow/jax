@@ -35,6 +35,8 @@ Sheets: `images/reference/bigpush/downtown/`: `buildings` (8 styles), `street` (
 - Build 1, trash cans: `images/feedback/bigpush/downtown/trash_built.webp`. 26 stand in the city.
 - Build 2, machines: `images/feedback/bigpush/downtown/machines_built.webp`. About 33 stand on the pavements; 97 wall units hang where the plain ones hung (`dtsWall`). `W.black(S, secs)` = street lamps near her go out and return; `W.lift(S, vy)` = a hop for her.
 - Build 3, poles + small things: `images/feedback/bigpush/downtown/poles_built.webp`, `small_built.webp`. `dtsKerb` sets the kerb of the whole lap by rule: telephone poles in runs of two to five with cables between, then one thing every 10 to 19 m on each side (half poles, half small things), clear of lamps, trees, tram legs, crossings and anything overhead. A POLE has no box (`dtsHer` keeps her out of it, so the camera never minds it); a car under 3.5 m/s shakes it, up to 10 m/s bends it (`S.bend`, core.js), faster breaks it.
+- Build 4, billboards: `images/feedback/bigpush/downtown/boards_built.webp`. They carry the painted city ads + four of Colin's square ones (`images/street/boardads`, `tools/street/adsheet.py`; a new ad = one line there + its place in `AD`, `src/street/boards.js`). `dtsKerb` 1b sets them: a hoarding only where nothing stands behind it, the disc, the blade and the folding board on posts that reach over the pavement (read along the road), the walker on a free straight of 8 m that is kept clear for it, the wall of sets where an air conditioner would hang (`dtsWall`). All keep clear of awnings (`ST.awn`).
+- State after build 4 (Dec 24): 32 kinds, 476 things on the lap, all from one painted sheet. Known: two views near (-4, -8) and (164, -78) are over 220k triangles, 207k and 228k of it without our things; several poles and small things are over 1,500 triangles near; after a jump across the city a thing can be missing for a moment (the pool wakes a frame or more after the camera arrives; not proven). Not checked: a real phone, sounds by ear, dream light, a real drive.
 
 ## BUILT: the block before the spire (Dec 24)
 `src/12zzzz_downtown.js` (`DTN`, `JAX.downtown`), `?sb=street`, plan metres x 5..131, z 81..152 (x - RD.O.x). Perf VEHICLES/ROADS: DOWNTOWN (`jax.downtown` OFF = the city as it was; reloads).
@@ -58,3 +60,25 @@ They stand on the south side of the first block (not on the street at x 91 as pl
 - Paintings: 4 of 8 used (slurp, cat, skull, eye). All in the same 2048 sheet, no new texture. Free: x 1366..2048, y 1024..2048 and x 1536..2048, y 0..1024.
 - After repacking the sheet, restart the page: a hot reload keeps the old sheet and a new mural shows as a dark panel.
 - Cost at phone size upright: 71 to 137 draws, 104k to 219k (the most: from the gate looking west).
+
+## THE SIDE STREET, step 1 (Dec 24): grey masses, `?sb=street&side=1`
+`src/12zzzz_sidestreet.js` (`DSS`, `DSM`): one function per house, plan metres, x 6..50, z 111 (mouth) to 65 (gate). (Since step 2: on by default, `?side=0` turns it off.) It takes the place of the corner shop, the walk-up and the open lot. The two mural walls stand askew so they look at her from the mouth. `dsWin` draws a lit window and notes it for the mirror; `dsMirror` works out every window's image on the wet floor from her eye each frame, one draw. Test pictures: `images/feedback/bigpush/downtown/side_step1.jpg` (picture, wide, phone, each house as one flat grey).
+
+## THE SIDE STREET, step 2 (Dec 24): the picture, ON by default (`?side=0` = off)
+- In: two whole mural walls lit from below (noodle eater, fist with flower; same texture sheet, +0 MB), the pink cinema with its curved lit canopy, block with the hole, container stack, mushroom tower, train bridge, the deep lit gate. Picture beside the sheet: `images/feedback/bigpush/downtown/side_step2.jpg` (sheet, wide, upright, her own camera).
+- Ground: `CPLH.pad` is wrapped, so the street is level (.55) from z 96 to the gate and the rise is a lit stair inside the gate. `dsIn` / `DSS.sink`: the city's own paving sinks .35 under our floor there. (Wrap `CPLH`, not `ST.cp`: that is set later, so a fresh start missed it.)
+- Sky: `dsRings` fades the mesh 'night sky rings' out only while she is in x 8..48, z 60..130; it comes back when she leaves.
+- Camera: looks up to 8 degrees in this street; gone about .3 s after a turn or a shot; back after 2.5 quiet seconds (4 after a shot). Button SIDE STREET LOOK UP in the debug panel, CAMERA.
+- Tests: `tools/downtown/sidewalk.js` (up the street, ten walls, awning), break test, four times of day, `?side=0` from a fresh start.
+- Costs, after the draws fix (Dec 24): the houses are THREE meshes (`DSS.join`), the wet streaks (`DSS.M`) are drawn only from the street and its mouth, and `dsCull` skips city pieces hidden behind the houses (`?cull=0` = off; `tools/downtown/cullcheck.js`: 39 views, no pixel differs). Her own camera at the mouth: 91 draws, 157k triangles (3111: 136-143, 184-204k). The side street itself costs 3 to 5 draws from any view.
+- 3111 threw in `dsRings` on the first frames (RD.O is null until the city stands). With that error every view cost about 30-45 draws more; without it they do not. Why it lasts after the first frames was not found: a throw skips the rest of that frame's `update()`. Fixed cameras (`camHook`) draw all sky squids (28k triangles), real play only those in view.
+- Open: no fire escape to climb here (the cat walk-up went); flags, cables and shoes are thin; the hole and mushroom cap are dark; the window streaks are still a bit even; a tram through the hole and a real phone were not seen.
+
+## THE SIDE STREET, step 3 (Dec 24): nearer to the picture
+- Picture beside the sheet: `images/feedback/bigpush/downtown/side_step3.jpg`.
+- Gate: a passage with three ribs, a glow that dies toward the walls, two black figures on the stair, wider haze. Floor: cobbles, the race road before the mouth too; the paintings' pink, green and cream lie broken in the wet (`mu` in `dsMirror`); steam from two grates. The old-render patches of the brick material (20) are off where a face looks up (12zb_front).
+- Murals: painted ON the wall: `dsChips` eats the edges and shows brick, cracks, windows, pipes, air units and a balcony over them. The upper floors lean out .9 m past the corners on brackets, from 4.3 m up, so upright shows more of both; the road keeps its width.
+- Behind: light on containers and tower; stars thinner and dimmer while she is in this street (`dsRings`). Mouth: lamp at the left edge, two flag lines, shoes, bins, bags, crates.
+- Costs, LOW at night: her own camera 89-91 draws, 163-175k triangles; upright fixed 90-94, 191-206k; wide 108-115, 232-250k. No new textures.
+- Weak: a broken street lamp goes out but the wall behind it hardly darkens (the shop lamps light it too); steam and figures stand still.
+- NEXT: the climb over the mural and up to the train bridge.
