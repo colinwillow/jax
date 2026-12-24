@@ -1,0 +1,18 @@
+// WHO DOES WHAT IN A MATCH (docs/BIG_ONES.md): pasted into the game by a live.mjs script after match.js. bigWatch() counts for every kind of thrown thing: how many, how long they stood, the damage that LANDED
+// and on what, the seconds in which any of it landed. bigAll(1): the machine heroes buy every toy of the table at random (else only what they buy by themselves). bigSum() = the table.
+window.bigWatch = () => { const W = window.__W = { K: {}, seen: new Map(), T: 0 }, k0 = k => W.K[k] || (W.K[k] = { n: 0, life: 0, mom: 0, pod: 0, bot: 0, hero: 0, act: 0, hits: 0, dist: 0, dead: 0 }); let src = null, dst = 0, cur = null;
+  const note = (what, d) => { if (!src || MGM.st !== 'play' || !(d > 0)) return; const K = k0(src.k); K[what] += d; K.hits++; K.dist += dst; if (src.B) { const s = Math.floor(MGM.t), Q = src.B.__s || (src.B.__s = new Set()); if (!Q.has(s)) { Q.add(s); K.act++; } } };
+  const kindOf = B => B ? B.K.k : null;
+  for (const k in HBKIND) { const K = HBKIND[k]; if (K.live) K.live = (f => function (P) { const o = cur; cur = P; const n = SWM.B.length; try { return f.apply(this, arguments); } finally { for (let i = n; i < SWM.B.length; i++) if (!SWM.B[i].u) SWM.B[i].by_ = P; cur = o; } })(K.live); }
+  const wrap = (B, from, to, f) => { const o = src, d = dst; if (B) { src = { k: kindOf(B), B }; dst = from && to ? from.distanceTo(to) : 0; } try { return f(); } finally { src = o; dst = d; } };
+  swmLand = (f => function (b) { const B = b.u ? b.u.B : b.by_; return wrap(B, b.f, b.to, () => f.apply(this, arguments)); })(swmLand);
+  depHit = (f => function (G, d, from, B) { return src ? f.apply(this, arguments) : wrap(B, from, G && G.pos, () => f.apply(this, arguments)); })(depHit);
+  hvbHurt = (f => function (B, d) { if (d > 0 && B.st === 'live') note(B.K.walk ? 'bot' : 'pod', Math.min(d, Math.max(0, B.hp))); return f.apply(this, arguments); })(hvbHurt);
+  hvbBirdDown = (f => function (B, b) { if (b.st === 'fly') note('bot', 2); return f.apply(this, arguments); })(hvbBirdDown);
+  momHurt = (f => function (M, d) { const h = M.hp, r = f.apply(this, arguments); note('mom', h - Math.max(0, M.hp)); return r; })(momHurt);
+  botHurt = (f => function (B) { const h = B.hp, r = f.apply(this, arguments); note('hero', h - Math.max(0, B.hp)); return r; })(botHurt);
+  explode = (f => function (p) { let B = null; for (const q of HBL.list) if (q.K.k === 'minedog' && (q.site || q.c).distanceTo(p) < 1.6) B = q; return B ? wrap(B, null, null, () => f.apply(this, arguments)) : f.apply(this, arguments); })(explode);
+  mtgTick = (f => function (dt) { if (MGM.st === 'play') { W.T += dt; for (const B of HBL.list) { if (!(B.own || B.sand) || B.K.up && 0) continue; const K = k0(B.K.k); if (!B.__c) { B.__c = 1; K.n++; } if (B.st === 'live') K.life += dt; if (B.st === 'broke' && !B.__d) { B.__d = 1; K.dead++; } } } return f.apply(this, arguments); })(mtgTick); return 1; };
+window.bigAll = () => { mtgWish = (f => function (w) { f.apply(this, arguments); if (!w.want || w.want.up || typeof BGTOY === 'undefined') return; const L = BGTOY.rows.filter(r => r.on && r.kind && r.c <= w.n + 6); if (L.length) w.want.kind = L[Math.random() * L.length | 0].k; })(mtgWish); return 1; };
+window.bigSum = () => { const W = window.__W, o = {}; for (const k in W.K) { const q = W.K[k], d = q.mom + q.pod + q.bot + q.hero; o[k] = { n: q.n, life: +(q.life / Math.max(1, q.n)).toFixed(0), dps: +(d / Math.max(1, q.life)).toFixed(2), each: +(d / Math.max(1, q.n)).toFixed(0), mom: Math.round(q.mom), pod: Math.round(q.pod), bot: Math.round(q.bot), hero: Math.round(q.hero), act: +(q.act / Math.max(1, q.n)).toFixed(1), range: +(q.dist / Math.max(1, q.hits)).toFixed(1) }; } return { T: Math.round(W.T), o }; };
+0
