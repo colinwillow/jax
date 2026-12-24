@@ -446,6 +446,7 @@
 12zzzzz_biglug
 12zzzzzz_teamwork
 12zzzzzz_teamspecial
+12zzzzzz_teamideas
 12zzzzz_bgswitch
 12zzzzz_bgwild
 12zzzzz_bgram
@@ -607,6 +608,7 @@
 15o_rgonline
 12zzzzz_bpt0_sim
 12zzzzz_bpt1_crowd
+12zzzzz_bpt1b_flyer
 12zzzzz_bpt2_place
 12zzzzz_bpt3_play
 12zzzzz_bpt4_look
