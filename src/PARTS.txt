@@ -495,6 +495,7 @@
 12zzzz_oppark
 12zzzz_cityplaces
 12zzzz_bigshop
+12zzzz_sevenhome
 12zzzz_downtown
 12zzzz_sidestreet
 12zzzz_farweld

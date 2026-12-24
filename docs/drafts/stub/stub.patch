@@ -1,0 +1,228 @@
+diff --git a/docs/MOTORBIKES.md b/docs/MOTORBIKES.md
+index 35c70009..c88a2434 100644
+--- a/docs/MOTORBIKES.md
++++ b/docs/MOTORBIKES.md
+@@ -1,12 +1,12 @@
+ # THE MOTORCYCLES
+ 
+-Design sheet: `images/reference/bigpush/vehicles/bikes.webp` (six of them). Built: **THE CHOPPER**, **FAT WHEELS**, **THE RING**, **THE BATTERING GUN**, **THE RAT**. Next: the stub. The old motorcycle (05m) is a different thing, untouched, on its own switch.
++Design sheet: `images/reference/bigpush/vehicles/bikes.webp` (six of them). Built: **THE CHOPPER**, **FAT WHEELS**, **THE RING**, **THE BATTERING GUN**, **THE RAT**, **THE STUB**. All six of the sheet's bikes are in. The old motorcycle (05m) is a different thing, untouched, on its own switch.
+ 
+-They belong to nobody, so they are fleet vehicles (`docs/VEHICLES.md`): in the drive lot (`?sb=drive`, in front of the row of cars), in the showroom (`?sb=showroom&piece=chopper`, `&piece=fatwheels`, `&piece=ring`, `&piece=battergun`, `&piece=rat`), in the paint shop.
++They belong to nobody, so they are fleet vehicles (`docs/VEHICLES.md`): in the drive lot (`?sb=drive`, in front of the row of cars), in the showroom (`?sb=showroom&piece=chopper`, `&piece=fatwheels`, `&piece=ring`, `&piece=battergun`, `&piece=rat`, `&piece=stub`), in the paint shop.
+ 
+ | what | where |
+ |---|---|
+-| shape, folding, the kit both share (`mbk..`) | `src/12zzr_chopper.js`; `src/12zzr_fatwheels.js`; `src/12zzr_ring.js`; `src/12zzr_battergun.js`; `src/12zzr_rat.js` |
++| shape, folding, the kit both share (`mbk..`) | `src/12zzr_chopper.js`; `src/12zzr_fatwheels.js`; `src/12zzr_ring.js`; `src/12zzr_battergun.js`; `src/12zzr_rat.js`; `src/12zzr_stub.js` |
+ | life: lean, wheelie, slide, stand, hands, hover, paint shop + showroom rows | `src/12zzzzz_motorbikes.js` |
+ | paint | `tools/vehicles/paint_chopper.py`, then `tools/herocar_crate.py chopper`, then `tools/vehicles/ink.py chopper` |
+ 
+@@ -58,6 +58,13 @@ A scrap bike on long legs with all she owns behind her and a plough on the fork
+ - Hover: the plough tips up, the front wheel comes down under it and lies flat (`ratAt`).
+ - Paint: `paint_rat.py`. Cost: 14.5k triangles near, 8.4k far.
+ 
++## THE STUB
++Short, chubby, quick (`STBG`): fat tyres close together, a wide tank, a lamp as big as her head, a belly pan. Moving parts as the chopper's (`chpAt(state, STBG)`).
++- **The wheelie** (`moto.hold = [angle, until speed]`, for any bike): a full start or a boost lifts the front wheel, the gas keeps it up; letting off or leaning into a turn puts it down.
++- **The fold**: the two sides of the belly open like flaps to let the folded crate in, and shut behind it.
++- Hover: the fat wheels come down off their axles first, then lie flat under the legs (`stbAt`).
++- Paint: `paint_stub.py`; `worn()` = big ragged fields where the top coat is gone. Cost: 13.7k triangles near, 7.5k far.
++
+ ## Another one
+ A row in `FLTD` with `at`, `spin`, `bar`, `moto`, `drive`, `box3`; a `FLEET.park` place + `FLEET.q.push`; `HVFOLD`, `FPSHOP`, `SHOWPIECES` rows. Wheels of other sizes or places: `moto.sk`, `.wz` (the line it lifts about), `.jl`, `.scp` (where metal scrapes). All at the foot of the two files.
+ 
+diff --git a/docs/VEHICLES.md b/docs/VEHICLES.md
+index 3ad78ad5..9430495c 100644
+--- a/docs/VEHICLES.md
++++ b/docs/VEHICLES.md
+@@ -12,6 +12,7 @@ The hero cars are in `docs/HERO_CARS.md`. These stand in the drive lot (`?sb=dri
+ | **THE RING** (she sits in the wheel) | `?sb=drive`, past FAT WHEELS; `?sb=showroom&piece=ring` | `src/12zzr_ring.js`; rides in `src/12zzzzz_motorbikes.js` | `tools/vehicles/paint_ring.py` | the same sheet |
+ | **THE BATTERING GUN** (skid, one huge gun, pushes through) | `?sb=drive`, past THE RING; `?sb=showroom&piece=battergun` | `src/12zzr_battergun.js`; rides in `src/12zzzzz_motorbikes.js` | `tools/vehicles/paint_battergun.py` | the same sheet |
+ | **THE RAT** (plough that throws, loses its load) | `?sb=drive`, past THE BATTERING GUN; `?sb=showroom&piece=rat` | `src/12zzr_rat.js`; rides in `src/12zzzzz_motorbikes.js` | `tools/vehicles/paint_rat.py` | the same sheet |
++| **THE STUB** (short, quick, wheelies) | `?sb=drive`, past THE RAT; `?sb=showroom&piece=stub` | `src/12zzr_stub.js`; rides in `src/12zzzzz_motorbikes.js` | `tools/vehicles/paint_stub.py` | the same sheet |
+ 
+ ## How one is made
+ 1. A design sheet (one picture) in `images/reference/bigpush/vehicles/`.
+diff --git a/src/12zzr_stub.js b/src/12zzr_stub.js
+new file mode 100644
+index 00000000..0028b501
+--- /dev/null
++++ b/src/12zzr_stub.js
+@@ -0,0 +1,46 @@
++// ================================================================ THE STUB (docs/MOTORBIKES.md; the kit: 12zzr_chopper.js; drawing images/reference/bigpush/vehicles/bikes.webp, above right). Its life: 12zzzzz_motorbikes.js
++//   Short + chubby: two fat tyres close together, a tank as wide as her knees, a lamp as big as her head, a belly pan.
++//   THE FOLD IS RIGID. The fork stands straight and slides into itself, the back arm stands up, one fat wheel on each side; the belly's two sides open like flaps to let the folded crate in.
++const STBG = { R: .42, H: [0, MBH(1.2), .46], F: [0, MBH(.42), .9], B: [0, MBH(.42), -.82], A: [0, MBH(.47), -.24], Wf: .34, Wr: .3, slide: .28, fold: .512, arm: 1.5, box: 1.5, zc: .12, packB: [.48, MBH(.64), .0], packF: [-.48, MBH(.64), .0], bar: [.33, MBH(1.2), .03], s0: [.2, MBH(.84), -.4], s1: [.225, MBH(.52), -.62], st: [.15, MBH(.26), -.2], hang: [['fork', /^(bar|lamp|wheel F|guard F)$/], ['arm', /^(wheel R|spring)/]] };
++STBG.dir = (([, y, z], [, Y, Z]) => { const a = Y - y, b = Z - z, l = Math.hypot(a, b); return [0, a / l, b / l]; })(STBG.H, STBG.F);
++const stbOn = (t, x = 0, u = 0) => [x, STBG.H[1] + STBG.dir[1] * t + STBG.dir[2] * u, STBG.H[2] + STBG.dir[2] * t - STBG.dir[1] * u];   /* t metres down the fork, u up off it */
++/* a fat round tyre on five broad spokes, a disc on each side */
++function stbWheel(k, W, x, y, z) { const w = W / 2, R = STBG.R; mbkAxle(k, j => j < 1 || j > 6 ? 'dark' : 'tread', [[.26, -w * .8], [R * .84, -w], [R * .94, -w * .82], [R * .99, -w * .45], [R, 0], [R * .99, w * .45], [R * .94, w * .82], [R * .84, w], [.26, w * .8], [.26, -w * .8]], 20, x, y, z, { rep: 5 }); mbkAxle(k, 'xbrass', [[.262, -w * .82], [.29, -w * .9], [.27, -w * .55], [.255, 0], [.27, w * .55], [.29, w * .9], [.262, w * .82]], 20, x, y, z); k.inkTo = k.p.length;
++  for (let i = 0; i < 5; i++) { const q = new HCKit(); hsBlock(q, 'char', W * .3, .2, .075, 0, .16, 0, .018); k.add(q, hcTurn(HSN, [i / 5 * HCPI * 2, 0, 0], [x, y, z])); } mbkAxle(k, 'tusk', [[0, -w * 1.02], [.055, -w * 1.02], [.055, w * 1.02], [0, w * 1.02]], 10, x, y, z); for (const s of [-1, 1]) mbkAxle(k, 'rust', [[.05, s * w * .72 - .008], [.17, s * w * .72 - .008], [.17, s * w * .72 + .008], [.05, s * w * .72 + .008], [.05, s * w * .72 - .008]], 16, x, y, z); return k; }
++function stbBase() { const K = () => new HCKit(), L = [], G = STBG, h = MBH, P = (n, k, at, pose, o) => { const p = mbkP(n, k, at, pose, { base: true, thud: 0, ...o }); L.push(p); return p; };
++  /* the engine, wide; a radiator before it, a ribbed box on each side */
++  { const k = K(); hsBlock(k, 'eng', .28, .2, .42, 0, h(.47), .06, .05); hsBlock(k, 'rad', .28, .42, .07, 0, h(.6), .36, .02); mbkAxle(k, j => j === 2 ? 'steel' : 'char', [[.05, -.2], [.12, -.18], [.12, .18], [.05, .2], [0, .2]], 14, 0, h(.47), -.16); for (const s of [-1, 1]) { hsBlock(k, 'tusk', .05, .17, .11, s * .155, h(.7), .22, .015); hsBolts(k, [[s * .181, h(.755), .22], [s * .181, h(.645), .22]], [s, 0, 0], .013, 'rust'); } k.inkTo = k.p.length; for (const s of [-1, 1]) mbkCyl(k, [s * .07, h(.54), .04], s * .1 - .08, .3, .085, 'char', 4, 8); P('core', k, []); }
++  { const k = K(); mbkTray(k, 0, h(.265), -.02, .3, .7); hsBlock(k, 'plain', .3, .1, .08, 0, h(.27), .38, .03); P('floor', k, []); }
++  for (const s of [1, -1]) { const k = K(); k.tube([[s * .06, h(1.08), .4], [s * .13, h(.86), .3], [s * .15, h(.84), -.1], [s * .15, h(.85), -.44]], .026, 'tube', 6, 2); k.tube([[s * .15, h(.86), -.2], [s * .16, h(.47), -.24]], .034, 'tube', 7); hsSlab(k, 'char', [[-.14, h(.84)], [-.18, h(.56)], [-.3, h(.56)], [-.36, h(.84)]], hsSide(s, .175), { th: .03, bev: .01 }); P(s > 0 ? 'sillL' : 'sillR', k, []); }
++  { const k = K(); k.tube([stbOn(-.09), stbOn(.13)], .055, 'char', 9); k.tube([[0, h(1.12), .43], [0, h(1.0), .2], [0, h(.92), -.1]], .04, 'tube', 6, 2); P('front', k, []); }
++  { const k = K(); mbkAxle(k, 'steel', [[.03, -.21], [.05, -.21], [.05, .21], [0, .21]], 9, 0, G.A[1], G.A[2]); k.tube([[-.2, h(.84), -.4], [.2, h(.84), -.4]], .022, 'tube', 6); P('rear', k, []); }
++  return L; }
++function stub() { const L = [], G = STBG, h = MBH, K = () => new HCKit(), P = (n, k, at, pose, o) => { const p = mbkP(n, k, at, pose, o); L.push(p); return p; }, d = G.dir;
++  // ---- THE TANK: two cheeks, a broad back over them, the cap
++  { const k = K(), X = (z, y) => .215 - Math.max(0, y - h(1.0)) * .42 - Math.max(0, z - .24) * .3 - Math.max(0, -z) * .35, top = z => h(1.155) + .05 * Math.sin((z + .16) * 5) - Math.max(0, .05 - z) * .35; for (const s of [1, -1]) { hsSlab(k, s > 0 ? 'doorL' : 'doorR', [[.42, h(1.1)], [.44, h(.96)], [.36, h(.83)], [-.1, h(.86)], [-.17, h(.96)], [-.1, h(1.08)], [.08, h(1.15)], [.3, h(1.16)]], hsSide(s, X), { th: .05, bev: .018, uv: s > 0 ? 'L' : 'R' }); hsBolts(k, [[s * (X(.34, 0) + .002), h(.89), .33], [s * (X(-.06, 0) + .002), h(.91), -.06], [s * (X(.14, 0) + .002), h(.89), .14]], [s, 0, 0], .014, 'rust'); }
++    k.plate('bonnet', 5, 6, (u, v) => { const x = 2 * u - 1, z = -.15 + v * .56; return [-x * (.155 - Math.max(0, z - .24) * .3 - Math.max(0, -z) * .35), top(z) + .035 * (1 - x * x), z]; }, .04, 'dark', (u, v) => [u, v]); hsBlock(k, 'seat', .16, .035, .2, 0, top(.14) + .045, .14, .014); k.tube([[0, top(.29) + .03, .29], [0, top(.29) + .06, .29]], .042, 'xbrass', 10); P('tank', k, [], null, { par: 'front', thud: 0 }); }
++  // ---- THE BELLY: two sides that hang on their upper edge. They open for the crate and shut behind it
++  for (const s of [1, -1]) { const k = K(), X = (z, y) => .19 - Math.max(0, h(.34) - y) * .3; hsSlab(k, 'plain', [[.32, h(.56)], [.4, h(.5)], [.42, h(.27)], [.34, h(.19)], [-.38, h(.19)], [-.46, h(.3)], [-.34, h(.38)], [.0, h(.37)], [.04, h(.56)]], hsSide(s, X), { th: .035, bev: .013, uv: s > 0 ? 'L' : 'R' }); hsBolts(k, [[s * .191, h(.51), .1], [s * .191, h(.51), .3], [s * (X(0, h(.27)) + .001), h(.27), .34], [s * (X(0, h(.29)) + .001), h(.29), -.37]], [s, 0, 0], .015, 'rust'); const p = [s * .17, h(.54), 0]; P(s > 0 ? 'belly L' : 'belly R', k, [[-.34, -.08], [.56, .84]], q => hcTurn(p, [0, 0, s * 1.75 * (q[0] - q[1])]), { par: 'floor', thud: .5 }); }
++  // ---- THE FORK (steers)
++  { const k = K(); for (const s of [-1, 1]) { k.tube([stbOn(-.12, s * .215), stbOn(.42, s * .215)], .036, 'steel', 9); k.tube([stbOn(.36, s * .215), stbOn(.42, s * .215)], .047, 'tube', 9); } for (const t of [-.07, .2]) { const q = K(); hsBlock(q, 'tube', .5, .08, .055, 0, 0, 0, .018); k.add(q, new THREE.Matrix4().makeRotationX(Math.atan2(-d[1], d[2])).setPosition(...stbOn(t))); } P('fork', k, [[-.8, -.26]], mbkFold(G.H, [[G.fold, 0, 0]]), { par: 'front', thud: .9 }); }
++  { const k = K(); for (const s of [-1, 1]) { k.tube([stbOn(.3, s * .215), stbOn(.7, s * .215)], .026, 'white', 8); k.tube([stbOn(.58, s * .215), stbOn(.93, s * .215)], [.038, .042], 'tube', 9); k.tube([stbOn(.8955, s * .19), stbOn(.8955, s * .27)], .045, 'steel', 9); hsSlab(k, 'tusk', [[-.05, -.13], [.07, -.13], [.03, .02], [-.03, .02]], (a, b, q) => { const p = stbOn(.8955 + b, 0, a + .05); return [s * (.262 + q), p[1], p[2]]; }, { th: .02, bev: .006, uv: s > 0 ? 'L' : 'R' }); } P('fork low', k, [[-.46, -.08]], mbkFold(HSN, [null, d.map(x => -x * G.slide)]), { par: 'fork', thud: .7 }); }
++  { const k = K(); stbWheel(k, G.Wf, ...G.F); const F = hcTurn(G.H, [G.fold, 0, 0]).multiply(hcTurn(HSN, HSN, d.map(q => -q * G.slide))), t = chpPack(F, G.packF, G.F); P('wheel F', k, [[-.6, .12], [.08, .34]], q => hcTurn(HSN, HSN, [t[0] * (1 - q[1]), t[1] * (1 - q[0]), t[2] * (1 - q[0])]), { par: 'fork low', thud: .9 }); }
++  { const k = K(), [, y, z] = G.F, f = (u, v) => { const a = .95 + 1.05 * v, x = 2 * u - 1, r = G.R + .035 + .045 * (1 - x * x); return [x * .185, y + Math.sin(a) * r, z + Math.cos(a) * r]; }; k.plate('cover', 4, 6, f, .022, 'dark'); for (const s of [-1, 1]) k.tube([f((s + 1) / 2, .75), stbOn(.62, s * .2)], .014, 'steel', 5); P('guard F', k, [[.36, .6]], mbkFold(G.F, [[-.62, 0, 0]]), { par: 'fork low', thud: .4 }); }
++  /* the lamp: as big as her head */
++  { const k = K(), q = K(); hsLathe(q, j => j < 4 ? 'char' : 'steel', [[.02, -.17], [.09, -.15], [.145, -.08], [.165, .02], [.165, .05], [.185, .055], [.185, .09], [.158, .09], [.155, .07]], 18, HSN); q.add(K().disc(0, 0, 0, .158, .001, 'xlamp', 'dark', 18), new THREE.Matrix4().makeRotationX(-HCPI / 2).setPosition(0, .075, 0)); const p = stbOn(-.02, 0, .24); k.add(q, hcTurn(HSN, [HCPI / 2 + .02, 0, 0], p)); k.tube([stbOn(-.03, 0, .02), [p[0], p[1], p[2] - .12]], .028, 'steel', 6); P('lamp', k, [], null, { par: 'fork', thud: 0 }); }
++  { const k = K(), [w, y, z] = G.bar, b = stbOn(-.12); for (const s of [-1, 1]) { k.tube([[s * .06, b[1] - .01, b[2]], [s * .1, b[1] + .03, b[2] - .04], [s * .24, y + .03, z + .13], [s * (w - .07), y + .012, z + .035], [s * (w + .04), y - .008, z - .02]], .017, 'steel', 5, 2); k.tube([[s * (w - .055), y + .006, z + .025], [s * (w + .06), y - .012, z - .03]], .019, 'dark', 8); k.tube([[s * (w + .058), y - .012, z - .029], [s * (w + .076), y - .015, z - .037]], .025, 'tusk', 8); k.tube([[s * .26, y + .02, z + .12], [s * (w + .01), y - .01, z + .058]], .008, 'steel', 4); } k.tube([[-.1, b[1] + .03, b[2] - .04], [.1, b[1] + .03, b[2] - .04]], .015, 'steel', 6); k.inkTo = k.p.length; for (const s of [-1, 1]) hsHose(k, [s * .26, y + .02, z + .1], [s * .1, h(1.0), .48], [s * .05, .02, .12], .01); P('bar', k, [[.08, .5]], mbkFold([0, b[1], b[2]], [[-1.0, 0, 0]]), { par: 'fork', thud: .6 }); }
++  // ---- THE BACK ARM, springs, the tail
++  const Aw = hcTurn(G.A, [G.arm, 0, 0]), tb = chpPack(Aw, G.packB, G.B);
++  { const k = K(); for (const s of [-1, 1]) { hsSlab(k, 'tube', [[-.18, h(.54)], [-.18, h(.41)], [-.6, h(.36)], [-.88, h(.36)], [-.92, h(.42)], [-.86, h(.48)], [-.5, h(.53)]], hsSide(s, .225), { th: .045, bev: .013 }); hsSlab(k, 'dark', [[-.3, h(.49)], [-.3, h(.44)], [-.6, h(.41)], [-.6, h(.47)]], hsSide(s, .231), { th: .01, bev: .004 }); k.tube([[s * .2, h(.42), -.82], [s * .255, h(.42), -.82]], .045, 'steel', 8); } P('arm', k, [[-1.05, -.4]], mbkFold(G.A, [[G.arm, 0, 0]]), { par: 'rear', thud: 1 }); }
++  { const k = K(); stbWheel(k, G.Wr, ...G.B); P('wheel R', k, [[-1.05, -.4], [-.44, -.12]], q => hcTurn(HSN, HSN, [tb[0] * (1 - q[1]), tb[1] * (1 - q[0]), tb[2] * (1 - q[0])]), { par: 'arm', thud: 1 }); }
++  for (const s of [1, -1]) { const k = K(), a = [s * G.s1[0], G.s1[1], G.s1[2]], b = [s * G.s0[0], G.s0[1], G.s0[2]]; k.tube([a, b], .02, 'white', 6); k.inkTo = 1; hsCoil(k, a, b, .05, .017, 4, 'pink'); P(s > 0 ? 'spring L' : 'spring R', k, [[-.14, .24]], mbkFold(b, [[-1.35, 0, 0]]), { par: 'rear', thud: .3, small: true }); }
++  { const k = K(), T = [[-.3, .1, .84, .9], [-.46, .145, .86, .94], [-.64, .12, .89, .965], [-.8, .055, .925, .96]]; hsLoft(k, 'cover', T.map(([z, w, a, b]) => [[-w, h(a), z], [w, h(a), z], [w * 1.08, h((a + b) / 2), z], [w * .7, h(b), z], [-w * .7, h(b), z], [-w * 1.08, h((a + b) / 2), z]]), { cap: 'cover' }); hsBlock(k, 'steel', .13, .05, .03, 0, h(.915), -.8, .01); hsBlock(k, 'red', .1, .034, .03, 0, h(.915), -.812, .01); k.tube([[-.1, h(.95), -.5], [-.1, h(1.0), -.6], [.1, h(1.0), -.6], [.1, h(.95), -.5]], .013, 'steel', 5, 2); P('tail', k, [[-.3, .1]], mbkFold(HSN, [null, [0, 0, .2]]), { par: 'rear', thud: .6, glow: g => g([-.04, h(.915), -.83], [.04, h(.915), -.83], .012) }); }
++  /* a short fat pipe under her right foot */ { const k = K(); k.tube([[-.13, h(.6), .2], [-.215, h(.55), .16], [-.225, h(.43), .0], [-.235, h(.42), -.2]], .036, 'rust', 7, 2); k.tube([[-.235, h(.42), -.18], [-.25, h(.46), -.42]], [.05, .06], 'white', 9); k.tube([[-.25, h(.459), -.415], [-.2505, h(.4615), -.43]], .042, 'dark', 8); P('pipe', k, [[.4, .7]], mbkFold([-.235, h(.42), -.2], [[0, 0, 0], [0, 0, .16]].slice(0, 1)), { par: 'sillR', thud: .3, small: true }); }
++  for (const s of [1, -1]) { const k = K(), y = h(.41), z = -.1; k.tube([[s * .16, h(.45), -.2], [s * .22, y, z]], .017, 'steel', 5); k.tube([[s * .21, y, z], [s * .35, y, z]], .026, 'dark', 8); P(s > 0 ? 'peg L' : 'peg R', k, [[.6 + (s > 0 ? 0 : .08), .9 + (s > 0 ? 0 : .08)]], mbkFold([s * .2, y, z], [[0, 0, s * 1.4]]), { par: s > 0 ? 'sillL' : 'sillR', thud: .3, small: true }); }
++  { const k = K(); k.tube([G.st, [.3, h(.02), -.26]], .017, 'steel', 6); hsBlock(k, 'steel', .07, .018, .06, .305, h(.012), -.262, .006); P('stand', k, [], null, { par: 'floor', thud: 0, small: true }); }
++  return L; }
++/* hover: the fat wheels come down off the axles first, then they have room to lie flat under the legs */
++const _stbS = {}, _stbN = new THREE.Matrix4(), stbAt = s => { const fl = s.flat || 0, G = STBG, q = Object.assign(_stbS, s), dn = .25 * hcIO(Math.min(1, fl / .5)); q.flat = hcIO(Math.max(0, (fl - .3) / .7)); const f = chpAt(q, G), LO = G.M[1]; if (dn > 0) for (const W of [G.M[2], G.M[4]]) W.premultiply(_stbN.makeTranslation(0, -dn, 0)); return n => n === 'guard F' ? LO : f(n); };
++const stbSeat = () => { const k = new HCKit(), T = [[.2, .1, .03], [.08, .15, -.005], [-.1, .175, -.015], [-.22, .15, .01], [-.28, .12, .03]]; hsLoft(k, 'seat', T.map(([z, w, y]) => [[-w, y - .06, z], [w, y - .06, z], [w * 1.05, y, z], [w * .8, y + .04, z], [0, y + .035, z], [-w * .8, y + .04, z], [-w * 1.05, y, z]]), { cap: 'seat' }); k.plate('seat', 3, 2, (u, v) => { const x = 2 * u - 1; return [x * .13, .05 + v * .07, -.25 - v * .05 + .02 * x * x]; }, .045, 'seat'); return k; };
++FLTD.stub = { grip: [.15, .48, -.003], name: 'THE STUB', parts: stub, base: stbBase, show: hsShow, box: STBG.box, boxZ: STBG.zc + .22, tray: [-.02, MBH(.265)], stow: [[-.04, .3], [.2, .54]], tex: 'stub', crate: 'cover', rough: .6, nowheels: true, nosw: true, at: stbAt, spin: /^(fork|bar$|lamp$|wheel|arm$|spring|stand|guard)/, seat: { kit: stbSeat }, bar: STBG.bar,
++  geo: { base: .86, track: .5, R: STBG.R, mount: STBG.R - .76, wheelW: .34, seat: [MBH(.93), -.22], drop: 0, fy: [1, 0], fx: 1, head: .1, hovY: -.7, z0: .3, z1: 1.1, r0: -.35, r1: -1.1, hw: .25, probe: 1.3, top: .4, bot: -.85, pipe: [-.25, MBH(.46), -.43] } };
+diff --git a/src/12zzzzz_motorbikes.js b/src/12zzzzz_motorbikes.js
+index 1274b3a1..7896304f 100644
+--- a/src/12zzzzz_motorbikes.js
++++ b/src/12zzzzz_motorbikes.js
+@@ -33,6 +33,12 @@ FLTD.rat.moto = Object.assign(Object.create(HVR), { lean2: .7, quick: 3.7, wh: .
+ FLTD.rat.drive = mbkTrack(.17, { moto: FLTD.rat.moto, top: 32, acc: 25, arcR: 4.0, arcA: 42, pitchAcc: .05, hopV: 11.5, camD: 6.8, camH: 3.0, camLook: 3.4, mass: 1.1, k: 24, c: 3.4, cR: 4.4, g: 21, prone: .3, ped: [[.27, MBH(.58), .06], [-.27, MBH(.58), .06]], probes: [[.24, 1.5], [-.24, 1.5], [.24, -1.35], [-.24, -1.35], [0, 1.75], [0, -1.5], [.3, 0], [-.3, 0]] });
+ FLTD.rat.box3 = [.3, 1.55, .1, -.9, .1]; FLTD.rat.box4 = [.24, .4, -.75, .0, .5];
+ FLEET.park.rat = [-2.6, 43.6]; if (FLEET.q) FLEET.q.push('rat');
++/* THE STUB: short and quick. hold = the wheelie she keeps with the gas [angle, until speed]: a full start or a boost brings it up, letting off or a hard turn puts it down */
++FLTD.stub.moto = Object.assign(Object.create(HVR), { lean2: .8, quick: 5.6, wh: .5, whV: 14, bstW: .75, hold: [.55, 30], barA: .52, scr: .6, scp: [.31, .4, -.1], hw: .06, T: .9, h: 1.9, low: 1.1, k: 28, c: 6, acc: 19, top: 34, turn: 2.4, pts: [[0, 0], [0, 1.2], [0, -1.2]], lean: [30, 7.6, 1.6], hub: -.55, stand: .1, sk: [.42 / STBG.R, .42 / STBG.R], jl: [[MBH(.1), STBG.F[2]], [MBH(.1), STBG.B[2]]] });
++FLTD.stub.drive = mbkTrack(.3, { moto: FLTD.stub.moto, top: 32, acc: 30, arcR: 3.1, arcA: 48, pitchAcc: .06, hopV: 12.5, camD: 6.0, camH: 2.7, camLook: 3.2, mass: .9, k: 30, c: 4, cR: 5, g: 21, prone: .5, ped: [[.28, MBH(.41), -.1], [-.28, MBH(.41), -.1]], probes: [[.22, 1.25], [-.22, 1.25], [.22, -1.15], [-.22, -1.15], [0, 1.35], [0, -1.25], [.3, 0], [-.3, 0]] });
++FLTD.stub.box3 = [.28, 1.2, .06, -1.0, 0]; FLTD.stub.box4 = [.2, .36, -.6, -.05, .35];
++FLEET.park.stub = [-2.6, 47.4]; if (FLEET.q) FLEET.q.push('stub');
++FLTD.stub.tick = (F, dt, open) => { for (const [b, q] of STBG.hang) fleetFall(F, b, q); mbkTick(F, dt, open); };
+ FLEET.park.ring = [-2.6, 34.4]; if (FLEET.q) FLEET.q.push('ring');
+ /* the state every bike keeps: L = the lean (-1..1, + = left), tip = the lean as drawn, w = the front wheel's lift, d = the slide */
+ const mbkS = V => V._mb || (V._mb = { L: 0, tip: .13, w: 0, wv: 0, d: 0, stand: 1, turn: 0, f: 0, r: 0, sp: [0, 0], ws: [], cr: 0, crv: 0, flat: 0, bo: 0, scr: 0 });
+@@ -41,7 +47,7 @@ vehPhys = (f => function (V, dt, I) { if (!mbkIs(V) || V._rf) return f.apply(thi
+   { const q = K.quick * (V.hbOn ? 1.8 : 1) * (v < 4 ? 2 : 1), to = V.ride ? I.steer : 0; X.L += clamp((to - X.L) * Math.min(1, q * 2.2 * h), -q * h, q * h); } const r = f.call(this, V, dt, hov ? I : { ...I, steer: X.L * (v < 3 ? 1 : .55 + .45 * Math.abs(X.L)) });
+   const hit = V.wheels.some(W => W.hit), g = V.g || 21, hb = V.hbOn && V.ride && hit; X.d += ((hb ? clamp(V._vl || 0, -9, 9) : 0) - X.d) * Math.min(1, h * 7); let to = hov ? 0 : V.ride ? clamp(Math.atan(v * V.yr / (g * .62)), -K.lean2, K.lean2) * Math.sign(V.speed || 1) : V.speed * V.speed > 1 ? 0 : K.stand ?? .13; if (!hit && !hov) to = X.tip * .6; if (!X.co) X.tip += (to - X.tip) * Math.min(1, h * (V.ride ? 9 : 4));
+   if (V.ride) MBKL.stats.maxLean = Math.max(MBKL.stats.maxLean, Math.abs(X.tip));
+-  /* the front wheel comes up */ if (V.boosting && !X.b0) X.bo = .55; X.b0 = V.boosting; X.bo = Math.max(0, X.bo - h); const S = V._tr, up = hit && !hov && V.ride && !(S && (S.wh || S.cur)) ? Math.max(X.co ? X.coW || 0 : 0, I.thr > .7 && V.speed > .8 ? K.wh * clamp((K.whV - V.speed) / 5, 0, 1) : 0, X.bo > 0 ? K.bstW : 0) * (X.co ? 1 : 1 - Math.min(1, Math.abs(X.tip) * 1.6)) : 0; for (let i = 0; i < 3; i++) { X.wv += ((up - X.w) * 60 - X.wv * 11) * h / 3; X.w += X.wv * h / 3; } if (X.w < 0) { X.w = 0; X.wv = Math.max(0, X.wv) * -.2; } MBKL.stats.wheel = Math.max(MBKL.stats.wheel, X.w);
++  /* the front wheel comes up */ if (V.boosting && !X.b0) X.bo = .55; X.b0 = V.boosting; X.bo = Math.max(0, X.bo - h); const S = V._tr, up = hit && !hov && V.ride && !(S && (S.wh || S.cur)) ? Math.max(X.co ? X.coW || 0 : 0, I.thr > .7 && V.speed > .8 ? K.wh * clamp((K.whV - V.speed) / 5, 0, 1) : 0, X.bo > 0 ? K.bstW : 0, /* once up she keeps it up with the gas */ K.hold && X.w > .28 && I.thr > .7 && V.speed < K.hold[1] ? K.hold[0] : 0) * (X.co ? 1 : 1 - Math.min(1, Math.abs(X.tip) * 1.6)) : 0; for (let i = 0; i < 3; i++) { X.wv += ((up - X.w) * 60 - X.wv * 11) * h / 3; X.w += X.wv * h / 3; } if (X.w < 0) { X.w = 0; X.wv = Math.max(0, X.wv) * -.2; } MBKL.stats.wheel = Math.max(MBKL.stats.wheel, X.w);
+   /* the pegs on the road */ if (Math.abs(X.tip) > K.scr && hit && v > 8 && V.ride && camera.position.distanceToSquared(V.pos) < 1600) { X.scr -= h; if (X.scr <= 0) { X.scr = .03; const s = Math.sign(X.tip); { const q = K.scp || [.32, .3, .3]; V.root.localToWorld(_mbkA.set(s * q[0], MBH(q[1]), q[2])); } _mbkB.set(-V.vel.x, 3, -V.vel.z).normalize(); if (typeof armSpark === 'function') armSpark(_mbkA, 3, _mbkB); if (performance.now() - (X.sT || 0) > 700) { X.sT = performance.now(); MBKL.stats.scrapes++; try { sfxSet('imp_metal', .16, 1.5, 1.8, V.pos); } catch (e) {} } } } return r; })(vehPhys);
+ /* drawn: the front wheel's lift about the back tyre, the lean about the line both tyres stand on */
+ const _mbQ = new THREE.Quaternion(), _mbV = new THREE.Vector3();
+@@ -125,7 +131,7 @@ vehWheelTurn = (f => function (V) { if (!mbkIs(V)) return f.apply(this, argument
+ hgWheel = (f => function (T, i) { if (!mbkIs(T)) return f.apply(this, arguments); const s = i ? -1 : 1, Q = T.root.quaternion, G = T.root.localToWorld(mbkGrip(T, i)), A = new THREE.Vector3(-s, FLTD[T.id].grip[0], FLTD[T.id].grip[1]).normalize(); if (T._mb && T._mb.bar) A.transformDirection(T._mb.bar); A.applyQuaternion(Q); const N = new THREE.Vector3(0, -.9, .42).applyQuaternion(Q); N.addScaledVector(A, -N.dot(A)).normalize(); return { G, A, N, r: .02, id: 'motorbike' }; })(hgWheel);
+ 
+ // ---- HOVER: the cars' own switch + deep water (12zzb, 12zzn). Both wheels turn flat and blow down
+-HVFOLD.chopper = { sp: 1.12, rear: .08, side: 0, ox: 0, ix: 0, y: -.6, dn: .8, zk: 0, rise: 0, set: 0, out: [0, .4], q: [.22, .72], tuck: [.5, 1], noz: [.6, .95], fire: [.7, 1], nx: 0 }; HVFOLD.rat = HVFOLD.battergun = HVFOLD.ring = HVFOLD.fatwheels = HVFOLD.chopper;
++HVFOLD.chopper = { sp: 1.12, rear: .08, side: 0, ox: 0, ix: 0, y: -.6, dn: .8, zk: 0, rise: 0, set: 0, out: [0, .4], q: [.22, .72], tuck: [.5, 1], noz: [.6, .95], fire: [.7, 1], nx: 0 }; HVFOLD.stub = HVFOLD.rat = HVFOLD.battergun = HVFOLD.ring = HVFOLD.fatwheels = HVFOLD.chopper;
+ hvBuild = (f => function (V) { if (!mbkIs(V)) return f.apply(this, arguments); const H = V.hv; if (H.parts) return; H.parts = true; H.pan = []; H.jets = []; if (!HVS.pink) { HVS.pink = CARFL.m.clone(); HVS.pink.color.setRGB(2, .55, 1.5); } for (const W of V.wheels) if (W.sx > 0) { const g = new THREE.Group(), f2 = new THREE.Group(), a = carFlame(1.0, 1.5), b = carFlame(.62, 1.0); a.material = HVS.pink; f2.add(a, b); f2.rotation.x = Math.PI; g.add(f2); f2.visible = false; V.root.add(g); H.jets.push({ g, f: f2, W }); } })(hvBuild);
+ hvPose = (f => function (V, dt) { if (!mbkIs(V)) return f.apply(this, arguments); const H = V.hv, K = V.D.moto; if (!H || !H.parts) return; const q = hvS(.7, 1, H.u), st = performance.now() / 55 | 0; H.jets.forEach((J, i) => { const k = H.live ? H.thr * q : 0; J.f.visible = k > .02; if (!J.f.visible) return; { const q = K.jl && K.jl[J.W.lz > 0 ? 0 : 1]; if (q) J.g.position.set(0, q[0], q[1]); else J.g.position.set(0, K.hub - .02, J.W.lz + Math.sign(J.W.lz) * (K.jz || 0)); } J.g.rotation.x = H.tilt * .5; J.a = damp(J.a ?? k, k + (V.boosting ? .5 : 0), 9, dt); const a = clamp(J.a, .12, 1.6), n1 = Math.abs(Math.sin((st + i * 7) * 12.9898) * 43758.5) % 1, [p, o] = J.f.children; p.scale.set(.55 + .3 * a + n1 * .2, (.3 + .8 * a) * (.75 + n1 * .5), .55 + .3 * a + n1 * .2); o.scale.set(.6 + .3 * a, (.35 + .8 * a) * (1.2 - n1 * .4), .6 + .3 * a); p.rotation.y = n1 * 3; });
+   if (H.live) for (const W of V.wheels) W.g.position.y = K.hub; if (H.live && !(H.wt > .3) && H.thr > .2 && V.pos.y - H.gy < 3 && Math.random() < dt * 60) { const s = Math.sin(V.yaw), c = Math.cos(V.yaw), z = Math.random() < .5 ? V.base : -V.base, a = rand(0, 6.283); hvStreak(V.pos.x + z * s + Math.cos(a) * .3, H.gy + .05, V.pos.z + z * c + Math.sin(a) * .3, a, V.vel, false); } })(hvPose);
+@@ -135,9 +141,10 @@ Object.assign(FPSHOP, { chopper: { size: [3.5, 1.2, 1.5], uni: { crate: 'crate',
+   fatwheels: { size: [3, 1, 1.3], uni: { crate: 'crate', wheel: 'wheel', tube: 'cage', seat: 'seat' }, as: [[/^nose$/, 'bonnet'], [/^cheek/, 'door'], [/^side/, 'nose side'], [/^tail$/, 'tail side']], names: { hood: 'NOSE', nose: 'SIDE PLATES', door: 'WHEEL PLATES', flank: 'TAIL' }, st: { door: [0, -.02, .8], hood: null, flank: null, nose: null } },
+   ring: { size: [3.8, 1.2, 2.3], uni: { crate: 'crate', wheel: 'wheel', tube: 'cage', seat: 'seat' }, as: [[/^tank$/, 'bonnet'], [/^yoke$/, 'door'], [/^arm$/, 'tail side']], names: { hood: 'TANK', door: 'YOKE', flank: 'FORK ARMS' }, st: { door: [0, 0, .8], hood: null, flank: null, nose: null } },
+   battergun: { size: [4, 1.2, 1.6], uni: { crate: 'crate', wheel: 'wheel', tube: 'cage', seat: 'seat' }, as: [[/^hood$/, 'bonnet'], [/^shield/, 'door'], [/^arm/, 'nose side'], [/^tail$/, 'tail side']], names: { hood: 'BONNET', door: 'SHIELDS', nose: 'LONG ARMS', flank: 'TAIL' }, st: { door: [0, 0, .8], hood: null, flank: null, nose: null } },
+-  rat: { size: [3.5, 1.4, 1.7], uni: { crate: 'crate', wheel: 'wheel', tube: 'cage', seat: 'seat' }, as: [[/^tank$/, 'bonnet'], [/^plough$/, 'door'], [/^sill/, 'nose side'], [/^blade$/, 'tail plate']], names: { hood: 'TANK', door: 'PLOUGH', nose: 'SIDE PLATES', tail: 'BLADE' }, st: { door: [0, 0, .8], hood: null, tail: null, nose: null } } });
++  rat: { size: [3.5, 1.4, 1.7], uni: { crate: 'crate', wheel: 'wheel', tube: 'cage', seat: 'seat' }, as: [[/^tank$/, 'bonnet'], [/^plough$/, 'door'], [/^sill/, 'nose side'], [/^blade$/, 'tail plate']], names: { hood: 'TANK', door: 'PLOUGH', nose: 'SIDE PLATES', tail: 'BLADE' }, st: { door: [0, 0, .8], hood: null, tail: null, nose: null } },
++  stub: { size: [2.6, .95, 1.4], uni: { crate: 'crate', wheel: 'wheel', tube: 'cage', seat: 'seat' }, as: [[/^tank$/, 'bonnet'], [/^belly/, 'door'], [/^guard/, 'nose side'], [/^tail$/, 'tail plate']], names: { hood: 'TANK', door: 'BELLY', nose: 'MUDGUARD', tail: 'TAIL' }, st: { door: [0, 0, .8], hood: null, tail: null, nose: null } } });
+ HCPP.push(['plates', 'RING PLATES', 'main', /^ring[A-F]$/, 'tusk plain', .7]);
+-for (const k of ['chopper', 'fatwheels', 'ring', 'battergun', 'rat']) if (FPSHOP[k]) { FLTD[k].shop = FPSHOP[k]; HCPU[k] = FPSHOP[k].uni; HCPS[k] = FPSHOP[k].st; }
++for (const k of ['chopper', 'fatwheels', 'ring', 'battergun', 'rat', 'stub']) if (FPSHOP[k]) { FLTD[k].shop = FPSHOP[k]; HCPU[k] = FPSHOP[k].uni; HCPS[k] = FPSHOP[k].st; }
+ FLTD.chopper.bar = CHPG.bar;
+-window.SHOWPIECES.push({ id: 'chopper', name: 'THE CHOPPER', kind: 'VEHICLES', size: 3.8, r: 2.4, make: async () => vshCar('chopper') }, { id: 'fatwheels', name: 'FAT WHEELS', kind: 'VEHICLES', size: 3.4, r: 2.2, make: async () => vshCar('fatwheels') }, { id: 'ring', name: 'THE RING', kind: 'VEHICLES', size: 4, r: 2.6, make: async () => vshCar('ring') }, { id: 'battergun', name: 'THE BATTERING GUN', kind: 'VEHICLES', size: 4.2, r: 2.6, make: async () => vshCar('battergun') }, { id: 'rat', name: 'THE RAT', kind: 'VEHICLES', size: 3.8, r: 2.4, make: async () => vshCar('rat') });
++window.SHOWPIECES.push({ id: 'chopper', name: 'THE CHOPPER', kind: 'VEHICLES', size: 3.8, r: 2.4, make: async () => vshCar('chopper') }, { id: 'fatwheels', name: 'FAT WHEELS', kind: 'VEHICLES', size: 3.4, r: 2.2, make: async () => vshCar('fatwheels') }, { id: 'ring', name: 'THE RING', kind: 'VEHICLES', size: 4, r: 2.6, make: async () => vshCar('ring') }, { id: 'battergun', name: 'THE BATTERING GUN', kind: 'VEHICLES', size: 4.2, r: 2.6, make: async () => vshCar('battergun') }, { id: 'rat', name: 'THE RAT', kind: 'VEHICLES', size: 3.8, r: 2.4, make: async () => vshCar('rat') }, { id: 'stub', name: 'THE STUB', kind: 'VEHICLES', size: 3, r: 2, make: async () => vshCar('stub') });
+ setTimeout(() => { if (window.JAX) window.JAX.motorbikes = Object.assign(MBKL, { NOSG, COIN, BATT, RATS, ratLose, V: id => VEH.byId[id], F: id => FLEET.L.find(q => q.id === id) }); }, 0);
+diff --git a/src/PARTS.txt b/src/PARTS.txt
+index 932756f2..b25ae880 100644
+--- a/src/PARTS.txt
++++ b/src/PARTS.txt
+@@ -309,6 +309,7 @@
+ 12zzr_ring
+ 12zzr_battergun
+ 12zzr_rat
++12zzr_stub
+ 12zzr_vehshow
+ 12zzr_gunpaint
+ 12zzs_ultrasuit
+diff --git a/tools/vehicles/paint_stub.py b/tools/vehicles/paint_stub.py
+new file mode 100644
+index 00000000..b51b9ce7
+--- /dev/null
++++ b/tools/vehicles/paint_stub.py
+@@ -0,0 +1,63 @@
++# THE STUB, its paint: python3 -B tools/vehicles/paint_stub.py -> textures/vehicles/herocar_stub.webp, then tools/herocar_crate.py stub, tools/vehicles/ink.py stub. Who uses which cell: src/12zzr_stub.js
++SHEET = 'bikes.webp'; exec(open('tools/vehicles/paint_common.py', encoding='utf8').read()); basics(im); C.update(fur=(800,704,224,224), turbo=(544,864,256,160), xbrass=(544,864,128,80), xrope=(672,864,128,80))
++PINK, HOT, WINE, BRASS, CRUST, BONE, SLATE, TEAL = '#e0407f', '#7a3a6c', '#5a2748', '#80603e', '#8a4c2c', '#e6d6bc', '#463a58', '#5f9a96'; TEAL = '#3a9c9a'
++def panel(w, h, base, seed, amt=1., flakes=.9): return blotch(rusty(w, h, base, amt), CRUST, flakes, 20, seed)
++def plate(w, h, base, seed, amt=1., flakes=.9, inset=5, r=3.2, more=None):   # one armour plate: an ink edge, a light bevel on two sides, rivets in the corners, a few deep scratches
++    k = 4; a = panel(w, h, base, seed, amt, flakes).resize((w * k, h * k)); d = ImageDraw.Draw(a); q = np.random.default_rng(seed); b = tuple(int(min(255, int(base[i:i + 2], 16) * 1.12 + 26)) for i in (1, 3, 5)); dk = tuple(int(int(base[i:i + 2], 16) * .5) for i in (1, 3, 5))
++    d.line([(4 * k, (h - 5) * k), (4 * k, 4 * k), ((w - 4) * k, 4 * k)], fill=b, width=int(2.6 * k)); d.line([(5 * k, (h - 4) * k), ((w - 4) * k, (h - 4) * k), ((w - 4) * k, 5 * k)], fill=dk, width=int(3 * k)); d.rectangle([0, 0, w * k - 1, h * k - 1], outline=INK, width=int(2.4 * k))
++    for _ in range(4):
++        x, y, l, t = q.random() * w, q.random() * h, q.uniform(.1, .3) * w, q.uniform(-.5, .5); d.line([(x * k, y * k), ((x + l) * k, (y + l * t) * k)], fill=dk, width=int(1.3 * k)); d.line([(x * k, (y + 1.4) * k), ((x + l) * k, (y + l * t + 1.4) * k)], fill=b, width=int(.8 * k))
++    if more: more(d, k)
++    rivets(d, [(x, y) for x in (4 + inset + r, w - 4 - inset - r) for y in (4 + inset + r, h - 4 - inset - r)], k, r); return a.resize((w, h), Image.LANCZOS)
++paste(im, 'tusk', plate(128, 96, BONE, 1311, 1.05, .94)); paste(im, 'cover', plate(128, 128, TEAL, 1320, 1.0, .93, 6, 4)); paste(im, 'belt', rusty(128, 96, '#3c3440', .7, 6))
++# the vents: a dark frame, five slots
++def vent(d, k, i):
++    d.rectangle([0, 0, 9999, 9999], fill='#2a2430'); d.rectangle([3 * k, 3 * k, 188 * k, 156 * k], outline='#5c4f62', width=3 * k); d.rectangle([0, 0, 192 * k - 1, 160 * k - 1], outline=INK, width=3 * k)
++    for j in range(5): y = 24 + j * 24; d.rounded_rectangle([26 * k, y * k, 166 * k, (y + 15) * k], 5 * k, fill='#0d0a12'); d.line([(30 * k, (y + 16) * k), (164 * k, (y + 16) * k)], fill='#75657a', width=2 * k); d.line([(30 * k, (y - 1) * k), (164 * k, (y - 1) * k)], fill='#443a4a', width=2 * k)
++    rivets(d, [(x, y) for x in (13, 179) for y in (13, 147)], k, 4)
++v = scale2(vent, 192, 160); w_ = np.asarray(v).astype(float); g = np.asarray(rusty(192, 160, '#8a7a88', .9, 8).convert('L')).astype(float); paste(im, 'rad', Image.fromarray(np.clip(w_ * (g / np.median(g))[..., None], 0, 255).astype(np.uint8)))
++# big fields of three colours with thick ink between them
++def dazzle(w, h, seed, cuts, cols=(BONE, TEAL, '#2b6f74'), ink=17):
++    k = 4; fs = [panel(w, h, c, seed + n, 1.05, .9).resize((w * k, h * k)) for n, c in enumerate(cols)]; out = fs[0].copy()
++    for n, poly in cuts:
++        m = Image.new('L', out.size); q = [(x * w * k, y * h * k) for x, y in poly]; ImageDraw.Draw(m).polygon(q, fill=255); out.paste(Image.new('RGB', out.size, INK), (0, 0), m.filter(ImageFilter.MaxFilter(ink))); out.paste(fs[n], (0, 0), m)
++    return out.resize((w, h), Image.LANCZOS)
++def riv(a, P, r=4): k = 4; q = a.resize((a.width * k, a.height * k)); rivets(ImageDraw.Draw(q), P, k, r); return q.resize(a.size, Image.LANCZOS)
++# paint worn off by knees and years: a big ragged field of the under coat, no ink round it, a lighter rim where the paint breaks off
++def worn(a, seed, polys, c=BONE):
++    w, h = a.size; k = 2; q = np.random.default_rng(seed); m = Image.new('L', (w * k, h * k)); d = ImageDraw.Draw(m)
++    for poly in polys:
++        P = [(x * w, y * h) for x, y in poly]; out = []
++        for i in range(len(P)):
++            (x0, y0), (x1, y1) = P[i], P[(i + 1) % len(P)]; n = max(2, int(math.hypot(x1 - x0, y1 - y0) / 7)); out += [((x0 + (x1 - x0) * t / n + q.uniform(-4, 4)) * k, (y0 + (y1 - y0) * t / n + q.uniform(-5, 5)) * k) for t in range(n)]
++        d.polygon(out, fill=255)
++    for _ in range(26): x, y, r = q.random() * w, q.random() * h, q.uniform(1.5, 6); d.ellipse([(x - r) * k, (y - r * .7) * k, (x + r) * k, (y + r * .7) * k], fill=255 if q.random() < .6 else 0)
++    m = m.resize((w, h), Image.LANCZOS); a = a.copy(); a.paste(Image.new('RGB', a.size, '#1d4a50'), (0, 0), m.filter(ImageFilter.MaxFilter(5))); a.paste(panel(w, h, c, seed + 3, 1.05, .95), (0, 0), m); return a
++# the tank's cheeks: old green blue above, bone where her knees rub; the winding ghost of a grin
++def cheek(): return worn(panel(448, 224, TEAL, 4501, 1., .95), 4502, [[(-.05, .55), (.16, .4), (.36, .5), (.52, .38), (.8, .46), (1.05, .36), (1.05, 1.05), (.72, 1.05), (.6, .86), (.44, .9), (.36, 1.05), (-.05, 1.05)]])
++def seam(a, f):
++    k = 3; q = a.resize((448 * k, 224 * k)); d = ImageDraw.Draw(q); X = (lambda x: 448 - x) if f else (lambda x: x)
++    for P in ([(0, 172), (150, 176), (206, 150), (448, 158)], [(330, 0), (318, 60), (340, 158)]): d.line([(X(x) * k, y * k) for x, y in P], fill=INK, width=5 * k, joint='curve'); d.line([(X(x) * k, (y + 4) * k) for x, y in P], fill='#7fc0ba', width=2 * k)
++    return q.resize((448, 224), Image.LANCZOS)
++c_ = cheek(); L_ = seam(c_, False); R_ = seam(c_.transpose(Image.FLIP_LEFT_RIGHT), True)
++L_ = put(L_, carved('icons', 1, 2, 120, 96), 176, 22, .5); R_ = put(R_, carved('icons', 1, 2, 120, 96), 448 - 176 - 120, 22, .5); B_ = [(18, 196), (430, 196), (224, 200), (18, 26), (430, 26)]; paste(im, 'doorL', riv(L_, B_)); paste(im, 'doorR', riv(R_, B_))
++paste(im, 'bonnet', worn(panel(288, 224, TEAL, 4520, 1., .95), 4521, [[(-.05, .7), (.2, .62), (.3, .8), (.24, 1.05), (-.05, 1.05)], [(.8, .1), (1.05, .05), (1.05, .5), (.86, .44)]]))
++paste(im, 'plain', riv(worn(plate(256, 160, TEAL, 4530, 1.05, .93), 4531, [[(.3, .5), (.5, .42), (.62, .62), (.56, 1.05), (.2, 1.05), (.16, .8)], [(.84, -.05), (1.05, -.05), (1.05, .3), (.9, .24)]]), [(128, 14), (128, 146)]))
++paste(im, 'char', rusty(224, 160, '#4c434c', .9, 9)); paste(im, 'tube', rusty(128, 96, '#6e5348', .95, 7)); paste(im, 'rust', rusty(128, 96, '#865a40', 1.05, 6))
++# brass sleeves, wrapped
++def wrap(d, k, i):
++    d.rectangle([0, 0, 999, 999], fill=BRASS)
++    for x in range(-10, 140, 13): d.line([(x * k, 0), ((x + 7) * k, 80 * k)], fill='#432c1e', width=2 * k); d.line([((x + 3) * k, 0), ((x + 10) * k, 80 * k)], fill='#a98458', width=2 * k)
++w_ = np.asarray(scale2(wrap, 128, 80)).astype(float); g = np.asarray(rusty(128, 80, '#8a7a88', .75, 8)).astype(float) / 130; paste(im, 'xbrass', Image.fromarray(np.clip(w_ * g, 0, 255).astype(np.uint8)))
++def quilt(d, k, i):
++    d.rectangle([0, 0, 999, 999], fill='#3a3440')
++    for a in range(-128, 256, 32): [d.line([(a * k, 0), ((a + 128) * k, 128 * k)], fill=c, width=w * k) for c, w in (('#544c5c', 9), ('#1c1822', 4))]; d.line([((a + 128) * k, 0), (a * k, 128 * k)], fill='#1c1822', width=4 * k)
++    for y in range(0, 129, 16): [d.ellipse([(x - 3) * k, (y - 3) * k, (x + 3) * k, (y + 3) * k], fill='#c99a5a') for x in range((y // 16 % 2) * 16, 129, 32)]
++paste(im, 'seat', scale2(quilt, 128, 128))
++paste(im, 'xlamp', scale2(lambda d, k, i: (d.rectangle([0, 0, 999, 999], fill='#17111b'), [d.ellipse([(64 - r) * k, (64 - r) * k, (64 + r) * k, (64 + r) * k], fill=f) for r, f in ((63, INK), (59, '#d8a860'), (52, '#f2d49a'), (43, '#ffe9bc'), (28, '#fff6dc'))], [d.line([((64 + x) * k, 12 * k), ((64 + x) * k, 116 * k)], fill='#d9b478', width=2 * k) for x in (-34, -12, 12, 34)], d.arc([20 * k, 20 * k, 108 * k, 108 * k], 200, 255, fill='#ffffff', width=6 * k)), 128, 128))
++paste(im, 'wheel', wheelart('#8a6248', '#4c3630', '#c8966a', '#3a9c9a'))
++# warm chrome
++W_ = Image.new('RGB', (128, 96)); d = ImageDraw.Draw(W_)
++for y in range(96): t = y / 95; c = (236, 226, 214) if t < .16 else (204, 190, 182) if t < .42 else (92, 74, 92) if t < .62 else (150, 134, 140) if t < .86 else (212, 170, 140); d.line([(0, y), (128, y)], fill=c)
++paste(im, 'white', Image.blend(W_, rusty(128, 96, '#b8a8a4', .7, 12), .28))
++save(im, 'stub')
