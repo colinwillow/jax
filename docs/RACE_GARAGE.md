@@ -1,0 +1,44 @@
+# THE RACE GARAGE: from picking to GO in one shot (`?sb=racegarage`)
+
+Colin (Dec 24): the garage is UNDERGROUND. Everybody picks in their own bay, drives out onto a round plate and finds the others there. The plate rises and turns; an iris opens in the ground, the plate comes up through it, the ring opens into the starting row, the cars roll off, the iris shuts "like a puck". The loading hides in it.
+
+![plan](../images/reference/bigpush/racegarage/plan.webp)
+![storyboard](../images/reference/bigpush/racegarage/storyboard.webp)
+
+(The plan is cut from the real shapes: `python3 tools/racegarage/plan.py out.webp`, 4 s. The storyboard shows the older idea, a hall ON the track with a big door: only its mood still counts.)
+
+## What is where
+| file | what |
+|---|---|
+| `src/12zzzzz_rgkit.js` | the shapes and how they move, no game in it: `rgBuild(material)`, `rgPose(R, state)` |
+| `src/12zzzzz_racegarage.js` | the game: seats, picks, bots, getting in, driving out, the arrival, the camera, input |
+| `tools/racegarage/view.mjs` | the shapes without the game in 3 s |
+| `tools/racegarage/strip.mjs` | a strip of the sequence from a live page |
+
+## How it goes
+1. **PICK**, each in their own bay (`S.ph` 'bay'). NEXT = get in, the door folds up, drive onto the plate, nose in ('in' -> 'on'). CHANGE reverses back in ('back').
+2. On the plate you wait, look around (drag / right stick), the others come out of their doors one by one. Everybody 'on' = the arrival starts.
+3. **The arrival** is a piece of its own: `RGARR.iris = { end, roll, stops, snd, pose(T) }`. A dropship for the battleground would be another one. (Its camera still lives in `rgCamPose`: move it in when the second one comes.)
+
+| seconds | |
+|---|---|
+| 0.3 to 3 | the iris slides open: eight wedges, each along its neighbours, so shut has no gap |
+| 0.9 to 5.2 | the plate rises 13 m and turns 45 degrees |
+| 5.4 to 7.5 | the ring opens at the front into the row |
+| 7.6 to 12 | the cars roll to their boxes; the camera stays behind the hole |
+| 8.8 to 11.25 | the ring folds back and sinks, the iris shuts, the puck comes up flush; the camera follows over it |
+
+A tap jumps to the next stage.
+
+**OWN BAY / ALL IN THE RING**: test menu (PICKING) and perf VEHICLES (RACE GARAGE). Default OWN BAY.
+
+## Tricks to know
+- **The hole in the road**: a disc over it writes "far" into the depth (its test must be ALWAYS: the test takes the depth the shader writes), then the garage is drawn after everything else (every group in it has renderOrder 9). The sea plane lies higher than the hall's floor, so it is hidden while the hole is open.
+- Camera under the road = only the garage and the sky are drawn. Above: the hall's walls go, then the hall.
+- Needs about 30 m of flat road, 24 m wide (hole 22.8 m).
+
+## Online (proposed Dec 24, no answer yet)
+`rgPick(seat, { h, r, l })` is the one door for every pick. Messages: `pick` (hero, outfit, ride, paint, ready), `go` (seat order + seed, the host's), `in` (my track is ready), `race` (the moment of GO). Seat = lane = grid box.
+
+## Not there yet
+The real race after it (step 3: it stops on the grid, AGAIN), the real pickers + track menu (4), the look (5), 8 players (a second plate), a collider on the shut iris (cars drive on the road under it, .05 m).

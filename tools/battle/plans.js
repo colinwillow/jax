@@ -21,7 +21,7 @@ const near = (x, z, L, d) => { for (const [a, b] of L) if (Math.hypot(x - a, z -
     launch: homes.map(h => ({ a: [h.x - Math.sign(h.x) * 10, h.z - Math.sign(h.z) * 10], b: [Math.sign(h.x) * 10, Math.sign(h.z) * 10], T: 3.1 })), rails: [[-64, -58, 64, -54], [62, 58, -62, 58]].map(q => ({ pts: [[q[0], q[1], 6], [0, q[1] * 1.25, 7], [q[2], q[3], 4]] })), jumps: [[-44, 26, -30, 38]], water: [[-38, -6], [-26, -28], [0, -32], [27, -26], [36, 0]] }; }
 
 /* B: THE KNOT is the one that is built: its numbers are the game's own (src/12zzzzz_bgplan.js) */
-PLANS.B = { ...BGP, water: BGP.water2 };
+{ const Q = bgMake(1); PLANS.B = { ...Q, water: Q.water2 }; }
 
 { /* C: THE SNAIL. A hill in the middle; four roads meet it like a pinwheel, one road winds up it once and a half and crosses over itself */
   const homes = [{ n: 'CITY', x: -92, z: -76, y: 1 }, { n: 'QUARRY', x: 82, z: -92, y: 4 }, { n: 'WOODS', x: 92, z: 78, y: 3.6 }, { n: 'SWAMP', x: -80, z: 92, y: -.4 }], water = (x, z) => { const r = Math.hypot(x, z); return Math.max(9 - Math.abs(r - 50) - (x > 0 && z < 0 ? 9 * S(20, 30, Math.min(x, -z)) : 0), chan(x, z, [[-40, 34, 8], [-60, 60, 10], [-96, 70, 10]])); };

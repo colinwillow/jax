@@ -29,6 +29,17 @@ The car's own picture shares cells between many panels, so nothing could be pain
 - Saved per car in `jax.paint.car.<cyan | kuro | mammoth | plain>`. The wheels, the scarf, the hero's flight wings and the breakaway pieces read the same picture. Bolt-on armour plates keep their own art.
 - One canvas + one texture for whichever hero car is out; 1024 on LOW, 2048 otherwise (perf VEHICLES: CAR PAINT JOBS, CAR PAINT PICTURE). A painted car's own picture is never put on the graphics card.
 
+## The buggy, the rambler, the 4x4, BIG LUG (`src/15g_ridepaint.js`)
+
+They have no picture that could be painted alone, so the paint is laid ON them. Every triangle knows its zone (`main` BODY, `second` TRIM, `cage`, `wheel`) and its place on the whole car (attributes `aRpP aRpN aRpZ`, made once, only when the ride is painted). One 1024 picture per painted ride holds nine cells: body and trim from the side, top and front, and the stickers left, right and top. The ride's own wear, dirt and burns stay as light and dark over the paint.
+
+- `RPD` = per ride: which of its colours belong to which zone, the shop's camera size, the sticker places (metres). CAGE and WHEELS take a colour only.
+- The rambler shares one picture among all panels, packed for the graphics card. `textures/vehicles/rambler_small.webp` (256 px copy) says which panel is body (some teal in it) or trim (salmon). Paint covers his graffiti. Its two states, top on and top off, are both painted.
+- BIG LUG draws itself from a style: BODY, TRIM and the shoulder stickers become that style (`rpLug`). Only hers; no look = the player style as before.
+- Garage: the 4x4 stands there at 76 %, BIG LUG at 64 %, to fit under the roof beams.
+- Saved as `jax.paint.car.<buggy | rambler | truck | lug>`. Unpainted = no extra shader, texture or attribute.
+- Weak: a tap on BIG LUG does not pick a piece; pieces of the buggy that break off were not looked at in paint.
+
 ## The guns (`src/12zzr_gunpaint.js`)
 
 All our guns share one atlas and one shader, so a gun keeps its mesh, its uvs and its one draw. Her copies read one more small picture, the gun's SKIN: her gun seen from the side, one cell each for BODY, TRIM, METAL, GRIP and the stickers left + right (z along the gun, y + 0.7 |x| up, so the top and the belly get the print too).
@@ -66,6 +77,6 @@ The CRT half of the picture filter is off in here so colours are true; the saved
 CYAN's car in the drive sandbox, headless: 155 draws painted, 155 in its own art, same triangles; 174 textures painted, 175 own. The bake takes 12 to 19 ms on the canvas, once per change. On LOW the painted 1024 picture replaces the 1024 factory one, so nothing is added (counted, not weighed in MB).
 Breakaway on LOW: whole, hanging, mostly off and swapped to KURO's car, all painted, no errors.
 Not checked: a real phone, frame rate, the shop by evening / night / dream (it has its own light).
-The Rambler is not in: its GLB has one picture shared by all its panels and its own graffiti, so it needs its own layout first.
+The buggy, the rambler, the 4x4 and BIG LUG: see the next part.
 Guns on LOW, sniper in hand: 80 draws and 97,050 triangles with skins on and off. The bake took 11 to 60 ms. Up to 3 more pictures of about 2.7 MB each on LOW (worked out from their size, not weighed).
 Armour in the shop on LOW: one more texture painted than as made (the factory sheet stays loaded beside it); the armour is still one mesh, one material.
