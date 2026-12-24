@@ -438,11 +438,11 @@ function armIdle(A, dt) { if (!RARM.idle) { A.tgt.lerp(A.home, 1 - Math.exp(-3 *
   _aT.copy(A.home).add(A.twitch); _aT.x += Math.sin(A.scan) * .22; _aT.z += Math.sin(A.scan * .7 + 1) * .1; A.tgt.lerp(_aT, 1 - Math.exp(-6 * dt)); }
 function armUpdate(A, dt) { const busy = armStep(A, dt); if (!busy && !A.cur && !A.steps.length) armIdle(A, dt);
   if (A.chamberId && ACH.cl.ok) { /* the hero's space: the target out of it, and out further if the forearm / tool still came close last frame */
-    A.mount.updateMatrixWorld(); const w = A.mount.localToWorld(_aQ3.copy(A.tgt)); armClear(w, .14); const push = armClearArm(A); if (push) w.addScaledVector(push, 1.6); A.mount.worldToLocal(A.tgt.copy(w)); }
-  armIK(A, A.tgt, A.qt, A.app); let sp = 0; const w = A.omega, z = A.zeta;
+    A.mount.updateMatrixWorld(); const w = A.mount.localToWorld(_aQ3.copy(A.tgt)); armClear(w, .14); const push = agdLive(A) ? null : armClearArm(A); if (push) w.addScaledVector(push, 1.6); A.mount.worldToLocal(A.tgt.copy(w)); }
+  armIK(A, A.tgt, A.qt, A.app); const gd = agdLive(A); if (gd) agdWant(A); /* (05r2) the pose it wants, clear of her */ let sp = 0; const w = A.omega, z = A.zeta;
   for (let j = 0; j < 4; j++) { let d = A.qt[j] - A.q[j]; if (j === 0) d = Math.atan2(Math.sin(d), Math.cos(d)); /* yaw: the short way round */
     const acc = w * w * d - 2 * z * w * A.qv[j]; A.qv[j] += acc * dt; A.qv[j] = clamp(A.qv[j], -4, 4); A.q[j] += A.qv[j] * dt; sp = Math.max(sp, Math.abs(A.qv[j])); }
-  A.roll += (A.rollT - A.roll) * (1 - Math.exp(-5 * dt)); A.grip += (A.gripT - A.grip) * (1 - Math.exp(-9 * dt)); armPose(A); A.speed = sp;
+  A.roll += (A.rollT - A.roll) * (1 - Math.exp(-5 * dt)); A.grip += (A.gripT - A.grip) * (1 - Math.exp(-9 * dt)); if (gd) agdHave(A, AGD.air, 10); armPose(A); A.speed = sp;
   if (A.burn) { const Bn = A.burn; /* (1407, Colin: "the tip is basically a POINTER -- the beam must leave the nozzle along the head's axis; every beam came out at ~90 deg")
       AIM THE HEAD: the tool turns (two passes, capped RARM.aimMax) until its own -Y axis runs through the weld point; then the beam leaves the tip socket ALONG
       that axis and is cast onto her capsule -- the beam is the head's axis by construction (RARM.beamStat: the head's residual miss + the beam-vs-axis angle) */
@@ -818,7 +818,7 @@ function armClearUpdate() { const C = ACH.cl; C.ok = false; if (typeof selRoot =
 /* push a WORLD point out of the hero's space (+ m metres of margin) */
 function armClear(p, m = 0) { const C = ACH.cl; if (!C.ok) return p; const R = ACH.clr + m;
   for (let it = 0; it < 3; it++) { if (p.y < C.top + m) { const dx = p.x - C.c.x, dz = p.z - C.c.z, d = Math.hypot(dx, dz); if (d < R) { const k = d > 1e-3 ? R / d : 1; p.x = C.c.x + (d > 1e-3 ? dx * k : R); p.z = C.c.z + (d > 1e-3 ? dz * k : 0); } }
-    for (const S of C.sph) { const v = _aW.copy(p).sub(S.p), d = v.length(), r = S.r + m; if (d < r) { if (d < 1e-3) v.set(1, 0, 0); else v.multiplyScalar(1 / d); p.copy(S.p).addScaledVector(v, r); } } }
+    if (!AGD.on) for (const S of C.sph) { const v = _aW.copy(p).sub(S.p), d = v.length(), r = S.r + m; if (d < r) { if (d < 1e-3) v.set(1, 0, 0); else v.multiplyScalar(1 / d); p.copy(S.p).addScaledVector(v, r); } } }
   return p; }
 /* an arm's forearm + tool vs the hero's spheres + cylinder: how far its target must move out (world vector), or null */
 function armClearArm(A) { const C = ACH.cl; if (!C.ok || !A.cw) return null; let push = null;

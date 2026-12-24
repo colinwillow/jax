@@ -55,6 +55,7 @@
 05o_secbeacon
 05p_robugs
 05r_arms
+05r2_armclear
 05s_boombox
 05t_gridpow
 05u_freighter

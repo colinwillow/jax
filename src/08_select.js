@@ -2620,6 +2620,7 @@ function titleRender(dt) {
   try { selFreeArm(); } catch (e) { if (!FREEARM.err) { FREEARM.err = 1; console.warn('free arm', e); } } /* (RELIC) the free arm turned out, over the idle / dance */
   try { dfeetLock(); } catch (e) { if (!DFEET.err) { DFEET.err = 1; console.warn('dance feet', e); } } try { gunClear(dt); } catch (e) { if (!GCLR.err) { GCLR.err = 1; console.warn('gun clear', e); } } /* (GUN CLEAR) the pistol off her body while she dances -- after the legs are locked */ /* (DANCE FEET) both feet locked flat at her rest stance -- last, after the gun arm's hip turn */
   try { gripCurl(dt, true); } catch (e) { if (!GRIP.err) { GRIP.err = 1; console.warn('finger grip', e); } } try { geFingers('title'); } catch (e) {} /* (09i GRIP EDITOR) */ /* (09, his 864) the fingers round the title gun */
+  agdSafe(dt); /* (05r2) she is posed: the arms out of her */
   // POST: the clean grade, for this draw only
   if (TQ.post === 'CLEAN' && KL.on) { const keep = { aa: KL.aa, sharpen: KL.sharpen, vig: KL.vig, sat: KL.sat, exposure: KL.exposure, bloomK: KL.bloomK, bloomT: KL.bloomT, warm: KL.warm, tm: renderer.toneMapping, tme: renderer.toneMappingExposure };
     Object.assign(KL, { aa: 'MSAA', sharpen: 0, vig: .22, sat: 1, exposure: 1, bloomK: .35, bloomT: 1.6, warm: TQ.w1 || (TQ.w1 = new THREE.Vector3(1, 1, 1)) });
@@ -3149,7 +3150,7 @@ function heroTitleMode(on, root, sceneObj) { on = !!on; if (!on && TPOSE.ext) { 
   TPOSE.ext = on; TPOSE.root = on ? root || null : null; let top = root || null; while (top && top.parent) top = top.parent; TPOSE.scene = on ? sceneObj || top || scene : null; }
 function heroTitlePose(dt) { if (!TPOSE.ext || selecting || !model) return; dt = Math.min(dt || .016, .05); tHost();
   try { heroHeadLift(); } catch (e) {} try { twRevealTick(dt); } catch (e) { if (!TW.err) { TW.err = 1; console.warn('hero reveal', e); } } try { tswTick(dt); } catch (e) { if (!TSW.err) { TSW.err = 1; console.warn('hero swarm', e); } tswEnd(); }
-  try { titleGunArm(dt); } catch (e) {} try { selFreeArm(); } catch (e) {} try { dfeetLock(); } catch (e) {} try { gunClear(dt); } catch (e) {} try { gripCurl(dt, true); } catch (e) {} try { geFingers('title'); } catch (e) {}
+  try { titleGunArm(dt); } catch (e) {} try { selFreeArm(); } catch (e) {} try { dfeetLock(); } catch (e) {} try { gunClear(dt); } catch (e) {} try { gripCurl(dt, true); } catch (e) {} try { geFingers('title'); } catch (e) {} agdSafe(dt);
   const W = TPOSE.swap; if (W && performance.now() - W.t0 > 250 && !TW.rv.pend && TW.rv.t < 0 && TSW.mode === 'off') { TPOSE.swap = null; try { TW.clip.constant = 1e5; } catch (e) {} try { W.done && W.done(); } catch (e) {} } }
 function heroTitleScale() { return { s: SELG.s[charId] || 1, floorOffset: SELG.k[charId] || 0 }; }
 function heroSwap(oldModel, newModel, root, onDone) { if (root) TPOSE.root = root; if (oldModel && oldModel !== newModel && TSW.n > 0) { let rec = null; for (const id in RECS) if (RECS[id] && RECS[id].scene === oldModel) rec = RECS[id];
