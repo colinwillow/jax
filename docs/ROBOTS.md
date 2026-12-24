@@ -42,6 +42,7 @@ Pictures: `images/feedback/bigpush/robots/`.
 - Next, sheets are drawn (`images/reference/bigpush/robots/helpers_two.webp`, `enemies.webp`): repair crab, jammer; cyan crawler and the slow brute.
 
 ## Handover, Dec 24 2026 (paused after the mine dog, build 2973)
+- Her helper robot (the one she calls from her hand) is a puck that unfolds: docs/HELPER_ROBOT.md.
 **Next, in this order:** repair crab, jammer (both in `images/reference/bigpush/robots/helpers_two.webp`), then the enemies' cyan crawler and the slow brute that comes apart leg by leg (`enemies.webp`, `foeOnly`, docs/WRECKS.md; `l.off` in `rbPods` is there for lost legs, never used yet).
 
 **Repair crab: no code yet, only this plan.** Files: `12zzx_rb6_repaircrab.js`.
