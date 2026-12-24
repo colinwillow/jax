@@ -65,7 +65,7 @@ Colin: *"making sure everything loads as you're driving there."*
 - **From far:** the city is one draw of dark houses with lit windows (`wldSkyline`), over the tunnel's hill.
 - Off the country road, in the water: back onto it (`ftWatch`), not onto the lap a kilometre away.
 - The hill over the tunnel is walked on; for whoever is down in the tube it is not there (`wldUnder`). Portal wings, the space beside the tube and the houses over it are solid.
-- The lap timer and the race are off here until step 3.
+- The race itself is not run on this page: section 4.
 
 ![the drive](../images/feedback/world/drive_evening.jpg)
 
@@ -83,3 +83,11 @@ To join a third place: a snapshot with its own `RD` ... (`wldFresh`), its page's
 | the drive | 1.77 km, 46 s in the buggy at 34 m/s |
 
 **Not known until a phone has it:** the real frame times, and shader starts (the test browser cannot compile them in the background, an iPhone can).
+
+## 4. A place is alive but quiet (`src/15x_worldplace.js`)
+![the two cars, and who stands at the entrance](../images/feedback/world/quiet_track.jpg)
+
+- **Two cars do laps** at the fun track, a driver in each, over all jumps, the loop and the lake: the race's own rail (`frcRail`), slower (`WPL.pace`). They go round you. Blown up they come back; take one and it is yours. Perf VEHICLES/ROADS: CARS ON THE TRACK.
+- **Somebody stands where the country road comes in** (a light hero of the city's, never the one you play). TALK = one line in a bubble (`WPL.lines`), then the same button says RACE HERE?
+- **RACE HERE?** opens the race's page with its garage and `&from=world`; that is a loading screen. On the result card there: BACK TO THE WORLD = `?sb=world&at=fun`: the track is laid under a still picture, then you stand at that spot again.
+- Open: leaving in the middle of a race still goes where it always went; the car you came in is not waiting when you come back.

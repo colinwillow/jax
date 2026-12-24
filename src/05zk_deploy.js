@@ -177,26 +177,28 @@ function dpTick(R, dt) { const sp = (DEP.slow || 1) * (R.dir < 0 ? DEP.foldK : 1
 DEP.linkR = 14;
 const DPWALL = { mat: null };
 function dpWallMat() { if (DPWALL.mat) return DPWALL.mat.clone(); DPWALL.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false,
-    uniforms: { uFill: { value: 0 }, uT: { value: 0 }, uA: { value: 1 } },
+    uniforms: { uFill: { value: 0 }, uT: { value: 0 }, uA: { value: 1 }, uC: { value: 0 } /* 0 whole .. 1 about to fall: cells crack, then drop out */, uS: { value: new THREE.Vector2(10, 3) } /* its size in m */, uK: { value: new THREE.Color(.25, 1.2, 1.9) } },
     vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: `uniform float uFill, uT, uA; varying vec2 vU;
-      float hexd(vec2 p){ p *= vec2(1., 1.1547); vec2 a = mod(p, vec2(1., 1.732)) - vec2(.5, .866), b = mod(p - vec2(.5, .866), vec2(1., 1.732)) - vec2(.5, .866); vec2 g = dot(a, a) < dot(b, b) ? a : b; vec2 q = abs(g); return max(q.x * .866 + q.y * .5, q.y); }
-      void main(){ float top = 1. - vU.y; if (top > uFill) discard; vec2 p = vec2(vU.x * 9., vU.y * 3.2) * 3.4; float h = hexd(p), edge = smoothstep(.36, .43, h);
+    fragmentShader: `uniform float uFill, uT, uA, uC; uniform vec3 uK; uniform vec2 uS; varying vec2 vU; vec2 hid;
+      float hexd(vec2 p){ vec2 a = mod(p, vec2(1., 1.732)) - vec2(.5, .866), b = mod(p - vec2(.5, .866), vec2(1., 1.732)) - vec2(.5, .866); vec2 g = dot(a, a) < dot(b, b) ? a : b; hid = p - g; vec2 q = abs(g); return max(q.x * .5 + q.y * .866, q.x); }
+      void main(){ float top = 1. - vU.y; if (top > uFill) discard; vec2 p = vU * uS * 1.7; float h = hexd(p), aa = fwidth(h) * 1.2, edge = smoothstep(.465 - aa, .475 + aa, h) * clamp(.06 / (aa + .02), .35, 1.);
         float front = smoothstep(uFill - .08, uFill, top), scan = .5 + .5 * sin(vU.y * 60. - uT * 7.), fade = smoothstep(0., .08, vU.x) * smoothstep(0., .08, 1. - vU.x);
-        vec3 c = vec3(.25, 1.2, 1.9) * (edge * .9 + .1 + scan * .08) + vec3(1.6, .6, 1.8) * front * 1.4; gl_FragColor = vec4(c * fade * uA * (.18 + .5 * edge), 1.); }` }); return DPWALL.mat.clone(); }
+        float rn = fract(sin(dot(floor(hid * 4. + .5), vec2(12.99, 78.23))) * 43758.5), hot = 0.; if (uC > 0.) { if (rn < uC * .5) discard; hot = step(rn, uC * .95) * (.45 + .55 * step(.35, fract(uT * (1.5 + rn * 3.) + rn * 9.))); }
+        vec3 c = mix(uK, vec3(2.2, 1.5, .8), hot * .65) * (edge * .8 + .1 + scan * .08 + .35 * smoothstep(.86, 1., vU.y) + .35 * smoothstep(.12, 0., vU.y)) + vec3(1.6, .6, 1.8) * front * 1.4; gl_FragColor = vec4(c * fade * uA * (.2 + .42 * edge + hot * .25), 1.); }` }); return DPWALL.mat.clone(); }
+const dpNear = R => !R.sd || camera.position.distanceTo(R.root.position) < 30; /* (a rival's makes no sound from afar) */
 function dpLinkCheck() { const up = DEP.list.filter(R => R.kind === 'pylon' && R.st === 'up');
   for (const L of DEP.links.slice()) if (!up.includes(L.a) || !up.includes(L.b)) { L.dying = true; }
-  for (let i = 0; i < up.length; i++) for (let j = i + 1; j < up.length; j++) { const a = up[i], b = up[j]; if (DEP.links.some(L => !L.dying && ((L.a === a && L.b === b) || (L.a === b && L.b === a)))) continue;
+  for (let i = 0; i < up.length; i++) for (let j = i + 1; j < up.length; j++) { const a = up[i], b = up[j]; if ((a.sd || 0) !== (b.sd || 0)) continue; /* (a rival's never joins hers) */ if (DEP.links.some(L => !L.dying && ((L.a === a && L.b === b) || (L.a === b && L.b === a)))) continue;
     if (a.root.position.distanceTo(b.root.position) > DEP.linkR || DEP.links.some(L => !L.dying && (L.a === a || L.b === a || L.a === b || L.b === b))) continue;
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, 1, 6, 1, true).translate(0, .5, 0).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(.5, 2.2, 2.8), toneMapped: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const wall = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(.5, .5, 0), dpWallMat()); scene.add(beam, wall); DEP.links.push({ a, b, beam, wall, t: 0, dying: false }); dpSnd('wake', 1.3); } }
-function dpLinkTick(dt) { for (const L of DEP.links.slice()) { const sp = DEP.slow || 1; L.t += (L.dying ? -1.6 : 1) * dt * sp;
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(.5, .5, 0), dpWallMat()); scene.add(beam, wall); DEP.links.push({ a, b, beam, wall, t: 0, dying: false }); if (dpNear(a)) dpSnd('wake', 1.3); } }
+function dpLinkTick(dt) { for (const L of DEP.links.slice()) { const sp = DEP.slow || 1; if (L.dying) L.t = Math.min(L.t, 1.25); /* (however long it has stood) */ L.t += (L.dying ? -1.6 : 1) * dt * sp;
     const A = L.a.tips[0].getWorldPosition(new THREE.Vector3()).lerp(L.a.tips[1].getWorldPosition(new THREE.Vector3()), .5), B = L.b.tips[0].getWorldPosition(new THREE.Vector3()).lerp(L.b.tips[1].getWorldPosition(new THREE.Vector3()), .5);
     const d = A.distanceTo(B), run = Math.max(0, Math.min(1, L.t / .55)), fill = Math.max(0, Math.min(1, (L.t - .55) / .7));   /* the beam RUNS from a to b, then the wall FILLS down from it */
     L.beam.position.copy(A); L.beam.lookAt(B); L.beam.scale.set(1, 1, Math.max(.001, d * run)); L.beam.visible = run > 0;
-    const g = Math.min(L.a.root.position.y, L.b.root.position.y), h = Math.max(.1, Math.min(A.y, B.y) - g); L.wall.position.set(A.x, g, A.z); L.wall.rotation.set(0, Math.atan2(-(B.z - A.z), B.x - A.x), 0); L.wall.scale.set(d, h, 1);
+    const g = Math.min(L.a.root.position.y, L.b.root.position.y), h = Math.max(.1, Math.min(A.y, B.y) - g); L.wall.position.set(A.x, g, A.z); L.wall.rotation.set(0, Math.atan2(-(B.z - A.z), B.x - A.x), 0); L.wall.scale.set(d, h, 1); L.wall.material.uniforms.uS.value.set(d, h);
     const U = L.wall.material.uniforms; U.uFill.value = fill; U.uT.value += dt; U.uA.value = .8 + .2 * Math.sin(U.uT.value * 9) * (fill < 1 ? 1 : .25); L.wall.visible = fill > 0;
-    if (L.t > .55 && !L.hum) { L.hum = 1; dpSnd('hiss'); dpSnd('wake', 1.5); }
+    if (L.t > .55 && !L.hum) { L.hum = 1; if (dpNear(L.a)) { dpSnd('hiss'); dpSnd('wake', 1.5); } }
     if (L.dying && L.t <= 0) { scene.remove(L.beam, L.wall); DEP.links.splice(DEP.links.indexOf(L), 1); } } }
 // ===================================================================== HER PLANT: kneel, carry the case down, work on it, rise (then it deploys)
 const DPP = { dur: 1.15, inT: .2, carry: [.16, .46], work: [.46, .86], outT: .28, dist: .62, hoff: .14 };

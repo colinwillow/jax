@@ -17,12 +17,15 @@ All in `src/12zzzzz_bgplan.js` unless it says otherwise. Change a number, reload
 | **The mountains round the edge** | `LAND.rim` | where they begin, where they are full, how high |
 | **The pads you can hold** | `BGPAD` in `src/12zzzzz_bgmid.js` | `on` 0 = none (also debug panel, DEPLOY: BATTLEGROUND PADS, or `&pads=0`); `at` = one row a pad: name, x, z; `hold` = seconds alone on it; `every` = seconds between two chips; `bonus` = chips for taking it; `robots` 0 = only heroes can hold; `will` = how often a rival goes for one |
 | **Which toys exist, and what they cost** | `BGTOY` in `src/12zzzzz_bgtoys.js` | one row a toy: `on` 0 = gone for everybody (also one button each in the debug panel, DEPLOY: TOY ...), `c` = chips, `ai` 1 = the rivals buy it too, `drop` = chips that fall out when it breaks |
+| **What each rival loves to build** | `BGFAV` in `src/12zzzzz_bgyards.js` | `plans` = four lists (wasps, walkers, towers, cars), built in that order; `first` = how much stands at the start, `grow` = seconds until one more; `mix: 0` = always the same rival the same list; `size` = how big hives and towers stand |
+| **How strong a shield wall is** | `BGSH` in the same file | `hp`, `back` = seconds until a fallen one returns, `cost` |
+| **Do the rivals drive, and what** | `BGDV` in `src/12zzzzz_bgdrive.js` | `cars` = one name a home (any car of the fun track, `null` = on foot); `trip` = how many metres to go before a car is worth it; `top` = its fastest, `lat` = how hard it takes a bend; `hurt`, `ram`. Off: debug panel, VEHICLES: RIVALS DRIVE, or `&drive=0` |
 | **What a home is made of** | `BGHS` in `src/12zzzzz_bghomes.js` | one row a home: floor slabs, wall pieces, gate posts, shed |
 | **The picture on a home's banners** | `BGEM`, same file | a name from the decal kit (docs/PAINTED_STYLE.md) |
 
 How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the top of `src/12zzzzz_bgland.js`. See the land from above without starting the game: `node tools/battle/land.mjs out.ppm`.
 
-**Where it stands (Dec 24):** the plan, the map, the match, passes 1 and 2 of the look: THE LAND, THE FOUR HOMES.
+**Where it stands (Dec 24):** the plan, the map, the match; THE LAND, THE FOUR HOMES, THE MIDDLE AND THE PADS, THE TOY BOX, RIVALS WHO DRIVE.
 
 ## The land (`src/12zzzzz_bgland.js`)
 - Everything on it is the race track's: its ground, turf, painted cliffs, boulders, water, far mountains. New is only where they stand and where earth and rock show through the grass.
@@ -45,7 +48,7 @@ How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the
 - Pictures: `homes_upright.jpg` (day, night), `homes_inside_her_view.jpg`, `homes_wide.jpg`, `homes_from_the_middle.jpg` in `images/feedback/bigpush/battle/`.
 
 ## The middle and the pads (`src/12zzzzz_bgmid.js`)
-- **Four pads**: THE LAKE (on the footbridge), THE SHOULDER, THE BANK, THE HOLLOW. Alone on one for 3.5 s and it is yours: 2 chips, then 1 every 7 s. Two sides on it: nothing moves. A side that is out loses its pads.
+- **Four pads**: THE LAKE (on the footbridge), THE SHOULDER, THE JETTY, THE HOLLOW. Alone on one for 3.5 s and it is yours: 2 chips, then 1 every 7 s. Two sides on it: nothing moves. A side that is out loses its pads.
 - **It is read from the lamps**: ring, claws and head = whose it is, the mast fills from below in the colour of whoever is taking it. In the match bar: four small bars under the Mothers. Nobody's = grey.
 - **THE OLD MOTHER** (`TS.P.crown`): three stacks, shoulder plates, a crane, a furnace, and lamps (eyes, corners, masts, knees). Blue while nobody leads; the colour of the side that alone holds the most pads.
 - **Paths**: every pad and both ends of the footbridge are tied into the net of ways (`link` in `bgmNet`: up to three straight, dry, walkable paths each). `BGM.ways` says how many each has; 0 = nobody will ever get there. A new pad needs dry ground (or its own `y`) and gets its paths by itself. Before this no robot used the footbridge.
@@ -61,6 +64,27 @@ How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the
 - **Missing in the game** (not invented here): WORKER BEES do not exist in any form. The HEALTH STATION and the old workshop TURRET are models that unfold and do nothing. The shield has no health: nothing brings it down but its pylons' number (8, the oldest goes). Rivals do not use shields, walls, gates or the ship.
 - What it costs: a full yard (9 thrown things + pylons) looked at upright is 126-146 draws and 188-218k triangles, day and night; sideways up to 176 / 256k. `BGTOY.far` (11 m): further off a robot is its plain far self; a robot's shadow is always the far self's; a pylon that stands is drawn as 4 meshes, not 31.
 - The ship HOVERS (about 1.6 m up, a held jump leaps to about 10 m): that is the game's own jet mode; perf BIKE / JET > JET MODE: FLY = free flight, up to 90 m over the battleground (`JETV.ceil`).
+
+## Favourites: yards that grow (`src/12zzzzz_bgyards.js`)
+- Before a match every rival is dealt a favourite: WASPS, WALKERS, TOWERS AND WALLS, or CARS. The line at the start says who got what. You play CITY, so one of the four sits out.
+- Its yard starts with the first two things of its list, and may have one more every 40 s, up to seven. What you shoot down it builds again. A full purse (22 chips) ends a push: it goes home and builds.
+- CARS: drives from 30 m on, its car takes about half the damage, running into you costs 3 hearts instead of 2.
+- Hives, towers, garages and turrets stand three times bigger here than elsewhere (about 3 m): at their old size a full yard looked empty. Yours too.
+- MISSING: no rival flies a ship. The game has no machine pilot for it, and that would be a new thing to build.
+
+## The shield wall
+- Two pylons within 14 m. It stops everybody's shots but its own side's: robots', heroes' and yours. You can walk and drive through it.
+- 45 damage: cells crack and glow, drop out, it flickers and falls. 14 s later it is back. Not hit for 5 s = it mends.
+- Rivals plant one across their gate, in their colour. Your own two pylons follow the same rules.
+
+## Rivals who drive (`src/12zzzzz_bgdrive.js`)
+- A car for each rival, in its yard: QUARRY the mammoth, WOODS the buggy, SWAMP the scout. They are the fun track's rival cars: they break, burn and blow up, and are whole again at home 4 s later.
+- **When**: at least 55 m to go, the car within 34 m, nobody close to fight. It walks to it, gets in, drives there by road, gets out 13 m before the place and walks on.
+- **It is a real car**: the same wheels, springs and engine as hers (12zv). `bgvStick` only holds the stick: along the road net, slower before a bend, round what stands in the way, back and round when stuck; after three tries it gets out.
+- **In the car** a rival can't shoot. What hits it hits the car. The car blows up = it is thrown out and loses 2 hearts. A car at 9 m/s or more that runs into her on foot, or into another rival, costs 2 hearts. It leaves robots alone, as hers does.
+- A car left somewhere stands at home again when its owner is home and nobody sees it go.
+- The driver is the race's simple figure in the side's colour (one draw for all).
+- Look: `JAX.battleDrive.n` (trips, arrived, stuck, blown, rams, metres).
 
 
 ## The match (`src/12zzzzz_bgmatch.js`, on top of 12zzx_mothergame)
