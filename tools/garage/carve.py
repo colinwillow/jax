@@ -5,7 +5,8 @@
 import os
 import numpy as np
 from scipy import ndimage
-from PIL import Image, ImageFilter
+from PIL import Image
+import sys; sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'paintshop')); from bleed import bleed
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..') + '/'; SH = R + 'images/reference/style_guide/sheets/carved_%s.webp'; REF = R + 'images/reference/bigpush/garage/'
 sheets = {k: Image.open(SH % n).convert('RGBA') for k, n in (('i', 'icons'), ('c', 'critters'), ('t', 'tags'))}
 def cell(q):   # 'c0' = critters, first picture, trimmed to its paint
@@ -14,12 +15,6 @@ def cell(q):   # 'c0' = critters, first picture, trimmed to its paint
         y, x = bx[j]
         if ar[j + 1] < w * w * .006 and (min(y.start, x.start) < 16 or max(y.stop, x.stop) > w - 16): al[ndimage.binary_dilation(lb == j + 1, iterations=3)] = 0
     c.putalpha(Image.fromarray(al)); return c.crop(c.getchannel('A').point(lambda a: 255 * (a > 24)).getbbox())
-def bleed(im):   # the edge colour runs outwards under the clear pixels: no halo
-    a = np.asarray(im).astype(float); k = (a[..., 3:] > 90).astype(float); o = a[..., :3] * k; f = k.copy(); src = o.copy(); w = k.copy()
-    for r in (2, 4, 8, 16, 32):
-        bl = lambda q: np.asarray(Image.fromarray(q.clip(0, 255).astype('uint8')).filter(ImageFilter.GaussianBlur(r))).astype(float)
-        c = np.stack([bl(src[..., i]) for i in range(3)], -1); m = bl(w[..., 0] * 255)[..., None] / 255; n = (f == 0) & (m > .02); o = np.where(n, c / np.maximum(m, .02), o); f = np.where(n, 1, f)
-    a[..., :3] = o.clip(0, 255); return Image.fromarray(a.round().astype('uint8'), 'RGBA')
 def fit(q, s): c = cell(q); k = s / max(c.size); return c.resize((max(1, round(c.width * k)), max(1, round(c.height * k))), Image.LANCZOS)
 def put(base, q, x, y, s, turn=0, wear=None, k=1.0):   # middle at x, y. wear = the wall's light, 0..1: the paint takes its ribs and chips
     c = fit(q, s).rotate(turn, Image.BICUBIC, expand=True); x0, y0 = round(x - c.width / 2), round(y - c.height / 2); L = Image.new('RGBA', base.size, (0, 0, 0, 0)); L.paste(c, (x0, y0)); l = np.asarray(L).astype(float) / 255; b = np.asarray(base).astype(float) / 255; a = l[..., 3:] * k; col = l[..., :3]
@@ -47,9 +42,8 @@ FX = [('spray', '39f07a', 'ff3fb4'), ('ink', 'ff2038', 'fff0f4'), ('paper', 'ffc
 for i, (s, a, b) in enumerate(FX):
     q = np.asarray(Image.open(R + f'images/fxsty/{s}.webp').convert('RGBA').crop((512, 0, 768, 128)).resize((160, 80), Image.LANCZOS)).astype(float) / 255; v, m, al = q[..., :1], q[..., 1:2], q[..., 3:]; c = hx(a) * (1 - m) + hx(b) * m; ink = np.array([.03, .015, .05]); o = np.where(v < .6, ink + (c - ink) * (v / .6), c + (1 - c) * ((v - .6) / .4)); bg = np.array([.17, .11, .28]); T.paste(Image.fromarray(((bg * (1 - al) + o * al).clip(0, 1) * 255).astype('uint8')), (i % 4 * 160, i // 4 * 80))
 T.save(R + 'textures/garage/fxthumbs.webp', quality=80, method=6)
-# ---- no crowns, no robot portraits, no filler words (docs/PAINTED_STYLE.md): those cells of the older sheets become carved pictures, same ids. After `make.py stickers` run this again, then `make.py thumbs`
-SWAP = {'skulls': {2: 'i2', 3: 'i1', 12: 'c3'}, 'street': {3: 'c11', 15: 'c9'}, 'food': {1: 'c12', 6: 'c8', 9: 'c14', 11: 'c7', 15: 'i4'}, 'big': {3: 'i7', 7: 'i11', 12: 'c15', 13: 'i13'},
-        'ads': dict(enumerate(['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 'i8', 't10', 't11', 't12', 't13', 't14', 't15', 'i15']))}
+# ---- no crowns, no robot portraits, no filler words (docs/PAINTED_STYLE.md): the TAGS sheet is made of carved pictures, same ids (the other five were painted new in the carved style on Dec 24: images/reference/clothes/stickers). After `make.py stickers` run this again, then `make.py thumbs`
+SWAP = {'ads': dict(enumerate(['t0', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 'i8', 't10', 't11', 't12', 't13', 't14', 't15', 'i15']))}
 for s, D in SWAP.items():
     P = R + f'textures/stickers/{s}.webp'; O = REF + f'stickers_{s}_old.webp'
     if not os.path.exists(O): Image.open(P).save(O, quality=88, method=6)

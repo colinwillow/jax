@@ -248,6 +248,7 @@
 12zzm_hs_van
 12zzm_hs_flat
 12zzm_hs_needle
+12zzm_hs_scooter
 12zzn_carwater
 12zzo_hills
 12zzp_getinout
@@ -408,6 +409,8 @@
 12zzz_supgrim
 12zzz_supfuse
 12zzz_supcyan
+12zzz_supkuro
+12zzz_suprodeo
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
@@ -434,6 +437,7 @@
 12zzzi_garagefx
 12zzzi_garagepieces
 12zzzi_garagerail
+12zzzj_carnet
 12zzzz_cityads
 12zzzz_opkit
 12zzzz_opshapes

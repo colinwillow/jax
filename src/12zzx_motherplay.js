@@ -2,7 +2,7 @@
 // The shape is 12zzx_mother; here she unfolds, breathes, looks round, makes little walkers, takes damage in stages and dies. She stands in for the battleground's base (SWM.base / SWM.foeBase): the same fields
 // (p, r, down, alive, hp, hpM), so the robots' brains (12zzx_swarm) guard her, shoot at her and get patched up beside her without knowing.
 // HER PLATES ARE HER BONES: a plate that falls is the same bone let go (it flies, bounces, lies there; repaired, it comes back up to her). No extra mesh, no extra draw. Dying = all of them let go.
-const MOM = { on: SWG.sb && /[?&]sb=mother\b/.test(location.search), L: [], err: 0, n: { made: 0, lost: 0, back: 0 }, ms: 0 };
+const MOM = { on: SWG.sb && /[?&](sb=mother|mom=1)\b/.test(location.search), L: [], err: 0, n: { made: 0, lost: 0, back: 0 }, ms: 0 };
 const MOMK = { hp: 420, make: 15, cap: 5, first: 5, top: 2.9, r: 1.15, warm: 1.6, far: 30 };
 const _mmA = new THREE.Vector3(), _mmB = new THREE.Vector3(), _mmC = new THREE.Vector3(), _mmQ = new THREE.Quaternion(), _mmR = new THREE.Quaternion(), _mmM = new THREE.Matrix4(), _mmN = new THREE.Matrix4(), _mmS = new THREE.Vector3(), _mmE = new THREE.Euler();
 const momFail = e => { if (!MOM.err++) console.warn('mother', e); }, momD = M => camera.position.distanceTo(M.p), momSnd = (M, k, v, a, b) => { const d = momD(M); if (d < 60) try { sfxSet(k, v * (1 - d / 65), a, b); } catch (e) {} }, momServo = (M, p) => { if (momD(M) < 26) try { hbSfx('whirr', .2, p, p * 1.08); } catch (e) {} };
@@ -12,7 +12,7 @@ const MOMST = [{ at: .75, hang: ['sp1'], off: ['cp'] }, { at: .5, off: ['sp1', '
 /* her parts that fly on her death, and how hard */
 const MOMBITS = { sp0: 1, sp1: 1, bf0: .9, bf1: .9, cp: 1, cb: .8, bo: 1.1, sk0: .8, sk1: .9, sk2: .8, sk3: 1, sk4: .9, sk5: .8, sk6: 1, sk7: .8, rg0: .7, rg1: .8, rg2: .7, rg3: .8, rg4: .7, rg5: .8, rg6: .7, rg7: .8, ho0: .7, ho1: .7, th0: .7, th1: .8, th2: .7, th3: .8, dr: .6, mk: .8, gp0: .9, gp1: .9, a0: .9 };
 
-function momNew(x, z, yaw, foe, o) { const E = hvTex(foe ? null : HBL.sty !== undefined ? HBL.sty : styMine(), foe), R = hvMother(E), M = { mom: true, foe, x0: x, z0: z, yaw, R, E, p: o ? new THREE.Vector3() : swgAt(x, z, .22), r: 2.3, hpM: MOMK.hp, hp: MOMK.hp, T: 0, t: 0, st: 'none', stage: 0, down: true, alive: false, loose: {}, box: null, mk: 0, mkS: '', kid: null, look: null, lookT: 0, lx: 0, ly: 0, mad: 0, hurtT: 9, bl: 2, br: 0, sm: 0, ev: 0, B0: 0 };
+function momNew(x, z, yaw, foe, o) { const E = hvTex(foe ? null : HBL.sty !== undefined ? HBL.sty : styMine(), foe), R = hvMother(E), M = { mom: true, foe, x0: x, z0: z, yaw, R, E, p: o ? new THREE.Vector3() : swgAt(x, z, SWG.two ? 0 : .22), r: 2.3, hpM: MOMK.hp, hp: MOMK.hp, T: 0, t: 0, st: 'none', stage: 0, down: true, alive: false, loose: {}, box: null, mk: 0, mkS: '', kid: null, look: null, lookT: 0, lx: 0, ly: 0, mad: 0, hurtT: 9, bl: 2, br: 0, sm: 0, ev: 0, B0: 0 };
   if (o) return Object.assign(M, o); R.root.visible = false; scene.add(R.root); MOM.L.push(M); return M; }
 /* she comes: a pack out of the sky, one heavy landing, then she unfolds */
 function momCome(M, high = 9, wait = 0) { momBox(M, false); for (const k in M.loose) delete M.loose[k]; const R = M.R, S = R.S; M.st = 'fall'; M.t = -wait; M.T = 0; M.y = high; M.vy = -2; M.down = true; M.alive = false; M.hp = M.hpM = MOMK.hp; M.stage = 0; M.mk = MOMK.make - MOMK.first; M.mkS = ''; M.kid = null; M.ev = 0; Object.assign(S, { br: 1, door: 0, door2: 0, lid: .5, mad: 0, blink: 0, look: 0, nod: 0, tilt: 0, ex: 0, glow: 1, eye: [1, 1] }); R.rock.x = R.rock.z = R.rock.vx = R.rock.vz = R.sag = R.vs = 0; R.lk = 1; for (const L of R.legs) L.g = false; R.root.visible = wait <= 0; R.lmesh.visible = true; R.far = null; momPose(M); }
@@ -61,7 +61,7 @@ function momMake(M, dt) { const S = M.R.S; if (MOM.hold && !M.show) return; if (
 function momKid(M, kind = 'walker') { if (M.show) return null; const at = momAt(M, 0, .86, .25).clone(), v = new THREE.Vector3(); let B; if (M.foe) { B = hvbSpawn(at, v, M.yaw, { kind, net: 'foe', id: ++SWM.id, foe: true }); B.sand = true; } else B = hvbSpawn(at, v, M.yaw, { kind }); B.mom = M; B.st = 'ride'; MOM.n.made++; if (MOM.kidFn) MOM.kidFn(M, B); return B; }
 
 // ---- HER PODS: a hive ball and a wasp tower on each side to begin with
-function momPods() { for (const foe of [false, true]) for (const [k, x] of [['ball', -7], ['tower', 7]]) if (!HBL.list.some(B => B.own === !foe && (B.own || B.sand) && B.K.k === k && B.st !== 'broke')) { const s = foe ? 1 : -1, B = swgThrow(k, x, s * 29.5, foe); if (foe) { B.hp = HBL.hp; B.yaw = Math.PI; } } }
+function momPods() { for (const foe of [false, true]) for (const [k, x] of [['ball', SWG.two ? -9.6 : -7], ['tower', SWG.two ? 9.6 : 7]]) if (!HBL.list.some(B => B.own === !foe && (B.own || B.sand) && B.K.k === k && B.st !== 'broke')) { const s = foe ? 1 : -1, B = swgThrow(k, x, s * (SWG.two ? 26.6 : 29.5), foe); if (foe) { B.hp = HBL.hp; B.yaw = SWG.yaw + Math.PI; } } }
 
 // ---- EVERY FRAME
 function momLive(M, dt) { const R = M.R, S = R.S, D = momD(M), near = D < MOMK.far, bad = M.stage; M.hurtT += dt; M.mad = Math.max(0, M.mad - dt * .22); S.br = 1 + bad * .35; const w = 1 + bad * .28 + M.mad * .6; S.t += dt * w;
