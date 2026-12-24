@@ -11,7 +11,7 @@ import { clone as skClone } from './vendor/SkeletonUtils.js';
 import { makeGI } from './gi.js?v=103';
 import { KL, LSU, LOOKU, kSweep, kPatch, bevTag, postDraw } from './look.js?v=2570';
 import { NIGHTSKY, nightSkyBuild } from './nightsky.js?v=324';
-import { cbox, kitMats, kitBuild, kitTick, irisHatch } from './kit.js?v=64';
+import { cbox, kitMats, kitBuild, kitTick, irisHatch } from './kit.js?v=65';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=612';
 if (/[?&]sb=pieces\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=pieces', 'sb=roads&pc=1') + location.hash); } catch (e) {}   /* (12zzx_pieces) the TRACK PIECES' test strip */
