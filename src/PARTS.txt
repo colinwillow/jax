@@ -67,6 +67,7 @@
 05zv_boardkit
 05zw_boards
 05zwa_carve
+05zwb_tricks
 05zx_jetblades
 05za_construct
 05zc_clam
@@ -299,6 +300,7 @@
 12zzr_hovercraft
 12zzr_egg
 12zzr_chopper
+12zzr_fatwheels
 12zzr_vehshow
 12zzr_gunpaint
 12zzs_ultrasuit
@@ -420,6 +422,7 @@
 12zzz_supkuro
 12zzz_suprodeo
 12zzz_suproh
+12zzz_supmous
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox

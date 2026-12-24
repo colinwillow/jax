@@ -177,7 +177,7 @@ function vehPose(V) { if (!model || !V.seatL) return; V.root.updateMatrixWorld(t
   const bn = typeof bkBones === 'function' ? bkBones() : null; if (!bn || !bn.hips) { model.position.set(0, -.8, 0); return; }
   bn.hips.getWorldPosition(_vhB); root.position.add(_vhC.copy(seat).sub(_vhB)); root.updateMatrixWorld(true);
   const U = new THREE.Vector3(0, 1, 0).applyQuaternion(q), F = new THREE.Vector3(0, 0, 1).applyQuaternion(q), L = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
-  const sp = [bn.sp, bn.sp1, bn.sp2].filter(Boolean); for (const s of sp) bkRotW(s, new THREE.Quaternion().setFromAxisAngle(L, .1 / sp.length));
+  const sp = [bn.sp, bn.sp1, bn.sp2].filter(Boolean); for (const s of sp) bkRotW(s, new THREE.Quaternion().setFromAxisAngle(L, (.1 + (V.D.prone || 0) /* 12zzzzz_motorbikes */) / sp.length));
   for (const s of [1, -1]) { const Lf = s > 0, ped = V.root.localToWorld(V.pedL[Lf ? 0 : 1].clone()), grip = V.root.localToWorld(V.gripL[Lf ? 0 : 1].clone());
     try { bkIK(Lf ? bn.ul : bn.ur, Lf ? bn.ll : bn.lr, Lf ? bn.fl : bn.fr, ped, F.clone().addScaledVector(U, .6)); bkIK(Lf ? bn.al : bn.ar, Lf ? bn.fal : bn.far, Lf ? bn.hl : bn.hr, grip, U.clone().negate().addScaledVector(L, .5 * s)); } catch (e) {} } }
 const VEHSW = { ax: new THREE.Vector3(0, Math.sin(1), Math.cos(1)), q: new THREE.Quaternion() };
