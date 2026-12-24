@@ -24,12 +24,12 @@ Built in `src/12zzz_derby.js`, the line in `src/12zzz_derbyline.js` (written by 
 | | first lap, from standing | flying lap |
 |---|---|---|
 | floor only | 47.3 s | 46.6 s |
-| all six pieces | 36.4 s (23 % faster) | 34.6 s (26 % faster) |
+| all six pieces | 36.4 to 37.3 s (21 to 23 % faster) | 34.6 s (26 % faster) |
 
 - What each piece wins alone (measured with a slightly stronger kicker push, so a little less now): OUTER WIRE .9 s, HANG WALL .7, TWO WIRES .9, SHORT WIRE 2.3, THE EYE 3.9, HOME WIRE 1.3. Rail not caught: 1.7 to 4 s lost. HANG WALL needs no catch.
 - Race of 2 laps against ROSA, LIMO, AZUL (pilot): floor only = 4th by 5 to 10 s, the two big pieces = 2nd, all six = 1st. The ball costs about 1.5 s; after a knock she keeps rolling.
 - Solid: 1130 points of floor and kicker, 255 of rail, no hole; 18 of 18 bullets stopped. Grenades ask the same question but were not thrown.
-- Cost, phone upright: at most 90 draws / 209k triangles at 31 spots.
+- Cost, phone upright: at most 90 draws / 216k triangles at 31 spots.
 - Camera: pulled in before a floor that would hide her; about 2 % of a trick lap still hidden (passing THE EYE).
 
 **Not in it:** a pipe (it belongs to THE PLUGHOLE), a look (grey until Colin has skated it), rivals that shoot.
