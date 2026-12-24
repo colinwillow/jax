@@ -340,6 +340,7 @@
 12zzu_breakaway
 12zzv_breaksuit
 12zzs_ultratier
+12zzs_jetpack
 12zzu_cubeworld
 12zzv_cubelife
 12zzv_carbreak
@@ -626,6 +627,7 @@
 12zzzzzz_rigweld
 12zzzzzz_outside
 12zzzzzz_crowdfar
+12zzzzzz_outline
 12zzzzzz_moving
 12zzzzzz_moving2
 12zzzzzz_movingtest
@@ -657,4 +659,7 @@
 16t_netship
 16u_netpit
 16v_friendload
+16w_netrivals
+16x_nades
+16y_nadekinds
 17b_endscreen
