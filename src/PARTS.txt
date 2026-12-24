@@ -630,6 +630,7 @@
 15r_sidedoor
 15s_racefriends
 15t_racetwo
+15u_raceitems
 16a_sideview
 16b_reveal
 15wa_things
@@ -646,3 +647,7 @@
 16n_netbattle
 16o_battlefriends
 16p_netteams
+16q_netground
+16r_netthings
+16s_quickbattle
+16t_netship
