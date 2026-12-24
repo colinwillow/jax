@@ -623,3 +623,6 @@
 15x_worldplace
 15y_worldroad
 17a_onemenu
+16m_netpose
+16n_netbattle
+16o_battlefriends
