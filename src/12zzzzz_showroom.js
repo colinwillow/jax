@@ -117,7 +117,7 @@ function srmFar() { SRM.far = !SRM.far; srmSnd('ui', .4, 1, 1.1); srmFarSet(); s
 function srmTable(v = !SRM.table) { SRM.table = v; SRM.tbl = 0; srmSnd('ui', .4, 1, 1.1); srmRef(); }
 function srmClean(v = !SRM.clean) { SRM.clean = v; srmRef(); }
 /* TURNTABLE: it turns, does each of its moves, and the next one comes. For filming */
-function srmTableTick(dt) { const D = SRM, P = D.P; if (!D.table || D.busy) return; D.yawT += dt * .42; D.tbl = (D.tbl || 0) + dt; const M = P && P.moves ? P.moves.filter(m => m !== 'UNFOLD' && m !== 'FOLD' && m !== 'BREAK') : [], S = D.auto || (D.auto = [...M.slice(0, 4), ...(P && P.moves && P.moves.includes('BREAK') ? ['BREAK'] : [])]); if (D.tbl < (S.length ? 4.2 : 7.5)) return; D.tbl = 0; if (S.length) srmPlay(S.shift()); else { const L = srmList(); if (L.length > 1) srmGo(L[(L.indexOf(D.row) + 1) % L.length]); } }
+function srmTableTick(dt) { const D = SRM, P = D.P; if (!D.table || D.busy) return; D.yawT += dt * .42; D.tbl = (D.tbl || 0) + dt; const M = P && P.moves ? P.moves.filter(m => m !== 'UNFOLD' && m !== 'FOLD' && m !== 'BREAK' && m !== 'GO THERE') : [], S = D.auto || (D.auto = [...M.slice(0, 4), ...(P && P.moves && P.moves.includes('BREAK') ? ['BREAK'] : [])]); if (D.tbl < (S.length ? 4.2 : 7.5)) return; D.tbl = 0; if (S.length) srmPlay(S.shift()); else { const L = srmList(); if (L.length > 1) srmGo(L[(L.indexOf(D.row) + 1) % L.length]); } }
 
 // ---- THE CAMERA: goes round, frames the piece in the free part of the screen, her beside it
 const _srA = new THREE.Vector3(), SRMFOV = 34;

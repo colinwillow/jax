@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------- SEVEN'S CAR, THE NEEDLE: six metres long, as thin as a coffin, a rocket at one end (docs/HERO_KITS.md; drawing images/reference/bigpush/vehicles/needle_van_flat.webp, top row; docs/HERO_CARS_B.md)
 //   The fastest car there is, and the worst in a bend. The long nose unfolds like a carpenter's ruler. The handbrake held on a straight throws out TWO PARACHUTES; in a bend it is only a handbrake.
 //   All four are the framework's own wheels: hsNdWheel makes the front pair small + thin, the back pair fat.
-const HSND = { base: 2.35, R: .5, Rf: .3, xf: .6, xb: .74, thin: .34, fat: 1.22, h: -.535, ey: -.36 /* the rocket's middle */, bell: -3.3 };
+const HSND = { waitB: .5, base: 2.35, R: .5, Rf: .3, xf: .6, xb: .74, thin: .34, fat: 1.22, h: -.535, ey: -.36 /* the rocket's middle */, bell: -3.3 };
 const hsNdL = (z, P) => { for (let i = 0; i + 1 < P.length; i++) if (z <= P[i][0] && z >= P[i + 1][0]) { const q = (P[i][0] - z) / (P[i][0] - P[i + 1][0]); return P[i][1] + (P[i + 1][1] - P[i][1]) * q; } return z > P[0][0] ? P[0][1] : P[P.length - 1][1]; };
 const hsNdW = z => hsNdL(z, [[2.1, .08], [.05, .28], [-.6, .37], [-1.5, .37]]), hsNdS = z => hsNdL(z, [[2.1, -.66], [.05, -.32], [-1.5, -.2]]), hsNdC = z => hsNdL(z, [[2.1, -.6], [.05, -.2], [-1.5, -.1]]);
 /* one wheel of the four, as the framework has just put it: only what was put anew is changed */
@@ -56,8 +56,8 @@ Object.assign(HCSETS.peaches, {
   tick(V, dt, k) { const X = HS.x, J = HSND; if (!X.C) return; const h = Math.min(dt, .05), live = k > .98 && !V.wreck, sp = Math.hypot(V.vel.x, V.vel.z), near = camera.position.distanceToSquared(V.pos) < 6400;
     for (const W of V.wheels) { if (W.front) W.spin += V.speed * dt * (1 / J.Rf - 1 / J.R); hsNdWheel(W.g, W.front); } J.stats.peak = Math.max(J.stats.peak, sp);
     /* THE PARACHUTES: out when the handbrake is held on a straight, cut loose when it is let go, in a bend or almost standing */
-    X.cd -= h; const hb = live && V.ride && V.hbOn && (DRV.hbAmt ?? 1) > .3 && V.speed > 0; X.hb = hb && Math.abs(V.yr) < .8 && V.air < .3 ? X.hb + h : 0;
-    if (!X.on && X.hb > J.wait && sp > J.vIn && X.cd <= 0) { X.on = true; X.off = 0; J.stats.chutes++; for (const c of X.C) { c.st = 1; c.t = 0; c.o = 0; c.v = 0; c.d.set(-V.vel.x, 0, -V.vel.z).normalize(); c.dv.set(0, 0, 0); } try { sfxSet('whoosh', .6, .55, .65, V.pos); sfxSet('clang', .3, 1.3, 1.5, V.pos); } catch (e) {} }
+    X.cd -= h; const pull = V.hbOn && (DRV.hbAmt ?? 1) > .3, hb = live && V.ride && V.speed > 0 && (pull || (V._thr || 0) < -.8) /* (the ordinary brake, held hard: a little longer) */; X.hb = hb && Math.abs(V.yr) < .8 && V.air < .3 ? X.hb + h : 0;
+    if (!X.on && X.hb > (pull ? J.wait : J.waitB) && sp > J.vIn && X.cd <= 0) { X.on = true; X.off = 0; J.stats.chutes++; for (const c of X.C) { c.st = 1; c.t = 0; c.o = 0; c.v = 0; c.d.set(-V.vel.x, 0, -V.vel.z).normalize(); c.dv.set(0, 0, 0); } try { sfxSet('whoosh', .6, .55, .65, V.pos); sfxSet('clang', .3, 1.3, 1.5, V.pos); } catch (e) {} }
     if (X.on) { X.off = hb ? 0 : X.off + h; if (!live || X.off > .22 || sp < J.vOut || Math.abs(V.yr) > 1.7) { X.on = false; X.cd = J.again; for (const c of X.C) { c.st = 2; c.t = 0; c.vel.copy(V.vel).multiplyScalar(.35); c.vel.y += 2.2; } try { sfxSet('pad_latch', .4, 1.1, 1.3, V.pos); } catch (e) {} }
       else { const o = X.C[0].o, a = Math.min(J.dragMax, J.drag * sp * sp) * o * h, q = Math.max(0, 1 - a / Math.max(.1, sp)); V.vel.x *= q; V.vel.z *= q; } }
     let anchor = false; for (const c of X.C) { if (!c.st) continue; c.t += h; const m = c.m; if (!anchor) { V.root.updateMatrixWorld(); anchor = true; }

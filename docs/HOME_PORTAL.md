@@ -23,11 +23,11 @@ Play: `?sb=homeportal` (MECHANICS). The THROW THE PORTAL button or D-PAD DOWN th
 ## Measured (headless, iPhone 13 size, LOW, the sandbox)
 | | without the view | with it |
 |---|---|---|
-| door 15 m away | 70 draws, 71k triangles | 109, 118k |
-| door 4 m away | 64, 69k | 106, 120k |
-| in front of it | 63, 67k | 106, 119k |
+| door 15 m away | 71 draws, 74k triangles | 111, 128k |
+| door 4 m away | 65, 74k | 108, 129k |
+| in front of it | 64, 72k | 107, 129k |
 
-The view costs ~40 draws + ~50k triangles HERE, where the yards are nearly empty. In a full place it costs what that place shows through the door: measure again in build 2.
+The view costs ~43 draws + ~55k triangles HERE, where the yards are nearly empty. In a full place it costs what that place shows through the door: measure again in build 2.
 
 ## Known weak spots
 - Bullets, grenades, robots + vehicles do not go through; only she does.

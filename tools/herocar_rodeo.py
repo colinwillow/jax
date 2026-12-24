@@ -19,6 +19,7 @@ def rusty(w, h, base, amt=1., edge=22, k=2):   # the sheet's own way of rusting:
     im = Image.fromarray(a.clip(0, 255).astype(np.uint8)); d = ImageDraw.Draw(im); r = np.random.default_rng(q)
     for _ in range(int(w * h / 1500)): x, y, l = r.random() * W, r.random() * H, r.uniform(8, 34) * k; d.line([(x, y), (x + l, y - l * r.uniform(-.25, .25))], fill=tuple(int(min(255, v * 1.22 + 16)) for v in b), width=k // 2)
     return im.resize((w, h), Image.LANCZOS)
+exec(open('tools/vehicles/painted.py', encoding='utf8').read())   # the painted rusty() takes over
 def star(d, x, y, r, f, o=None, a0=-1.5708, w=0):
     P = [(x + math.cos(a0 + i * .62832) * r * (1 if i % 2 == 0 else .42), y + math.sin(a0 + i * .62832) * r * (1 if i % 2 == 0 else .42)) for i in range(10)]; d.polygon(P, fill=f, outline=o, width=w) if o else d.polygon(P, fill=f)
 def scale2(f, w, h, k=4): i = Image.new('RGB', (w * k, h * k)); f(ImageDraw.Draw(i), k, i); return i.resize((w, h), Image.LANCZOS)
@@ -57,13 +58,13 @@ paste(im, 'wood', Wd)
 paste(im, 'bump', rusty(320, 64, '#5f5663', 1.1, 14))
 def rope(d, k, i): d.rectangle([0, 0, 999, 999], fill='#b08a52'); [(d.line([(x * k, 64 * k), ((x + 26) * k, 0)], fill='#5a3a24', width=3 * k), d.line([((x + 5) * k, 64 * k), ((x + 31) * k, 0)], fill='#dcb878', width=2 * k)) for x in range(-30, 130, 11)]
 paste(im, 'rope', scale2(rope, 128, 64)); E = rusty(128, 64, PK); E.paste(SKC.resize((62, 60)), (33, 2), SK.resize((62, 60))); paste(im, 'emblem', E)
-def lamp(d, k, i): d.rectangle([0, 0, 999, 999], fill='#17111b'); [d.ellipse([(64 - r) * k, (64 - r) * k, (64 + r) * k, (64 + r) * k], fill=f) for r, f in ((62, INK), (58, '#8a7a80'), (50, INK), (46, '#c87a18'), (39, '#f2a828'), (27, '#ffd060'))]; [d.line([(x * k, 22 * k), (x * k, 106 * k)], fill='#c87a18', width=2 * k) for x in range(34, 100, 10)]; d.line([(20 * k, 64 * k), (108 * k, 64 * k)], fill='#a8600c', width=2 * k); d.polygon([(38 * k, 40 * k), (56 * k, 26 * k), (62 * k, 32 * k), (42 * k, 50 * k)], fill='#fff2c8')
+def lamp(d, k, i): d.rectangle([0, 0, 999, 999], fill='#17111b'); [d.ellipse([(64 - r) * k, (64 - r) * k, (64 + r) * k, (64 + r) * k], fill=f) for r, f in ((63, INK), (60, '#c87a18'), (54, '#ffae30'), (42, '#ffcc58'), (24, '#ffeeb0'))]; [d.line([(x * k, 22 * k), (x * k, 106 * k)], fill='#c87a18', width=2 * k) for x in range(34, 100, 10)]; d.line([(20 * k, 64 * k), (108 * k, 64 * k)], fill='#a8600c', width=2 * k); d.polygon([(38 * k, 40 * k), (56 * k, 26 * k), (62 * k, 32 * k), (42 * k, 50 * k)], fill='#fff2c8')
 paste(im, 'xlamp', scale2(lamp, 128, 128))
 # a horn along its length: leather end left, cream, the dark tip right
 H = Image.new('RGB', (512, 384)); a = np.zeros((384, 512, 3)); u = np.linspace(0, 1, 512)[None, :, None] + .03 * np.sin(np.linspace(0, 19, 384))[:, None, None]; c0, c1, c2 = np.array([200, 158, 116.]), np.array([238, 224, 200.]), np.array([40, 26, 34.]); a[:] = c0 + (c1 - c0) * np.clip(u / .22, 0, 1); a[:] = a + (c2 - a) * np.clip((u - .6) / .2, 0, 1); H = Image.fromarray(a.clip(0, 255).astype(np.uint8)); d = ImageDraw.Draw(H)
 for i in range(120): x, y = rng.integers(0, 420), rng.integers(0, 384); l = rng.integers(16, 90); d.line([(x, y), (x + l, y + rng.integers(-3, 4))], fill=[(206, 178, 146), (250, 240, 222), (150, 108, 80)][i % 3] if x < 300 else (84, 60, 62), width=2)
 paste(im, 'tusk', H.resize((128, 96), Image.LANCZOS))
-T = rusty(320, 96, PK); T.paste(w2.resize((320, 96)).crop((0, 0, 320, 96)), (0, 0), Image.new('L', (320, 96), 90)); T.paste(rusty(320, 96, CR).crop((0, 30, 320, 66)), (0, 30)); d = ImageDraw.Draw(T); d.rectangle([3, 3, 316, 92], outline='#5c2038', width=3); T.paste(text(150, 34, 'RODEO', '#b02a68', CR, 30), (85, 31)); [star(d, x, 48, 14, PK) for x in (62, 258)]; paste(im, 'rear', T)
+T = rusty(320, 96, PK); T.paste(w2.resize((320, 96)).crop((0, 0, 320, 96)), (0, 0), Image.new('L', (320, 96), 90)); T.paste(rusty(320, 96, CR).crop((0, 30, 320, 66)), (0, 30)); d = ImageDraw.Draw(T); d.rectangle([3, 3, 316, 92], outline='#5c2038', width=3); T = put(T, carved('critters', 2, 3, 78, 88), 121, 4, .4); T = put(T, carved('tags', 1, 3, 76, 52), 24, 22, .4); T = put(T, carved('tags', 1, 3, 76, 52, True), 220, 22, .4); paste(im, 'rear', T)
 def whl(d, k, i):
     c = 128 * k; R0 = c * .98; ri = .62; ring = lambda r, f: d.ellipse([c - r * R0, c - r * R0, c + r * R0, c + r * R0], fill=f); d.rectangle([0, 0, 9999, 9999], fill='#2a2633'); ring(1, '#2a2633')
     for j in range(24): a = j / 24 * 6.283; d.line([(c + math.cos(a) * R0 * .99, c + math.sin(a) * R0 * .99), (c + math.cos(a + .06) * R0 * .86, c + math.sin(a + .06) * R0 * .86)], fill='#0f0d15', width=6 * k)
@@ -80,9 +81,4 @@ def hub(d, k, i): d.rectangle([0, 0, 999, 999], fill='#6a3a2a'); d.ellipse([4 * 
 paste(im, 'hub', scale2(hub, 80, 80)); ch = Image.new('RGB', (64, 80), '#17111b'); d = ImageDraw.Draw(ch); star(d, 32, 42, 31, '#8a5a20'); star(d, 32, 42, 26, '#f2b838'); star(d, 31, 40, 12, '#ffe08a'); paste(im, 'charm', ch); T = text(112, 56, 'YEEHAW', '#b02a68', CR, 22); ImageDraw.Draw(T).rectangle([1, 1, 110, 54], outline='#8a5a38', width=2); paste(im, 'numpl', T)
 for c, i in [(INK, 0), ('#ff3aa0', 1), ('#2e2430', 2), ('#d8a030', 3), ('#7a3a62', 4), (CR, 5), ('#ff9a2c', 6), ('#ffd8a0', 7), ('#e02840', 8), ('#7a6e7c', 9)]: im.paste(c, (288 + i * 48, 384, 336 + i * 48, 448))
 im.save(OUT % 'rodeo', quality=92, method=6); print(os.path.getsize(OUT % 'rodeo') // 1024, 'KB')
-# the ink layer: the paint shop's own recipe (tools/paintshop/make.py car()), run for this car
-src = open('tools/paintshop/make.py', encoding='utf8').read().split("if 'cars' in what:")[0].replace("('cyan', 'kuro', 'mammoth', 'plain')}", "('cyan', 'kuro', 'mammoth', 'plain', 'rodeo')}").replace("'mammoth': [(12, 16, 470, 121)", "'rodeo': [(88, 6, 392, 152)], 'mammoth': [(12, 16, 470, 121)").replace("k in ('cyan', 'kuro')", "k in ('cyan', 'kuro', 'rodeo')").replace("[(12, 23, 78, 74), (243, 23, 310, 74)] if k == 'cyan'", "[(80, 28, 240, 68)] if k == 'rodeo' else [(12, 23, 78, 74), (243, 23, 310, 74)] if k == 'cyan'")
-argv = sys.argv; sys.argv = ['tools/paintshop/make.py', 'none']; G = {'__name__': 'ink', '__file__': os.path.abspath('tools/paintshop/make.py')}; exec(compile(src, 'make', 'exec'), G); sys.argv = argv; i2 = G['car']('rodeo')
-f = OUT % 'rodeo_ink'; a = np.asarray(Image.open(f).convert('RGBA')).copy(); b = np.asarray(im.convert('RGBA'))
-k_ = np.asarray(Image.open(OUT % 'cyan_ink').convert('RGBA')); a[928:1024, 800:992] = k_[928:1024, 800:992]
-Image.fromarray(a).save(f, quality=84, alpha_quality=88, method=6); print('ink', os.path.getsize(f) // 1024, 'KB')
+# then: python3 -B tools/herocar_crate.py rodeo ; python3 -B tools/paintshop/make.py car:rodeo (its _ink)

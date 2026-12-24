@@ -1,7 +1,7 @@
 # SEVEN'S NEEDLE, its paint: python3 tools/vehicles/paint_needle.py -> textures/vehicles/herocar_needle.webp, then tools/herocar_crate.py needle, tools/paintshop/make.py car:needle. Cells: HCA in src/12zzm_herocar.js; who uses which: src/12zzm_hs_needle.js
 SHEET = 'needle_van_flat.webp'; exec(open('tools/vehicles/paint_common.py', encoding='utf8').read()); basics(im); C.update(cloth=(800,704,224,224), turbo=(544,864,256,160), cover=(768,224,128,128))
 HOT, LIL, DEEP, MUS, CRUST = '#e0458e', '#b493cc', '#a82c6e', '#e2a62c', '#8c4a34'
-def pl(w, h, c, seed, fl=.9): return blotch(rusty(w, h, c, .8, 11), CRUST, fl, 15, seed)
+def pl(w, h, c, seed, fl=.95): return blotch(rusty(w, h, c, .8, 11), CRUST, fl, 15, seed)
 # A SIDE, the nose left: hot pink, one lilac plate in the middle (they had no more pink), mustard at the point, a 7 in a ring by the cockpit
 def side(seed, flip):
     a = pl(448, 224, HOT, seed); a.paste(pl(120, 150, LIL, seed + 1), (178, 74)); a.paste(pl(96, 70, DEEP, seed + 2), (352, 154)); d = ImageDraw.Draw(a)
@@ -11,10 +11,10 @@ def side(seed, flip):
     d.line([(0, 6), (448, 6)], fill='#ffa0c4', width=3); d.line([(0, 216), (448, 216)], fill='#7a1f52', width=6)
     for i in range(26): x, y, q = rng.uniform(60, 440), rng.uniform(16, 210), rng.uniform(8, 40); d.line([(x, y), (x + q, y + rng.uniform(-3, 3))], fill='#ff9cc6', width=1)
     # the 7: the plate's cell is drawn .60 m high x 3.6 m long over 224 x 448, so it is stretched 2.9 times in y here
-    q = Image.new('RGBA', (400, 400), (0, 0, 0, 0)); e = ImageDraw.Draw(q); e.ellipse([10, 10, 390, 390], fill=INK); e.ellipse([26, 26, 374, 374], fill='#f0e2d6'); e.line([(105, 118), (285, 118), (180, 316)], fill=INK, width=62, joint='curve'); e.line([(112, 118), (282, 118), (180, 306)], fill=HOT, width=34, joint='curve')
-    q = q.resize((52, 150), Image.LANCZOS)
-    if flip: a = a.transpose(Image.FLIP_LEFT_RIGHT); a.paste(q, (448 - 278 - 26 + 2, 44), q)
-    else: a.paste(q, (278 - 26, 44), q)
+    q = Image.new('RGBA', (400, 400), (0, 0, 0, 0)); e = ImageDraw.Draw(q); P = [(40, 60), (352, 36), (366, 124), (214, 372), (112, 352), (232, 138), (52, 152)]; e.polygon(P, fill=INK); e.line(P + P[:2], fill=INK, width=44, joint='curve'); e.polygon([(52, 74), (340, 52), (350, 118), (298, 204), (222, 158), (252, 122), (64, 138)], fill=MUS); e.polygon([(222, 158), (298, 204), (206, 356), (130, 340)], fill='#f0e2d6'); e.line([(222, 158), (298, 204)], fill=INK, width=12)
+    q = q.resize((60, 172), Image.LANCZOS)
+    if flip: a = a.transpose(Image.FLIP_LEFT_RIGHT); a.paste(q, (448 - 278 - 30 + 2, 30), q)
+    else: a.paste(q, (278 - 30, 30), q)
     return a
 paste(im, 'doorL', side(1201, False)); paste(im, 'doorR', side(1231, True))
 # THE TOP: the cell's top = the point. A lilac stripe down the middle, mustard rags of paint at the front, a joint half way

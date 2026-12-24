@@ -15,6 +15,7 @@ import { cbox, kitMats, kitBuild, kitTick, irisHatch } from './kit.js?v=64';
 import { ORB_KINDS, makeOrb, tickOrb, updateFX, plasmaBlast, fireworkStar, clusterPop, vortexPull, vortexBlast } from './fx_orbs.js?v=64';
 import { buildSlice, SLICE } from './slice_arch.js?v=612';
 if (/[?&]sb=pieces\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=pieces', 'sb=roads&pc=1') + location.hash); } catch (e) {}   /* (12zzx_pieces) the TRACK PIECES' test strip */
+if (/[?&]sb=peak\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=peak', 'sb=roads&fun=1&peak=1') + location.hash); } catch (e) {}   /* (12zzz_peak) THE PEAK is the fun track's page with another line */
 if (/[?&]sb=funtrack\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=funtrack', 'sb=roads&fun=1') + location.hash); } catch (e) {}   /* (12zzt) the FUN TRACK is the road kit's page with its own data */
 if (/[?&]sb=twoside\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=twoside', 'sb=roads&two=1') + location.hash); } catch (e) {}   /* (12zzzzz) the TWO-SIDED ARENA too */
 /* (2295, Colin: option C) FIXED PATCH ORDER: the material patches (look, hit flash, enemy hit, spot, facade, GI, glow, wet, warp, accents ...) each wrap
@@ -118,7 +119,7 @@ function ctxReg(key, t) { if (typeof WeakRef !== 'function') return; let S = CTX
    on its own names itself in SBISO.list (one word, its ?sb= name): then the city under it is not built, streamed, ticked or spawned (01 buildLevel / updateChunks, 10 the boot spawns, 05d the
    hives, and the hub's hand-made pieces leave the scene before anything uploads: 12zz_sbiso). The skyline, the far mountains, the sky + its ships stay: those are what is seen from up there.
    A sandbox that stands IN the city (grind, tunnel, metro, city2, citygrid, sewer, gawkers ...) stays off the list. Perf PERFORMANCE: SANDBOX ALONE (jax.sbiso, next load) */
-const SBISO = { list: ['wreck', 'drive', 'roads', 'street', 'horde', 'workshop', 'hiveball', 'homeportal', 'mech', 'swarm', 'supers', 'mother', 'clam', 'holster', 'reach', 'door', 'sigilpad', 'boombox', 'nightalley', 'diner', 'parkdeck',  'playground', 'scrapyard', 'tubes', 'chop', 'noodlelane', 'rooflaundry', 'canal', 'laundry', 'stairalley', 'carwash', 'arcade', 'napyard', 'mart', 'neonwater', 'w1cube', 'w1sphere', 'w1pads', 'w1bld', 'w1core', 'cubetrack', 'breakaway', 'dressup', 'paintshop', 'garage', 'showroom', 'sounds', 'chipfight',
+const SBISO = { list: ['wreck', 'drive', 'roads', 'street', 'horde', 'workshop', 'hiveball', 'homeportal', 'mech', 'swarm', 'supers', 'mother', 'clam', 'holster', 'reach', 'door', 'sigilpad', 'boombox', 'nightalley', 'diner', 'clinic', 'club', 'noodles', 'cinema', 'parkdeck',  'playground', 'scrapyard', 'tubes', 'chop', 'noodlelane', 'rooflaundry', 'canal', 'laundry', 'stairalley', 'carwash', 'arcade', 'napyard', 'mart', 'neonwater', 'w1cube', 'w1sphere', 'w1pads', 'w1bld', 'w1core', 'cubetrack', 'breakaway', 'dressup', 'paintshop', 'garage', 'showroom', 'sounds', 'chipfight',
     'arena', 'drop', 'armlab', 'cuberace', 'dummy', 'world1', 'w1parts', 'w1props', 'w1street', 'cubebase', 'cubepaint', 'puzzles', 'voxel', 'board', 'ckit', 'cube' /* ?zone=cube */],
   /* STANDS IN THE CITY: its streets, its ground or its chunk builder are part of the sandbox. Every sandbox is in one of the two (tools/check.sh fails otherwise; node tools/hidden.mjs <name> shows what is there) */
   city: ['neon01', 'jet', 'robot', 'puck', 'bike', 'hive', 'shaft', 'crane', 'orbit', 'planet', 'w1tiers', 'beacon', 'cubehive', 'rubik', 'gawkers', 'aflyer', 'emp', 'grind', 'construct', 'sewer', 'tunnel', 'metro', 'city2', 'citygrid', 'skatepark', 'territory', 'nature', 'mixstyles', 'fracture', 'budget', 'hexworld', 'chamber'],
@@ -131,7 +132,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 3024; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 3070; // (build 179) the game is CYANIDE (his working title + her name)
 /* (2010, Colin for footage: "every page needs a new tap before audio plays ... if he does tap, the tap makes his hero JUMP") FIRST TAP UNLOCK ONLY: while
    this page's audio has never run, the FIRST gesture (touch / pointer / mouse / key) ONLY unlocks audio: it resumes the AudioContext inside the gesture and
    is swallowed whole (down, moves, up and the synthesised mouse / click, until 400 ms after the last finger lifts) before any game handler sees it -- no jump,
@@ -299,6 +300,7 @@ const fill = new THREE.DirectionalLight(0x9fc0ff, .55); scene.add(fill, fill.tar
   scene.environment = pm.fromScene(envScene, .02).texture; scene.environmentIntensity = .75;
   pm.dispose();
 }
+const ENV0 = scene.environment;   /* 00q: let go when the painted sky's light is in */
 // THE SELECT STAGE: a three-point light on him (warm key, cool rim from behind, soft fill), the world pulled back into haze
 const selKey = new THREE.DirectionalLight(0xffe2c0, 0), selRim = new THREE.DirectionalLight(0x9fd0ff, 0), selFill = new THREE.DirectionalLight(0xffc9a0, 0);
 scene.add(selKey, selKey.target, selRim, selRim.target, selFill, selFill.target);
@@ -635,7 +637,7 @@ function skyLoad(file, turn) { const my = ++SKYLD.n; new THREE.TextureLoader().l
   const pm = new THREE.PMREMGenerator(renderer); const ps = pmSrc(), env = pm.fromEquirectangular(ps).texture; pmKeep(pm); pm.dispose(); if (ps !== t) ps.dispose();
   try { SKY.envH = env.image && env.image.height || 0; } catch (e) {}   /* (1994) the city env's cube-UV height: the day sky's env is made at it (dskyBuild) */
   SKYLD.env = env; const wasE = scene.environment; if (!oldE || wasE === oldE) { scene.environment = env; scene.environmentIntensity = SKY.env; } if (!oldE || stage.environment === oldE) { stage.environment = env; stage.environmentIntensity = SKY.env; }
-  try { if (typeof DSKY !== 'undefined' && DSKY.neb === oldE) DSKY.neb = env; } catch (e) {} if (oldT) { try { oldT.dispose(); } catch (e) {} } if (oldE) { try { oldE.dispose(); } catch (e) {} }
+  try { if (typeof DSKY !== 'undefined' && DSKY.neb === oldE) DSKY.neb = env; } catch (e) {} if (oldT) { try { oldT.dispose(); } catch (e) {} } if (oldE) { try { oldE.dispose(); } catch (e) {} } try { envStandIn(ENV0, env); } catch (e) { console.warn('[stand-in light]', e); }
   let envRT = null; CTXL.envRebuild.push(() => { const pm2 = new THREE.PMREMGenerator(renderer), ps2 = pmSrc(), rt2 = pm2.fromEquirectangular(ps2), e2 = rt2.texture; pm2.dispose(); if (ps2 !== t) ps2.dispose(); const old = scene.environment; if (envRT) try { envRT.dispose(); } catch (e) {} envRT = rt2;
     if (scene.environment === old) scene.environment = e2; if (stage.environment === old || stage.environment === env) stage.environment = e2; }); /* CONTEXT RESTORE: the PMREM is a render target -- lost */
 }); }
