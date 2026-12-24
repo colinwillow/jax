@@ -59,6 +59,9 @@ How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the
 - **YOUR SHIP**: the jet of `?sb=jet`, put down 5 m in front of her; buying it again brings it back to her.
 - The rivals buy rows with `ai: 1`. Their heavy turret got a list of its own to aim at; before, only hers could shoot.
 - **Missing in the game** (not invented here): WORKER BEES do not exist in any form. The HEALTH STATION and the old workshop TURRET are models that unfold and do nothing. The shield has no health: nothing brings it down but its pylons' number (8, the oldest goes). Rivals do not use shields, walls, gates or the ship.
+- What it costs: a full yard (9 thrown things + pylons) looked at upright is 126-146 draws and 188-218k triangles, day and night; sideways up to 176 / 256k. `BGTOY.far` (11 m): further off a robot is its plain far self; a robot's shadow is always the far self's; a pylon that stands is drawn as 4 meshes, not 31.
+- The ship HOVERS (about 1.6 m up, a held jump leaps to about 10 m): that is the game's own jet mode; perf BIKE / JET > JET MODE: FLY = free flight, up to 90 m over the battleground (`JETV.ceil`).
+
 
 ## The match (`src/12zzzzz_bgmatch.js`, on top of 12zzx_mothergame)
 - `?sb=battle` = `?sb=roads&bat=1&mom=1`; `?sb=roads&bat=1` alone = the empty map with three fighters. Card: play menu, BATTLEGROUND, VS BOTS.
