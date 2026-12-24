@@ -26,7 +26,7 @@ function cwWater(T, H, dt) { const W = WTRX; if (!W.on) return; const K = hvK(T)
   else if ((H.rT = (H.rT || 0) - dt) <= 0) { H.rT = .8; wtrxDab(x, z, b[0] * 1.6, .9 * k, .02); }   /* sitting still: a slow ring of ripples from under it */
   /* down onto it: a splash as hard as the fall */
   const lim = K.h + .25; if (H.hs !== undefined && H.hs > lim && hs <= lim && T.vel.y < -3.5) cwSplash(T, x, z, -T.vel.y, sz); H.hs = hs; }
-function cwSplash(T, x, z, vy, sz) { CWT.stats.splash++; waterSplash(x, z, clamp(vy / 9, .35, 1.4) * Math.min(1.15, sz)); for (const J of T.hv.jets) { const p = J.W.g.position, s = Math.sin(T.yaw), c = Math.cos(T.yaw); wtrxDab(x + p.x * c + p.z * s, z - p.x * s + p.z * c, .9 * sz, vy * .12, .5); } }
+function cwSplash(T, x, z, vy, sz) { CWT.stats.splash++; if (T.hv.splash) return T.hv.splash(vy); /* a boat's own (12zzzzz_fleet) */ waterSplash(x, z, clamp(vy / 9, .35, 1.4) * Math.min(1.15, sz)); for (const J of T.hv.jets) { const p = J.W.g.position, s = Math.sin(T.yaw), c = Math.cos(T.yaw); wtrxDab(x + p.x * c + p.z * s, z - p.x * s + p.z * c, .9 * sz, vy * .12, .5); } }
 /* she gets out over the water: it stays afloat, waiting */
 vehOff = (f => function (V) { const r = f.apply(this, arguments); cwLeft(V); return r; })(vehOff); tkOff = (f => function () { const r = f.apply(this, arguments); cwLeft(TRK); return r; })(tkOff);
 function cwLeft(V) { try { if (cwOn() && hvCan(V) && cwDeep(V.pos.x, V.pos.z) && hvToggle(V, true, true)) V.hv.water = true; else if (V.hv && V.hv.on && cwDeep(V.pos.x, V.pos.z)) V.hv.water = true; } catch (e) {} }
