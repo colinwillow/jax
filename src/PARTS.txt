@@ -427,6 +427,7 @@
 12zzz_street
 12zzz_decals
 12zzz_walls
+12zzz_downtown
 12zzzd_carparts
 12zzzd_garageroom
 12zzze_garage
