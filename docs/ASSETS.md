@@ -256,6 +256,19 @@ The shelter's solid leaves its floor open: she can stand in it. The jet leaves t
 | fishbox | a fish on ice that is not dead | 1.9 x 1.35 x 1.1 | opens an eye and flops when she is near | jumps out, turns over, falls back | 3.2k / .6k |
 | stools | a barrel, a bowl, three stools | 2.6 x 1.35 x 2.3 | | the stools gallop, the soup jumps | 3.5k / 1.0k |
 
+### Family 7: robot trash cans (`trash`; `images/reference/bigpush/downtown/trash.webp`, docs/DOWNTOWN.md)
+All duck shut when an enemy is within 7 m. `seed % 4` = body colour (bone, teal, mustard, violet lead). `ns: 1` = no solid boxes of its own, `cut` = metres it is drawn to, `range` = how far STARE rolls, `still: 1` = SHUFFLE does not step aside.
+| id | what | size w x h x d (m) | what it does | hit | tris near / far |
+|---|---|---|---|---|---|
+| chomp | the hungry bin | 1.3 x 1.45 x 1.35 | opens wide when she walks past, snaps shut | snaps, spits junk | 2.5k / .7k |
+| shuffle | a bin on two legs | 1.0 x 1.55 x .9 | steps out of her way | jumps, spits | 1.7k / .4k |
+| hats | lifts its lid with two arms | 1.3 x 1.6 x 1.0 | greets | the lid flies up | 2.3k / .6k |
+| crusher | presses a cube | 1.2 x 2.3 x 1.0 | a cube slides out; she kicks it by walking into it | drops one at once | 2.1k / .6k |
+| dangle | a bin on a crane arm | 1.4 x 2.4 x 1.1 | swings | swings hard | 2.1k / .7k |
+| starer | the dumpster on tracks | 2.3 x 1.95 x 1.75 | rolls out and back, both eyes follow her | the lid jumps | 3.5k / .5k |
+| trio | three on a rail | 1.75 x 1.75 x .85 | the flaps clap a round | the one you hit throws its top | 2.2k / .5k |
+| flop | it fell over | 1.75 x 1.25 x 1.75 | tries to get up, does not | spits | 1.7k / .5k |
+
 ### Making more (for whoever goes on)
 - A type = `parts`, each modelled round its own pivot with the alley's `naaKit` + the helpers in `core.js` (`K.b` box, `K.t` turned, `K.hose`, `K.decal`, `K.vent`, `K.wheel`). Then `init / tick / hit / broke` move parts with `S.pose(part, dx, dy, dz, rx, ry, rz)`, `S.size`, `S.eject(part, velocity)`. At most 48 parts.
 - Decals: `python3 tools/street/sheet.py sheet<N> <4x4 picture.png> 16 names`. Wear: `images/street/wear.webp`.

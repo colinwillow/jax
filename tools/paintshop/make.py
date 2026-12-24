@@ -27,6 +27,7 @@ if 'paints' in what:
         im = seamless(Image.open(f).convert('RGB')).resize((512, 512), Image.LANCZOS); o = R + 'textures/paints/' + os.path.basename(f); im.save(o, quality=78, method=6); print(os.path.basename(f), os.path.getsize(o) // 1024, 'KB')
 
 if 'stickers' in what:
+    import sys; sys.path.append(os.path.dirname(os.path.abspath(__file__))); from bleed import bleed
     os.makedirs(R + 'textures/stickers', exist_ok=True)
     for f in sorted(glob.glob(C + 'stickers/*.webp')):
         im = Image.open(f).convert('RGBA'); n = im.width // 4; q = 256 if 'big' in f else 208; o = Image.new('RGBA', (q * 4, q * 4))
@@ -37,7 +38,7 @@ if 'stickers' in what:
         for i in range(16):
             c = own(i); b = c.getchannel('A').point(lambda v: 255 if v > 24 else 0).getbbox(); c = c.crop(b); k = (q - 8) / max(c.size); c = c.resize((max(1, round(c.width * k)), max(1, round(c.height * k))), Image.LANCZOS)
             o.paste(c, (i % 4 * q + (q - c.width) // 2, i // 4 * q + (q - c.height) // 2))
-        p = R + 'textures/stickers/' + os.path.basename(f); o.save(p, quality=82, alpha_quality=90, method=6); print(os.path.basename(f), o.size, os.path.getsize(p) // 1024, 'KB')
+        p = R + 'textures/stickers/' + os.path.basename(f); bleed(o).save(p, quality=82, alpha_quality=90, method=6, exact=True); print(os.path.basename(f), o.size, os.path.getsize(p) // 1024, 'KB')
 
 # ---- the cars' ink. A layer = float RGBA 0..1, plain (not premultiplied)
 HCA = dict(doorL=(0, 0, 448, 224), doorR=(448, 0, 448, 224), seat=(896, 0, 128, 128), bonnet=(0, 224, 288, 224), front=(288, 224, 480, 160), shield=(768, 224, 256, 208), wheel=(0, 448, 256, 256), plain=(256, 448, 256, 160), skid=(512, 448, 256, 160),
