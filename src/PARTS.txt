@@ -397,6 +397,8 @@
 12zzz_supstretch
 12zzz_supmammoth
 12zzz_supkilo
+12zzz_supbunny
+12zzz_suppeach
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
@@ -418,6 +420,7 @@
 12zzzf_garagebots
 12zzzg_garageshow
 12zzzh_garageloads
+12zzzi_garagefx
 12zzzi_garagepieces
 12zzzz_opkit
 12zzzz_opshapes
@@ -453,3 +456,4 @@
 13j_markers
 14a_goalkit
 14b_goalshow
+14c_arenalook

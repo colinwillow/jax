@@ -143,4 +143,4 @@ function scTick(dt) { const G = SCG; if (!G.on) return; const st = weapon() === 
   G.steam.visible = G.heat > .05 || mcnCover();
   if (!ch && !fi && G.heat > .06 && (G.tickT -= dt) <= 0) { G.tickT = .16 + .5 * (1 - G.heat) * (.6 + Math.random()); try { sfxSet('ui', .05 + .07 * G.heat, 1.7, 2.3); } catch (e) {} }
   if (!ch && !fi && G.coolT > 7) { G.heat = 0; G.spinV = 0; G.open = G.plate = G.vent = G.kick = G.openV = G.plateV = G.ventV = G.kickV = 0; G.chg = 0; o.position.set(0, 0, 0); G.U.uMv.value.set(0, G.spin, 0, 0); G.U.uGl.value.set(0, 0, G.last % 200, 0); G.still = true; G.steam.visible = false; } }
-MGC.scOn = true; try { scMake(); } catch (e) { console.warn('[super cannon] the gun', e); MGC.nw = false; }
+MGC.scOn = true; /* built at the end of 12zzr_gunpaint: gnpWeld reads that part's tables, and here they don't exist yet (3010-3027 fell back to the OLD tube) */

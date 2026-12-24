@@ -1,8 +1,9 @@
 # THE EGG FLYER's paint: python3 tools/vehicles/paint_egg.py -> textures/vehicles/herocar_egg.webp. Cells: HCA in src/12zzm_herocar.js + src/12zzr_hovercraft.js
 SHEET = 'hover_and_egg.webp'; exec(open('tools/vehicles/paint_common.py', encoding='utf8').read()); basics(im)
-LIME, BLK, OX, CRUST = '#c2d024', '#26232c', '#8a3436', '#8a5a44'
+paste(im, 'char', rusty(224, 160, '#6a4a6c', .8, 9))
+LIME, BLK, OX, CRUST = '#c2d024', '#26232c', '#b04440', '#8a5a44'
 def lime(w, h, seed, spots=(), amt=.55):   # lime, rust eating in from the edges in small flakes, black spots with a soft wobble, a dull light on each. spots: (x, y, rx, ry) in pixels
-    a = blotch(rusty(w, h, LIME, amt), CRUST, .86, 22, seed); m = np.zeros((h, w), bool); Y, X = np.mgrid[0:h, 0:w]
+    a = blotch(rusty(w, h, LIME, amt), CRUST, .9, 22, seed); m = np.zeros((h, w), bool); Y, X = np.mgrid[0:h, 0:w]
     for i, (x, y, rx, ry) in enumerate(spots): t = np.arctan2((Y - y) / ry, (X - x) / rx); q = 1 + .1 * np.sin(t * 2 + i * 1.9) + .06 * np.sin(t * 3 + i); m |= np.hypot((X - x) / rx, (Y - y) / ry) < q
     k = noise(w, h, 7, seed + 9); a.paste(rusty(w, h, BLK, .5, 5), (0, 0), Image.fromarray((m & (k > .03)).astype(np.uint8) * 255).filter(ImageFilter.GaussianBlur(.7)) if 'ImageFilter' in globals() else Image.fromarray((m & (k > .03)).astype(np.uint8) * 255))
     return a
