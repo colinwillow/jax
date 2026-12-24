@@ -80,6 +80,8 @@ The view alone: the arena seen from the hub 40 draws / 122k triangles, the hub s
 | arena | 176 | 135 |
 | back home | 183 | 142 |
 
+With the small sheets of SPEED.md merged in (build 3168 on): hub 80, door open 101, arena 99, back home 101 MB. The old warp with the switches off: 88 / 100 MB.
+
 What it was (`src/12zzx_homemem.js`, only with a portal switch on, only on phones; perf PERFORMANCE: PORTAL MEMORY):
 1. Three light maps of 8 MB each (title studio, dead once the game runs; city sky; hub). All made at half the side: 2 MB each. ALL of them or none: three keys every lit program by this size, so hub2 / a new place must use `hpmEnv()` or `conEnvSize()` too.
 2. The sky: three made a cube of 506 px a side from a painting with 256 px for that side. Made at 256, the flat painting leaves the card: 8.5 -> 2 MB.
