@@ -494,6 +494,7 @@
 12zzzz_cityplaces
 12zzzz_downtown
 12zzzz_sidestreet
+12zzzz_farweld
 12zzzzz_showpieces
 12zzzzz_showroom
 12zzzz_drop
@@ -521,6 +522,7 @@
 14c_arenalook
 14d_goalmore
 14e_goalpick
+15z_onebutton
 15a_skyhive
 15b_skyhplay
 15c_skyhbeats
@@ -533,3 +535,4 @@
 15f_skythings4
 15g_squidfar
 15g_ridepick
+15h_skysecret
