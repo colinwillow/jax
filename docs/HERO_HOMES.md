@@ -60,6 +60,10 @@ Pictures: `images/reference/bigpush/hero_homes/`: `kilo_plan` (to scale), `kilo_
 - **From the roof** the small things, the bay rides and Kilo are hidden (`R.high`): 277k to 209k triangles upright, looking out over the street.
 - **Bay rides are heavy** (14 to 20 k triangles each, never culled by themselves): `bshBays` shows only those the camera sees, and past 18 m the city's light version (`CRD.far`, about 1.5 k; a car without one stays full).
 - **Street art:** `BSART` in `src/12zzzz_bigshop.js`, the carved pictures through DECAL (place 'bigshop', one draw, no new texture).
-- **Tightest views (upright, night, her own car on the pad):** from behind the pad looking out 223 k, from the roof looking out 227 k. Most of it is the street.
+- **Triangles (upright, night, a truck on the pad):** looking into the hall 90 to 156 k; from behind the pad looking out 203 to 218 k, of which about 30 k is the shop, the rest is the street seen through the gate. Skipping street pieces beside the gate was tried and saved nothing. From the roof looking out 209 to 227 k.
+- **Slices:** `slice: true` on a room (kit.js `K.slice`) sorts its two big meshes by depth and draws only what lies before the camera. Made for deep halls; only this room uses it.
+- **Kilo's place:** 2.7 m beside the lane, so he is fully in the upright picture as she walks in; while she is outside he is put back there.
+- **No crowns:** the pink door carries a carved tooth (tools/inside_pack.py, then tools/inside_ktx.mjs kilo).
+- **Left for later, after Colin has been inside:** the day front from about 90 m is paler than its neighbours; no recorded voice; never tried on a real phone; evening and dream inside not looked at.
 - **Haze on the outsides (kit.js, all inside-kit houses):** starts at 24 m and is thinner (.0055), so the front has its colours by day.
 - **Triangles from behind the building looking north:** the street alone is 213k there, with it about 240k.

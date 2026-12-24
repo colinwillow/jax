@@ -40,5 +40,23 @@ A tap jumps to the next stage.
 ## Online (proposed Dec 24, no answer yet)
 `rgPick(seat, { h, r, l })` is the one door for every pick. Messages: `pick` (hero, outfit, ride, paint, ready), `go` (seat order + seed, the host's), `in` (my track is ready), `race` (the moment of GO). Seat = lane = grid box.
 
+## Into the race (step 3): no page change
+The page is the race's own (`sb=roads&fun=1&race=1&rg=1`, 15j_racemode); its film is replaced by ours.
+- The ring's three bots ARE three of its five rivals (`RGBOX`: seat -> box on the grid); the other two wait in the front row.
+- While you wait on the plate your pick is put on for real (`rgReal`: hero, then ride). The arrival waits for it.
+- When it starts, the real grid is set up unseen (`rgRaceOn`). At the end the real cars take over in one frame (`rgGive`), standing exactly where the copies stood. The hall is freed; the shut iris stays (2 draws).
+- The three rivals keep their real faces until they are 60 m off; the race's own driver is one small figure for all.
+- The game's camera does not run while `DBG.camHook` is set and needs 1.15 s to come round: so the hook goes at the swap, and only the PICTURE is held and blended (`rgCamGive`).
+- The page's own parked buggy stood in the middle of the grid: it is put on the grass.
+- AGAIN after the race = the race's own AGAIN (no garage).
+
+Checked: a whole lap by the autopilot after it (`tools/race/lap.sh`), finish, places, 0 errors.
+Measured (headless, software drawing): hall built in 180-350 ms, a ring car 100-126 ms, hero + ride put on 58 ms; textures in the scene about 88 MB by counting pixels (138-145 textures). No phone yet.
+
+![to go](../images/feedback/racegarage/3_to_go_sideways.webp)
+
 ## Not there yet
-The real race after it (step 3: it stops on the grid, AGAIN), the real pickers + track menu (4), the look (5), 8 players (a second plate), a collider on the shut iris (cars drive on the road under it, .05 m).
+- The track building itself ahead of you.
+- The real pickers + the track menu (4), the look (5).
+- If you pick the same hero as a rival there are two of them.
+- 8 players (a second plate); a collider on the shut iris (cars drive on the road under it, .05 m); THE PEAK and other tracks.

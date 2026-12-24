@@ -145,6 +145,13 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    **19 + 20 together, the game's whole process as Linux counts it (one run each): street 1,024 > 913 MB, city 935 > 888 MB.** The kept files (17 MB in the street) sit in the browser's own process.
    A phone's numbers will differ; Safari shows them only with a Mac attached.
 
+21. **The borrowed clips without the body** (07 `clipSrc`, `tools/clipsonly.mjs`, all machines). 26 heroes move with CYANIDE CLASSIC's clips, so her whole model came down for every player though she is off the roster: the largest file
+   of the game. Now her skeleton + 59 clips only: 2,693 > 1,015 KB at the title and everywhere. Compared clip by clip on five heroes: 17,464 tracks, same keys, at most .025 degrees apart.
+   - Two traps. Her own loader finishes her clips IN PLACE after "keeping" them, so borrowers get the finished ones (on the title only the title's, the others at the first hero loaded in play): `clipSrc` does the same through the shared
+     `clipSeam`. And 16-bit turns must be normalised after loading, or three's slerp snaps at the loop seams (.4 degrees).
+   - After changing `cybergirl.glb`: `node tools/clipsonly.mjs models/characters/cybergirl.glb`; `check.sh` fails when it was forgotten.
+   Perf PERFORMANCE: BORROWED CLIPS (`jax.clipsonly`), next load.
+
 ## Tried and left out
 
 - **Skipping the matrices of things that stand still.** Exact (0 of 4200 matrices differed) and 4200 > 1362 were worked out, but a walk over the scene only went
