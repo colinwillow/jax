@@ -603,6 +603,7 @@
 16a_sideview
 16b_reveal
 15wa_things
+15wb_backpack
 15x_animemouth
 15w_world
 15x_worldplace
