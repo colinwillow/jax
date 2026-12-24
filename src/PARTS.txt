@@ -435,6 +435,10 @@
 12zzzzz_bgtoys
 12zzzzz_bgdrive
 12zzzzz_bgyards
+12zzzzz_big0
+12zzzzz_bigtower
+12zzzzz_bighive
+12zzzzz_biglug
 12zzzzz_bgswitch
 12zzz_supers
 12zzz_superorb
