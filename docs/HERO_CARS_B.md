@@ -17,6 +17,7 @@ See one: play that hero in `?sb=drive&car=hero`, or `?sb=showroom&piece=<hero>-c
 - What stands above the line `//@GAME` runs without the game: `node tools/hs_view.mjs '[{"car":"stretch","yaw":40,"bend":0.6}]' out.jpg` takes ten seconds.
 - In the game by a script: `node tools/hs_shots.mjs <out prefix> <hero> steps.json`.
 - Paint: `python3 tools/herocar_sheet2.py <name>`, `python3 tools/herocar_crate.py <name>`, `python3 tools/paintshop/make.py car:<name>`.
+- IN THE PAINT SHOP a part is painted only if its NAME is one the shop knows (`HCPP` in `12zzr_carpaint.js`: bonnet, door, tail side, tail plate ..) and it uses that row's cells. A strange car says so in its row: `shop.as: [[/^back /, 'door'], ..]`. Do not rename the part itself to `door`: the frame splits a part called `door` into tiles. Without it only the wheels, seat and lamps change (it was so for FUSE, ROACH and SEVEN until this build). Look: `images/feedback/bigpush/vehicles/painted_three.jpg`.
 - `python3 tools/hs_contact.py` puts a contact sheet together.
 
 ## STRETCH: the tail
@@ -26,7 +27,7 @@ The tail is a weight on wheels with its own heading in the world (`HSLM` in `12z
 - `HSVN` in `12zzm_hs_van.js`: `hold` = how long the ramp stays down after the handbrake, `again` = seconds between two loads, `dmg`, `life`. The ramp is the limb `ramp`; it stops where the road is, so it lies right on a slope. Six loose meshes for the junk, hidden when unused.
 - What the road feels is wider than what is drawn (`geo.track` 1.14, drawn `HSVN.tr` .93), and `drive.rollTurn` .034: at .05 it fell on its side in every full bend.
 - Paint: `python3 tools/vehicles/paint_van.py`, then `tools/herocar_crate.py van`, then `tools/paintshop/make.py car:van`. Drawing: `images/reference/bigpush/vehicles/needle_van_flat.webp`.
-- Open: another car can NOT drive up the ramp or jump off it yet (it is only drawn); nobody can ride in the back; not checked on a real phone, in the paint shop, online or in the city.
+- Open: another car can NOT drive up the ramp or jump off it yet (it is only drawn); nobody can ride in the back; not checked on a real phone, online or in the city.
 
 ## ROACH: no upside down
 - `HSFL` in `12zzm_hs_flat.js`. The hull is one limb (`hull`) that is the same shape above + below; the seat, hoop and screen stay upright in a ring in its middle. `HS.x.side` counts half turns (odd = belly up), read from the car trick's own progress (`V._tr.cur`, roll only). Folding the car puts it back.
