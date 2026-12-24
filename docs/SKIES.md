@@ -29,7 +29,7 @@ From code: `skySet('moon', { tint: 0x38d8f0, k: .5 })`, and `skySet(null)` = tod
 - Pictures: `node tools/skies.mjs <folder> sheet,hud,cost` (about 65 s), also `round:<sky>:<TIME>` and `wide:<sky>:<TIME>`.
 - Not touched: the cube race's own sky, the garage, the hub.
 
-# WHAT FLOATS (`src/15c_skythings.js`, `src/15d_skythings2.js`, `src/15e_skythings3.js`)
+# WHAT FLOATS (`src/15c_skythings.js`, `src/15d_skythings2.js`, `src/15e_skythings3.js`, `src/15f_skythings4.js`)
 
 Debug button, LOOK, **SKY SQUID: NEW / OLD** (OLD until Colin has judged). In `?sb=sky`: THING puts one near the roof and its far copies in the sky; SQUID: OLD shows the old flock from the same place.
 ```js
@@ -46,5 +46,7 @@ Heights count from her ground: a level that floats at 260 m gets them above it, 
 | `tornblock` THE TORN BLOCK | NEAR | 13.6k / 2.3k | six lived-in floors on torn ground, drifting about a metre; pavement, balconies and roof carry her. Lights go on and off by themselves; every half minute the fuse goes: dark, the floors come back one by one, dirt drops. Move FUSE |
 | `drillmount` THE DRILLED MOUNTAIN | FAR | 7.4k / 2.8k | the bit turns and pushes in and out, rubble rides the belt and falls off; now and then it jams, all of it shakes, it breaks free at speed. Move JAM |
 | `deadboard` THE DEAD BILLBOARD | FAR | 5.7k / 2.5k | a tired burger on two coughing rockets, legs dangling; the lamps come back, it beams for four seconds, gives up. A hit wakes it. Move SMILE |
+| `whaler` THE WHALE HAULER | NEAR | 6.8k / 2.5k | drifts a metre and a half to and fro; the walk along its back, the hut, its flanks and the two big cargo nets carry her (it never tips while near). Tail and fins swim, sad eyes blink; every half minute it sings: jaw down, steam from the blowhole, lamps running. Move SING |
+| `teapot` THE TEAPOT | FAR | 5.7k / 2.4k | somebody lives in it; it boils: the lid dances, steam, it hops on four rocket feet. Move BOIL |
 
 Pictures they are built from: `images/reference/sky/things/`. New thing: a section in `15c_skythings.js` = `asDef(...)` + one `skyThing(...)` row; give the far version its own plain parts with `{ only: true }`.
