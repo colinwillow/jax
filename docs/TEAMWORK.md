@@ -45,5 +45,5 @@ Its own robots, its own rules file: `src/12zzzzz_bpt4_team.js` (SNATCH, BOMB DRO
 The arenas do not draw a hive that is far away or behind the camera (`bgmTick`, `marTick`), and its flyers are part of its mesh. They ask `rtAt(B)`: where a flyer of that hive carries something.
 
 ## Cost
-All cables and claws: one draw, the bolts' own program. A bomb: one mesh with the hive's own paint. The robots are the ones that are there anyway. Measured in the sandbox, same picture with and without a team: 0 to 1 draw more, no new programs. Battleground on LOW (headless), a team-up in the middle of the picture: 62 to 71 draws, 77 to 110k triangles.
+All cables and claws: one draw, the bolts' own program. A bomb: one mesh with the hive's own paint. The robots are the ones that are there anyway. Measured in the sandbox, same picture with and without a team: 0 to 1 draw more, no new programs. Battleground on LOW (headless), a team-up in the middle of the picture: 20 moments of one match, 58 to 140 draws, 60 to 181k triangles; without the carrying hive's cables 58 to 140 and 60 to 193k (so the team-up itself is within the noise).
 A hive's flyers are part of the hive's mesh, so the far cull (12f_prof) used to hide them when only their hive was past the fog. Its box now follows the flyers.
