@@ -635,6 +635,7 @@ function voBag(k, tier) { const L = VO_TIER[k] && VO_TIER[k][tier]; if (!L || !L
   const keep = Math.min(5, L.length - 1), avoid = recent.slice(recent.length - keep); const pool = L.filter(id => !avoid.includes(id) && voBuf(id)); if (!pool.length) return null;
   const id = pool[Math.floor(Math.random() * pool.length)]; recent.push(id); if (recent.length > 8) recent.shift(); return id; }
 function voHero(id, vol) { const buf = voBuf(id); if (!buf || !AC) return false; const g = AC.createGain(); g.gain.value = vol; g.connect(OUT()); const s = AC.createBufferSource(); s.buffer = buf; s.connect(g); s.start();
+  try { if (typeof MOUTH !== 'undefined' && MOUTH.on) g.connect(mouthAn()); } catch (e) {} /* the barks move her mouth too */
   VO.heroG = g; VO.heroEnd = AC.currentTime + buf.duration; return true; }
 function heroBark(ev = {}, vol = .9) { if (CHAT.mode === 'off' || !AC) return; const M = CHAT_M[CHAT.mode] || CHAT_M.normal, now = performance.now() / 1000; CHAT.kills++;
   if (now - CHAT.lastT < CHAT.cd * M.cd) return;
