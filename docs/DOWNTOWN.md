@@ -81,4 +81,5 @@ They stand on the south side of the first block (not on the street at x 91 as pl
 - Behind: light on containers and tower; stars thinner and dimmer while she is in this street (`dsRings`). Mouth: lamp at the left edge, two flag lines, shoes, bins, bags, crates.
 - Costs, LOW at night: her own camera 89-91 draws, 163-175k triangles; upright fixed 90-94, 191-206k; wide 108-115, 232-250k. No new textures.
 - Weak: a broken street lamp goes out but the wall behind it hardly darkens (the shop lamps light it too); steam and figures stand still.
-- NEXT: the climb over the mural and up to the train bridge.
+- THE CLIMB: a fire stair (`dtEscape`) from the pavement at x 8.4, z 107 to the roof over the noodle painting (19 m), a landing, the cinema's roof, a plank, the brick house, the roof of the train on its bridge, the bridge deck, the street. `tools/downtown/sideclimb.js` walks it with her real moves. Pictures: `side_climb.jpg`.
+- Test habit: wait for a NEW live.log before reading a result; an old log or picture looks just like a pass.

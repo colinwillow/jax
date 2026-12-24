@@ -1,0 +1,6 @@
+// THE SKY SET, step 2: node tools/skies/ktx.mjs [id ...]   (cd tools && npm i first) -- /tmp/skies/<id>.png -> images/sky/set/<id>.ktx2: one byte a pixel on the card, no small sizes (a sky is only ever magnified), upside down already
+import sharp from 'sharp'; import { encodeToKTX2 } from 'ktx2-encoder'; import { writeFileSync, readdirSync } from 'fs'; import { dirname, join } from 'path'; import { fileURLToPath } from 'url';
+const D = join(dirname(fileURLToPath(import.meta.url)), '../../images/sky/set'), S = process.env.OUT || '/tmp/skies';
+const imageDecoder = async b => { const { data, info } = await sharp(Buffer.from(b)).ensureAlpha().raw().toBuffer({ resolveWithObject: true }); return { data: new Uint8Array(data), width: info.width, height: info.height }; };
+const L = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(S).filter(f => f.endsWith('.png')).map(f => f.slice(0, -4));
+await Promise.all(L.map(async n => { const b = await sharp(join(S, n + '.png')).flip().removeAlpha().png().toBuffer(); const k = await encodeToKTX2(new Uint8Array(b), { isUASTC: true, needSupercompression: true, generateMipmap: false, isPerceptual: true, isSetKTX2SRGBTransferFunc: true, enableRDO: true, rdoQualityLevel: 1.5, imageDecoder }); writeFileSync(join(D, n + '.ktx2'), k); console.log(n, k.length >> 10, 'KB'); }));
