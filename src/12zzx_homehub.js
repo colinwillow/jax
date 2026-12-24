@@ -44,7 +44,7 @@ function hphTick(dt) { if (!HPH.built) { if (CON.st !== 'hall' || !CON.gateF) re
   if (HPH.bmT > 0 && hub && (HPH.bmT -= dt) <= 0) BOT.match = HPH.bm === undefined ? null : HPH.bm; if (!hub) HPH.ready = true;
   if (hub && HPH.on) { const want = CON.arm === 'arena' && CON.gateGo && CON.gateGo.lock >= 1; HPH.ready = HPH.ready && ARN.built || (CON.arm === 'arena' && hphReady());
     if (CON.arm === 'arena') { CON.prevGz = undefined; if (CON.memb) CON.memb.visible = false; }
-    if (want && H.st === 'puck' && A.st === 'puck' && !HPT.last2) { H.to = A; A.to = H; for (const S of [H, A]) { S.st = 'unfold'; S.ev = 0; S.shut = false; S.T = 0; } } if (!want && H.st === 'up' && !H.shut && !HPT.thru && !HPT.last2) { H.shut = A.shut = true; } }
+    if (want && H.st === 'puck' && A.st === 'puck' && !HPT.last2) { for (const S of [H, A]) if (S.to && S.to.to === S) S.to.to = null; H.to = A; A.to = H; for (const S of [H, A]) { S.st = 'unfold'; S.ev = 0; S.shut = false; S.T = 0; } } if (!want && H.st === 'up' && !H.shut && !HPT.thru && !HPT.last2) { H.shut = A.shut = true; } }
   for (const S of [H, A]) S.R.root.visible = S.T > 0 || S.st !== 'puck' || (S === H && HPH.on && CON.arm === 'arena'); }
 /* the way home: thrown in the arena only; not in a match with rules, not while a goal plays */
 function hphThrow() { if (!HPH.built || hphPlace() === 'hub') return false; if (typeof ARNM !== 'undefined' && ARNM.on && ARNM.st === 'play') { try { lootToast('FINISH THE MATCH FIRST', 0xff7ac0); } catch (e) {} return false; } if (HPT.last2 || HPT.thru) return false; hphDisarm(); return hmpThrow(); }
