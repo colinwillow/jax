@@ -15,22 +15,14 @@ def back(seed):
     d.line([(p, 112 + 5 * math.sin(p * .05)) for p in range(0, 449, 8)], fill=INK, width=3); rivets(d, [(X[i] + 13, y) for i in range(1, 5) for y in (28, 74, 146, 196)], 1, 2.2)
     return a
 A = back(911); paste(im, 'doorL', A); paste(im, 'doorR', back(955).transpose(Image.FLIP_LEFT_RIGHT))
-# THE BELLY: bone, plate lines, black ends, his cockroach as a stencil. The cell is the whole belly from below: its top = the TAIL end (v = 1 - u: the nose is at the bottom)
+# THE BELLY: bone, plate lines, black ends, carved bones + a skull. The cell is the whole belly from below: its top = the TAIL end (v = 1 - u: the nose is at the bottom)
 W, H = 288, 224; B = pl(W, H, BONE2, 933, .7, .93); q = B.resize((W * 4, H * 4)); d = ImageDraw.Draw(q); E = lambda x, y, rx, ry, f: d.ellipse([(x - rx) * 4, (y - ry) * 4, (x + rx) * 4, (y + ry) * 4], fill=f)
 # (1 m = 185 px across, 53 px along: everything is drawn 3.5 times as wide as it is long)
-def roach(cx, cy, k):
-    s = lambda x, y: ((cx + x * k * 3.46) * 4, (cy + y * k) * 4); ink = '#2a1c2c'
-    for m in (1, -1):
-        for (x0, y0), (x1, y1), (x2, y2) in (((.2, -.35), (.75, -.75), (.85, -1.25)), ((.25, .0), (.95, .1), (1.15, .6)), ((.2, .35), (.85, .75), (1.0, 1.5))): d.line([s(m * x0, y0), s(m * x1, y1), s(m * x2, y2)], fill=ink, width=14, joint='curve')
-        d.line([s(m * .1, -.95), s(m * .4, -1.5), s(m * .95, -1.8)], fill=ink, width=8, joint='curve')
-    E(cx, cy + .15 * k, .42 * k * 3.46, 1.0 * k, ink); E(cx, cy - .72 * k, .33 * k * 3.46, .32 * k, ink); d.line([s(0, -.4), s(0, 1.1)], fill=BONE2, width=8)
-    for y in (0, .35, .7): d.line([s(-.34, y), s(.34, y)], fill=BONE2, width=5)
 d.rectangle([0, 0, W * 4, 24 * 4], fill='#2e2432'); d.rectangle([0, 200 * 4, W * 4, H * 4], fill='#2e2432')
 for x in range(-20, 300, 46): d.polygon([(x * 4, 200 * 4), ((x + 23) * 4, 200 * 4), ((x + 38) * 4, 186 * 4), ((x + 15) * 4, 186 * 4)], fill=HOT)
-roach(144, 58, 15); roach(144, 168, 13)
 B = q.resize((W, H), Image.LANCZOS); d = ImageDraw.Draw(B)
 for u in (.167, .319, .638, .79): d.line([(0, H * (1 - u)), (W, H * (1 - u))], fill=INK, width=2)
-rivets(d, [(x, H * (1 - u) + 5) for u in (.167, .319, .638, .79) for x in range(20, 288, 50)], 1, 1.8); paste(im, 'bonnet', B)
+B = put(put(B, carved('tags', 1, 3, 146, 42), 71, 36, .5), carved('icons', 0, 0, 132, 40), 78, 146, .5); d = ImageDraw.Draw(B); rivets(d, [(x, H * (1 - u) + 5) for u in (.167, .319, .638, .79) for x in range(20, 288, 50)], 1, 1.8); paste(im, 'bonnet', B)
 paste(im, 'cloth', (lambda a: (lambda d: [d.line([(x, 0), (x + rng.uniform(-14, 14), 224)], fill=c, width=int(rng.integers(2, 7))) for x in range(4, 224, 15) for c in [('#8a2a56', '#f07aa4', '#a83668')[int(rng.integers(3))]]] and a)(ImageDraw.Draw(a)))(rusty(224, 224, '#d8447c', .5, 4)))
 paste(im, 'tusk', rusty(128, 96, '#8a4a6e', .95, 8)); paste(im, 'tube', rusty(128, 96, '#544a6c', .95, 5)); paste(im, 'rust', rusty(128, 96, '#7a5444', 1.1, 6)); paste(im, 'char', rusty(224, 160, '#43304a', .85, 9)); paste(im, 'cover', pl(128, 128, PLUM2, 977)); paste(im, 'belt', rusty(128, 96, '#5c4a30', .4, 4))
 def lea(w, h, n, c, dk, lt): a = rusty(w, h, c, .3, 3); d = ImageDraw.Draw(a); [d.line([(0, int(h * i / n)), (w, int(h * i / n))], fill=dk, width=4) for i in range(1, n)]; [d.line([(0, int(h * i / n) + 4), (w, int(h * i / n) + 4)], fill=lt, width=1) for i in range(1, n)]; return a
