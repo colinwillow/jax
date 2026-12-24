@@ -77,7 +77,7 @@ To join a third place: a snapshot with its own `RD` ... (`wldFresh`), its page's
 | textures: city alone / both lands | about 101 / 111 to 116 MB, by what the city had loaded before |
 | five round trips in one page (before the last merge of main) | 111.4 MB and 182 textures after every one, shapes 958 to 962, shaders 302 to 304 |
 | the merged build | one round trip: 114.2 to 115.5 MB |
-| draws, triangles at ten views from the lane to the lap | 69 to 98, 78 to 125 k |
+| draws, triangles at nine views from the lane to the lap | 69 to 89, 93 to 120 k (LOW: the track in seven draws, `12zzzzzz_roadweld`, made in steps here) |
 | the swap frame | 5 to 12 ms of script |
 | longest building step | up to 65 ms on this server (a car model), most under 8; first draws of new shaders up to 380 |
 | the drive | 1.77 km, 46 s in the buggy at 34 m/s |
