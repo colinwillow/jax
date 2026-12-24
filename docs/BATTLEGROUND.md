@@ -122,7 +122,7 @@ Levers on striped stands with a mast and a lamp. Stand by one and use it, or kic
 ## The match (`src/12zzzzz_bgmatch.js`, on top of 12zzx_mothergame)
 - `?sb=battle` = `?sb=roads&bat=1&mom=1`; `?sb=roads&bat=1` alone = the empty map with three fighters. Card: play menu, BATTLEGROUND, VS BOTS.
 - **It is the Mother match, not a copy of it** (docs/MOTHER_MODE.md): same chips, prices, wheel, stages, brain. There are now SIDES 0 to 3 instead of ours / theirs; with two sides everything is as it was. 0 is always the player of this screen, side s lives in home s.
-- **Who wins:** the last Mother standing. A side whose Mother falls is out, its hero plays on without her. From 5:00 (`MTGR.heat`) all Mothers overheat, so a match always ends. "Most chips when the time runs out" is not built: overheating does that job.
+- **Who wins:** the last Mother standing. A side whose Mother falls is out, its hero plays on without her. From 4:30 (`MTGR.heat`) all Mothers overheat, so a match always ends. "Most chips when the time runs out" is not built: overheating does that job.
 - **Who goes for whom:** robots and machine heroes go for one Mother at a time (`bgmVs`): a hurt one, a near one, one that is not already everybody's. Yours go for the rival whose home you were near last. What is within 17 m is fought in any case (`MOM.pickK`).
 - **How they get about:** a grid of 1 m cells for the last metres (`bgmNav`, about 0.4 s once at the start), a net of points along the roads and the footbridge for the long way (`bgmNet`, `bgmWay`). Robots and heroes both use the throwers. Heroes ride the lift.
 - **The press and the power are on the Old Mother's back** (23.6 m up). The power comes every 75 s: whoever stands there 3.2 s first has it.
