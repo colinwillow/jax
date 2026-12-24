@@ -270,8 +270,13 @@ document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
 // WHO MADE IT (12f 'draws max' labels): every object added straight to the scene is stamped with the function that added it (its caller, from the stack)
-{ const add0 = scene.add; scene.add = function (...o) { let by = ''; if (o.every(x => !x || !x.isObject3D || x.userData._by !== undefined)) return add0.apply(this, o); try { const L = new Error().stack.split('\n'); for (let i = 2; i < Math.min(L.length, 7); i++) { const m = /at (?:Object\.|Function\.)?([\w$.]+) /.exec(L[i]) || /^([\w$]+)@/.exec(L[i]); if (m && !/^(add|Object3D|Scene|scene\.add)$/.test(m[1])) { if (/^(Array|Map|Set)\.|^new$/.test(m[1])) { const q = /:(\d+):\d+\)?$/.exec(L[2] || ''); by = q ? 'L' + q[1] : m[1]; } else by = m[1]; break; }   /* (2463) a .map / .forEach callback: its line, not 'Array.map' (one name for a dozen features) */ } if (!by) { const m = /:(\d+):\d+\)?$/.exec(L[2] || ''); if (m) by = 'L' + m[1]; } } catch (e) {}
-    for (const x of o) if (x && x.isObject3D && !x.userData._by) x.userData._by = by; return add0.apply(this, o); }; }
+/* (docs/SPEED.md 12) a call stack is dear (0.05 to 0.3 ms): things that come and go (sparks, debris, shots) share a geometry, so the label is remembered by it (WHOBY), and V8 writes only the 6 lines read here */
+const WHOBY = { m: new WeakMap(), on: true, n: 0, hit: 0 };
+{ const add0 = scene.add; scene.add = function (...o) { let by = ''; if (o.every(x => !x || !x.isObject3D || x.userData._by !== undefined)) return add0.apply(this, o);
+    const g0 = WHOBY.on && o.length === 1 && o[0].geometry, w0 = g0 && WHOBY.m.get(g0); if (w0) { WHOBY.hit++; o[0].userData._by = w0; return add0.apply(this, o); } WHOBY.n++; const l0 = Error.stackTraceLimit;
+    try { if (WHOBY.on && l0 > 6) Error.stackTraceLimit = 6; const L = new Error().stack.split('\n'); Error.stackTraceLimit = l0; for (let i = 2; i < Math.min(L.length, 7); i++) { const m = /at (?:Object\.|Function\.)?([\w$.]+) /.exec(L[i]) || /^([\w$]+)@/.exec(L[i]); if (m && !/^(add|Object3D|Scene|scene\.add)$/.test(m[1])) { if (/^(Array|Map|Set)\.|^new$/.test(m[1])) { const q = /:(\d+):\d+\)?$/.exec(L[2] || ''); by = q ? 'L' + q[1] : m[1]; } else by = m[1]; break; }   /* (2463) a .map / .forEach callback: its line, not 'Array.map' (one name for a dozen features) */ } if (!by) { const m = /:(\d+):\d+\)?$/.exec(L[2] || ''); if (m) by = 'L' + m[1]; } } catch (e) {}
+    if (g0 && by) WHOBY.m.set(g0, by); for (const x of o) if (x && x.isObject3D && !x.userData._by) x.userData._by = by; return add0.apply(this, o); }; }
+setTimeout(() => { if (window.JAX) window.JAX.whoby = WHOBY; }, 0);
 // NEW OBJECTS (frame-rate pass, his: "you get the jetpack... there's a hitch"): every object added anywhere is noted here, so the frame it is first drawn
 // the material patches (look / GI / enemy hit / accent) are applied to it FIRST (10 lookRender, newObjPatch) -- each material then compiles once with its
 // final shader, instead of once bare and again for every patch the half-second sweeps add later (2-3 compiles = 2-3 hitches per new thing)

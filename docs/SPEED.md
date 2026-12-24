@@ -86,6 +86,18 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    `{ lite: 1 }` in place of such a thing. In a real match (`?sb=territory`, one bot, switch off / on): the bot appearing **572 > 1 ms**, memory held after it **135 > 106 MB**. Perf PERFORMANCE: LIGHT CLONES (`jax.udlite`), live. **Never read a mesh or texture from a copy's userData**: it never was one.
    The guns' unfolding cuts: 1.52 > 0.28 s at every start, 0 of 8.05 million numbers differ. `node tools/bootwho.mjs "go=1"` (new) says what a start spends its script on.
 
+12. **The slow frames** (`route.mjs --spikes`, new: what the slowest tenth of the frames does that the middle half does not). Five finds:
+   - *Shaders made in play* were the worst ones (15 to 45 ms each here). `src/12zzzz_lastcall.js` asks once more, at the loader's very end and after every late patch, for the shaders of what
+     stands within 70 m of her. Made after the start (fixed route, switch off / on): city **14 > 4**, fight **12 > 6**; held in all: the same (283 / 284, 278 / 278). It takes 1.3 to 1.9 s behind the
+     cover on this server. Perf PERFORMANCE: LAST CALL (`jax.lastcall`), next load. About half of them were my own rigid batches (item 5): warmed plain, drawn skinned.
+   - *The HUD's places* were searched again 3 times a second: **3.9 > 0.1 ms** in that frame. The answer is kept while nothing moved; `jax.hlaymemo` = `test` works out both: 0 of 230 differ.
+     HUD PLACES REMEMBERED, live.
+   - *A block of city leaving* drew new faces on cubes that left next: **0.54 > 0.34 ms** a frame on a run. Same 152,206 faces after it. CHUNKS GO IN BATCHES (`jax.rcbatch`), live.
+   - *The "who added this" label* (for the crash and slowdown reports) wrote a call stack for every new thing, about 0.3 ms each in play. Now kept per geometry; street tiles say their own name.
+   - *three.js asked for three error logs a shader*; now only when a shader failed to link (one more hook in `vendor/three.module.min.js`, marked CYANIDE: **a new three.js needs it again**).
+
+   The route's clock used to stop 32 ms into a frame, so the game's own "at most 4 ms on this" limits never came in a slow frame: worst-frame numbers from before this item are too high.
+
 ## Tried and left out
 
 - **Skipping the matrices of things that stand still.** Exact (0 of 4200 matrices differed) and 4200 > 1362 were worked out, but a walk over the scene only went
