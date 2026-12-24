@@ -43,4 +43,12 @@ now lies on the slope of the ground (it was flat, and its far end was cut off by
 - `hshStones`: 124 heaved slabs and knocked kerb stones, 4 to 7 cm, drawn only close by, never a solid.
 - Pavement and yard now share one colour (the straight light line along every pavement is gone). Straight kerbs are drawn in long pieces too: fewer triangles than after A in every view.
 - Same switch. Not touched: the canal's own yard, the downtown block, the finished fronts, the alleys, the mart.
-NEXT: C flyover piers, parapets, walls, platforms.
+
+## BUILT C: THE FLYOVER (Dec 24) same file, picture images/feedback/bigpush/shapes/c_flyover.webp
+
+- `hshDeck`: the edge comes in lengths of 12 m with their own height, tilt, depth and tone; a post with a cap between them, a rib under it (on the ramps a buttress to the ground).
+  Lengths whose edge line is truly even are drawn as one 6 or 12 m piece; that pays for everything.
+- `hshPier`: foot, shaft, head in three kinds (hammer, two slanted legs, crooked shaft with a collar). Legs only where they stay clear of the road. Solids in slices. `hshLeg`: the twin
+  pillars beside the city places' lanes (hook in 12zzzz_cityplaces.js).
+- City triangles, old city / after A+B+C: (-4,-8) 43.5k / 41.6k; (164,-78) 17.8k / 17.1k; canal 11.9 / 11.4; rabbit 25.6 / 24.9; start 27.0 / 27.6; high view 27.5 / 27.6.
+STILL PLAIN: the stair towers up to the flyover, free walls between lots, the lamps' square plinths, the start straight (finished fronts, downtown).
