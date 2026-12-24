@@ -56,8 +56,42 @@ Measured (headless, software drawing): hall built in 180-350 ms, a ring car 100-
 ![to go](../images/feedback/racegarage/3_to_go_sideways.webp)
 ![to go, upright](../images/feedback/racegarage/3_to_go_upright.webp)
 
+## The show, second pass
+- Iris opening: the camera is low behind your car and looks up over it at the blades, goes up through the hole ahead of the plate, then back over the road.
+- Waiting on the plate: the view drifts over the others by itself until you touch.
+- The shut iris lies 2 cm above the solid road (measured at 24 points; 2 of them, outside the middle, read 21 cm BELOW another surface). So it needs no collider of its own: wheels and grenades rest on the road under it.
+- PLAY > RACE on the fun track opens this garage first. Test menu, VEHICLES: "RACE STARTS: IN THE GARAGE / ON THE GRID" (`jax.racegarage`). THE PEAK and CUBE RACE start as before.
+- Online: seats, grid boxes and the clock come from 15l_netrace (same four boxes). Not joined yet.
+
+Triangles upright: 125-175k underground, 208-224k on the road, but up to 259k for a moment as the camera comes out of the hole (T 3.6) and 236k just before the swap (T 13.4). The budget is 220k.
+
+![the show](../images/feedback/racegarage/4_upright.webp)
+
+## The menu (step 4, `src/12zzzzz_rgmenu.js`)
+Five tabs, half see-through over the bay: at the bottom upright, at the right sideways. RIDE and PAINT turn the camera to the car, the hero steps aside.
+| tab | what | saved in |
+|---|---|---|
+| TRACK | fun track, the peak, cube race + EASY / MEDIUM / HARD. Another track is another page: what is picked goes along; only the fun track has the garage | `jax.setup.race` |
+| HERO | everybody on the roster | `jax.char` |
+| OUTFIT | the hero's other models that have a card; CYAN also 39 ready-made outfits (`OFLOOKS`) on her base body | `jax.var.*`, `jax.outfit.cyanbase` |
+| RIDE | 18: hero cars + the fleet | `jax.ride` |
+| PAINT | ORIGINAL, 8 ready paint jobs (`HCPLOOK`), two colours. Not the bikes | `jax.paint.car.*` |
+
+- **Nothing made elsewhere is lost**: a paint job or outfit from the paint shop / dressing room is put by the first time something else goes over it (`jax.rg.mine.*`) and stays in the row as MINE.
+- The small pictures are photographs of the real models: `tools/racegarage/thumbs.js` (POST to a page of tools/live/page.mjs) -> `images/ui/rg_rides | rg_paints | rg_looks.webp`. A new ride, paint or outfit = take them again; `RGMS.rides` is the order.
+- A rival never has your face (`rgFace`): somebody else comes in his car, and his name in the race is changed too.
+- Heroes load one after the other: rivals wait while yours loads; the button says LOADING. Your picked hero is kept from the 15 s clean-up (`heroKeep`).
+- Pad: d-pad / stick left + right = along the row, up + down or LB + RB = tab, X = the small row, A = NEXT, B = CHANGE. Keys: arrows, X, Enter, Escape.
+- After the race GARAGE comes back here.
+- The shut iris holds grenades: three real ones thrown on it lie on it (1 cm).
+
+![upright](../images/feedback/racegarage/5_menu_upright.webp)
+![sideways](../images/feedback/racegarage/5_menu_sideways.webp)
+![the picks, to the grid](../images/feedback/racegarage/5_picks_to_go.webp)
+
 ## Not there yet
-- The track building itself ahead of you.
-- The real pickers + the track menu (4), the look (5).
-- If you pick the same hero as a rival there are two of them.
-- 8 players (a second plate); a collider on the shut iris (cars drive on the road under it, .05 m); THE PEAK and other tracks.
+- The track building itself ahead of you. The look (5).
+- Speed / pick-up / turning / toughness bars per ride (the table comes from the cars-balance worker).
+- Your car can be the same model as a rival's (his own art, his own driver).
+- Only CYAN has clothes; colour skins of other heroes, stickers and single car pieces are only in the workshop (`?sb=garage`).
+- 8 players (a second plate); online in the ring; the garage under THE PEAK and other tracks.

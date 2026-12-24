@@ -81,6 +81,26 @@ Checked with two browsers, the same car, the same camera, the same moment (`tool
 - **Shared:** pick-ups taken, health of the hives on the road, stompers in step, mines go off under other people's cars.
 - **For a lobby or garage:** `NRC.S` (seat, racers, st), `NRC.my` my box, `NRB` the four boxes, `frcAgain()` = me into my box. When every phone has called it, the count starts by itself.
 
+## RACE ONLINE (`src/15o_raceonline.js`, Dec 24)
+PLAY > RACE > WITH: **RIVALS** (alone), **ONLINE** (whoever is there), **FRIENDS** (a room to share).
+- **Online**: START asks the match list (mode `race`) for an open race and loads that race's track; none open = a new public one. The page: `...&race=1&online=1`, or `&match=CODE&pub=1` when the list named one.
+- **The track is the room code's first letter**: F = FUN TRACK, P = THE PEAK (`RCO.key`). No other room starts with these. No server field needed. CUBE RACE has its own race and is not online yet.
+- **The door**: 18 s, at least 8 more when somebody comes in, up to 28 while the list says somebody is on the way (`held`), 3 when four are ready, 50 at most. START starts at once. Then rivals fill the grid to six.
+- **A running race takes nobody in** (it tells the list 0 free). Who arrives too late gets a race of their own. In a friends' room they stand at the side and are in the next one.
+- Two who open a race at the same moment find each other: whoever is alone looks at the list every 3 s and moves to the other.
+- **The end**: who is in stands at the side of the road and sees the table fill; the podium comes for everybody at once, each phone puts its own car and hero on it. AGAIN counts 30 s down, then everybody is taken along to the next one.
+- **Friends**: four letters or a link; the host presses START. The code typed in the menu's JOIN opens the right track.
+- **No server** within 12 s: the same race alone.
+- Who runs the race keeps it until they leave (`nrcHostId`), even if a player with an older place comes back.
+- The same five rivals on every phone; one in the same kind of car as a player gives up its place first.
+- For the race garage: `nrcPlate(on)`, `NRC.S.plate`, `NCR.hide`. Debug: `JAX.raceonline.stat()`.
+- Tests: `ROOM=- node tools/netplay.mjs <dir> 2 'sb=roads&fun=1&race=1&online=1'`.
+
+## THE TWO RECORDS (what travels about a player)
+- **The ride** (`hl`): the text of `rideRec` (docs/RIDE_RECORD.md), any ride with parts + paint. `cntRide` reads it. Breaking cars are built from it (15j); the rambler, and rides without a showroom model where cars don't break, are the record's own copy. BIG LUG does not travel. A race's rivals are stock cars on every phone: they used to wear this phone's own paint and parts.
+- **The hero** (`ho` + `ua`, `src/15m_herolook.js`): `heroRec()` = `["1", hero, {slot: piece}, [torso, arms, legs, feet], armour paint]`, up to 1500 characters, on a change + every 45th pose. `heroRead` checks every word. Only CYAN / BASE has clothes + armour to pick; other heroes are their id. Her copy wears the real clothes and grows the real armour with its steps; an empty look = the default dress. One more dressed player: about +1 draw (+ shadow) and up to 14k triangles with the armour on.
+- Weak: under an armour mix this phone does not wear, cloth may show through a plate (a shoe in the light boots). Armour pieces shot off her are not shared. The 4x4's tyres on other phones are the plain ones that can come off.
+
 ## BUILDS
 
 **Build "Cars and the race online" (Dec 24).** 15i one message a frame + the sender's clock; 15j everybody's own ride; 15k its fine things; 15l the race.
@@ -89,3 +109,9 @@ Checked with two browsers, the same car, the same camera, the same moment (`tool
 - Four people + 2 rivals start one race. LOW, upright, on the grid: 114 to 142 draws, 158 to 223k triangles (measured before others' cars in a race were told to go coarse earlier; two people + 4 rivals after that: up to 120 draws, 184k).
 - Not checked: real phones, the real service, a third or fourth person's finish, bikes in the race, co-op rooms, `?sb=mother` with the new parts, cities without breaking cars.
 - A trap: `netSend` wrappers under 15i are skipped by packets. Fields of a pose go in through `cntOut`.
+
+**Build "The two records" (Dec 24).** Rides travel as the ride record, CYAN / BASE as the hero record; rivals are stock cars everywhere; no more pale see-through shape of other players behind walls.
+- Compared in paired pictures (LOCAL): buggy, 4x4, rambler, gun buggy painted; an outfit, armour full / step 2 / off, a mix of three sets with paint; her in the driver's seat; watcher with the same and with another hero. Two dressed players + 4 rivals: up to 139 draws, 207k triangles.
+- Traps for tests: `BCULL.on = false; HIRES.on = false` before a camera of your own (a body out of the real picture is on no layer); never let a `renderer.render` hook throw (the loop stops for good); wait until she SITS before `frcAgain()`.
+
+**Build "RACE ONLINE" (Dec 24).** LOCAL, against our real server code: two strangers opening a race at once end up in one; race, table, podium, rematch; the host leaves in the race; friends by code; the old host comes back late; the menu's three ways; no server = alone. NOT checked: the real server, real phones, three or four people, THE PEAK online, a whole lap driven by hand (the finish was set by the test).

@@ -1409,6 +1409,7 @@ function texEmpty(im) { try { if (!im) return true; const w = im.width || im.nat
 // changes and every 10 s: base maps for black, the rest for empty. The chip shows the verdict (HEROMAP.live).
 setInterval(() => { try { if (typeof model === 'undefined' || !model) return; let ok = 0, bl = 0, em = 0, un = 0; const seen = new Set();
   model.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) if (m) for (const k in m) { const t = m[k]; if (!t || !t.isTexture || seen.has(t) || t.isRenderTargetTexture) continue; seen.add(t);
+    if (!t.version || t.isCompressedTexture || t.$ktl) { un++; continue; } /* still on its way (a gun's sheet): 'no picture yet' counted as BLACK and every texture was reloaded 12 s into the game; a compressed one cannot be drawn into the probe at all (docs/SPEED.md 25) */
     const key = t.version + ':' + (t.image && (t.image.width || t.image.naturalWidth)); if (t.userData.hp !== key) { t.userData.hp = key; t.userData.hv = k === 'map' ? mapBlack(t.image) : texEmpty(t.image); }
     const v = t.userData.hv; if (v === null) un++; else if (v) { if (k === 'map') bl++; else em++; } else ok++; } });
   HEROMAP.live = bl || em ? 'BLACK ' + bl + (em ? ' empty ' + em : '') : 'OK ' + ok + (un ? ' ?' + un : '');

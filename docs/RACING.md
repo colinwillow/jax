@@ -52,8 +52,14 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 - **The PLAY menu**: one RACE card first. FUN TRACK, THE PEAK, CUBE RACE, RACE TRACK and BIKE TRACK have no card of their own any more (CUBE RACE is in RACE); all pages still open from the sandbox list.
 - Tests: `node tools/live/page.mjs "$PWD" 9811 race`, then `bash tools/race/lap.sh 34 medium` (a whole race by the autopilot, ~60 s) and `bash tools/race/look.sh`.
 
+### CUBE RACE under the same rules (`src/15p_racecube.js`, `?sb=cuberace&race=1&lvl=...`)
+- Same film, 3 2 1 (you sit in your car, it cannot leave before GO), places, podium, card, chips, crate and shop. The lap, the falls and the rivals' driving are still `12zzzz_cbrrace`'s; without `race=1` the page is what it was.
+- Five heroes in their own cars instead of three buggies (never the one you drive). A car is one mesh: all parts within 5 m, the light list further off, a 1,500-triangle copy (`models/vehicles/far_rides`, `far_heroes`; made by `tools/rides/bake.mjs`) beyond 12 m when two others are nearer, else beyond 30 m. Shadows are the copy's. `RCC.near / crowd / copy`.
+- The clock starts at GO for everybody. Medium and hard give the winner a new rival each race (`rccDeal`).
+- Check: `tools/race/cubelap.sh [m/s] [level]` drives a whole race in about 30 s and says times, falls, hits and the cost every 160 m. Dec 24: easy won by 8 s at 34 m/s, medium 6th by 3 s, hard 6th by 5 s at 38 m/s; mean 72 draws / 134k triangles, only the start line is over budget (up to 259k).
+
 ### Still open
-CUBE RACE still has its own race and card. CITY LAP has no race. Rivals do not use power-ups. The race may be too easy or too hard for a person: only an autopilot has driven it.
+CITY LAP has no race. Rivals do not use power-ups. The race may be too easy or too hard for a person: only an autopilot has driven it.
 
 ## 4. PRIZES (`src/15n_prizes.js`)
 ![won, bought, worn](../images/feedback/racing_prizes.jpg)
