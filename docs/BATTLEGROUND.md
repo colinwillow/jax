@@ -48,6 +48,7 @@ How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the
 - The thin hoops of light in the night sky ("night sky rings") are taken out here.
 - `node tools/battle/land.mjs out.ppm 1.3` draws the land from above in 3 seconds, without a browser. Do that first.
 - Weak: the cliffs cannot be climbed on foot (on purpose: go round, or jump); sideways the views from the city's gate and the table's top cost up to 161 draws / 232k.
+- **Less grass in a crowd** (`BGW.crowd`): from 6 robots within 26 m the near grass thins, at 20 it is thinnest (90 -> 18 near clumps, 50 -> 24 far ones); a phone held sideways always has it at .6. The outermost clumps go first. Sideways on LOW (draws / triangles): city gate 124/206k by day, 151/220k by night (just at the limit), table top 150/194k and 157/205k.
 
 ## The four homes (`src/12zzzzz_bghomes.js`)
 - The same yard, walls, gates, pads and colliders for everybody, so it stays fair. Only the skin differs, and the landmark behind the back wall that you see from the whole map:
@@ -146,6 +147,7 @@ Measured in the game at K = 1.3, by a simple autopilot, from the parked car:
   - Tried by script as the player: hitting each rival Mother (your own cannot be hurt by you), buying guns, throwing a walker, a K.O. and coming back at home, losing your Mother and playing on, both end cards, PLAY AGAIN by its function.
   - `?sb=mother` (5:23) and the two-sided arena (6:54) each played one whole match after the change to sides, both won by our side.
   - **LOW, phone upright, in a match, at each home beside its ride: 116 to 129 draws, 164k to 219k triangles.** Every hero near you is 12k, and 12k more for its shadow within 16 m (`BGL.shadow`).
+  - **Nine whole matches on the land of build 3301** (medium, before the BIG ones existed): 5:56 to 6:54 long. Wins CITY 2, QUARRY 3, WOODS 3, SWAMP 1; average places 2.33 / 2.67 / 2.44 / 2.56. So no home is favoured as far as nine matches can tell; CITY's five wins in a row before that were chance. By favourite: WASPS won 4 of 9 with an average place of 1.78, the others 2.56 to 2.89. That may be too strong: look at it again in the full 20 with the BIG ones in.
   - A bug worth knowing: the throwers of SWAMP and QUARRY flung their robots into their own yard wall, so CITY won the first seven matches. `bgmWatch()` in `tools/battle/match.js` shows who reaches whom.
   - **Weak:** machine heroes never drive; they walk home to buy; at the thrower's plate its ring stands right in the camera; neighbours are not equally far by car.
   - **Done with it:** no race kerbs in the southern half (woods, swamp), no grass inside the yards.

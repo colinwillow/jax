@@ -606,6 +606,7 @@
 12zzzzzz_hoverjets
 12zzzzzz_behind
 12zzzzzz_backs
+12zzzzzz_cityweld
 15r_sidedoor
 15s_racefriends
 15t_racetwo
@@ -613,6 +614,7 @@
 16b_reveal
 15wa_things
 15wb_backpack
+15zz_carrepair
 15wc_hudtidy
 15x_animemouth
 15w_world
