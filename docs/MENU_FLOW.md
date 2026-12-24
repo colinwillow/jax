@@ -253,3 +253,12 @@ All thirteen: Garage, GUNS, then CARRY THIS GUN; all are in the showroom under W
 
 ### Heroes
 All are on the first step, CHOOSE YOUR BADDIE: CYANIDE, HONEY, FUSE, ROACH, SEVEN, GRIM, PEACHES, MOUSSA, RELIC, R0-H4, STRETCH, BUNNY, RODEO, HAVOC, BUG, MAMMOTH, KILO, KURO. Other bodies of the same hero (CYANIDE, PEACHES, BUNNY) are her variants there. Each one's super attack: the card SUPER ATTACKS.
+
+## HANDOVER (Dec 24)
+
+Done: the ride step, the pick in every mode with vehicles, the carried gun, the garage opening with the picked ride, light + size on the stage, `cyrStand` for the hub, paint for all 22 rides (the last four: `src/15g_ridepaint.js`, picture `images/feedback/menuflow/ride_paint.webp`). DONE in the garage goes back to the menu with the pick and the paint kept (tapped, 4x4).
+
+Not done or not checked:
+- A real iPhone, for all of it.
+- BIG LUG in the city streets: one frame at 172 draws / 332k triangles, over the LOW budget (160 / 220k). Cause not looked for; the street gate runs without a picked ride.
+- The garage by gamepad; firing each carried gun; MOTHER MATCH with a pick; the two ends of the slow swing on the stage.
