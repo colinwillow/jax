@@ -801,17 +801,17 @@ function armWarm() { if (ACH.warm || typeof stage === 'undefined') return; ACH.w
   for (const m of [IRIS.spillMat, LBM.decal, LBM.glass, LBM.holo, ...AFX.mats].filter(Boolean)) { const o = new THREE.Mesh(q, m); o.frustumCulled = false; g.add(o); tmp.push(o); }
   const sl = new THREE.LineSegments(ASPK.mesh.geometry, ASPK.mesh.material); sl.frustumCulled = false; g.add(sl); tmp.push(sl);
   if (AFX.smoke) { const sm = new THREE.Points(AFX.smoke.geometry, AFX.smoke.material); sm.frustumCulled = false; g.add(sm); tmp.push(sm); }
-  stage.add(g); ACH.warmG = g; ACH.warmF = 3; }
+  (CHB.keep || stage).add(g); ACH.warmG = g; ACH.warmF = 3; }
 function armWarmTick() { if (!ACH.warmG) return; if (--ACH.warmF <= 0) { ACH.warmG.parent && ACH.warmG.parent.remove(ACH.warmG); ACH.warmG = null; ACH.warmT = performance.now(); } }
 /* THE HERO'S SPACE (his 1248 frame: a claw went THROUGH R0-H4's raised left gun arm): no arm may enter it. Every tick, from the hero on the deck
    (selRoot, whichever hero, whichever hand holds the gun): a CYLINDER round her axis (r ACH.clr, up to her head + .15) + a SPHERE round each hand
    and forearm (a raised gun hand reaches far out). Every arm target is pushed OUT of it (armClear, in armUpdate), the work points sit on its surface,
    and an arm whose forearm / tool still comes within reach of a hand sphere is pushed outward. Beams (light) may cross it; metal may not. */
 ACH.clr = .62; ACH.cl = { ok: false, c: new THREE.Vector3(), top: 2.2, sph: [] };
-function armClearUpdate() { const C = ACH.cl; C.ok = false; if (typeof selRoot === 'undefined' || !selRoot || !selRoot.visible) return; selRoot.updateMatrixWorld(true); selRoot.getWorldPosition(C.c);
+function armClearUpdate() { const C = ACH.cl; C.ok = false; if (typeof selRoot === 'undefined' || !selRoot || !selRoot.visible) return; const hr = CHB.keep && model && model.parent || selRoot; hr.updateMatrixWorld(true); hr.getWorldPosition(C.c);
   if (ACH.g && ACH.deckY != null) C.c.y = ACH.g.localToWorld(_aT.set(0, ACH.deckY, 0)).y;
-  if (ACH.clRoot !== selRoot.children.length + ':' + (selRoot.children[0] && selRoot.children[0].uuid)) { ACH.clRoot = selRoot.children.length + ':' + (selRoot.children[0] && selRoot.children[0].uuid); ACH.clB = [];
-    selRoot.traverse(o => { if (o.isBone && /(Left|Right)(Hand|ForeArm)$|Head$/i.test(o.name) && !/Index|Thumb|Middle|Ring|Pinky|End/i.test(o.name)) ACH.clB.push(o); }); }
+  if (ACH.clRoot !== hr.children.length + ':' + (hr.children[0] && hr.children[0].uuid)) { ACH.clRoot = hr.children.length + ':' + (hr.children[0] && hr.children[0].uuid); ACH.clB = [];
+    hr.traverse(o => { if (o.isBone && /(Left|Right)(Hand|ForeArm)$|Head$/i.test(o.name) && !/Index|Thumb|Middle|Ring|Pinky|End/i.test(o.name)) ACH.clB.push(o); }); }
   let top = C.c.y + 1.9; C.sph.length = 0;
   for (const b of ACH.clB || []) { const p = b.getWorldPosition(new THREE.Vector3()); if (/Head$/i.test(b.name)) { top = p.y + .2; continue; } C.sph.push({ p, r: /Hand$/i.test(b.name) ? .34 : .24 }); }
   C.top = top; C.ok = true; }
@@ -869,7 +869,7 @@ function armChamberDrops(dt) { const I = ACH.iris; if (!ACH.drop || !I) return; 
   const K = ['drum', 'capsule', 'rail']; I.drop(K[ACH.drops++ % K.length], (I2, L) => { if (L && L.x) ACH.live.push(L.x); }); }
 function armChamberTick(dt) { try { ARMMAT.userData.U.uSelf.value = .32; const live = typeof CHB !== 'undefined' && CHB.live && CHB.g && CHB.g.visible && CHB.view !== 'KIT' && RARM.on;
     if (ACH.g && (typeof CHB === 'undefined' || CHB.g !== ACH.g)) armChamberFree(); if (!live) return; if (!ACH.g) { armChamberBuild(); armWarm(); } armWarmTick();
-    const host = typeof stage !== 'undefined' ? stage : scene; for (const o of [ACAB.mesh, ASPK.mesh, AFX.beam, AFX.dot, AFX.smoke]) if (o && o.parent !== host) host.add(o);
+    const host = typeof stage !== 'undefined' && !CHB.keep ? stage : scene; for (const o of [ACAB.mesh, ASPK.mesh, AFX.beam, AFX.dot, AFX.smoke]) if (o && o.parent !== host) host.add(o);
     armClearUpdate(); for (const A of ACH.arms) { if (A.spinV) A.spinA = (A.spinA || 0) + A.spinV * dt; }
     armChamberWork(dt); armChamberDrops(dt); RARM.tick(dt); } catch (e) { if (!RARM.err) { RARM.err = 1; console.warn('arms chamber', e); } } }
 /* back in play: the shared cable + spark meshes return to the play scene */

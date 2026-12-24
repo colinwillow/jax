@@ -1,4 +1,6 @@
 # OUTFITS: real clothes on a hero's base body
+
+**SLEEK FIRST (Colin, Dec 24; the rule for ALL clothes).** Her slim, athletic outline stays readable from the game camera in every outfit: waist, long legs, slim arms. There are two ways only: a piece is **FITTED** (close to the body, thin cloth: `slim()` in junk.mjs) or it **FLOWS** (light cloth that really moves: coat tails, skirt, ribbons, scarf, open hem: `float` on a hanging grid). Never a stiff, thick shape that just sits there. Bulk only as small accents: collar, cuffs, boots, headphones, and boots no wider than needed. No clean white (`bone: 1` = warm old bone, grime at the seams), no white specks on dark cloth.
 Colin, Dec 23: every character is a BASE MESH you dress; clothes are swapped piece by piece; the ARMOUR closes over them. Try it: **`?sb=dressup`** (dev list, folder CHARACTERS), or in her workshop `?sb=garage` (`docs/GARAGE_ROOM.md`). First hero: CYAN / BASE (`cyanbase`).
 Pictures: `images/feedback/dressup/`.
 
@@ -150,6 +152,8 @@ Arrows beside her at the height of each piece; the panel changes the piece last 
 - **A part that moves by itself:** a grid with `anim: { k, c, ax }`; `src/12zzs_ofalive.js` moves it. `eye` = the screen's eyes (shut, a slow blink, open and happy now and then and in the air), `key` = turns about its axis.
 - **The robot boot:** `boot(rows, fat)` + `pair` + `tongue`, painted by `clunk(c, o, { sole, tread, cuff, side, strap, toe, heel })`. `slate` = a flat plate with round corners, `pouch` = one on the upper arm.
 - **Wound inside out:** a grid drawn the wrong way round shows its own dark inside; until now that was every pocket on her left and on her front, the socks, the bib and the lapels. `cloth.mjs` turns such a part by itself; `node outfits/wound.mjs` lists what is left (90 s for all; slabs and soles are listed but fine).
+- **Light cloth:** `H.flare(X, { float: 1, .. })` or `{ ...H.tail(..)(X), float: 1 }`: that hanging group lags, streams behind her and flutters (`fl` in `ofSwayMake` / `ofSway`). A coat = several `H.flare` panels with their own a0 .. a1, each its own group. `anim: { k: 'swing', c, ax }` = a loose wire on arm or shoulder.
+- **Waiting:** the tin toy soldier and the road crew are written in junk.mjs (their paint too) but taken out at its end; they were cut before SLEEK FIRST and need slim shapes.
 **Next, if wanted:** the design sheets are in `images/reference/bigpush/clothes/`; every sheet so far is built, so a new look starts with a new sheet.
 
 ## HANDOVER (after build 3, for the next worker)
