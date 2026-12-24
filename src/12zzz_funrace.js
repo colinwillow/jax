@@ -12,7 +12,7 @@ try { const s = JSON.parse(localStorage.getItem('jax.funrace') || '{}'); for (co
 const frcSave = () => { try { localStorage.setItem('jax.funrace', JSON.stringify({ on: FRC.on, laps: FRC.laps, pace: FRC.pace })); } catch (e) {} };
 /* the grid: [sample, metres to the right], front row first; o = the metres ahead of / behind her each one likes to be */
 const FRCG = { me: [21, -4], _plain: { g: [31, -4], l: -3, o: 34, k: 1.01, n: 'SCOUT', c: '#ff9a3c' }, _buggy: { g: [31, 4], l: 3, o: 58, k: 1.03, n: 'BUGGY', c: '#ff4fa0' }, _kuro: { g: [26, -4], l: -6, o: 12, k: 1.02, n: 'KURO', c: '#b07cff' }, _cyan: { g: [26, -4], l: -6, o: 12, k: 1.02, n: 'CYAN', c: '#35e0ff' }, _truck: { g: [26, 4], l: 0, o: -12, k: .99, n: 'TRUCK', c: '#ffd23c' }, _mammoth: { g: [21, 4], l: 6, o: -34, k: .98, n: 'MAMMOTH', c: '#7fe07a' } };
-const _frA = new THREE.Vector3(), _frB = new THREE.Vector3(), _frM = new THREE.Matrix4(), _frC = new THREE.Color(), frcMod = (a, n) => ((a % n) + n) % n, frcRoad = () => RD.roads[0];
+const _frA = new THREE.Vector3(), _frB = new THREE.Vector3(), _frM = new THREE.Matrix4(), _frC = new THREE.Color(), frcMod = (a, n) => ((a % n) + n) % n; let frcRoad = () => RD.roads[0];
 const frcLive = () => FT.on && FRC.on && FT.ready && RD.on && typeof FRY !== 'undefined' && FRY.up && FTT.G.length > 0;
 const frcSpot = (i, u) => ({ p: rdSpot(frcMod(i, frcRoad().n), u), yaw: Math.atan2(frcRoad().TX[frcMod(i, frcRoad().n)], frcRoad().TZ[frcMod(i, frcRoad().n)]) });
 /* where the rail always has them: [from, to, metres high in the middle (0 = on the road), lane] */
@@ -40,7 +40,7 @@ function frcRail(C, dt) { const V = C.V, R = C.rc, z = frcZone(frcMod(Math.round
 function frcPilot(C, u) { const V = C.V, r = frcRoad(), n = r.n, v = Math.hypot(V.vel.x, V.vel.z), c = frcMod(Math.round(C.rc.s) + FRC.n0, n); if (FRC.st === 'count' || FRC.st === 'grid') return [0, 0]; const vt = frcWant(C), a = (c + Math.max(3, Math.round((6 + v * .4) / RDK.ds))) % n, e = Math.atan2(r.X[a] - r.TZ[a] * u - V.pos.x, r.Z[a] + r.TX[a] * u - V.pos.z) - V.yaw, d = Math.atan2(Math.sin(e), Math.cos(e)); return [clamp(-d * 2.6, -1, 1), clamp((vt - v) * .5, -.8, 1)]; }
 const frcIs = V => V.id[0] === '_' && FRC.st !== 'idle' ? FRC.L.find(C => C.V === V && C.rc) : null;
 // ---- THE COURSE OF IT
-const frcReady = C => !C.gone && !(C.drop > 0) && C.fold >= 9 && C.sec >= C.S.end;
+let frcReady = C => !C.gone && !(C.drop > 0) && C.fold >= 9 && C.sec >= C.S.end;
 function frcHome(C) { const g = FRCG[C.V.id].g; return frcSpot(g[0], g[1]); }
 /* everybody to the grid. Those already in their box stay as they are; the others come in a crate */
 function frcGrid(all) { FRC.L = FRY.L.filter(C => C.extra && FRCG[C.V.id] && !C.V.ride); for (const C of FRC.L) { const h = frcHome(C), V = C.V, g = FRCG[V.id]; C.rc = { s: g.g[0] - FRC.n0, u: g.g[1], lane: g.l, v: 0, rail: false, dy: 0, da: 0, bad: 0, done: 0 }; if (C.d0 === undefined) C.d0 = C.drv || null; C.drv = { speed: 27, lane: g.l }; V._fr = {}; C.lane = g.g[1]; const e = V.yaw - h.yaw; if (!all && frcReady(C) && C.stage === 0 && Math.hypot(V.pos.x - h.p.x, V.pos.z - h.p.z) < 1.6 && Math.cos(e) > .97) continue; if (!C.gone) fryLost(C); C.t = FRY.back - rand(.05, .7); } }
