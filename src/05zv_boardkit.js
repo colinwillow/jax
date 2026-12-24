@@ -85,7 +85,9 @@ function brdHoverGeo() { const G = brdGeo(), D = BDD.hover, T = BDT; brdPlatesQ(
 function brdHinge(D) { const y0 = -D.t - D.gap / 2, wx = [D.fx, y0], r = [-wx[1], wx[0]], a = D.wx - r[0], b = D.wy - r[1]; return [(a - b) / 2, (a + b) / 2]; }
 /* ---- HER PAINT: the plates picture with her colours, print and stickers laid under its ink and wear (white plate x paint). One picture for both boards */
 const BDLOOK = { cyan: { a: '#2fd3e6', b: '#ff4aa0', p: 'graffiti_wild', st: ['skulls.3'] }, pink: { a: '#ff4aa0', b: '#a6ea2c', p: 'graffiti_wild', st: ['skulls.1'] }, dark: { a: '#7a49d6', b: '#ff4aa0', p: 'tiger_glitch', st: ['skulls.5'] }, hot: { a: '#ff7426', b: '#2fd3e6', p: 'flames', st: ['skulls.2'] }, lime: { a: '#a6ea2c', b: '#ff4aa0', p: 'toxic_camo', st: ['skulls.7'] } };
-const brdLookOf = id => (typeof styMine === 'function' && styMine()) || BDLOOK[/^cyan|cyber/.test(id) ? 'cyan' : /pink|bunny|peach|honey/.test(id) ? 'pink' : /kuro|gillie|bug|roach/.test(id) ? 'lime' : /mammoth|havoc|kilo|rodeo/.test(id) ? 'hot' : 'dark'];
+const brdLookOf = id => (typeof styMine === 'function' && styMine()) || brdLookId(id);
+/* a hero's own colours, without MY equipped style: what another player's gear takes */
+const brdLookId = id => BDLOOK[/^cyan|cyber/.test(id) ? 'cyan' : /pink|bunny|peach|honey/.test(id) ? 'pink' : /kuro|gillie|bug|roach/.test(id) ? 'lime' : /mammoth|havoc|kilo|rodeo/.test(id) ? 'hot' : 'dark'];
 async function brdPaintQ(S, look) { const key = JSON.stringify(look); if (S.look === key) return; S.look = key; const px = BDK.px || (BDK.px = 1024), q = px / 4, cv = S.cv || (S.cv = document.createElement('canvas')); if (cv.width !== px) cv.width = cv.height = px; const x = cv.getContext('2d');
   const im = BDK.img || (BDK.img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = BDK.tex + '?v=' + BUILD; }));
   let fill = null, stk = []; try { fill = await pntFill({ c: look.a, p: look.p, t: 1 }, look.b); } catch (e) {} for (const id of look.st || []) try { stk.push([await stkImg(id), id]); } catch (e) {}
