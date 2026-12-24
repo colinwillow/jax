@@ -1,6 +1,6 @@
 # THE BATTLEGROUND ONLINE: four players, each with a ride, robots and a mother hive
 
-Read from the code and measured on Dec 24 (build 3181). The newest state is at the end ("BUILDS").
+Battles: section 3. Races: "BUILDS" at the end. Sections 1 and 2 describe the line itself (Dec 24, build 3181).
 
 ## 1. WHAT ONLINE PLAY IS TODAY
 
@@ -40,18 +40,27 @@ Lost packets never lose a message, they hold up everything behind them (0.2 s an
 - **The host is nearly at the relay's limit before a single robot is sent.** Shots, robots and chips on top would be dropped silently. So: everything a phone has to say in one frame goes out as one message.
 - Only local: the environment these tests run in may not reach the real relay. Cloudflare's own delay, phones and mobile internet are NOT measured.
 
-## 3. WHAT IS MISSING FOR THE BATTLEGROUND
+## 3. BATTLES WITH FRIENDS: WHERE IT STANDS (handover)
 
-1. **Cars:** any ride but the hero's own; steering, hover form, boost; damage, parts off; shooting somebody else's car; a turn that is as late as the position; a parked car more than 60 m off; three others' cars on a small phone (the limit is two).
-2. **Mother mode has nothing online:** chips, buying, throwing, the robots and both mothers live on one phone, and it knows two sides, not four.
-3. **The match list** has no "battle". A private code works without a server change.
-4. **The end:** the result is a line of text in the status chip.
+| Mode | Code | People | Owner | Compared to the end, bad line |
+|---|---|---|---|---|
+| MOTHER MATCH | M | 2 | 16n | yes, also the changing map (`&chg=1`) |
+| BATTLEGROUND, four homes | B | 2 to 4, bots fill up | 16n + 16q | 2 and 3 people |
+| LONGWAVE | W | 2 to 4, bots fill up | 16n + 16q | 2, 3 and 4 people |
+| THE PIT | T | 2 | 16u | yes |
 
-## 4. THE PLAN
+F P Q L are the race's letters. Compared = Mothers, chips, robots by kind, winner, places, end card. All of it LOCAL: headless browsers, our real relay code, 75 ms each way, jitter 15, 3 % lost.
 
-- One message a frame per phone; the sender's own clock in it; each phone is drawn as late as its line needs, no later.
-- Each player owns their ride. Another phone shows a car that breaks (12zzv) in its place; hits on it are sent to the owner, the owner's word counts.
-- The host owns robots, chips and mothers. The robots go out as ONE packed swarm message, a few times a second; buys, throws and hits are asked of the host. Host gone = the next one takes over from the last swarm it saw.
+**Bytes** (kB/s, sends / receives): two people about 10 / 6 for the owner, the reverse for the guest. Four on LONGWAVE: a guest 2.6 / 12 to 13.5, the owner 7 / 8 (24 robots). With three or more, whoever has nobody within 70 m sends every second pose (`NPZ.far`, 16m).
+
+**Waiting for Colin's word:** the match list. `server/worker.js` knows 'mother', 'battle', 'pit' and is NOT deployed; after that `QBT.live = true`.
+
+**Open:**
+- Never seen on a real phone or over the real relay. First thing to do.
+- The changing map has no letter and no row in the menu.
+- Somebody whose phone sleeps for more than 6 s loses the owner's role, and with a third person waiting in the pit also the seat.
+- Four people near each other cost a guest about 20 kB/s: the poses (16m) are two thirds of that.
+- In the pit upright you hardly see your friend on the far stand.
 
 ## 5. TESTING
 
@@ -120,7 +129,7 @@ THE RIDES: with friends every phone has only its own truck, in its own yard; the
 Somebody who comes in the middle gets all of it in `bs`.`g` (`NBT.snap`, `NBT.putSnap`). ANOTHER MAP: `NBT.x.push([name, ...])` on the owner, `NBT.ev[name]` on the others, `NBT.wishes[name]` for what a guest asks, a row in snap and putSnap.
 
 ## WHOEVER IS THERE (`src/16s_quickbattle.js`), ready, OFF
-Mother Match, battleground and LONGWAVE with strangers, through the match list. Two switches: `server/worker.js` must be deployed (its `MODES` now has `mother` and `battle`), then `QBT.live = true` shows the ONLINE button. `?qb=1` = on for one phone.
+Mother Match, battleground, LONGWAVE and THE PIT with strangers, through the match list. Two switches: `server/worker.js` must be deployed (its `MODES` now has `mother`, `battle` and `pit`), then `QBT.live = true` shows the ONLINE button. `?qb=1` = on for one phone.
 Menu: ONLINE asks the list; it finds one (any map: the code's letter is the map) or opens a room. The room: nobody in 15 s (`QBT.door`) = bots play, the list keeps hearing how many places are free, a late one takes a bot's place (Mother Match: a new match starts). Full or silent for 14 s = a room of one's own.
 
 ## THINGS OF A MAP (`src/16r_netthings.js`), every battle map
