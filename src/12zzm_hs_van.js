@@ -61,7 +61,7 @@ function hsVan() { const L = [], J = HSVN, K = () => new HCKit(), P = (n, k, at,
   return L; }
 /* the ramp's matrix: a = 0 shut .. HSVN.down on the road */
 const hsVanRamp = (M, a) => M.copy(hcTurn([0, HSVN.hy, HSVN.hz + .06], [-a, 0, 0]));
-HCSETS.robot = { parts: hsVan, base: hsVanBase, show: hsShow, limbs: true, tex: 'van', hub: true, crate: 'cover', rough: .85, shop: { name: "FUSE'S VAN", z: 0, size: [4.8, 2.3, 3.2], uni: { tusk: 'tusks', cover: 'cage' }, st: { hood: null, nose: null, tail: null } }, seat: { pan: 'belt', back: 'belt', h: .6 },
+HCSETS.robot = { parts: hsVan, base: hsVanBase, show: hsShow, limbs: true, tex: 'van', hub: true, crate: 'cover', rough: .85, shop: { name: "FUSE'S VAN", z: 0, size: [4.8, 2.3, 3.2], uni: { tusk: 'tusks', cover: 'cage' }, as: [[/^wall low/, 'tail side'], [/^wall high/, 'door'], [/^(cab )?roof$/, 'bonnet'], [/^ramp$/, 'tail plate'], [/^(tail lamp|lintel)$/, 'sill']], st: { hood: null, nose: null, tail: null } }, seat: { pan: 'belt', back: 'belt', h: .6 },
   geo: { tray: -.2, z0: .5, z1: 2.1, r0: .4, r1: -2.2, hw: .9, door: [1.7, .55, -.2], base: 1.485, track: 1.14 /* (what the road feels: as narrow as it is drawn, HSVN.tr, it fell over in every bend) */, R: .53, wheelW: .38, mount: -.23, seat: [.2, 1.15], drop: -.2, fy: [1, 0], fx: 1, head: 1.24, hovY: -.7, nz: [.24, -.68, .6], probe: 2.3, top: 2.1, bot: -.8, pipe: [1.04, -.42, -.7], wz: .9 },
   view(R, S, o) { const M = new THREE.Matrix4(); hsVanRamp(M, o.ramp || 0); return { ramp: M, wheels: [HCBX.base, -HCBX.base], wx: HSVN.tr / HCBX.track }; },
   drive: { Ip: 2.6, Ir: 1.9, top: 29, acc: 15, rollTurn: .034, pitchAcc: .085, camD: 9, camH: 5, camLook: 4 } };

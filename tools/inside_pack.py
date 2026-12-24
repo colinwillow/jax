@@ -10,6 +10,12 @@ SHEETS = { 'arcade': [
   *[(A2, 4, i) for i in range(8, 12)], (AP, 4, 13, .10, .05, .90, .97), (MU, 3, 4), (MU, 3, 8), (MU, 3, 7),
   *[(A2, 4, i) for i in range(12, 16)], (ST, 4, 9), (ST, 4, 10), (ST, 4, 14), (ST, 4, 7)],
  'laundry': [*[(LA, 4, i) for i in range(16)], (ST, 4, 8), (ST, 4, 14), (ST, 4, 13), (ST, 4, 0), (MU, 3, 6), (ST, 4, 12), (LA, 4, 1, 'big'), None, (ST, 4, 9), (MU, 3, 8), (MU, 3, 7), None, (B + 'laundry_pile.webp', 0, 0, 'wide')],
+ 'chop': [(B + 'chop_car.webp', 0, 0, 'wide'), None, *[(B + 'chop_sheet.webp', 4, i) for i in range(2, 16)], (ST, 4, 11), (ST, 4, 1), (ST, 4, 14), (MU, 3, 5), (ST, 4, 8), (ST, 4, 13), (MU, 3, 6), (ST, 4, 5)],
+ 'club': [(ST, 4, 9), (ST, 4, 11), (ST, 4, 10), (MU, 3, 8), (MU, 3, 1), (MU, 3, 7), (MU, 3, 5), (MU, 3, 6),
+  (A2, 4, 14), (A2, 4, 13), (A2, 4, 12), (TU, 4, 15), (B + 'chop_sheet.webp', 4, 15), (A2, 4, 15), (TU, 4, 12), (AP, 4, 2, .06, .10, .94, .98),
+  (B + 'club_tile.webp', 1, 0), (AP, 4, 8), (AP, 4, 15), (B + 'chop_sheet.webp', 4, 9), (ST, 4, 8), (ST, 4, 14), (M + 'surfaces_painted.webp', 4, 11)],
+ 'clinic': [*[(B + 'clinic_sheet.webp', 4, i) if i != 10 else (B + 'clinic_floor.webp', 1, 0) for i in range(16)], (ST, 4, 12), (ST, 4, 13), (ST, 4, 8)],
+ 'diner': [*[(B + 'diner_sheet.webp', 4, i) for i in range(4)], (B + 'diner_city.webp', 0, 0, 'wide'), None, *[(B + 'diner_sheet.webp', 4, i) for i in range(6, 16)], (ST, 4, 11), (ST, 4, 14), (ST, 4, 12), (MU, 3, 6), (ST, 4, 8), (ST, 4, 5)],
  'tubes': [*[(TU, 4, i) for i in range(16)], (ST, 4, 8), (ST, 4, 14), (ST, 4, 11), (MU, 3, 5), (MU, 3, 6), (ST, 4, 12), (ST, 4, 1), (ST, 4, 13), (ST, 4, 6), (ST, 4, 5)] }
 def cut(f, n, i, x0=0, y0=0, x1=1, y1=1):
     im = Image.open(f); im = im.convert('RGBA'); c = im.width / n; x, y = i % n * c, i // n * c; t = .018

@@ -17,6 +17,7 @@ Look at one: `?sb=<id>`. Showroom row: `inside-<id>` (a doll's house; OUTSIDE pu
 - Items: up to 64 things with a power, a crack, a frame and a flash of their own, without a draw of their own.
 - Inside and outside are three meshes. Doors and holes decide which are drawn. They are hidden, never freed.
 - Outer walls carry `nc`: the camera may pass them, and they are drawn from inside only. Everything else stops the camera at once; close to a wall it rises over her shoulder.
+- The leaves of a house door (`out: 1`) are not drawn while she is inside and the camera stands in the door or before it.
 - `K.take` gives a machine the controls and the camera (HEARTBURN); `K.offer` shows the prompt.
 
 ## Tool
@@ -47,4 +48,45 @@ A shaft of 9.6 x 13 x 19.4 m, its walls a honeycomb of round sleeping tubes. Out
 - `R.dir` 1 out / -1 in, `R.rg` seconds since the bell, `R.st[k]` the steps, `show(R, S, s)` one bed's state 0 .. 1. `COL` the sixteen columns, `who()` who sleeps where (-1 = a shut steel hatch: about half of them, or the wall turns into wallpaper).
 - Checked headless: tap on RING; the whole climb by key presses, bed after bed to the roof (one fall, the test ran off a bed's end); front and back door; 40 camera spots on the floor clean, 8 on the beds looked at; day + night. Not checked: a real iPhone, gamepad, dream, the jetpack in the shaft.
 - Cost: 44 to 76 draws, 91k to 168k triangles.
-- `K.disc` caps are 'Y' (front) and 'y' (back), whatever way it looks; `K.ringPlate` with dir -1 faces backwards: turn it with `B.at(.., PI, ..)` instead.
+- `K.disc` caps are 'Y' (front) and 'y' (back), whatever way it looks.
+
+### CHOP CHOP, the workshop (`?sb=chop`), later the garage's entrance
+A hall of 18 x 18 x 8.8 m with a roller door 5.2 m wide (a car fits), a back door (6.6, 18) and a hole in the roof.
+- **PAINT** (the box beside the booth, tap or hold the key): one job of 12.4 s. The wreck on the ceiling rail rides into the paint booth and comes out new; the car on the lift goes to the crusher with the shark's mouth and comes back as a cube you can kick (with volts); the lift lowers and lifts the painted one; the crane on the roof lets the next wreck down through the hole. Four paints in turn: shark, teal with the skull bonnet, yellow cab, acid green. A shot follows it; a stick, a jump or a shot ends it.
+- `place(R, t)` puts everything at second t of the job: change the timing there and in `tick` (sounds, cube, sparks). `car(B, v)`: one shape, v -1 = the wreck, 0 .. 3 the paints; its belly at y 0, nose to +z (the parts are turned round). For the garage: `R.cars`, `VAR`.
+- Breaks: tyre stacks, two tool cabinets, four paint barrels. A robot welds, nods off, and looks up when something is crushed.
+- Checked headless: PAINT by a tap and the whole job; roller door, booth, back door on foot; up over the hanging car and out of the roof by jumps; 35 camera spots clean; 18 of 19 things break; day + night. Not checked: a real iPhone, gamepad, dream, standing on a car while it moves (it slides away under her).
+- Cost: 46 to 67 draws, 85k to 118k triangles.
+
+### BAD EGG, the diner (`?sb=diner`)
+A tram that stopped here, 12.7 m wide, 20 m long, a cracked egg with a face on its roof. Outside it stands still; inside it rolls: the city scrolls past the windows, the lamps swing, every 34 s it brakes, stands and pulls out again (`R.v`, `R.x`).
+- **ORDER** at the counter (z 6): the giant cook tosses the egg three times, slams it on a plate, the plate slides down the counter to her, **EAT** (health and volts). **PLAY** the jukebox: 9 s of music, the room pulses.
+- Every broken thing makes him angrier (`mad(R, n)`); at 4 he turns red for 6 s and throws plates and pies at her. They do no damage.
+- Breaks: stools, bottles, plates, windows, tickets, the pie cabinet, the jukebox. A guest sleeps in the soup.
+- Ways out: front, back, the hatch in the roof (crate, fridge, double jump).
+- Checked headless: ORDER, EAT and PLAY by taps; the rage; both doors on foot; up to the roof by jumps; 35 camera spots clean; 29 of 30 things break; day + night. Not checked: a real iPhone, gamepad, dream.
+- Cost: 45 to 63 draws, 92k to 114k triangles.
+- Picture kind 6.3 = 6.2 that scrolls: U is moved by the item's z.
+
+### SPARE PARTS, the clinic for robots (`?sb=clinic`)
+Outside a giant robot head with a bandage and two tired eyes that blink (12.7 m wide, 8.6 m, its sign to 12.2 m); in through its mouth, past the thermometer.
+- **OPERATE** at the table: the surgeon on the ceiling rail takes the next heart (pink, amber, cyan, green) out of its tube, puts it into the open chest, welds, shocks twice; the heart starts, the room pulses with it, the patient sits up, looks at her and coughs out what the X-ray showed (duck, key, spring; and 3 volts). After 19.5 s its battery is flat and it falls back; the heart grows again in its tube. All of it is `R.op` in seconds, in `tick`.
+- `reach(m1, m2, s, t, side)`: two parts as an arm from s to the hand t. `bodyP(R, v, o)`: a point of the patient's body in the room, lying or sitting.
+- Breaks: four jars (the head rolls out and can be kicked), four heart tubes (the heart falls out; with all four broken nobody can be operated on until the building is loaded again), drips, stools, buckets of hands, monitor, X-ray, eye chart.
+- Four small patients wait on chairs and turn their heads to the noise, or to her.
+- Ways out: front, back door (3.6, 18), roof hatch (trolley, medicine cabinet, double jump).
+- Checked headless: OPERATE by a tap, the whole operation, a second one with the next heart; both doors on foot; up to the roof by jumps; 35 camera spots clean; 20 of 20 things break; day + night. Not checked: a real iPhone, gamepad, dream.
+- Cost: 47 to 63 draws, 94k to 118k triangles.
+
+### DROOL, the club (`?sb=club`)
+Outside the house is one loudspeaker (16.7 m wide, 11.7 m high, the sign to 16 m); its cone moves with the bass, and from 20 m away the music can be heard. A doorman, a red carpet.
+- **The floor** (25 tiles, 25 items) shows the song: one column per instrument (kick, clap, hat, bass, tune), the height is how loud. One tile blinks **white** on the beat: step on it, the song gets one more layer (`R.en` .12 .. 1). The eighth is **the drop**: 11 s, the mirror ball comes down, confetti, 6 volts, everybody jumps, the octopus throws its arms up. Standing still lets it sink again.
+- **NEXT SONG** at the mouth (three songs: `SONGS`, sixteenths; `step(R)` plays one; only sounds the game already has).
+- The speaker wall is a face: two cones as eyes, lips, an octopus at the decks in its mouth. Eight guests in five kinds dance more the louder it is (`guest(n)`, `GUEST`); shoot one, it hops. A guest right before the camera is not drawn.
+- Breaks: tables, bar stools, bottles, glasses, rope posts, small loudspeakers.
+- Ways out: front, back door (-6.2, 20), stairs to the left balcony, a box, the hatch.
+- **Its pictures are painted ones the game had already** (no credits for a new sheet on Dec 24): a sheet of its own can replace them, one line per cell in `tools/inside_pack.py`.
+- Checked headless: eight white tiles walked by key presses in 20 s, the drop; NEXT SONG by a tap; both doors on foot; up to the roof by jumps; 30 camera spots clean; all 18 things break; day + night. Not checked: how the music SOUNDS (nobody has listened to it), a real iPhone, gamepad, dream.
+- Cost: 48 to 73 draws, 94k to 122k triangles.
+
+`K.shot(R, seconds, from, look)`: a short camera shot when something big happens out of her view (hotel, workshop).

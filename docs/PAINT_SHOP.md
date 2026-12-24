@@ -10,7 +10,7 @@ Play it: `?sb=paintshop` (dev list, folder VEHICLES), or in her workshop: `?sb=g
     ZONE    = { c: '#rrggbb', p: 'flames' (a print or an x_ shape; absent = plain), s: size, t: 1 = the print in the zone's own two colours, c2: its second colour }   { o: 1 } = its own art
     STICKER = { id: 'skulls.3' (sheet . 0..15), at: 'door' or 'door.L', k: size, r: quarter turns }
 
-- `PAINTS` = 24 prints (`textures/paints/<id>.webp`, 512 px, tile). `STICKERS` = 6 sheets of 16 (`textures/stickers/<sheet>.webp`). `PAINTCOL` = 16 colours. `thumbs.webp` in both folders = the menu's little pictures.
+- `PAINTS` = 24 prints (`textures/paints/<id>.webp`, 512 px, tile). `STICKERS` = 7 sheets of 16 (the last, `carved`, comes from `tools/garage/carve.py`) (`textures/stickers/<sheet>.webp`). `PAINTCOL` = 16 colours. `thumbs.webp` in both folders = the menu's little pictures.
 - **PLAYER STYLE** = one record per player, for anything of theirs with no look of its own (robots, hives, turrets, vehicles): `{ a: main colour, b: second colour, p: print or x_ shape, t: 1 = print in their colours, st: [1..3 sticker ids] }`, saved in `jax.paint.me`.
   `styPack` / `styRead` = a string for the net (90 characters at most, checked on reading). `styLook(style, places, teamColour)` = a LOOK for one item: its own sticker places, best first; a team colour takes the main colour and draws the print in it.
   Use: `itemLook || styLook(owner's style, places, team)`. FORMAT ONLY so far: no menu sets it, the net does not send it, no item reads it.

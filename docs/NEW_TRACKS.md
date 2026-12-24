@@ -15,12 +15,47 @@ Colour = height (yellow high, violet low, blue under water). Orange = jump, gree
 `node tools/tracks/negative.mjs` breaks three tracks on purpose; all three are caught.
 
 **Not covered:**
-- Nobody has driven any of these five. It is a script on a line, without walls, rivals or a camera.
+- Only THE PEAK has been driven in the game (below); the other four are a script on a line, without walls, rivals or a camera.
 - Width for racing: it drives one car alone, a 10 m road passes too. 22 to 26 m is chosen by eye against the fun track.
 - The buggy did not move in my test and the bike and the Rambler were not measured.
 - The two long flights (255 m and 147 m) need launch pads. No car makes them on speed alone.
 - The ball's sight distance assumes a camera that rises to 9 m. With the usual one its horizon is too near.
 - The beats come every 8 s on average, up to 13, not every 5.
+
+## THE PEAK, the grey drive: `?sb=peak`
+
+Dev menu VEHICLES > THE PEAK (GREY); the same as `?sb=roads&fun=1&peak=1`. Alone, no city. `src/12zzz_peak.js` (the page), `src/12zzz_peakline.js` (the line, written by `node tools/tracks/togame.mjs peak > src/12zzz_peakline.js`: never by hand).
+It is the fun track's page with another line under it, so the road kit, the rails, the rescue, the self-destruct, the launch pad, the cars that break, the lap timer (its own best times) and the race are the same code. New are the hills between the roads (`RD.nat`, `RD.margin` in the road kit: any page can bring its own).
+Found on the way: a launch pad only worked on a page that also had a ring flight; now it works on any (`flyUse`).
+
+Pictures from the driver's seat: `images/feedback/tracks/peak_drive.jpg`, upright: `peak_drive_upright.jpg`.
+
+Measured in the game with an autopilot in her car (34 m/s), headless:
+- A lap is 2:52 (the script had said 2:46 to 3:02), no rescue. With THE RIDGE 2:47, with both shortcuts 2:42, both clean.
+- The summit pad fires every time (12 goes, 12 to 34 m/s, middle and both sides); 7 s in the air, and at three speeds she came down on the road. The river jump: 1.4 s, landed at 16, 26 and 34 m/s.
+- THE RIDGE 6 of 6 and THE CHUTE 6 of 6 from three lines at two speeds. Driving changed both: the ridge's end jumped 24 m up to the bridge above it, the chute left the road at 45 degrees and threw her off; its line in `layouts.mjs` is new.
+- One race: all six cars finish, her 172.2 s, the others 176 to 180.
+- Bullets and grenades stop on road, bridge, ramp and both shortcuts (840 spots, none missed); no hill pokes through a road.
+- Upright LOW, 24 spots: worst 115 draws, 147k triangles (limit 160 / 220k). That leaves about 45 draws and 70k for the dressing.
+- The fun track's lines, heights, walls and ground are the same to the centimetre before and after.
+
+Weak:
+- The hairpin wall does not show itself: from the road she sees one row at a time and a bare slope, not the rows above. It needs cut-outs or a lower inside wall.
+- From the pad to the landing the hills under her are plain; that view has to carry the track.
+- No bend asks for the brake: the autopilot holds 34 m/s all the way up. With 26 m of road the hairpins are drifts, not corners.
+- The race is only close behind her, never in front, after the first minute.
+
+Not checked: a phone, a person's thumbs, the truck, buggy and bike, blowing cars up here, the self-destruct here, night, two laps or more.
+
+## Five things I would refine on THE FUN TRACK
+
+From autopilot laps with her car (3:22 to 3:32, no rescue on the plain lap) and pictures from the driver's seat. None is built.
+
+1. **The climb is a quarter of the lap and nothing happens on it**: 51 of 202 s, 40 m up, and it looks flat, because the hills beside it hide how high she is. Open one side so she sees the road below, and put one event in it.
+2. **Shortcut 1 (the gully) is not worth its risk**: with it that stretch takes 43.6 s, without it 44.0. It ends in two hops of about a second in the air that eat the gain. Smooth its last 40 m; aim for 3 s won.
+3. **The way in to the mountain launch is a trap**: twice in two tries my driver ended on the end of the wall there (sample 245, the gap opens at 251). Open the wall 30 m earlier.
+4. **The dirt part has no edge**: brown road on brown ground, no kerb, no line, so the next bend cannot be read at 30 m/s. A pale berm or posts on the outside.
+5. **The lap ends quietly**: after the loop come 19 s of one long curl to the line. Put a jump or the loop itself last.
 
 ## The beats
 <!-- tables -->
@@ -29,7 +64,7 @@ Colour = height (yellow high, violet low, blue under water). Orange = jump, gree
 
 a mountain climb and a mad descent. 5.62 km, lap 2:46 to 3:02, 0 to 176 m high, road 26 m wide. Check: passes. Picture: `images/feedback/tracks/peak.jpg`
 
-Shortcuts: THE RIDGE 303 m, wins 3.1 s; THE CHUTE 253 m, wins 5.3 s.
+Shortcuts: THE RIDGE 303 m, wins 3.1 s; THE CHUTE 281 m, wins 5.3 s.
 
 | | time | height | | what happens |
 |---|---|---|---|---|
@@ -48,7 +83,7 @@ Shortcuts: THE RIDGE 303 m, wins 3.1 s; THE CHUTE 253 m, wins 5.3 s.
 | 13 | 1:55 | 168 m | SUMMIT JUMP | A launch pad: 7 s in the air over the whole stack she just climbed, 60 m down. |
 | 14 | 2:06 | 111 m | TOUCHDOWN | A straight strip to land on, then a long left bank. |
 | 15 | 2:15 | 85 m | THE S | Left, right, left, each one lower; flat out if the line is right. |
-| 16 | 2:18 | 65 m | THE CHUTE | Shortcut: straight down a gully 8 m wide, 5 s won, no rails. |
+| 16 | 2:18 | 65 m | THE CHUTE | Shortcut: straight down a gully 10 m wide, 5 s won, no rails. |
 | 17 | 2:27 | 34 m | THE DROP | The steepest straight: 30 m down in 200. |
 | 18 | 2:35 | 7 m | VALLEY SWEEP | A wide right that throws the speed out onto the flat. |
 | 19 | 2:46 | 7 m | RIVER JUMP | 28 m over the river, landing on the flat. |

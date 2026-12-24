@@ -52,3 +52,13 @@ A one-seat flyer. The buttons are the cars' own, as they are when a car is in th
 - The skids sit on springs. The fans tilt up to hang and forward to go.
 - NOT YET: the fun track's flight rings do nothing for it, and it has no gun of its own.
 - Tests: steps `fly`, `swoop`, `limp` in `tools/vehicles/ride.mjs`.
+
+## Handover of the vehicles worker (Dec 24)
+Done, in this order: Rodeo's truck, the two-seat gun buggy, the hovercraft, the egg flyer, then three hero cars on the strange cars' kit: FUSE'S VAN, ROACH'S FLAT ONE, SEVEN'S NEEDLE (`docs/HERO_CARS_B.md`). Contact sheets: `images/feedback/bigpush/vehicles/`.
+Open:
+- Nothing here was tried on a real phone, online, or in the city.
+- The van's ramp is only drawn: no car can drive up it, nobody rides in the back. The Needle's chutes catch nobody and open on the handbrake only.
+- The Flat One's middle wheels are drawn (the road feels four). A real crash onto its roof still ends in the game's own righting.
+- The four fleet vehicles are not in the paint shop.
+- Heroes still without a car: KILO, BUNNY, HONEY, HAVOC (the strange cars' worker), then PEACHES, R0-H4, MOUSSA, RELIC.
+- The drive lot stands at 160-167 draws and 207-224k triangles in the LOW upright view: at the budget before one more thing is put there.

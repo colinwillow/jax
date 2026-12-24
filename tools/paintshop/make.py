@@ -122,7 +122,7 @@ if 'cars' in what or any(w.startswith('car:') for w in what):
 if 'thumbs' in what:   # the menu's little pictures: 24 prints 6 x 4, 96 stickers 16 x 6 (a row = a sheet), in the order of PAINTS / STICKERS in src/12zzr_paints.js
     import re; J = open(R + 'src/12zzr_paints.js', encoding='utf8').read(); keys = lambda n: re.findall(r"(\w+): '", re.search(r'const ' + n + r' = \{(.*?)\};', J, re.S).group(1)); q = 112; T = Image.new('RGB', (q * 6, q * 4))
     for i, k in enumerate(keys('PAINTS')): im = Image.open(R + f'textures/paints/{k}.webp').convert('RGB'); s = 330; T.paste(im.crop((60, 60, 60 + s, 60 + s)).resize((q, q), Image.LANCZOS), (i % 6 * q, i // 6 * q))
-    T.save(R + 'textures/paints/thumbs.webp', quality=76, method=6); q = 88; T = Image.new('RGBA', (q * 16, q * 6), (0, 0, 0, 0))
+    T.save(R + 'textures/paints/thumbs.webp', quality=76, method=6); q = 88; T = Image.new('RGBA', (q * 16, q * len(keys('STICKERS'))), (0, 0, 0, 0))
     for r, k in enumerate(keys('STICKERS')):
         im = Image.open(R + f'textures/stickers/{k}.webp').convert('RGBA'); c = im.width // 4
         for n in range(16): T.paste(im.crop((n % 4 * c, n // 4 * c, n % 4 * c + c, n // 4 * c + c)).resize((q - 4, q - 4), Image.LANCZOS), (n * q + 2, r * q + 2))

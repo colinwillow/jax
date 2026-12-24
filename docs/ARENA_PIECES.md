@@ -29,7 +29,7 @@ It stands on the ROAD KIT (12z_roads): its ground, lake water, trees, grass, car
 | THE PUMP HOUSE | 12 x 9 m, 2 floors + roof, each side | drive straight through; stairs inside and outside, up to the roof; 9 windows, the shutter, 2 pumps (they explode) and the roof tank (rolls off the back) break | 4 / 8k |
 | THE BASE PLOT | 30 x 24 m, each side | walls 2.7 m, a firing step, a gate that slides open for her, cars and walkers (`C.S.lock = true` keeps it shut), a pad for a Mother, 3 for pods, a car crate, one drain as the back way in; a blast near it sets its lamps flashing | 4 / 8k |
 
-Whole arena, LOW upright, eight spots (roof, house, base at night, woods, court, bridge in the evening, ford, pipe): 78 to 101 draws, 111k to 134k triangles. Before: up to 134 draws, 212k. Her see-through outline (12.3k) is in the 134k; it comes and goes with what stands in front of her. Leave the rest for the fight.
+Whole arena, LOW upright, eight spots (roof, house, base at night, woods, court, bridge in the evening, ford, pipe): 78 to 103 draws, 111k to 136k triangles (woods, while the night sky still fades out: 143k). Before: up to 134 draws, 212k. Her see-through outline (12.3k) is in the 136k; it comes and goes with what stands in front of her. Leave the rest for the fight.
 
 ## For the rules (the MOTHER mode)
 `TS.bases()` gives both sides in world metres: `{ side, C, mother, pods[3], crate, gate, back, spawn[4], yaw, out[3] }`. Side 0 = +z. `out` = goals in steps from the gate to the bridge. The crate is only a model: opening it is for the rules. Nothing repairs what is broken in the house yet.
