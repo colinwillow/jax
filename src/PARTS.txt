@@ -667,4 +667,5 @@
 16w_netrivals
 16x_nades
 16y_nadekinds
+16z_nadebots
 17b_endscreen
