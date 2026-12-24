@@ -427,6 +427,7 @@
 12zzz_suprodeo
 12zzz_suproh
 12zzz_supmous
+12zzz_suprelic
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
