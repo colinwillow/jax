@@ -68,6 +68,7 @@
 05zw_boards
 05zwa_carve
 05zwb_tricks
+05zwc_forms
 05zx_jetblades
 05za_construct
 05zc_clam
