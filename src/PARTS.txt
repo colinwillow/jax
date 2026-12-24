@@ -382,6 +382,7 @@
 12zzzzz_carsall
 12zzzzz_fleet
 12zzzzz_eggfly
+12zzzzz_fleetpaint
 12zzz_nightroad
 12zzz_peelout
 12zzzzz_twoside
