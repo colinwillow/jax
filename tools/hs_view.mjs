@@ -5,7 +5,7 @@ const page = `<!doctype html><body style="margin:0"><script type="module">import
 ${src('12zzm_herocar')}
 ${hs.map(src).join('\n')}
 const FLTD={};
-${fs.readdirSync(R+'/src').filter(f=>/^12zzr_(chopper|fatwheels|ring|battergun|rat|stub)\.js$/.test(f)).sort().map(f=>src(f.slice(0,-3))).join('\n')}
+${fs.readdirSync(R+'/src').filter(f=>/^12zzr_(chopper|fatwheels|ring|battergun|rat|stub)\.js$/.test(f)).sort((a,b)=>/chopper/.test(b)-/chopper/.test(a)||(a<b?-1:1)).map(f=>src(f.slice(0,-3))).join('\n')}
 const r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.shadowMap.enabled=true;const sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xffffff,0x9080a8,2.0));const d=new THREE.DirectionalLight(0xffffff,2.2);d.position.set(5,9,6);d.castShadow=true;d.shadow.camera.left=d.shadow.camera.bottom=-9;d.shadow.camera.right=d.shadow.camera.top=9;d.shadow.mapSize.set(2048,2048);sc.add(d);const gr=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.MeshStandardMaterial({color:0x8d86a8}));gr.rotation.x=-Math.PI/2;gr.receiveShadow=true;sc.add(gr);
 const load=u=>new Promise(o=>{const i=new Image();i.onload=()=>o(i);i.onerror=()=>o(null);i.src=u;}),tx={};const bodyM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}),glowM=new THREE.MeshBasicMaterial({vertexColors:true}),grey=new THREE.MeshStandardMaterial({color:0xb9b4c4});
 function man(){const g=new THREE.Group(),B=HCBX.seat,c=(r,l,x,y,z,rx=0)=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,l,4,10),grey);m.position.set(x,y+B[0],z+B[1]);m.rotation.x=rx;m.castShadow=true;g.add(m);};c(.17,.36,0,.42,-.26,-.12);c(.12,.06,0,.86,-.3);for(const s of[-1,1]){c(.075,.36,s*.13,.16,.02,1.5);c(.065,.36,s*.13,-.08,.36,-.5);c(.05,.5,s*.2,.5,.02,1.35);}return g;}
