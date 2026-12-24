@@ -202,7 +202,22 @@ The full texture memory with the sponsor pictures (66 of the 159 textures were c
 * Everything is on main. Switches: `&lwlook=0` = the old look; `LWW.on` = the waves (console: `JAX.longwaveWaves`).
 * Tests, in a `live.mjs` with `SB=sb=longwave`: `match.js` `bgmFair(12)` (about four minutes a match), `longwave_drive.js` `lwJump`, `lwGo`, `lwClear`, `lwSolid`. For fairness always turn the sides over the homes as well (`NBT.setFlip(1..3)`): without it a home and a side number cannot be told apart.
 * In `MGM.auto` she stands far away, and robots far from her are not drawn: for pictures or numbers of a fight set `MGM.auto = null` and let her stand there.
-* Next, in this order: sideways cost, a match on a real phone, a moving part in the west or east gap.
+* Which build the fairness rounds ran on: round 1 = build 3356 with the waves added, before they were on main; round 2 = 3385; rounds 3 and 4 = 3385 with HIGHROCK's robots at (32, 2), on main since 3398. When all Mothers overheat (`MTGR.heat`, shared): see the table below.
+
+| round | overheat from | a match lasted |
+|---|---|---|
+| 1 | 5:00 | 388 to 451 s |
+| 2 to 4 | 4:30 | 366 to 446 s |
+
+Nobody has compared the two times on this map with everything else the same.
+
+**Open (the orchestrator's list, Dec 24; 1 and 2 are done in build 4 below):**
+
+1. The long open roads still look empty from the driver's eye (pictures 1, 3 and 8 of `b3_before_after.jpg`). Not more things everywhere: one strong sight per road that pulls you on.
+2. The landmarks bigger on the horizon, so you always know which home you drive to (`LWLM` in `12zzzzz_lwlook`).
+3. Sideways under siege: agree with PERFORMANCE who cuts what; the map's own part belongs here.
+4. A match with a friend in two local browsers: are the waves and the gates the same on both? (`tools/netplay.mjs`, `tools/netbattle_match.js`)
+5. A match on a real phone. After that a moving part in the west or east gap.
 
 ## BUILD 4: roads that pull you on
 
