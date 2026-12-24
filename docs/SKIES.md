@@ -37,6 +37,7 @@ SKYT.level.street = ['squid'];        // the far copies of these things in that 
 asPlace('squid', x, y, z, turn);      // the near one, anywhere, like every asset (docs/ASSETS.md)
 ```
 FAR = backdrop only: it follows her, sleeps when out of view, has its own light and haze (`skfMat`, one program for all of them), its lamps burn through. NEAR = solid, shot, stood on.
+Different things in one level spread themselves: each copy gets its own slice of the round and all travel at one slow speed (`skySpread`), so none covers another (12 at once, all round, 20 minutes: at most 4 in view, 13k triangles, always a gap). Only one kind = it keeps its own angles and speed.
 Heights count from her ground: a level that floats at 260 m gets them above it, not below.
 
 | id | kind | tris near / far | what it does |
@@ -48,5 +49,6 @@ Heights count from her ground: a level that floats at 260 m gets them above it, 
 | `deadboard` THE DEAD BILLBOARD | FAR | 5.7k / 2.5k | a tired burger on two coughing rockets, legs dangling; the lamps come back, it beams for four seconds, gives up. A hit wakes it. Move SMILE |
 | `whaler` THE WHALE HAULER | NEAR | 6.8k / 2.5k | drifts a metre and a half to and fro; the walk along its back, the hut, its flanks and the two big cargo nets carry her (it never tips while near). Tail and fins swim, sad eyes blink; every half minute it sings: jaw down, steam from the blowhole, lamps running. Move SING |
 | `teapot` THE TEAPOT | FAR | 5.7k / 2.4k | somebody lives in it; it boils: the lid dances, steam, it hops on four rocket feet. Move BOIL |
+| `scrapgal` THE SCRAP GALAXY | FAR | 13.7k / 3.7k | two arms of cars, fridges, signs and lamps turning round a knot of junk, the inside faster than the outside; now and then the knot swallows, all of it draws in, and it spits a burning wreck out along its axis. Move SPIT |
 
-Pictures they are built from: `images/reference/sky/things/`. New thing: a section in `15c_skythings.js` = `asDef(...)` + one `skyThing(...)` row; give the far version its own plain parts with `{ only: true }`.
+Pictures they are built from: `images/reference/sky/things/`. New thing: a section in the newest `15*_skythings*.js` = `asDef(...)` + one `skyThing(...)` row; give the far version its own plain parts with `{ only: true }`.
