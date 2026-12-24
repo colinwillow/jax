@@ -5,6 +5,7 @@
 00s_lightver
 00ta_sheetlist
 00t_smallsheets
+00u_letgo
 00c_backdrop
 00d_skylife
 00b_gravity
@@ -540,5 +541,6 @@
 15f_skythings4
 15g_squidfar
 15g_ridepick
+15g_ridepaint
 15h_skysecret
 15i_cityrides
