@@ -35,6 +35,11 @@ Not built, in this order: wasp tower ARROW, hive SNAP, mine dog PLAY DEAD, build
 Building blocks: `rtFly` (a flyer with a weight), `rtHold` + `rtHang` (a load on a cable), `rtClaw` (cable and claw), `rtFall` (let a walker go in the air), `rtBomb`, `rtBoom`.
 **For other modes:** `rtBomb(point)` lays a bomb in the field (6 at most). `rtEv(name, team)` is called at call, latch, act, drop, end, broken: wrap it. `RTW.top` = free height in metres. `rtDo(key, side)` = now.
 
+## Two more (`src/12zzzzzz_teamideas.js`)
+| move | who | what you see | how it is countered |
+|---|---|---|---|
+| TOTEM | three little walkers | they climb on each other's backs and fire one after the other, walking slowly, up to 16 s | 9 damage to the bottom one: all tumble, the bottom one staggers. Any of them scrapped: the same |
+
 ## Who wins (build 3326)
 Mother Match, playing itself, medium, team-ups + special moves for ONE side only: that side won 6 of 10 (length 271 to 367 s). In a match one side starts about 26 pounces, 6 snatches (1 to 3 break their walker), 5 gunners, 2 bombs, 1 rider.
 
