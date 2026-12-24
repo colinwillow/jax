@@ -341,7 +341,6 @@
 12zzx_hivewalker
 12zzx_hivebuilder
 12zzx_mother
-12zzx_motherkit
 12zzx_hiveball
 12zzx_lugkit
 12zzx_lugwalk
