@@ -118,7 +118,7 @@ The shared Mother match (docs/BATTLEGROUND.md), four sides, nothing of its own i
 | the robots' net: roads + points on open land and in the yards, joined only where a robot can walk both ways | before that no home hung together with any other |
 | throwers: noticed from 48 m, 6 s in the air, 45 m high | the shared arc is made for a third of the way |
 | the rivals' car net reaches into every yard | HARBOUR and THE SINK hung on nothing |
-| a lever raises the bridges in all four gaps, both nets know them | |
+| a lever raises the bridges, both nets know them. Since build 5: in three gaps; the east one has the turning bridge | |
 
 For online: `lwvWall(home, wall, dir)` breaks a wall, `lwvAirTake(i, side)` takes a chip in the air: the only two places that decide something. `LWVA.L`, `LWVS.C[home].brk`, `LWVS.split` are fixed lists.
 
@@ -251,3 +251,35 @@ Weak: the west road is the quietest and its sight the plainest. From the start g
 Not checked: a real phone; the cost in a match and under siege with the sights; the jumps, buggy and throwers again; flying things against the ring road; texture memory (no new pictures were added).
 
 Tools: `tools/battle/longwave_eyes.js` (`lwLook('a1')`, `lwCosts()`), `tools/battle/longwave_cost.js` (what draws what).
+
+## BUILD 5: the turning bridge (east gap)
+
+`src/12zzzzzz_lwswing.js`, table `LWSW`. The gap as it was: `&lwswing=0`, or LONGWAVE TURNING BRIDGE in the debug panel (after a reload).
+
+One bridge, 88 m long, on a drum in the lake at (140, 3). Two roads cross there, and it can serve only one of them:
+
+| it lies | the open road | what the other road is |
+|---|---|---|
+| west to east (first) | from the middle's ring over THE ISLE to the race road | the north to south jump, as before |
+| north to south | HARBOUR to THE SINK, straight over the gap | a jump from quay to quay |
+
+* It turns every 60 s of the match clock and takes 12 s. Lamps and a horn warn for 5 s; a sign at each of the four roads shows a green arrow (road) or orange peaks (jump).
+* Its place follows from the match clock alone, so every phone has it in the same place. Nothing is sent.
+* The launch pads of the road that is open sleep (`P.off`). The lever by the Old Mother raises the other three bridges and leaves this one alone.
+* Robots and cars have it in their nets only while a crossing can still be finished: 16 s before a turn nobody plans a way over it any more (`last`).
+* Whoever stands on it is carried round. A car half on the deck, half on the road is rolled to the nearer side in the last 1.8 s (`lwsSeam`).
+* New roads: `quayW` and `quayE` in `lwplan`. The two leaning cranes of the east jump are gone, the bridge needs their room.
+
+| measured (empty map) | |
+|---|---|
+| the truck drives over it | 8.0 to 9.3 s, all four ways, no wall touched |
+| truck jumps that took off, at rest and during a turn | 10 of 10 landed |
+| standing on it while it turns: her, truck, buggy | carried round, or left on firm road when they stood at the very tip. None in the water |
+| HARBOUR to THE SINK for robots | 690 m, 593 m while it lies north to south. No other way changes |
+| upright, LOW, DREAM | at most 97 draws, 108k triangles (view `b6`); the bridge is 2 draws and about 5.8k triangles |
+
+@@MATCHES@@
+
+Weak: who drives onto it from the wrong side in the last seconds ends in the lake and has to come back (a truck going west to east that came 2 s after the turn to north-south had ended did).
+
+Tools: `tools/battle/longwave_bridge.js` (`lwbAt`, `lwbDrive`, `lwbRide`, `lwbJump`, `lwbCome`, `lwbWatch`), views `b1` to `b6` in `longwave_eyes.js`.
