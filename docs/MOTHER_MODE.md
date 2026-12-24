@@ -70,6 +70,34 @@ Everything about a match is in `MMG` (`JAX.mothergame.MMG`; in the file `MGM`), 
 - Their robots go home only for attackers within 15 m of their Mother, one for one, the nearest first, and only from their own half (`mtgCall`). Before, half of them went home for every hit and stood there with nothing to shoot at (about 40 % of their time): the rival lost every match on every level. In a machine-only match our side does the same.
 - The arena has its own ramp (`ramp2`): a longer way, fewer hits.
 
+### Fair: one rule for every side (Dec 24)
+In a match between two machines side 1 won about 16 of 20. It was the NUMBER of the side, and not one cause but several places where side 0 ("ours") ran older or other code than the rest. Now both go one way. Nothing was added to balance it, and nothing favours the player in secret: no intended kindness was found in the log or here. What is easier alone is the rival's LEVEL (`MTGLV`), which only machine heroes have.
+
+| what | it was | now |
+|---|---|---|
+| whom robots aim at | side 0 used the player's own aim list: a walker counted as a flyer (13 m worse), an upgrade as a pod. Side 0 shot at walkers 27 %, side 1 43 % | `MOM.targets`, one list for all |
+| who waits, holds, goes for the Mother | side 1 by its pod, side 0 all together, by a number both sides shared | the same rules, `u.no` counts per side |
+| gun crowns | side 1: 14 m and a third fewer shots | `PGC` for both |
+| a chip or the press with two heroes on it | side 0's, always | the nearest hero's (`mtgFirst`) |
+| **the mine dog's blast** | went through `explode()`, which hurts for the player: side 1's dog hurt its OWN Mother and hero, never side 0's; side 0's counted as a hero's shot (no limit per second) | `bigBlast` by side, a robot's hit |
+| **the first two pods** | side 0's were thrown, rolled 4 m on and opened .5 s later | both rise and land on their spot |
+| marks of the scouts, limits of thrown walkers, upgrades of a dead pod, landing | small differences | the same |
+
+**Rule for new code:** ask `mtgSide(B)` / `swmSide(B)`, loop over the sides, never "ours or the rest". `explode()` belongs to the player's own weapons: a machine's blast is `bigBlast(p, side, R, {...})`.
+
+**Measured, two machines at medium, THE YARD (`?sb=roads&two=1&mom=1`), banks changed every second match:**
+
+| code | matches | side 0 won | side 1 won |
+|---|---|---|---|
+| before | 18 | 8 | 10 (an older script counted 4 : 16) |
+| one rule, the dog mended | 135 | 68 | 67 |
+| the first pods too = shipped | 48 | 24 | 24 |
+
+One series on the way gave 16 : 26, the next 49 : 35: chance alone is that wide. 66 battles of walkers only: 27 : 23.
+**Not the number but the PLACE still leans:** the south bank (`+z`, where side 0 stands when nobody changed banks) won 144 of 243, 59 %. The land of THE YARD is not a mirror: 5 % of the walkable cells and half of the ground heights differ between the banks, most of it the houses round x 24, z 30. The land stays as Colin likes it. In a real match the one who opens the room always stands south. A way without touching the land: draw lots for the bank, or change banks with every new match in a room (`NBT.setFlip` turns a side round already). Not built.
+
+**Measure it:** `PAGES=4 node tools/fair.mjs <out.json> 48` (about 25 minutes, no picture; with the map as the third word). It changes the banks every second match, so a lean of the number and a lean of the place show apart. `DUEL=1` = six robots against six, 45 s. `HZ=30` = twice as fast, to search with only. A fair coin itself gives a side more than 60 % in about one of eight series of 40: never judge one series, add them up (`tools/fair.mjs sum a.json b.json`).
+
 ### In the two-sided arena: `?sb=twoside&mom=1`
 The same match, other places. The whole mode counts in the battleground's metres (ours z -32, theirs +32, middle 0); `swgAt` turns those into the world, and in the arena `swgAt2` (12zzx_swarmground) lays them out over `TS.bases()`: from 19 on = round that side's Mother, under 7.5 = the court, between = the way to the bridge. `SWG.two` = we are there, `SWG.yaw` = the way our side looks. `swgBuild2` builds no ground, only what the match needs, and asks for `TS.nav()` (about a second, at the start). Robots walk `MTGR.far` times as fast (113 m from base to base, not 64). The press stands on the court, beside the hand. A third place needs only its own `swgAt2`.
 
