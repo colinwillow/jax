@@ -16,6 +16,7 @@ All in `src/12zzzzz_bgplan.js` unless it says otherwise. Change a number, reload
 | **How bumpy it all is** | `LAND.rough` | 0 = a lawn |
 | **The mountains round the edge** | `LAND.rim` | where they begin, where they are full, how high |
 | **The pads you can hold** | `BGPAD` in `src/12zzzzz_bgmid.js` | `on` 0 = none (also debug panel, DEPLOY: BATTLEGROUND PADS, or `&pads=0`); `at` = one row a pad: name, x, z; `hold` = seconds alone on it; `every` = seconds between two chips; `bonus` = chips for taking it; `robots` 0 = only heroes can hold; `will` = how often a rival goes for one |
+| **Which toys exist, and what they cost** | `BGTOY` in `src/12zzzzz_bgtoys.js` | one row a toy: `on` 0 = gone for everybody (also one button each in the debug panel, DEPLOY: TOY ...), `c` = chips, `ai` 1 = the rivals buy it too, `drop` = chips that fall out when it breaks |
 | **What a home is made of** | `BGHS` in `src/12zzzzz_bghomes.js` | one row a home: floor slabs, wall pieces, gate posts, shed |
 | **The picture on a home's banners** | `BGEM`, same file | a name from the decal kit (docs/PAINTED_STYLE.md) |
 
@@ -50,6 +51,14 @@ How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the
 - **Paths**: every pad and both ends of the footbridge are tied into the net of ways (`link` in `bgmNet`: up to three straight, dry, walkable paths each). `BGM.ways` says how many each has; 0 = nobody will ever get there. A new pad needs dry ground (or its own `y`) and gets its paths by itself. Before this no robot used the footbridge.
 - **A rival far off** (past `BGL.thin` 14 m) wears a third of her triangles: the same vertices, bones and paint, a thinner index made once at run time. Four heroes in the middle: 254-271k before, 191-201k after.
 - All lamps of the pads are one draw, hers one more; a change of colour rewrites a few vertices. No light sources, no rings, no glow discs.
+
+## The toy box (`src/12zzzzz_bgtoys.js`)
+- Nothing in it is new: every row is something the game already had, bought with chips from the same picker she throws from. In a match the picker shows only the table's rows (and grenades), each with its price; what she can't pay is dark.
+- **Thrown**: little walker, hive, wasp tower, walker garage, egg cluster, beacon, builder, gunner, scout, shield robot, mine dog, heavy turret, folding wall, power gate.
+- **Planted**: SHIELD PYLON (docs/DEPLOY_MOTION.md's workshop). Two within 14 m close a wall between them. In the workshop that wall was only a look; here a rival's bolts and bullets end in it, from both sides. Bodies and cars go through.
+- **YOUR SHIP**: the jet of `?sb=jet`, put down 5 m in front of her; buying it again brings it back to her.
+- The rivals buy rows with `ai: 1`. Their heavy turret got a list of its own to aim at; before, only hers could shoot.
+- **Missing in the game** (not invented here): WORKER BEES do not exist in any form. The HEALTH STATION and the old workshop TURRET are models that unfold and do nothing. The shield has no health: nothing brings it down but its pylons' number (8, the oldest goes). Rivals do not use shields, walls, gates or the ship.
 
 ## The match (`src/12zzzzz_bgmatch.js`, on top of 12zzx_mothergame)
 - `?sb=battle` = `?sb=roads&bat=1&mom=1`; `?sb=roads&bat=1` alone = the empty map with three fighters. Card: play menu, BATTLEGROUND, VS BOTS.

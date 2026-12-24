@@ -181,7 +181,7 @@ function jvMove(dt, lift, pil) { const J = JETV;
     if (jvHit()) { J.pos[ax] -= d; if (Math.abs(J.vel[ax]) > JV.crashV) { jvCrash('block'); return; } J.vel[ax] *= -.25; J.bumps = (J.bumps || 0) + 1; } }
   const g = floorBelow(J.pos.x, J.pos.z, J.pos.y + 1.5), lo = g + JV.rest; J.onGround = J.pos.y <= lo + .02;
   if (J.pos.y < lo) { if (J.vel.y < -JV.crashV && !(JVH.on && J.ride)) { jvCrash('ground'); return; } J.pos.y = lo; if (J.vel.y < 0) J.vel.y = 0; }
-  if (J.pos.y > 170) { J.pos.y = 170; J.vel.y = Math.min(J.vel.y, 0); }
+  const top = J.ceil || 170; /* (J.ceil: a map that hangs higher sets its own) */ if (J.pos.y > top) { J.pos.y = top; J.vel.y = Math.min(J.vel.y, 0); }
   J.speed = Math.hypot(J.vel.x, J.vel.z); if (!J.ride && J.onGround && J.speed < .6) { J.state = 'park'; J.vel.set(0, 0, 0); }
   J.thr = lift ? 1 : pil ? .35 + .35 * Math.min(1, J.speed / JV.vF) : J.onGround ? 0 : .15; }
 // the springs: every joint swings onto its target with a little overshoot (JV.jK stiffness, JV.jZ damping ratio)
