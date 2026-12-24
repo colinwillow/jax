@@ -2,7 +2,7 @@
 
 Colin, Dec 24: *"everything exists in one area, meaning in free roam... all of the places we develop, they'll be literal places on the map, and you can actually drive to them. Nothing's necessarily going on. Maybe there are two AI racing around the track. Then you can go talk to somebody, they'll say one little thing and give you an option to start a race... making sure everything loads as you're driving there."*
 
-**Where it stands:** step 1, the map, is drawn. Nothing is built in the game yet.
+**Where it stands:** step 1, the map, is drawn. Step 2, the proof, drives: `?sb=world` (DEV PLACES, MODES, THE WORLD) = city, tunnel, country road, fun track and back, no loading screen (section 3).
 
 ## 1. The map (two ways, Colin picks)
 Pictures, made for a phone: `images/feedback/world/map_bay.webp`, `map_star.webp`. Drawn by `node tools/worldmap/map.mjs <bay|star> <out.png>`; where everything stands is the table `W` at its top (metres, x east, z south, 0 = the city's zero). The roads inside the places are the real ones (`tools/worldmap/places.json`).
@@ -42,7 +42,7 @@ City to fun track is the same road in both, so step 2 does not wait for the choi
 
 The cube: a pier off the city road and a sling that throws the car up on to it.
 
-- The road out leaves the city's flyover at its east bend (214, -84). Its first 400 m lie where Trinity's north straight is planned (`CITY_GROWS.md`), so they stay useful when Trinity comes.
+- The road out leaves the city's street at its north-east bend, on the ground: 184, -102 (not the flyover: 12 m up). Its first 270 m are a lane and a tunnel, from 300, -102 to 453, -23.
 - Times = length of the drawn line at 30 m/s, the average round the city lap. Heights, sight lines and what is really seen from where are not checked yet.
 
 ## 2. What the memory says so far
@@ -54,3 +54,27 @@ Counted by the game's own meter just after the start, LOW, headless, one reading
 | fun track `?sb=roads&fun=1` | 72 MB | 65 MB | 274 |
 
 Both contain her, her guns and the sky, so the two together are less than the sum. How much less is not measured yet: that is the first question of step 2 (limit 135 MB of textures; his phone has died at 200 to 230).
+
+## 3. The proof: how two places are one drive (`src/15w_world.js`)
+Colin: *"making sure everything loads as you're driving there."*
+
+- **Two lands, one map.** The road kit (`12z_roads`: `RD`, `RDK`, `RDLAP`, `TA` ...) knows one ground at a time. Each land has its own set of those (table `WLK`); `wldGo('city' | 'fun')` puts one in and the other away. About 0.5 ms, nothing is made and nothing is freed, so there is no "free it and rebuild it".
+- **The seam is a bend in a tunnel** (`WLT`, 187 m): from its middle neither mouth can be seen, and the tube, its floor and lamps are the same object in both lands. Nobody can see the swap.
+- **Laid while she drives.** `rdBuildG('world')` is the same builder as ever, as a generator (`RD.slow`): `WLD.ms` = 4 ms a frame. Then every picture, shader and shape goes through the graphics card in small bites (`wldWarm`). If she is faster than that, a shutter in the bend is down until it is done.
+- **What belongs to a land stays there:** its scene objects (`WLN`, by name), its parked cars (`VEH.list`, `FRY.L`), its pickups and hives. The car she sits in comes along.
+- **From far:** the city is one draw of dark houses with lit windows (`wldSkyline`), over the tunnel's hill.
+- Off the country road, in the water: back onto it (`ftWatch`), not onto the lap a kilometre away.
+- The lap timer and the race are off here until step 3.
+
+To join a third place: a snapshot with its own `RD` ... (`wldFresh`), its page's overrides must not depend on being the only one (`FT.on` at load is the pattern to look for), a seam where neither side is seen, and a hidden warm-up.
+
+### Measured (headless, LOW, 390 x 844; one server run, not a phone)
+| | |
+|---|---|
+| textures: city alone / both lands / after each of 5 round trips | 101 / 115 / 120.7 MB every time (first loops still add her car's and the city's own later pictures) |
+| draws, triangles at ten views from the lane to the lap | 69 to 98, 78 to 125 k |
+| the swap frame | 5 to 10 ms of script |
+| longest building step | about 60 ms on this server, most under 8; it was 184 |
+| the drive | 1.77 km, 46 s in the buggy at 34 m/s |
+
+**Not known until a phone has it:** the real frame times, and shader starts (the test browser cannot compile them in the background, an iPhone can).
