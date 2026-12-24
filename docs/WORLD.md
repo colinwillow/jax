@@ -140,3 +140,12 @@ Draws and triangles per frame do not add up, because only one land is drawn at a
 
 **Not known:** how much *shape* memory his phone stands (the figure of 200 to 230 MB is for textures only); memory in a running match with towers and robots; the sums above are added up, not measured in one page. The phone drive, twice there and back, comes first: it already holds 114 to 117 MB of textures and 88 MB of shapes.
 
+## 8. Three little scenes (`src/15z_worldscenes.js`)
+![the docks, the television, the flat tyre](../images/feedback/world/little_scenes.jpg)
+
+- **The docks:** one robot loads a crate on a cart and is proud of it. While he looks at the road the other one puts it back on the pile. A round takes 21 s. They look at her when she comes near and stop when she stands in the way.
+- **LAST FUEL:** three slackjaws (the city's own, docs/GAWKERS.md) in front of an old television that only shows the test picture. They can be shoved, shot and run over as in the city.
+- **The flat tyre** (map 1124, 3; a lay-by, a row in `WRS.table`): a mail robot, and a small one who pumps. Eight strokes, everybody is happy, it leaks. 15 s.
+- **Asleep:** past 105 m (`WSC.see`; the slackjaws 62 m) they are not drawn, behind the camera they are not moved. No new pictures: robots are moving parts of the place they stand in (`A.part`).
+- A new scene = a builder for a place (`A.part` for what moves), a tick, a row in the loop at the end of the file. Perf VEHICLES/ROADS: LITTLE SCENES.
+
