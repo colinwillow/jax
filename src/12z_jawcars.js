@@ -2,8 +2,8 @@
 // Every ride (truck, bike, buggy, rambler, the hover forms: the same boxes the cars' own solids use, 12zz carAll / carBox) against every slackjaw on the ground: the alley's crowd, the mart's four, the pit's five.
 // (The tram's riders live in the tram.) SLOW: it shoulders them aside, they shuffle and go on staring. FAST: they go over it in a comedy tumble, get up slowly and go back to the nearest screen (12z_gawkers' own flight,
 // fall and get-up). Never hurt. THE CAR feels each one: a little speed, a soft dip of the nose, a meaty thud; the camera is left alone.
-const JCR = { on: (() => { try { return localStorage.getItem('jax.jawcars') !== '0'; } catch (e) { return true; } })(), slow: 4, keep: .955, bikeKeep: .9, err: 0, n: 0, shoved: 0, last: null };
-const jcrSets = () => { const L = [[GWK.list, null]]; if (MWK.ready && MWK.on) L.push([MWK.set.list, MWK.set]); if (PJW.built && PJW.on && PJW.mesh[0].visible) L.push([PJW.set.list, PJW.set]); return L; };
+const JCR = { on: (() => { try { return localStorage.getItem('jax.jawcars') !== '0'; } catch (e) { return true; } })(), slow: 4, keep: .955, bikeKeep: .9, err: 0, n: 0, shoved: 0, last: null, more: [] /* other groups' sets (15z) */ };
+const jcrSets = () => { const L = [[GWK.list, null]]; if (MWK.ready && MWK.on) L.push([MWK.set.list, MWK.set]); if (PJW.built && PJW.on && PJW.mesh[0].visible) L.push([PJW.set.list, PJW.set]); for (const S of JCR.more) if (S.mesh[0] && S.mesh[0].visible) L.push([S.list, S]); return L; };
 function jcrRides() { const L = carAll().filter(T => T.root ? T.root.visible : true).map(T => [T, T.vel]); const B = BIKE; if (B.root && B.root.visible && !B.crash) L.push([SLD.bike, B.ride ? B.v : SLD.bike.vel, 1]); return L; }
 function jcrTick(dt) { const sets = jcrSets().filter(s => s[0].length); if (!sets.length) return;
   for (const [T, v, bike] of jcrRides()) { const p = T.pos, sp = Math.hypot(v.x, v.z); let bx = null, s = 0, c = 0;

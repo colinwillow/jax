@@ -208,6 +208,10 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    - Fourteen jumps of 60 m through the city: no piece lost, doubled or in the wrong place. `r23_cityweld.jpg` (off / on, three views).
    - Code that looks for street meshes tests `m.isMesh || m.userData.rweld`.
 
+32. **All cars' soft shadows in one draw** (NEW `src/12zzzzzz_carshadows.js`, `CSO`; LOW; switch PERFORMANCE > CAR SHADOWS, `jax.carsh1`, live). Each car had its own patch with its own picture, drawn even behind the camera, and again for the puddles' mirror. The ~20
+   places that hide, fade or remove a car's `_sh` work as before; it is no mesh any more, and the visible ones are copied into one mesh with one sheet (512 x 512) each frame.
+   - Fight 175 > 168 draws (4 cars), fun track 105 > 95 (8 cars). Same moment, seven views: no pixel differs (threshold 5 of 255), while without any shadow 7,000 - 22,000 do. `r24_carshadows.jpg`.
+
 ## Tried and left out
 
 - **The ~157 MB outside the JS heap** in a city fight (`node tools/route.mjs x fight --snap=f.heapsnapshot`, then `node --max-old-space-size=8000 tools/heapwho.mjs f.heapsnapshot 9`): 138 MB in 36,000 buffers, no hoard. The biggest: the block faces' places 10 MB,
