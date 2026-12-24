@@ -34,4 +34,8 @@ Pictures: `images/reference/bigpush/hero_homes/`: `kilo_plan` (to scale), `kilo_
   - THE BAYS: three real rides (`BSH.bays`), one lies in pieces: BUILD puts it together, TAKE IT sets it on the pad as her ride and her old one goes into the bay.
   - THE BELT: START, then KICK the trash (bag, bear, pizza boxes) into the fire and let metal go to the crusher. A wrong one costs two. Five lamps = the hoist works from then on (`jax.kilohoist`).
   - THE HOIST: the plate behind the gate carries her through the roof hole; a chest stands at the front edge (rich the first time, `jax.kilochest`, a little every 45 s after that).
+- **Kilo (step 5, Dec 24).** `BSOWN` in `src/12zzzz_bigshop.js`. Who lives there is the room's one id, `HERO` in `src/inside/bigshop.js` (any hero in CHARS works; if she IS that hero, nobody stands there). He is loaded when she comes within 48 m and freed past 80 m.
+  - Three spots (`BSSPOT`): beside the pad, the belt, the bench under the office. He goes to the belt while she plays there and to the pad while a ride is worked on; else he does his rounds. He turns to her, steps aside for cars, dances when the hoist wakes.
+  - Lines (`BSLINE`, a shuffled deck each): on entering, coming back, at the belt, right / wrong kicks, mended, nothing to mend, paint, a ride taken or built, the sleeping hoist, shots in the hall, idle. `R.said` in the room is the hook. Debug: `JAX.bigshop.say('won', 1)`. No recorded voice yet.
+- **Haze on the outsides (kit.js, all inside-kit houses):** starts at 24 m and is thinner (.0055), so the front has its colours by day.
 - **Triangles from behind the building looking north:** the street alone is 213k there, with it about 240k.
