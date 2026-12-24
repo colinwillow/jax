@@ -457,6 +457,7 @@
 12zzz_funrace
 12zzz_peakline
 12zzz_peak
+12zzz_peakart
 12zzz_derbyline
 12zzz_derby
 12zzz_skatetownline
@@ -567,8 +568,10 @@
 12zzzzz_rgkit
 12zzzzz_racegarage
 12zzzzz_rgmenu
+12zzzzz_rgtrack
 15n_cityrace
 15m_herolook
 15o_raceonline
 12zzzzzz_carbalance
 15r_sidedoor
+16a_sideview
