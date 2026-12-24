@@ -59,6 +59,7 @@ F P Q L are the race's letters. Compared = Mothers, chips, robots by kind, winne
 - Never seen on a real phone or over the real relay. First thing to do.
 - The changing map has no letter and no row in the menu.
 - Somebody whose phone sleeps for more than 6 s loses the owner's role, and with a third person waiting in the pit also the seat.
+- Checked with a friend: a car shot at, blown up and repaired (every piece the same on both phones); machines on raised ground (`NBT.high` keeps their height the owner's).
 - A big machine that lost plates or an arm looks whole to somebody who comes in later, until its next hit.
 - Four people near each other cost a guest about 20 kB/s: the poses (16m) are two thirds of that.
 - In the pit upright you hardly see your friend on the far stand.
