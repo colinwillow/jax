@@ -60,10 +60,12 @@ function moveAxis(ax, d, P = player) { /* (BOTS, 12_bots) any body: the player b
     }
     return true;
   }
+  /* what begins BELOW her feet is no ceiling: the road's ground is a column 60 m deep, and a jump with the feet a hair inside a slope 'bumped its head' on the column's underside and set the body 60 m down, through the land */
+  const feet = p.y - d; let hit = d < 0;
   for (let o = 0; o < OV.length; o += 6) {
-    if (d < 0) p.y = Math.max(p.y, OV[o + 4]); else p.y = Math.min(p.y, OV[o + 1] - HEIGHT - 1e-4);
+    if (d < 0) p.y = Math.max(p.y, OV[o + 4]); else if (OV[o + 1] >= feet - .05) { hit = true; p.y = Math.min(p.y, OV[o + 1] - HEIGHT - 1e-4); }
   }
-  return true;
+  return hit;
 }
 
 // ---------------------------------------------------------------- the character

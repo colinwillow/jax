@@ -4,7 +4,7 @@
 import os, subprocess, sys
 from PIL import Image, ImageOps
 R = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')); os.chdir(R)
-CELLS = {'slurp': [0, 0, 1536, 1024], 'cat': [0, 1024, 683, 1024]}
+CELLS = {'slurp': [0, 0, 1536, 1024], 'cat': [0, 1024, 683, 1024], 'skull': [683, 1024, 683, 455], 'eye': [683, 1479, 683, 455]}
 S = Image.new('RGB', (2048, 2048), (38, 24, 52)); D = 'images/reference/bigpush/downtown/murals/'
 for n, (x, y, w, h) in CELLS.items(): S.paste(ImageOps.fit(Image.open(D + n + '.webp').convert('RGB'), (w, h), Image.LANCZOS), (x, y))
 tmp = sys.argv[1] if len(sys.argv) > 1 else '/tmp/murals_2048.png'; S.save(tmp); S.resize((1024, 1024), Image.LANCZOS).save('images/downtown/murals.webp', quality=86, method=6)
