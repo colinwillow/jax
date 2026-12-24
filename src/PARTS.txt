@@ -517,6 +517,9 @@
 14c_arenalook
 14d_goalmore
 14e_goalpick
+15a_skyhive
+15b_skyhplay
+15c_skyhbeats
 15a_skies
 15b_skybox
 15c_skythings
