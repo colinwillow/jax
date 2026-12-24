@@ -13,6 +13,7 @@ One world, no loading screen: she turns off the lap, the place is there. The cit
 | THE RABBIT (landmark) | 148, 40, the middle of the hairpin, 37 m tall | - | itself; its head follows her |
 | THE ARCADE (LAST LIFE) | 189, 11, across from the wash's exit | on foot, through the doors: they open for her | the ARCADE sign at the wash's exit, its front |
 | THE LAUNDROMAT (LOST SOCK) | 189, 30, next door | the same | its front, the round door |
+| KILO'S CHOP SHOP (hero home, BEING BUILT, spot taken Dec 24) | x -9..25, z -161..-122, the block at the head of the northbound straight (x 8); lanes at x 8, z -110 and x 0, z -172 | drive straight on where the road bends right, out at the back onto the north straight | two giant arms on the roof that hold a car up |
 
 ## Add a place: one row in `CPL.table`
 ```js
