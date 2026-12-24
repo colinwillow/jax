@@ -49,6 +49,8 @@ Code: `12zzl_quickbar`. Perf GAMEPAD: PAD QUICK BAR ON / OFF (`jax.qbar`; OFF = 
 A new button in the bottom row needs a line in `qbList` and one in `qbGo`.
 
 ## Idea, not built: a BACKPACK on SELECT
+The touch backpack is built (docs/BACKPACK.md) and shows the same list as the D-pad bar, which now has the boom box as its last slot. SELECT is still the map.
+
 Colin's idea: SELECT opens a backpack that holds things like the robot.
 
 **The clash:** SELECT opens the big map today, and players expect the map on that button. Three ways out:
