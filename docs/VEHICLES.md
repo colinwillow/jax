@@ -7,6 +7,7 @@ The hero cars are in `docs/HERO_CARS.md`. These stand in the drive lot (`?sb=dri
 | **GUN BUGGY** | `?sb=drive`, at the end of the row of cars; `?sb=showroom&piece=gun-buggy` | `src/12zzr_gunbuggy.js` | `tools/vehicles/paint_gunbuggy.py` | `images/reference/bigpush/vehicles/gun_buggy.webp` |
 | **HOVERCRAFT** | `?sb=drive`, left of the row, nearest the lake; `?sb=showroom&piece=hovercraft` | `src/12zzr_hovercraft.js` | `tools/vehicles/paint_hovercraft.py` | left half of `images/reference/bigpush/vehicles/hover_and_egg.webp` |
 | **THE EGG** (flyer) | `?sb=drive`, left of the row, past the hovercraft; `?sb=showroom&piece=egg` | `src/12zzr_egg.js`; flies in `src/12zzzzz_eggfly.js` | `tools/vehicles/paint_egg.py` | right half of `images/reference/bigpush/vehicles/hover_and_egg.webp` |
+| **THE CHOPPER** | `?sb=drive`, in front of the row; `?sb=showroom&piece=chopper` | `src/12zzr_chopper.js`; rides in `src/12zzzzz_motorbikes.js` | `tools/vehicles/paint_chopper.py` | `images/reference/bigpush/vehicles/bikes.webp`; docs/MOTORBIKES.md |
 
 ## How one is made
 1. A design sheet (one picture) in `images/reference/bigpush/vehicles/`.
