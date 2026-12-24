@@ -73,6 +73,13 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    Perf PERFORMANCE: NEAR BOXES ONLY, live. For your own walk over STATIC inside `update`: `stNear(x, z, r)`, r up to 1.5 m. A box that never moved and jumps more
    than 1 m into the way is seen one frame late.
 
+10. **A start doesn't ask again for code it already has** (CODE STAMPS: `index.html` CODE, `codePage` in `tools/leancode.mjs`, written by the deploy). The code is 468 files
+   (322 before the push), and every start asked the server about each one. The page now carries the first 10 letters of each file's sha-256; a copy the browser holds
+   under that name is used without asking, after its content is checked. `node tools/codeload.mjs <rtt> <Mbit>`, code all in, same build again:
+   150 ms / 5 Mbit **1.28 > 0.32 s, 468 > 0 requests**; 60 ms / 20 Mbit 0.38 s both ways. A new build with 12 changed files: 1.43 > 0.39 s, 12 requests. A first visit costs
+   the same. The test server answers at once; the live one looks each file up, so it should gain more (not measured). A wrong copy under a right name is noticed and
+   fetched fresh (tested). Off: perf PERFORMANCE: CODE STAMPS (`jax.codestamps`), next load, `CF_CODEST=0` at the deploy. Works from the first deploy that has it.
+
 ## Tried and left out
 
 - **Skipping the matrices of things that stand still.** Exact (0 of 4200 matrices differed) and 4200 > 1362 were worked out, but a walk over the scene only went
@@ -84,6 +91,7 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 
 ## Open, biggest first
 
+- The code itself: 468 parts, 13.7 MB of text without comments (4.6 MB zipped), all parsed and run at every start, also the parts of places you are not in. +146 parts since build 2898, script at the title 17.4 > 19.2 s on this server.
 - Textures no draw of a 5 s fight used: about 41 MB. 6 MB is the title's studio light (needed again on the way back to the title), the rest mostly effects that wait for their moment (dodges, jets, other guns): sent early on purpose, so look at each before moving it.
 - The SKY switch in the panel leaves the old sky's light (6 MB) on the card.
 - 116 to 180 MB of arrays held by JS (`tools/heapwho.mjs` names the holders).
