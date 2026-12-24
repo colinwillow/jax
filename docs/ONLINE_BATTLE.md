@@ -58,7 +58,7 @@ F P Q L are the race's letters. Compared = Mothers, chips, robots by kind, winne
 **Open:**
 - Never seen on a real phone or over the real relay. First thing to do.
 - The changing map has no letter and no row in the menu.
-- Somebody whose phone sleeps for more than 6 s loses the owner's role, and with a third person waiting in the pit also the seat.
+- A dropped line: see THE LINE BREAKS. Not tested there: two or more dropping at different moments with three or four people, and a real phone.
 - A big machine's lost plates, arms and leg follow the owner's health number in the guest's tick; somebody who comes in late finds them gone (`NBT.worn`, no bang). A hive's storeys come with the 'b' message.
 - The rivals of the empty homes (`src/16w_netrivals.js`): the owner sends each like a player, 8 poses a second within 40 m of a friend, 4 within 90 m, about 1.4 beyond; in a car they are hidden (the car draws its driver). Names in the home's colour. A guest with a rival beside gets 11 (BATTLEGROUND) to 12 kB/s (LONGWAVE). MOTHER MATCH by two has no rivals.
 - A friend's hero arriving in play: its textures are made smaller one a frame (`src/16v_friendload.js`). What is left is the cloth's measuring (07 `bodyCaps`, about 45 ms once on this machine).
@@ -137,6 +137,40 @@ Somebody who comes in the middle gets all of it in `bs`.`g` (`NBT.snap`, `NBT.pu
 Mother Match, battleground, LONGWAVE and THE PIT with strangers, through the match list. Two switches: `server/worker.js` must be deployed (its `MODES` now has `mother`, `battle` and `pit`), then `QBT.live = true` shows the ONLINE button. `?qb=1` = on for one phone.
 Menu: ONLINE asks the list; it finds one (any map: the code's letter is the map) or opens a room. The room: nobody in 15 s (`QBT.door`) = bots play, the list keeps hearing how many places are free, a late one takes a bot's place (Mother Match: a new match starts). Full or silent for 14 s = a room of one's own.
 
+## THE LINE BREAKS (`src/16z_battleline.js`, `BTLN`), battles only
+Races have their own (`src/15u_raceline.js`); this one uses its NO LINE sign and the same idea: whoever comes back keeps the old id. No change on the server. Off: ONLINE in the debug panel, or `localStorage jax.battleline = OFF`. Debug: `JAX.battleline` (counters `n`: cut, back, solo, away, seat, ...).
+
+| Seconds | On the phone that dropped | On the others |
+|---|---|---|
+| 0 | dials again every 0.7 s; the match runs on | nothing: she stands there |
+| 1 | sign NO LINE | |
+| 3 | | "away": a robot plays her side, `keep` starts; if she was the owner the next one takes the match over (`heir`, `ep` + 1, same `mid`) |
+| 3.5 | plays on alone with robots (`solo`) | |
+| 20 | | from now on a stranger may have the place |
+| 60 | | from now on the robot may spend her chips |
+| 300 | gives up | |
+
+- **Back**: her `hi` carries `was` (the id she had); all know her by it again. A guest takes the owner's match (`NBT.re`: no start signal, stays where she stands) and sits down on her own side. What she missed comes as `bs` (all of it) or as the list of `bw` events she did not get (`q`, their number).
+- **The owner back**: asks first (`bl` who) and is silent until someone answers `own`. Somebody has it: she comes as a guest. Nobody (both had dropped, or it was shorter than 3 s): she goes on. Both owners: the higher `ep` keeps it.
+- **It ended meanwhile**: she gets the same end card (winner, places, chips, names), `bs` `w`.
+- **A silent line** (tunnel, no close from the browser): nothing heard for 2.5 s = one `join` as a question, which the relay answers with `room_state`; no answer in 2.2 s = cut and dial.
+- **The page slept** (a call, another app): a gap of over 3 s between two frames; the owner asks who has the match before it says a word.
+- **Reloaded page**: same side by its token (`tk`), about 1.5 s after it has loaded; where she stood is lost (home).
+- On purpose (`netLeave`): `bl` bye with `out` = 1, nobody waits.
+
+Measured on this machine, local relay, phones that draw nothing (seconds until she is in the match again; seats, chips, robots, Mothers and end card compared on all phones):
+
+| Away | MOTHER MATCH | BATTLEGROUND (3) | THE PIT | LONGWAVE (3) |
+|---|---|---|---|---|
+| guest 2 to 3 s | 2.5 | 3.5 | in time | 3.0 |
+| guest 10 s | 10.6 | with 30 s: same seat | 11.8 (bad line) | |
+| host 2 s | 2.3, stays owner | | 3.7 (bad line), stays owner | |
+| host 10 s | 10.5, then a guest | 12.4 | 15.1 | 12.8 |
+| both 6 s | 8.1 | | 7.6 | |
+| page stands still 8 s | 8.6 | | | |
+
+With 75 ms, jitter 15, 3 % loss: guest 2 s = 3.0, host 10 s without a word = 14, both 6 s = 9.
+
 ## THINGS OF A MAP (`src/16r_netthings.js`), every battle map
 Works by itself for a new map: parts that give way (`C.breaks`, 12zzzzz_twoside: `kb` [part, from where] fell, `km` [part] stands again, decided by the owner), moving parts (`mvAdd`, docs/MOVING_MAPS.md: `mv` [event], a guest's shots on one `bq` `md`).
 LONGWAVE (code letter W) needs nothing else than the battleground's part and this: its bridges are the battleground's lever. Its chips over the jumps: `la` [which, seat]. A car counts on the phone that drives it, so any phone may say `kb` first.
@@ -147,7 +181,7 @@ Codes with T (`?sb=pit&match=TXXX`, the creator adds `&host=1`), two people. Not
 - **pq** from the guest: where she is, and wishes (throw, bomb, buy, reserve, shot, blast, again), checked by the owner's own `bptAct`. A throw shows a ghost cube at once; the owner's cube takes its place (`tid`). A throw that finds its side full waits up to 1.5 s at the owner's (`NPT.held`), and the ghost stays up until then.
 - The guest shows everything `NPT.lag` late (0.15 s, more on a bad line) and glides between two messages; `bptStep` does nothing there. States start at their true moment (`tl`), not at the message.
 - Sides are the same on both phones. The guest stands at side 1; `NPT.dress` swaps paint and turns the floor, so ours is pink on both.
-- Gone: a robot plays on; whoever comes in takes its place. The owner gone or silent for 6 s: `NPT.heir`.
+- Gone: a robot plays on; whoever comes in takes its place. The owner gone (3 s) or silent (4.5 s): `NPT.heir`.
 - New in the pit's sim? A new array in `S` that is drawn has to be sent (`NPT.flush`, `NPT.row`); a new event travels by itself unless it is in `quiet`.
 
 ## THE CHANGING ONE WITH A FRIEND

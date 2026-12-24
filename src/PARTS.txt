@@ -618,6 +618,7 @@
 12zzzzz_bpt4_look
 12zzzzz_bpt4_team
 12zzzzzz_carbalance
+12zzzzzz_edges
 12zzzzzz_roadweld
 12zzzzzz_herjumps
 12zzzzzz_hoverjets
@@ -641,7 +642,9 @@
 15t_racetwo
 15u_raceitems
 15u_racemoves
+15u_drawbridge
 15u_raceline
+15u_raceback
 16a_sideview
 16b_reveal
 15wa_things
@@ -667,4 +670,6 @@
 16w_netrivals
 16x_nades
 16y_nadekinds
+16z_battleline
+16z_nadebots
 17b_endscreen

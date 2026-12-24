@@ -104,3 +104,22 @@ Race track, fun track, drive lot; never the city. Colin: "at night it's kinda ha
 
 ## SHOWPIECES (corkscrew, half pipe, tube, more)
 Roads that leave the ground plane, each fits a gap in a straight: `docs/TRACK_PIECES.md`, test strip `?sb=pieces`.
+
+## BROKEN EDGES (`src/12zzzzzz_edges.js`, `EDG`, Colin's rule in docs/PAINTED_STYLE.md)
+Every map on the kit gets it by itself. Debug panel VEHICLES/ROADS: BROKEN EDGES NEW / OLD (reload), `?edges=0 / 1`, `JAX.edges`.
+- **Where** (`rdEdge(r)`): an END of an open road with nothing but ground behind it; a SIDE without a kerb (`NK`) that meets ground. Not: junction mouths, decks, gaps, jump lips, walls, city streets, dirt tracks' sides, a road's edge over water.
+- **1. Shader** (`EDG_GLSL`, hung on `RD.mudX`): earth, cracks and plates. No new attribute: the distance to the end is the fraction of `aWet`, "this side meets ground" the fraction of `aEx.y` (both up to .4 on top of the old whole numbers). `edgT()` is the same sum in JS, so turf and paint agree: change both.
+- **2. Turf** (`edgTurf`): sheets in the ground's own mesh. **3. Slabs, stones** (`edgLoose`): in the road's own mesh, near version only.
+- **Kerbs**: one stone in about 30 may be missing (`EDG.kerb`), and the last one at an open end.
+- Colliders never ask this file. Proof: 60,000 ground heights and the solids' count are equal with it on and off.
+- Cost in the Battleground, upright: no draws, 1.5k to 6.6k triangles a view. No texture.
+- Numbers to turn: `EDG.end.deep`, `.corner`, `.slabs`, `.stones`, `EDG.side.deep`, `.gap`. LONGWAVE: off (`EDG.lw`). The two-sided arena: off.
+
+### Floors, pads and gutters (build 2, same file, same switch)
+
+- **A floor made of slabs** (`edgTile`): draw a border slab with `edgTile(k, x, z, half, y, cell, turn, open, seed, sideCell)` instead of one square; `open` = its sides without a neighbour (1 +z, 2 +x, 4 -z, 8 -x).
+  Bites in three sizes, corners gone, its thickness, a slipped piece. Never larger than the square, so the floor she stands on stays as it was. The core is two big triangles: far away the arena kit draws only triangles
+  above `TS.big`, and a fan of thin ones then leaves holes. No triangle without an area: that is a black pixel.
+- **Which slabs lie** in a Battleground yard: `bgSlabs(i)` (12zzzzz_bghomes). **Turf over a floor's border**: add rows to `edgFloors()`; they go into the ground's own mesh (no draw).
+- **City streets** (`EDG_GUTTER`): dirt of changing width along the kerb, in the road's own shader. The flat violet strip at the kerb's foot is tarmac now.
+- **The Pit**: dust and rust swept against the wall and the ramps' feet, painted into the floor's own picture (`bpqFloor`).
