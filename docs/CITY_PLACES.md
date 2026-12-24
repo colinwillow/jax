@@ -13,6 +13,7 @@ One world, no loading screen: she turns off the lap, the place is there. The cit
 | THE RABBIT (landmark) | 148, 40, the middle of the hairpin, 37 m tall | - | itself; its head follows her |
 | THE ARCADE (LAST LIFE) | 189, 11, across from the wash's exit | on foot, through the doors: they open for her | the ARCADE sign at the wash's exit, its front |
 | THE LAUNDROMAT (LOST SOCK) | 189, 30, next door | the same | its front, the round door |
+| **SEVEN'S TOWER** (claimed Dec 24, being built: `docs/HERO_HOMES.md`) | -94.5, 24: the end of the long straight at x -95, between the bend's billboard and the flyover. Ground taken: x -106..-68, z 1..33 (the tall house at -77, 8 becomes a low one). Its zip cable runs north over the straight to about -82, -50 | a climb on foot, or a plank from the flyover | the only thin tall thing at the end of that straight, one lit window on top, cables to the roofs around |
 
 ## Add a place: one row in `CPL.table`
 ```js
