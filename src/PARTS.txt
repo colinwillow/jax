@@ -299,6 +299,7 @@
 12zzr_hovercraft
 12zzr_egg
 12zzr_chopper
+12zzr_fatwheels
 12zzr_vehshow
 12zzr_gunpaint
 12zzs_ultrasuit
