@@ -1,0 +1,2 @@
+const S=JAX.skt,O=RD.O,out={};const onR=(x,z)=>rdRoadAt(O.x+x,O.z+z,O.y+40);let n=0,bad=[];for(let x=-98;x<=78;x+=3.1)for(let z=-58;z<=72;z+=3.1){const h=S.H(x,z);if(h<-9e8||onR(x,z))continue;n++;const y=O.y+h;if(!roadSolid(O.x+x,y-.15,O.z+z)||Math.abs(rdGroundAt(O.x+x,O.z+z,y+.2)-y)>.35)bad.push([+x.toFixed(0),+z.toFixed(0)])}out.ground=[n,bad.length,bad.slice(0,6)];
+let r=0,rb=0;for(const q of S.BDY.rails)for(const p of q.R.pts){r++;if(!roadSolid(p.x,p.y-.1,p.z))rb++}out.rails=[r,rb];return JSON.stringify(out)

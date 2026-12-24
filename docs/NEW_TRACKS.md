@@ -39,7 +39,16 @@ Measured in the game with an autopilot in her car (34 m/s), headless:
 - Upright LOW, 24 spots: worst 115 draws, 147k triangles (limit 160 / 220k). That leaves about 45 draws and 70k for the dressing.
 - The fun track's lines, heights, walls and ground are the same to the centimetre before and after.
 
-Weak:
+### Round 2, the shape (Dec 24, still grey)
+Picture: `images/feedback/tracks/peak_round2.jpg` (the pad, two moments of the flight, a row of the climb); the map is redrawn.
+- **The rows show.** The climb is now four long rows with real turns, the mountain between them cut in terraces. Counted at 57 spots of the climb: 163 m of the other rows in view on average with the phone upright, 239 m wide; 11 spots upright and 3 wide still show none. (The old climb was not counted.)
+- **Bends that need the brake.** Two hairpins of 17 m radius, road narrowed to 19 m, and one tight bend in the descent, 20 m wide. The test driver holds 34 m/s elsewhere and is down to 16, 16 and 21 there.
+- **The flight has something to look at.** Two dark horns, 250 m tall, stand past the landing, in line with it; both edges of the whole lap are lit lines, so the road below her can be read. The sea mist still hides the lowest rows.
+- **Rivals stay.** They take bends as fast as she does and no longer let go in the last 700 m. One race: she was third for most of it, all six cars home within 2.3 s (169.2 to 171.5, she 169.7, third).
+- Lap by the test driver 2:38 to 2:57 (it scatters from run to run), no rescue. THE RIDGE wins 2.9 s, THE CHUTE 6.9 s, timed on their own stretch, one run each. Cost upright 116 draws, 132k triangles.
+- Not checked: a person's thumbs, a phone, other cars than hers, two laps.
+
+What was weak before round 2:
 - The hairpin wall does not show itself: from the road she sees one row at a time and a bare slope, not the rows above. It needs cut-outs or a lower inside wall.
 - From the pad to the landing the hills under her are plain; that view has to carry the track.
 - No bend asks for the brake: the autopilot holds 34 m/s all the way up. With 26 m of road the hairpins are drifts, not corners.
@@ -62,32 +71,32 @@ From autopilot laps with her car (3:22 to 3:32, no rescue on the plain lap) and 
 
 ### THE PEAK
 
-a mountain climb and a mad descent. 5.62 km, lap 2:46 to 3:02, 0 to 176 m high, road 26 m wide. Check: passes. Picture: `images/feedback/tracks/peak.jpg`
+a mountain climb and a mad descent. 5.50 km, lap 2:44 to 3:00, 0 to 177 m high, road 26 m wide. Check: passes. Picture: `images/feedback/tracks/peak.jpg`
 
-Shortcuts: THE RIDGE 303 m, wins 3.1 s; THE CHUTE 281 m, wins 5.3 s.
+Shortcuts: THE RIDGE 303 m, wins 3.2 s; THE CHUTE 281 m, wins 6.3 s.
 
 | | time | height | | what happens |
 |---|---|---|---|---|
-| 1 | 0:00 | 0 m | START | Flat out along the foot of the mountain; the whole climb stands over her on the right. |
-| 2 | 0:04 | 2 m | FIRST SWEEP | A long right into the rock. The road starts to climb. |
-| 3 | 0:13 | 19 m | THE STACK | First row across the face. Three more rows hang above her. |
-| 4 | 0:24 | 35 m | HAIRPIN LEFT | Wide enough for two lines: tight inside, or a drift round the outside. |
-| 5 | 0:33 | 51 m | SECOND ROW | She looks down on the start line. |
-| 6 | 0:42 | 69 m | HAIRPIN RIGHT | Round the end of a rock nose; cars above and below. |
-| 7 | 0:53 | 89 m | HAIRPIN LEFT | The biggest one. From here the flight goes over her head later. |
-| 8 | 1:02 | 108 m | LONG LEFT | The top row bends away from the face into the wind. |
-| 9 | 1:13 | 124 m | BEHIND THE PEAK | The valley is gone; the back of the mountain, a drop on the left. |
-| 10 | 1:25 | 134 m | THE RIDGE | Shortcut: a knife edge without rails across the bowl, 3 s won. |
-| 11 | 1:34 | 140 m | THE BOWL | A long right that tightens under the summit. |
-| 12 | 1:42 | 147 m | THE CROWN | Once round the tip, over her own road. |
-| 13 | 1:55 | 168 m | SUMMIT JUMP | A launch pad: 7 s in the air over the whole stack she just climbed, 60 m down. |
-| 14 | 2:06 | 111 m | TOUCHDOWN | A straight strip to land on, then a long left bank. |
-| 15 | 2:15 | 85 m | THE S | Left, right, left, each one lower; flat out if the line is right. |
-| 16 | 2:18 | 65 m | THE CHUTE | Shortcut: straight down a gully 10 m wide, 5 s won, no rails. |
-| 17 | 2:27 | 34 m | THE DROP | The steepest straight: 30 m down in 200. |
-| 18 | 2:35 | 7 m | VALLEY SWEEP | A wide right that throws the speed out onto the flat. |
-| 19 | 2:46 | 7 m | RIVER JUMP | 28 m over the river, landing on the flat. |
-| 20 | 2:55 | 0 m | HOME | Two easy bends, side by side to the line. |
+| 1 | 0:00 | 1 m | START | Flat out along the foot of the mountain; the whole climb stands over her on the right. |
+| 2 | 0:02 | 3 m | FIRST SWEEP | A long right into the rock. The road starts to climb. |
+| 3 | 0:11 | 23 m | THE STACK | First row across the face. Three more rows hang above her. |
+| 4 | 0:21 | 36 m | HAIRPIN LEFT | Tight and narrow. Brake for the inside, or drift it. The rows above hang over her as she turns. |
+| 5 | 0:30 | 53 m | SECOND ROW | She looks down on the start line. |
+| 6 | 0:39 | 70 m | HAIRPIN RIGHT | The second tight one, 20 m over the first. Cars above and below. |
+| 7 | 0:50 | 94 m | HAIRPIN LEFT | The biggest one. From here the flight goes over her head later. |
+| 8 | 0:58 | 111 m | LONG LEFT | The top row bends away from the face into the wind. |
+| 9 | 1:08 | 126 m | BEHIND THE PEAK | The valley is gone; the back of the mountain, a drop on the left. |
+| 10 | 1:20 | 134 m | THE RIDGE | Shortcut: a knife edge without rails across the bowl, 3 s won. |
+| 11 | 1:29 | 141 m | THE BOWL | A long right that tightens under the summit. |
+| 12 | 1:38 | 148 m | THE CROWN | Once round the tip, over her own road. |
+| 13 | 1:50 | 169 m | SUMMIT JUMP | A launch pad: 7 s in the air over the whole stack she just climbed, 60 m down. |
+| 14 | 2:01 | 109 m | TOUCHDOWN | A straight strip to land on, then a long left bank. |
+| 15 | 2:10 | 80 m | THE S | Left, right, and a last tight right that wants the brake. |
+| 16 | 2:14 | 61 m | THE CHUTE | Shortcut: straight down a gully 10 m wide, 5 s won, no rails. |
+| 17 | 2:24 | 26 m | THE DROP | The steepest straight: 30 m down in 200. |
+| 18 | 2:32 | 4 m | VALLEY SWEEP | A wide right that throws the speed out onto the flat. |
+| 19 | 2:43 | 3 m | RIVER JUMP | 28 m over the river, landing on the flat. |
+| 20 | 2:52 | 0 m | HOME | Two easy bends, side by side to the line. |
 
 ### THE GLASS LAKE
 
