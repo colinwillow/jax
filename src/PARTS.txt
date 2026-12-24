@@ -429,6 +429,7 @@
 12zzzzz_tslean
 12zzzzz_tsmatch
 12zzzzz_bgplan
+12zzzzz_lwplan
 12zzzzz_battle
 12zzzzz_bgland
 12zzzzz_bghomes
@@ -438,6 +439,7 @@
 12zzzzz_bgdrive
 12zzzzz_bgyards
 12zzzzz_bgswitch
+12zzzzz_longwave
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
