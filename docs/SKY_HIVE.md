@@ -31,7 +31,8 @@ Picture: `images/feedback/bigpush/skyhive/01_plan_grey.jpg` (top view + grey 3-D
 - [x] Step 2: launch, landing, gravity, the vent (`src/15b_skyhplay.js`)
 - [x] Step 3: the eye, the arm, the end (`src/15c_skyhbeats.js`)
 - [x] Step 4, first pass: riveted sheets and honeycomb on the plates, self-light, little wasps (two after the first machine, two after the second), four times of day
-- [ ] Not done yet: played on a real phone (frame time, feel of the landing and the lift); a hive of its own painted sheet (it uses the works' sheet); its own sounds (it borrows clangs, booms and ticks); a prize at the end; where it hangs in World 1
+- [x] A prize (12 chips and one power-up shower on the home deck as the hive drops away: `skyPrize`), a second go, and a card in the PLAY menu, JUST ADDED (`src/12zzz_modes.js`, `images/modes/skyhive.webp` + `strip/`)
+- [ ] Not done yet: played on a real phone (frame time, feel of the landing and the lift); a hive of its own painted sheet (it uses the works' sheet); its own sounds (it borrows clangs, booms and ticks); where it hangs in World 1
 
 ## Traps found on the way
 - The game hides anything past the fog (`FARCULL`, 12f): from the home deck the hive was gone. It is marked `big` there and has no fog.
