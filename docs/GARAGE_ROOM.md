@@ -26,6 +26,7 @@ The camera glides (.72 s). It never cuts. On an upright phone she fills the spac
 | `src/12zzzd_carparts.js` | car parts: data, shapes, the PARTS tab. Works in the whole game |
 | `src/12zzzi_garagefx.js` | the FX station |
 | `tools/garage/carve.py` | lays the carved street art over the shutter and the posters, packs the carved sticker sheet and the FX pictures |
+| `src/12zzzi_garagerail.js` | her real clothes on the rail |
 | `src/12zzzi_garagepieces.js` | showroom rows: `bored-robot`, `car-parts-1` to `3` |
 
 The wardrobe and the paint shop are hosted: `DRS.free`, `PS.garage`, `PS.off` / `DRS.off` say who has the screen. `node tools/garage/view.mjs shots.json out.png` draws the room alone, without the game, in seconds.
@@ -37,6 +38,9 @@ Pick a move (or EVERYTHING), pick a drawing: her own, the eight styles of `docs/
 - Her strikes load when FX opens (`heroClipsFull`); until then MELEE shows the drawing alone.
 
 ## Walls and panels
+- **The rail** holds nine of her real pieces in the paint of her ready-made looks (`GRHL`: look, slot), arms turned down, one draw, about 40k triangles with ink. What she wears is off its hanger. The drawn garment (`grpCloth`) is only what the robot brings her.
+- **No crowns, robot portraits or word stickers:** `carve.py` (`SWAP`) lays carved pictures over those cells of the older sheets, same ids (first versions in `images/reference/bigpush/garage/stickers_*_old.webp`), and makes prints 16 to 35. About 69 stickers in the older sheets are still the old hand: new sheets need painting (`tools/paint_sheet.sh`), not done.
+- After `make.py stickers`: run `carve.py`, then `make.py thumbs`.
 - The shutter's mural, the poster tiles and the sticker sheet CARVED (`carved.0` to `carved.15`, first in the shelf, old ids unchanged) are Colin's carved style (`docs/PAINTED_STYLE.md`). The room's first paintings are kept as `images/reference/bigpush/garage/*_old.webp`; `carve.py` starts from them.
 - All three panels wear the kit's painted frame, the name bar and the look chips its plate (`docs/UI_KIT.md`).
 
@@ -79,5 +83,5 @@ Budget: 160 draws, 220k triangles.
 ## Open
 - FX: Kuro's car, a real pad, and the frame rate with several styles loaded are unchecked. The car's own flames are small in the BOOST view.
 - Never run on a real iPhone: the first visit to a station, the 1024 px paint pictures and the frame rate are unmeasured.
-- Not looked at: Kuro's car driving with parts, a car with parts breaking apart, parts online (other players see the car without them).
+- Parts break off with both cars (`tools/carbreak.mjs <out> mine`, with `jax.car.parts.<car>` set). Not yet: parts online (other players see the car without them).
 - Parts are not loot yet. CONSTRUCT's GARAGE pad does not lead here yet.
