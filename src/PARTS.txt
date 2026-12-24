@@ -495,6 +495,7 @@
 12zzx_homekit
 12zzx_homeportal
 12zzx_homehub
+12zzx_homemem
 12zzx_piecekit
 12zzx_piecelook
 12zzx_pieces
