@@ -122,5 +122,8 @@ Every map on the kit gets it by itself. Debug panel VEHICLES/ROADS: BROKEN EDGES
   FEW AND BIG (many small bites vanish at phone size): whole corners up to a metre broken off, shared by neighbours, or one wide bite in a side; its thickness, a slipped piece. Never larger than the square, so the floor she stands on stays as it was. The core is two big triangles: far away the arena kit draws only triangles
   above `TS.big`, and a fan of thin ones then leaves holes. No triangle without an area: that is a black pixel.
 - **Which slabs lie** in a Battleground yard: `bgSlabs(i)` (12zzzzz_bghomes). **Turf over a floor's border**: add rows to `edgFloors()`; they go into the ground's own mesh (no draw).
+- **A floor that ends at a wall, a kerb or another floor, in ANY kit** (build 3): `edgDrifts(path, o)` lays low heaps of dirt with an uneven rim and a few broken stones along the border, with gaps. It returns quads; put them into a mesh that is there already
+  (no draw). `edgDriftGeo(...)` = the same as one geometry for the box kit (`BKM.body`), or null. `edgBox(x0, z0, x1, z1, y)` = a room's four walls. In use: drive lot, wreck yard, chip yard, bike track. Never flat: highest at the border, nothing at its rim. Match its colour to the floor's, else it looks like clay.
+- **A sheet that lies on a floor** (a dirt patch): `edgRag(geometry, w, d)` lets its rectangle's rim wander. In use: the drive lot's dirt. The grip still asks the old rectangle.
 - **City streets** (`EDG_GUTTER`): dirt of changing width along the kerb, in the road's own shader. The flat violet strip at the kerb's foot is tarmac now.
 - **The Pit**: dust and rust swept against the wall and the ramps' feet, painted into the floor's own picture (`bpqFloor`).
