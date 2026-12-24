@@ -4,7 +4,7 @@
 //  2. THE SECOND COPY of every compressed picture (LOW only): three keeps the unpacked data after it went to the graphics chip, only to send it again after a lost context. The small file it came from is kept instead
 //     (a third of it); the data goes KTL.idle s after its last reading and is unpacked again when a context was lost. The chip's copy is never touched. Perf PERFORMANCE: PICTURE COPIES (LOW) (jax.ktxcopy).
 const WKL = { on: true, idle: 25, t: 0, n: 0, ended: 0 }, KTL = { on: true, idle: 20, L: new Set(), n: 0, mb: 0, back: 0, miss: 0, blob: 0, who: [] };
-try { WKL.on = localStorage.getItem('jax.helpers') !== '0'; KTL.on = localStorage.getItem('jax.ktxcopy') === '1' && MEMSAFE.low; } catch (e) {}
+try { WKL.on = localStorage.getItem('jax.helpers') !== '0'; KTL.on = localStorage.getItem('jax.ktxcopy') !== '0' && MEMSAFE.low; } catch (e) {}
 function wklTick() { if (!WKL.on) return; const now = performance.now(), D = typeof draco !== 'undefined' ? draco.workerPool : [], K = ktx2L.workerPool, busy = D.some(w => w._taskLoad > 0 || Object.keys(w._callbacks || {}).length) || K.workerStatus || K.queue.length || THREE.DefaultLoadingManager.isLoading;
   if (busy || !(D.length + K.workers.length)) { WKL.t = now; return; } if (now - WKL.t < WKL.idle * 1000) return;
   WKL.n = D.length + K.workers.filter(Boolean).length; WKL.ended += WKL.n; for (const w of D) w.terminate(); D.length = 0; K.dispose(); }
