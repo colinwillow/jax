@@ -51,7 +51,7 @@ A car into BIG LUG faster than 6 m/s: it is down on its knees for 3.4 s. Slow ca
 **LOW phone, three big ones + 12 walkers in view:** 104 draws, 185k triangles (without the three: 114 draws, 167k; drawn whole only nearer than about 10 m).
 **Trap:** never freeze the game with `update(0)`: cars and walkers divide by the step, everything they touch turns NaN and the floor search never ends. bigshow.js uses 1e-4.
 
-## BUILD 4: 20 self-played matches (level medium, the settings of build 3331)
+## BUILD 4, first round: 20 self-played matches (level medium, the settings of build 3331; replaced by build 5)
 
 | | battleground, 4 sides | arena, 2 sides |
 |---|---|---|
@@ -67,4 +67,46 @@ A car into BIG LUG faster than 6 m/s: it is down on its knees for 3.4 s. Slow ca
 
 No errors in any of them. The share is rough: it is counted before the match's own multipliers (ramp, open oven). In the arena the winner never had fewer than the other; in three of the five the extra one was bought in the last 25 s, when it no longer mattered. Seven matches are few: if the arena feels decided by them, raise the prices there first.
 **To turn it:** prices `c` in each bigKind(); how often rivals buy `BIGO.from / save / purse`; how tough against rivals `BIGO.foes`; the gun `BTU.cool, BTU.d`; brute `BRU.d.mom`; BIG LUG `BLU.walk, hp, stomp`.
-**Not checked:** a real phone and its frame time, two players over the network, the sounds by ear, a gate breaking under BIG LUG, throwing one from the wheel with a finger (the purchase itself was run in code: paid once, a second one refused).
+**Not checked:** a real phone and its frame time, two players over the network, the sounds by ear, a gate breaking under BIG LUG.
+
+## What a big one is made of, for ONLINE
+
+One decides, the others show it: only the phone whose big one it is (or the host, for a rival's) runs aim, growth, walk and harm. Every big one is an entry `B` in `HBL.list` with `B.K.big`.
+
+| | field | how often |
+|---|---|---|
+| **all**: kind | `B.K.k`: bigtower, bighive, biglug; a brute is its own entry, `brute` | once |
+| side, id | `B.own` (hers) or `B.sd` 1..3; `B.id` | once |
+| place, facing | `B.site`, `B.yaw` | once (BIG LUG: below) |
+| state | `B.st`: fly, settle, build, live, broke; how far unfolded `B.T` of `B.R.T` | when it changes |
+| health | `B.hp`, `B.hpM` (the hive's top grows with it) | when hit, 5 a second at most |
+| **BIG GUN** lost parts | `B.shed` (0 to 3; follows from the health, `bigHurt(B, dir)` lets go what is due) | follows |
+| aim | `B.R.a`, `B.R.p` (turn, lift) | 5 a second, eased |
+| a shot | the moment it draws back (`B.gu.st = 'wind'`, 1.05 s) and `B.gu.at`, `B.gu.lob`; the shell's way follows from those, the harm only from the owner | each shot |
+| **BIG HIVE** growth | `B.gu.stage` 0, 1, 2 (then `B.gu.up` runs 0 to 1 in 1.6 s) | when it changes |
+| gate | `B.gu.st` = 'open' when a brute comes out | when it changes |
+| **BIG LUG** place | `B.W.pos`, `B.W.yaw` (the legs find their own steps) | 10 a second, eased |
+| target | `B.at` (the point its gun follows), firing: `B.hd.on` | 5 a second |
+| a stamp | with which foot, where | each stamp |
+| down, lost parts | `B.down` s on its knees (a car); plates, arm `B.armOff`, leg `B.crawl` follow from the health (`bluBreaks(B)`) | when it changes / follow |
+| **the end** | `bigBreak(B, dir)`: everything after it runs by itself; its last blast (`bigBlast`) hurts only on the owner's side | once |
+
+One of a kind for a side, then 45 s of waiting (`bigCan2(side, kind)`, `BIGO.lost`): ask the host, not the phone that throws. **None of this is sent today** apart from what the hive ball sends by itself (`hvbNet`: thrown, broken).
+
+## BUILD 5: a steady share, a moment in every match, bought by hand
+
+18 self-played matches, level medium, no errors. The share is now counted for real (what left a Mother's health, without her overheating).
+
+| | battleground, 12 matches | arena, 6 matches |
+|---|---|---|
+| their share of the harm to the Mothers | mean 24 %, 11 to 43; 7 of 12 between 15 and 30 | mean 24 %, 16 to 32; 5 of 6 |
+| length | mean 423 s (370 to 464), 6 over 7 minutes | mean 403 s (374 to 434), 1 over |
+| all three kinds stood | 12 of 12 | 6 of 6 |
+| had their moment: hive / LUG / gun | 33 of 36 / 29 of 42 / 15 of 29 | 8 of 8 / 10 of 12 / 3 of 7 |
+| the winner had bought the most, alone | 3 of 12 | 2 of 6 |
+
+A moment = a shell that breaks two or more at once, a brute out of the gate, a boot on a Mother or an arm shot off (`bigMo`, counted in `BIGO.mo`; what stood: `BIGO.bu`).
+**What holds it steady** (`BIGO.fair` = [low, high, up, down, hide]): under the low mark they hit a Mother up to 4 times as hard and shots do as little as half to BIG LUG, so that it gets there; over the high mark they hit her with a tenth. The outliers are matches in which very little harm was done at all.
+**Who buys what:** first what nobody has shown yet in this match, BIG LUG before all. When a rival has the chips and its hero is out fighting for 8 s, its Mother throws the canister out herself. The next one after `BIGO.save` s, in the arena `BIGO.save2`.
+**By hand, in the real page (battleground):** all three picked in her tray and thrown with a tap, one also with drag and aim; with a pad (D-pad, LB) all three; paid each time; a second one refused with ONE BIG GUN AT A TIME. The pad's menu (`12zzl_quickbar`) showed only 6 of the 24 things and not the lit one: now it breaks into rows, and shows prices.
+**Trap:** in the arena `MOM.L[s].yaw0` is undefined. A big one facing nowhere = NaN in its boxes = the page hangs. hvbSpawn now guards it for the big ones.

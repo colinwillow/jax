@@ -332,7 +332,7 @@ gltfLoader.load('./models/weapons/arm_saber.glb?v=' + BUILD, g => { ARMS.gltf = 
 // WARM ON MOUNT (build 203, his: "when I swing my melee for the first time I think it's compiling a shader for the light sword, it hitches"):
 // the sabers mount AFTER the boot warm-up (warmAll) and stay hidden until a swing, so their programs compiled on the first swing. Now the
 // moment one mounts: patch it like the boot sweep does (GI + look), show it for one compile against the real scene + lights, hide it again.
-function warmObj(root) { if (!root) return; try { giSweep(root); kSweep(root); const shown = []; root.traverse(o => { if (!o.visible) { o.visible = true; shown.push(o); } });
+function warmObj(root) { if (!root) return; try { giSweep(root); kSweep(root); nfEarly(root); const shown = []; root.traverse(o => { if (!o.visible) { o.visible = true; shown.push(o); } });
   const was = root.visible; root.visible = true; if (typeof wuPathCompile === 'function') wuPathCompile(root, scene); else renderer.compile(root, camera, scene); root.visible = was; /* (2292) the PATH PLAY DRAWS WITH (10 wuPathCompile: the look's target when the look is on) -- the canvas compile made programs nothing drew: 7 of them right after the loader, counted as compiles in play */ for (const o of shown) if (o !== root) o.visible = false; } catch (e) { console.warn('warmObj', e); } }
 // THE BLADE IN HER FIST (his, build 386: "The arm-saber melee weapon is rotated ~90° up. It was supposed to be an arm cover with the blade coming straight
 // out ... I think we just REMOVE the arm piece (the cover) and have only the BLADE come out. And make the blade come out the direction a SWORD would, because
