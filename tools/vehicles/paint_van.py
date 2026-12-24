@@ -18,8 +18,7 @@ def side(flip):
     a = panel(448, 224, GREY, 811, .9, .9); d = ImageDraw.Draw(a); seams(d, [[(112, 0), (112, 224)], [(336, 0), (336, 224)], [(0, 30), (448, 30)]], w=2); rivets(d, [(x, 10) for x in range(14, 448, 30)] + [(x, y) for x in (100, 236, 348, 212) for y in range(48, 220, 34)], 1, 2.2)
     d.rectangle([32, 62, 96, 128], fill=INK); a.paste(panel(60, 62, '#c9bdb0', 822), (34, 64)); d = ImageDraw.Draw(a); rivets(d, [(40, 70), (88, 70), (40, 120), (88, 120)], 1, 2.2)
     runs(a, [(60, 128), (112, 34), (236, 34), (336, 36), (420, 34), (180, 40)], 5, (14, 60))
-    b = a.crop((246, 26, 396, 176)).resize((896, 600)); q = ImageDraw.Draw(b); bomb(q, 96, 78, 46, 4); b = b.resize((150, 150), Image.LANCZOS)   # (the panel is wider than its cell: .67)
-    b = b.transpose(Image.FLIP_LEFT_RIGHT) if flip else b; a.paste(b, (246, 26)); return a
+    return put(a, carved('icons', 0, 3, 101, 150, flip), 252, 26, .5)   # (the panel is wider than its cell: .67)
 paste(im, 'doorL', side(False)); paste(im, 'doorR', side(True).transpose(Image.FLIP_LEFT_RIGHT))
 P_ = panel(256, 160, NAVY, 833, 1., .87); d = ImageDraw.Draw(P_); seams(d, [[(128, 0), (128, 160)]], w=2); rivets(d, [(x, 9) for x in range(12, 256, 28)] + [(x, 150) for x in range(12, 256, 28)], 1, 2); paste(im, 'plain', runs(P_, [(40, 12), (128, 10), (200, 12), (90, 60)], 4, (10, 40)))
 B = panel(288, 224, GREY, 844, 1.05, .86); d = ImageDraw.Draw(B); seams(d, [[(0, 74), (288, 74)], [(0, 150), (288, 150)]], w=2); rivets(d, [(x, y) for x in range(16, 288, 36) for y in (66, 158)], 1, 2); paste(im, 'bonnet', B)
@@ -31,7 +30,7 @@ def ramp(d, k, i):
     for x in range(-40, 330, 36): d.polygon([(x * k, 96 * k), ((x + 18) * k, 96 * k), ((x + 26) * k, 86 * k), ((x + 8) * k, 86 * k)], fill=OR)
 R = panel(320, 96, NAVY, 866, 1., .88); q = R.resize((1280, 384)); d = ImageDraw.Draw(q); ramp(d, 4, q); R = q.resize((320, 96), Image.LANCZOS)
 # (the ramp is .9 as wide as it is high, its cell 3.3 times: what is painted on it is stretched to come out round)
-q = R.crop((60, 13, 260, 83)).resize((990, 1280)); bomb(ImageDraw.Draw(q), 112, 186, 82, 4); R.paste(q.resize((200, 70), Image.LANCZOS), (60, 13)); d = ImageDraw.Draw(R); rivets(d, [(x, 6) for x in range(14, 320, 32)], 1, 1.8); paste(im, 'rear', R)
+R = put(R, carved('icons', 0, 3, 250, 70), 35, 12, .5); d = ImageDraw.Draw(R); rivets(d, [(x, 6) for x in range(14, 320, 32)], 1, 1.8); paste(im, 'rear', R)
 paste(im, 'tusk', runs(panel(128, 96, OR, 877, 1.1, .8), [(30, 0), (90, 0)], 4, (6, 26))); paste(im, 'cover', runs(panel(128, 128, GREY, 888, 1.05), [(30, 4), (90, 6)], 4)); paste(im, 'arch', rusty(256, 160, STEEL, .95, 12)); paste(im, 'tube', rusty(128, 96, '#4a4550', .95, 5)); paste(im, 'rust', rusty(128, 96, '#64483e', 1.05, 6)); paste(im, 'char', rusty(224, 160, '#3e3846', .8, 9)); paste(im, 'belt', rusty(128, 96, '#6a4632', .4, 4))
 def planks(w, h, cols, st, vert=True, seed=5):
     a = Image.new('RGB', (w, h)); d = ImageDraw.Draw(a); r = np.random.default_rng(seed); x = 0; W = w if vert else h
