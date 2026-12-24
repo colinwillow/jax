@@ -1,0 +1,191 @@
+{
+"cyanb": {
+"glb": "cyanide_base",
+"yc": 0.86685,
+"x": 149,
+"line": 145,
+"hw": 86,
+"top": 114,
+"foot": 194
+},
+"cyanbase": {
+"glb": "cyan_base_game",
+"yc": 0.86035,
+"x": 151,
+"line": 143,
+"hw": 88,
+"top": 126,
+"foot": 204
+},
+"cyanmin": {
+"glb": "cyan_minimal_01",
+"yc": 0.86235,
+"x": 160,
+"line": 141,
+"hw": 78,
+"top": 96,
+"foot": 192
+},
+"cyan3": {
+"glb": "cyan_skin_03",
+"yc": 0.8729,
+"x": 150,
+"line": 139,
+"hw": 86,
+"top": 118,
+"foot": 190
+},
+"cyanrobe": {
+"glb": "cyanide_robe",
+"yc": 0.85751,
+"x": 154,
+"line": 137,
+"hw": 74,
+"top": 106,
+"foot": 188
+},
+"cyberx": {
+"glb": "cyber_suit",
+"yc": 0.8616,
+"x": 150,
+"line": 143,
+"hw": 72,
+"top": 116,
+"foot": 192
+},
+"cyber4": {
+"glb": "cybergirl4",
+"yc": 0.84705,
+"x": 158,
+"line": 153,
+"hw": 74,
+"top": 106,
+"foot": 208
+},
+"peaches": {
+"glb": "peaches",
+"yc": 0.8313,
+"x": 170,
+"line": 160,
+"hw": 56,
+"top": 134,
+"foot": 196
+},
+"pink": {
+"glb": "pink",
+"yc": 0.86615,
+"x": 166,
+"line": 136,
+"hw": 40,
+"top": 116,
+"foot": 190
+},
+"moussa": {
+"glb": "moussa",
+"yc": 0.89,
+"x": 178,
+"line": 170,
+"hw": 88,
+"top": 108,
+"foot": 216
+},
+"bunny": {
+"glb": "bunny",
+"yc": 0.81398,
+"x": 148,
+"line": 214,
+"hw": 56,
+"top": 200,
+"foot": 256
+},
+"bunnybase": {
+"glb": "bunny_base",
+"yc": 0.87606,
+"x": 152,
+"line": 164,
+"hw": 68,
+"top": 138,
+"foot": 212
+},
+"rodeo": {
+"glb": "rodeo_game",
+"yc": 0.88095,
+"x": 152,
+"line": 172,
+"hw": 74,
+"top": 118,
+"foot": 222
+},
+"bug": {
+"glb": "bug",
+"yc": 0.8183,
+"x": 150,
+"line": 168,
+"hw": 84,
+"top": 134,
+"foot": 220
+},
+"mammoth": {
+"glb": "mammoth",
+"yc": 0.88215,
+"x": 150,
+"line": 146,
+"hw": 96,
+"top": 126,
+"foot": 200
+},
+"kilo": {
+"glb": "kilo",
+"yc": 0.9161,
+"x": 148,
+"line": 128,
+"hw": 140,
+"top": 86,
+"foot": 220
+},
+"kuro": {
+"glb": "kuro_game",
+"yc": 0.87555,
+"x": 156,
+"line": 176,
+"hw": 56,
+"top": 146,
+"foot": 216
+},
+"hero_new": {
+"glb": "hero_new",
+"yc": 0.90441,
+"x": 150,
+"line": 120,
+"hw": 110,
+"top": 100,
+"foot": 150
+},
+"relic": {
+"glb": "relic_game",
+"yc": 0.88797,
+"x": 150,
+"line": 160,
+"hw": 80,
+"top": 136,
+"foot": 190
+},
+"r0h4": {
+"glb": "r0h4",
+"yc": 0.8782,
+"x": 152,
+"line": 108,
+"hw": 60,
+"top": 96,
+"foot": 180
+},
+"stretch": {
+"glb": "stretch",
+"yc": 0.9062,
+"x": 150,
+"line": 118,
+"hw": 80,
+"top": 96,
+"foot": 190
+}
+}
