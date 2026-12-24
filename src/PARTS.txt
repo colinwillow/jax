@@ -340,6 +340,7 @@
 12zzu_breakaway
 12zzv_breaksuit
 12zzs_ultratier
+12zzs_jetpack
 12zzu_cubeworld
 12zzv_cubelife
 12zzv_carbreak
