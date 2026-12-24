@@ -51,7 +51,7 @@ On the ground the board pops into it; in the air it happens there; another flick
 
 **When is it a flick, and not steering?**
 - Touch: the last .14 s before the thumb leaves the glass must cover 46 px, nearly straight (path no more than 1.4 x the distance). A thumb that steers and is then lifted has stopped moving, or moves slowly: no trick. One that was already on its way there before that (the end of a carve's swing) does not count either.
-- Pad: from the middle to past .8 in under .12 s and back below half within .26 s. Coming off a held direction, or straight after another flick, the stick must also REST in the middle for 90 ms, so sweeping from left to right in a carve never counts.
+- Pad: from the middle to past .8 in under .12 s and back below half within .26 s. Coming off a held direction, or straight after another flick, the stick must also REST in the middle for 90 ms, so sweeping from left to right in a carve never counts. The pad's first flick after the glass was touched counts too.
 - What the flick steered before it was known (up to 7 degrees on the hoverboard) is undone: her path at once, her nose over a tenth of a second.
 - Checked with `node tools/trickpaths.mjs` (a second, no browser): 2400 made-up flicks each for thumb and stick, 7200 made-up bits of steering. Nobody's real thumb has been recorded yet; the numbers above are rows in the debug panel (TRICK FLICK: HOW FAR).
 
@@ -87,6 +87,7 @@ Why it stopped her before: the brake began 110 degrees off her nose, and a thumb
 | ankle | 29, planted 32 | 37 |
 
 - **A trick**: her body follows a real jump, measured joint by joint off Mixamo's "Box Jump" (`TRXB`: knee, back, hands over the trick). There is no flip-trick take in the library (only the skateboard idle and kick push, both in use). Her feet are level under her hips; the board turns free below them; the front foot flicks out past the edge.
+- **A gun in her hand**: on a deep edge that arm stays low and out behind her, muzzle down; without a gun it goes up and out for balance.
 - **A grab**: down on her heels; the shoulder blade, then the back give what the arm is short of (`LEGL.fold`, `.blade`).
 - Her pelvis faces between her two feet (it stood at -20 degrees over feet at -50 and -80: that was the frog).
 - Test: `node tools/boards.mjs --only=legs --char=all` = the worst angle of each joint per trick, grab, landing, carve, slide, push; `--shots` = 8 frames each from the side and from behind.
@@ -102,7 +103,7 @@ Skateboard = the car on wheels, hoverboard = the hover car. She changes form whi
 
 - **The fold**: the wheel arms turn flat into the deck's underside; shut, the other board's mesh takes its place; the pods come down and light. The ride height moves with it (.19 to .33 m). A press during a trick waits for its end (up to .9 s). The other board is built and painted .4 s after she gets on; pressed sooner, the fold waits shut for the paint (at most 1.5 s).
 - **Hover blades**: the same press on the skates. Each wheel tips flat on its own fork and glows. Their own numbers (`BFM.par`): grip 2.6 (wheels 7), a steady pull instead of strides, 11.5 cm higher. She stands in them and glides. No skid marks, no rolling sound.
-- **How they differ**: in a carve a hover form's nose leads and the slide follows. Most speed the slide costs comes back (`BFM.keep`), so a chain of carves gains speed; on wheels it holds it.
+- **How they differ**: in a carve a hover form's nose leads and the slide follows. Most speed the slide costs comes back (`BFM.keep`), so a chain of carves gains speed; on wheels it holds it. The slide's cost comes back while the stick is held and not pulled back, also as it swings across: the hoverboard gets all of it back (`BFM.keepB`) and holds 13.5 m/s through a deep chain (it fell to 9).
 - **Deep water** (road worlds and their lakes; `?sb=roads`): she folds to hover by herself just before the shore and rides on the surface, with a wake and spray. Wheels again .3 s after the shore, only if the water had switched her. Asking for wheels out there = wheels at the shore.
 - Perf panel, PLAYER & MOVES: `BOARDS + BLADES CHANGE FORM` on / off, fold seconds, hover blades' slide and pull.
 - Tests: `tools/boards.mjs --only=forms` and `--sb=roads --only=water`.
