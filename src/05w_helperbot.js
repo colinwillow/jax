@@ -321,7 +321,7 @@ function hbSide(out, y) { const P = player; _hbW.subVectors(camera.position, P.p
   return out.set(P.pos.x + _hbW.z * 1.05 * sd + _hbW.x * .35, y, P.pos.z - _hbW.x * 1.05 * sd + _hbW.z * .35); }
 function hbStow() { if (hbBusy() || HBS.st === 'stowed' || !HB.g) return; HBS.hand = HBS.mode === 'HAND'; if (HBS.hand) { HBA.tgt = 1; hbSfx('whirr', .3, .95, 1.05); } HBS.st = 'stow1'; HBS.t = 0; HBS.sitP = null; HBS.sitAfter = false; HBM.insp = null; if (typeof HBH !== 'undefined') HBH.active = null; HB.dock = false; HB.foldT = 0;
   try { sfxSet('ui', .45, .85, .9); } catch (e) {} hbSumUI(); }
-function hbDeploy(sit) { if (hbBusy() || HBS.st !== 'stowed' || !HB.ready || !player) return; HBS.sitAfter = !!sit; HB.sum = true; HB.dock = false; HB.foldT = 0; HB.vel = new THREE.Vector3(); HBS.st = 'dep1'; HBS.t = 0; HBS.k = .2;
+function hbDeploy(sit) { if (!havHas('bot')) return; if (hbBusy() || HBS.st !== 'stowed' || !HB.ready || !player) return; HBS.sitAfter = !!sit; HB.sum = true; HB.dock = false; HB.foldT = 0; HB.vel = new THREE.Vector3(); HBS.st = 'dep1'; HBS.t = 0; HBS.k = .2;
   HBS.a.set(player.pos.x, player.pos.y + 1.1, player.pos.z); HB.home = HBS.a.clone(); hbSide(HBS.b, 0); HBS.b.y = groundUnder(HBS.b.x, HBS.b.z, player.pos.y + 2) + .14; HB.yaw = player.yaw; hbSave(true);
   try { sfxSet('ui', .5, 1.15, 1.25); } catch (e) {} hbSumUI();
   HBS.hand = HBS.mode === 'HAND'; if (HBS.hand) { HBS.st = 'dep0'; HBS.k = .001; HBA.tgt = 1; HB.home.copy(HBA.palm); HB.yaw = player.yaw + Math.PI; hbSfx('whirr', .3, .95, 1.05); } }
@@ -329,8 +329,8 @@ function hbDeploy(sit) { if (hbBusy() || HBS.st !== 'stowed' || !HB.ready || !pl
    a DEV-out robot is adopted as a summoned one ('out'), so a tap / the backpack folds him away like any other time */
 function hbAdopt() { if (!HB.on) return; HB.on = false; try { localStorage.setItem('jax.hbdev', '0'); } catch (e) {} if (HBS.st === 'stowed' || HBS.st === 'restore') { HBS.st = 'out'; HB.sum = true; } HBS.k = 1; }
 try { if (localStorage.getItem('jax.hbdev') === '1' && !/[?&]sb=robot\b/.test(location.search)) { localStorage.setItem('jax.hbdev', '0'); hbSave(true); HB.on = false; HBS.st = 'restore'; } } catch (e) {}
-function hbTap() { if (HB.on) { hbAdopt(); if (!HB.g || !HB.home) return; } if (HBS.st === 'restore') { HBS.st = 'stowed'; hbSave(false); hbSumUI(); return; } if (hbBusy()) return; if (HBS.st === 'stowed') hbDeploy(false); else hbStow(); }
-function hbSitTight() { if (HB.on) hbAdopt(); if (hbBusy()) return; if (HBS.st === 'stowed') { hbDeploy(true); return; } if (HBS.st === 'sit') { HBS.st = 'out'; HBS.sitP = null; } else { HBS.st = 'sit'; HBS.sitP = HB.home.clone(); } hbMood('happy', 3, 1, true); hbSumUI(); }
+function hbTap() { if (!havHas('bot')) return; if (HB.on) { hbAdopt(); if (!HB.g || !HB.home) return; } if (HBS.st === 'restore') { HBS.st = 'stowed'; hbSave(false); hbSumUI(); return; } if (hbBusy()) return; if (HBS.st === 'stowed') hbDeploy(false); else hbStow(); }
+function hbSitTight() { if (!havHas('bot')) return; if (HB.on) hbAdopt(); if (hbBusy()) return; if (HBS.st === 'stowed') { hbDeploy(true); return; } if (HBS.st === 'sit') { HBS.st = 'out'; HBS.sitP = null; } else { HBS.st = 'sit'; HBS.sitP = HB.home.clone(); } hbMood('happy', 3, 1, true); hbSumUI(); }
 const _ease = u => u * u * (3 - 2 * u);
 /* the sequences: true while one owns his place (no follow) */
 /* (Dec 12, his: "she should hold out her free hand -- whichever one isn't holding the gun -- in front of her, and that's where the robot transforms itself and then
