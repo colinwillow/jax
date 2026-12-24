@@ -139,6 +139,13 @@ All are off with `jax.racemoves` = OFF. `rmvSigns`, `rmvFace` = the arrows and t
 - Online each phone has its own snowmen, pins, boxes and ducks.
 - Colours: evening and dream looked at on FUN TRACK and THE PEAK; the city in all four ([evening](../images/feedback/racing_city_evening.jpg)); the cube has its own six lights.
 
+### Handover: what is new since build 3350, and how it was checked
+- Power-ups for rivals and between people: `15u_raceitems` (above). Moving pieces: `15u_racemoves` (above). A new race starts with an empty hand and all pick-ups back (`rciFresh`).
+- **The host leaves in the middle of a race** (his page closed, three phones, cube and FUN TRACK): another one takes over, rivals drive on without a jump, both others finish with one table. **AGAIN** takes everybody into the next race together, on the cube a rival gets the free seat; on FUN TRACK it stays free when the only rival left looks like somebody's own car (`nrcSlots`).
+- Traps of the online rig: a rig draws 4 pictures a second, so places look 30 m wrong; switch the drawing off (`renderer.render` skipped) before measuring places. Compare places at the same shared time (`nrcNow()`), not at the same moment of asking. A message field called `to` sends it to that player alone.
+- Cars of other people on the cube are another build (`o.c`, not `o.V`): anything that asks "is he there" must take both.
+- Still open: a real phone and real network, four people on city / FUN / PEAK, joining in the middle, rivals on THE PEAK taking short cuts, motorbikes as rivals, sounds by ear, questions to Colin (how hard, do prizes stay locked until won).
+
 ### ONLINE RACING: handover (Dec 24, build 3350; the long version is `docs/ONLINE_BATTLE.md`)
 Parts: `15l_netrace` (NRC: seats, clock, start, results), `15o_raceonline` (RCO: waiting card, links), `15t_racetwo` (RC2: cube + city online, the host's rivals), `15s_racefriends` (FRIENDS), `15j_netcars` (NCR: other people's cars), `15o_rgonline` (RGO: the ring in the garage). Room code's first letter = track: F fun, P peak, Q cube, L city.
 
@@ -150,7 +157,7 @@ Parts: `15l_netrace` (NRC: seats, clock, start, results), `15o_raceonline` (RCO:
 
 **Open, in this order:**
 1. City with three: "NETCAR cyan" 24.6k AND "NETCAR kuro" 17.0k triangles in one measurement. Likely, from reading the code only: two rules mean two "nearest" cars, and `FRY.one` leaves the body itself whole. Not proven.
-2. FUN TRACK and THE PEAK online have not been run since `NCR.fine` came in.
+2. Done Dec 24 (builds 3361 to 3387): all four tracks raced online to the end with 2 to 4 browsers at 150 ms, 3 % loss.
 3. Cube with four: 259k to 305k, measured BEFORE the 9 m rule; measure again. Its houses and trees alone are about 100k in that view.
 4. City waiting card: 249k to 283k. The city's hiding (`15r_citysee`) does not run there; letting it run on state 'lobby' alone did nothing (`RCY.u` is still null then, and it still did nothing once I set that by hand).
 5. The merged build 3350 itself had only `check.sh`; the tests ran on 3333 plus these changes. The fair-rivals table (23dcb061) was not looked at online (level, grid places).
@@ -178,7 +185,7 @@ L.push(await Promise.all(I.map(i=>until(i,`RCM.st==='podium'`,70000)))); await w
 Good = the same table on all, `RC2.snap` 0 (no rival jumped), all errors 0. (`rc2Mine`, `RC2` and the lap line are for cube and city; FUN TRACK and THE PEAK use `NRC` / `FRC` only.) Message rates: `await stat(5)`.
 
 ### Handover: the parts
-15j race mode and the hill tracks | 15p_racecube shared race for city + cube | 15q city | 15r_cityjump, 15r_citycut, 15r_citysee | 15p_cubeducks | 15p_rivalhit | 12zzz_peakart, 12zzz_peakroad, 12zzz_funart | 15n_prizes. Tests: `tools/race/lap.sh` (hills), `cubelap.sh` (city, cube), `look.sh` (driver's eye), `citydiff.js`, `citysee.sh`. **Trap:** the light is `setTime('NIGHT')`, in capitals; `night` is no light at all and shows DREAM.
+15j race mode and the hill tracks | 15u_raceitems | 15u_racemoves | 15p_racecube shared race for city + cube | 15q city | 15r_cityjump, 15r_citycut, 15r_citysee | 15p_cubeducks | 15p_rivalhit | 12zzz_peakart, 12zzz_peakroad, 12zzz_funart | 15n_prizes. Tests: `tools/race/lap.sh` (hills), `cubelap.sh` (city, cube), `look.sh` (driver's eye), `citydiff.js`, `citysee.sh`. **Trap:** the light is `setTime('NIGHT')`, in capitals; `night` is no light at all and shows DREAM.
 
 ## 4. PRIZES (`src/15n_prizes.js`)
 ![won, bought, worn](../images/feedback/racing_prizes.jpg)

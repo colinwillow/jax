@@ -65,3 +65,4 @@ if (CBD.on) {
   cbrvRun = (f => function (R, dt) { const u = R.u; f.apply(this, arguments); if (R.j || R.done) return; const a = cbdAim(R.l, R.v); if (a === null) return; const t = clamp(R.u, a - .8, a + .8); if (t === R.u && Math.abs(u - a) <= .8) return; R.uv = clamp((t - u) * 3, -6.5, 6.5); R.u = Math.abs(t - u) < .02 ? t : u + clamp(R.uv * dt, -Math.abs(t - u), Math.abs(t - u)); })(cbrvRun);
   setTimeout(() => { if (window.JAX) JAX.racemoves = Object.assign(RMV, { t: rmvT, cube: CBD }); }, 0);
 }
+setTimeout(() => { if (!(RCM.on || RCC.on) || typeof perfRow !== 'function') return; const b = document.createElement('button'), on = () => localStorage.getItem('jax.racemoves') !== 'OFF', l = () => b.textContent = 'MOVING PIECES ON THE TRACKS: ' + (on() ? 'ON' : 'OFF') + ' (next load)'; try { l(); } catch (e) { return; } b.onclick = () => { localStorage.setItem('jax.racemoves', on() ? 'OFF' : 'ON'); l(); }; perfRow('VEHICLES', b); }, 0);
