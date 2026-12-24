@@ -444,6 +444,8 @@
 12zzzzz_bigtower
 12zzzzz_bighive
 12zzzzz_biglug
+12zzzzzz_teamwork
+12zzzzzz_teamspecial
 12zzzzz_bgswitch
 12zzzzz_bgwild
 12zzzzz_longwave
@@ -602,6 +604,10 @@
 15m_herolook
 15o_raceonline
 15o_rgonline
+12zzzzz_bpt0_sim
+12zzzzz_bpt1_crowd
+12zzzzz_bpt2_place
+12zzzzz_bpt3_play
 12zzzzzz_carbalance
 12zzzzzz_roadweld
 12zzzzzz_herjumps
@@ -609,6 +615,7 @@
 12zzzzzz_behind
 12zzzzzz_backs
 12zzzzzz_cityweld
+12zzzzzz_carshadows
 12zzzzzz_moving
 12zzzzzz_movingtest
 15r_sidedoor
@@ -621,7 +628,8 @@
 15zz_carrepair
 15wc_hudtidy
 15x_animemouth
+17a_onemenu
 15w_world
 15x_worldplace
 15y_worldroad
-17a_onemenu
+15z_worldscenes
