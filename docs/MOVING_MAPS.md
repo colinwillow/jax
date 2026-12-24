@@ -51,7 +51,7 @@ The Mother Match's land, bases and rules with a new middle; the Mother Match its
 Times: `CHMAP.at`. The parts: `chgPlan`. The robots' two ways in each phase: `chgLanes`; they and the arrows on the ground change with it.
 
 ### Is it fair? Yes (Dec 24)
-144 matches of two machines at medium, on the code as shipped (48 + 96; banks changed every second match): side 0 won 73, side 1 won 71 (50.7 %). The two series alone: 29 : 19 and 44 : 52. South bank 79 of 144 (55 %; it was 33 of the first 48, then 46 of 96: chance). Robots' harm even (2 +- 10). A match 431 s.
+192 matches of two machines at medium (48 + 96 + 48, the last 48 on the merged code just before shipping; banks changed every second match): side 0 won 95, side 1 won 97 (49.5 %). The series alone: 29 : 19, 44 : 52, 22 : 26. South bank 79 of the first 144; in the last 48 the banks were 28 : 20. Robots' harm even (2 +- 10). A match 431 s.
 `PAGES=4 node tools/fair.mjs <out.json> 48 'sb=roads&two=1&mom=1&chg=1'`, about 25 minutes. Why it leaned before: docs/MOTHER_MODE.md "Fair".
 
 ## The end of a match (BUILD 3)
