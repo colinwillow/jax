@@ -579,10 +579,12 @@ CON.hub = CON.h2 || /[?&]hub=1(&|$)/.test(location.search);
 // zones + river; the knockable blocks stay only out by the wall, framing the space), HUB EXTRA HOLOS (the presence in the beam, the beam, the CALL plate, the
 // light cones; ONE hologram is left: over the centre, only while she stands on a pad), HUB POOLS (the painted colour pools / bands on the floor).
 const CONHUB = (() => { const g = k => { try { return localStorage.getItem('jax.hub' + k) === '1'; } catch (e) { return false; } }; return { sigil: g('Sigil'), motes: g('Motes'), holos: g('Holos'), pools: g('Pools') }; })();
-const CON_HUB_URL = './index.html?sb=construct&go=1&hub=1';
+/* HUB: OLD (the default, until Colin says) / NEW (?sb=hub2, 12zzzk): where every link to the hub leads */
+const HUBSEL = { get neu() { try { return localStorage.getItem('jax.hub') === 'NEW'; } catch (e) { return false; } }, get url() { return './index.html?' + (this.neu ? 'sb=hub2' : 'sb=construct&hub=1') + '&go=1'; } };
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'HUB: ' + (HUBSEL.neu ? 'NEW (the set you choose her on opens into it)' : 'OLD'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { localStorage.setItem('jax.hub', HUBSEL.neu ? 'OLD' : 'NEW'); } catch (er) {} l(); }); perfRow('TITLE', b); }, 0);
 setTimeout(() => { if (!CON.hub) return; const el = document.getElementById('sblabel'); if (el) el.innerHTML = '<i>HUB</i>' + (CON.on ? 'THE CONSTRUCT' : /[?&]zone=cube/.test(location.search) ? 'CUBE ARENA' : (typeof SBNOW !== 'undefined' && SBNOW ? SBNOW.name : '')); }, 0);   /* the hub is the game, not a sandbox */
 // pause BACK TO HUB (08 pause menu): from a destination reached through the hub -- this page once the hall is gone, or a destination's own page opened with &hub=1
-function hubBackUrl() { if (CON.on && CON.hub) return CON.st === 'gone' ? CON_HUB_URL : null; return /[?&]hub=1(&|$)/.test(location.search) ? CON_HUB_URL : null; }
+function hubBackUrl() { if (CON.on && CON.hub) return CON.st === 'gone' ? HUBSEL.url : null; return /[?&]hub=1(&|$)/.test(location.search) ? HUBSEL.url : null; }
 const CONGFL = { on: (() => { try { return localStorage.getItem('jax.gateFlood') !== 'OFF'; } catch (e) { return true; } })() };   /* (GATE FLOOD) */
 const CONGATE = { r: CONLAY.on ? CONLAY.R : 27, ri: 6.4, ro: 8.4, cy: 7.3, plinth: 1.2, N: 40, chev: 9 };   /* (CIRCLE) at the PORTAL room's centre, on the rim */
 // ---- the gate (its own mesh + material: its chevrons glow up when armed), the inner DIAL ring (turns while it locks on), the MEMBRANE (opens armed)
@@ -1300,7 +1302,7 @@ function conSwLiftTick(dt) { const S = CONSW, L = S.lift, G = CONDG.U && CONDG.U
   else if (L.ph === 'up') { L.t = Math.min(1, L.t + dt / .6); const k = L.t - 1, e = 1 + 2.2 * k * k * k + 1.2 * k * k; S.liftY = -D * (1 - e); if (L.t >= 1) { S.liftY = 0; S.lift = null; } } }
 /* her GEAR off while the swap screen is up (the title shows heroes bare): the jetpack (mounted in her Spine2, never clipped by the reveal: it hung in the air while
    she scanned in), the held / holstered weapon + the blade (everything mounted on her weapon-root bones + her holster); hidden at RENDER and put back after, so their own show / hide logic is untouched */
-function conSwGearList() { const S = CONSW, now = performance.now(); if (S.gearL && S.gearFor === model && now - S.gearT < 500) return S.gearL; const L = [], rec = RECS[charId]; S.gearFor = model; S.gearT = now;
+function conSwGearList() { const S = CONSW, now = performance.now(); if (S.gearL && S.gearFor === model && now - S.gearT < 500 && !(CON.h2 && H2.gk > 0 && H2.gk < 1)) return S.gearL; const L = [], rec = RECS[charId]; S.gearFor = model; S.gearT = now;
   try { if (typeof JETPK !== 'undefined' && JETPK.root) L.push(JETPK.root); } catch (e) {} try { L.push(pick, swordPivot); } catch (e) {}
   if (model) model.traverse(o => { if (o.isBone && (/weapon_root/.test(o.name) || (rec && o === rec.holster))) for (const c of o.children) if (!c.isBone && !c.isSkinnedMesh) L.push(c); });   /* whatever is mounted in her hands + on her holster */
   return S.gearL = CON.h2 ? h2Gear(L) : L; }

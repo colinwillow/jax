@@ -1179,6 +1179,8 @@ function loadTick(dt) { rackSync();
   if (two && !selecting) for (const D of drops) { if (D.type !== 'weapon') continue; if (D.cool > 0) { D.cool -= dt; continue; } let d = D.m.position.distanceTo(_pfA);
     if (sl2 > 1e-6) { const t = clamp(_lootA.copy(D.m.position).sub(pa).dot(sw) / sl2, 0, 1); d = Math.min(d, _lootA.copy(pa).addScaledVector(sw, t).distanceTo(D.m.position)); }
     if (d < LOAD.reach && d < bd) { bd = d; best = D; } }
+  /* two guns side by side: the one the button (15z) names stays until another is clearly nearer, and never changes under her finger */
+  { const N = LOAD.near; if (N && best && best !== N && IXB.on && drops.includes(N)) { const d = N.m.position.distanceTo(_pfA); if (d < LOAD.reach && (IXB.dn || d - IXB.keep < bd)) best = N; } }
   if (best && best !== LOAD.near) LOAD.nearT = performance.now(); /* when THIS gun came into reach */
   LOAD.near = best;
   eqPromptTick(best);
