@@ -55,7 +55,7 @@ function drsPrint(k, v) { const w = DRS.look[DRS.slot], it = w && DRS.M.items[w.
   if (k === 'id') o = v == null ? null : C ? [v, C[1], C[2]] : [v, 1, 0]; else if (!C) return; else if (k === 'size') { const Z = [.7, 1, 1.35]; o[1] = Z[(Z.findIndex(z => Math.abs(z - C[1]) < .05) + 1) % 3]; } else { const Z = [0, 12, -12, 90]; o[2] = Z[(Z.indexOf(C[2]) + 1) % 4]; }
   if (o) P[p.n] = o[1] === 1 && !o[2] ? o[0] : o; else delete P[p.n]; drsSnd(); drsWear(); }
 const drsSnd = () => { try { sfxSet('ui', .45, .95, 1.1); } catch (e) {} };
-function drsMode(m) { DRS.mode = m; DRS.next = 0; drsSnd(); drsUIRef(); }
+function drsMode(m) { if (m !== 'IDLE') heroClipsFull(RECS[charId]); DRS.mode = m; DRS.next = 0; drsSnd(); drsUIRef(); }
 
 // ---- HER MOVES, on the spot: the game's own input, and she is put back every frame
 function drsMoves(dt) { const D = DRS, P = player, run = D.mode === 'RUN'; if (D.ran && !run) { keys.KeyW = false; D.ran = false; } if (run) { camYaw = D.face; keys.KeyW = true; D.ran = true; } D.next -= dt; if (D.next > 0 || !model) return;
@@ -120,7 +120,7 @@ function drsThumb(c, id, col) { const g = c.getContext('2d', { willReadFrequentl
 update = (up => function (dt) { const D = DRS; if (D.built && !selecting && !D.off) try { drsMoves(dt); } catch (e) { if (D.err++ < 3) console.warn('dressup moves', e); } const r = up.apply(this, arguments); try { if (!D.built && model && !selecting) drsBuild(); if (D.built && !selecting) { drsPin(); root.position.x = D.O.x; root.position.z = D.O.z; for (const g of [...netGear(), ...HLAMPS]) if (g) g.visible = false; /* no guns or lamps in here: only clothes + the back unit */ if (D.held && !D.held()) { D.yawT += D.vel * dt; D.vel *= Math.exp(-4 * dt); } D.yaw += (D.yawT - D.yaw) * (1 - Math.exp(-18 * dt)); if (D.want && !D.busy) drsWear(false); if (DBG.camHook !== drsCam && !D.free) DBG.camHook = drsCam; if (US.on !== D.us) { D.us = US.on; drsUIRef(); } if (D.ui) D.ui.el.style.display = D.off || document.body.classList.contains('paused') ? 'none' : ''; if (D.mode === 'IDLE' && player.yaw !== D.face) player.yaw = D.face; } } catch (e) { if (D.err++ < 3) console.warn('dressup', e); } return r; })(update);
 /* (Dec 23, Colin: "she runs around in place as though she's in game") nothing of the pad reaches her: it drives the panel (above) */
 readPad = (f => function () { const g = f.apply(this, arguments); return g && DRS.built && !DRS.off ? { ...g, lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, hit: () => false, held: () => false } : g; })(readPad);
-dodgeFx = slideTackle = () => {};   /* no slide dust or bow wave in front of the clothes */
+{ const quiet = f => function () { if (typeof GRG !== 'undefined' && GRG.fxOn) return f.apply(this, arguments); }; dodgeFx = quiet(dodgeFx); slideTackle = quiet(slideTackle); }   /* no slide dust or bow wave in front of the clothes (the garage's FX station shows them: 12zzzi_garagefx) */
 sbIsoPlace = (f => function () { const r = f.apply(this, arguments); try { if (!DRS.built && model) drsBuild(); } catch (e) { DRS.err++; console.warn('dressup build', e); } return r; })(sbIsoPlace);
 setTimeout(() => { if (window.JAX) DRS.follow = drsFollow; DRS.ref = drsUIRef; DRS.wear = drsWear; window.JAX.drs = { D: DRS, step: drsStep, random: drsRandom, look: drsLook, mode: drsMode, wear: l => { DRS.look = l; drsWear(false); }, ui: drsUIRef }; }, 0);
 }
