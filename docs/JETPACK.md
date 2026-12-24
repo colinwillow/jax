@@ -16,10 +16,17 @@ Colin, Dec 24: "You should design a jetpack, more like a cyberpunk retro one, ag
 - **Drawn where she is**: the pose runs again when the mesh is drawn, and the flames are laid on the bells again at the same moment (they trailed by a frame, 14 cm at full climb).
 - **Others online**: nothing new is sent. The pack's old place in the gear list says "on", `j` says "burning"; every phone folds and burns it by itself, always with the light version.
 
+## Everyone else
+- The same model, on a round housing (`unit` in `jpGeo`) that a hero without a back unit wears. `jpSeat` finds the back: the outermost 80 % of the skin and hair in the middle of it, then 1.5 cm in, so the housing bites into the cloth.
+- Colours: `JPLOOK`, one row per hero, taken from their clothes. A hero not in it gets their board's colours. My own equipped style paints only my pack, never another player's (`brdLookId`).
+- Three shapes: 3,232 triangles on Cyan (3,866 with the housing); 2,834 light, on LOW phones and for other players; 982 far, for other players from 14 m (back to light under 12 m). The light and far ones cast no shadow.
+
 ## Room for her arms
 - The wings give way: `jpDodge` looks where each arm is and sweeps that wing back just far enough.
 - The arms give way: `jpElbow` turns an arm out at the shoulder just enough to miss the pod and the bell (0 to 6 cm, only in the backswings, never while both hands hold a gun).
 - Measure it: `node tools/jetpack_view.mjs out.png clips=/_clips.json evalf=tools/jetpack_clear.js` lists the nearest distance (cm) for every clip, at 8 moments each, against arms, legs, hair, tubes and arm plates. `_clips.json` = the clips of a running game as `AnimationClip.toJSON` by name; do not commit it.
 
-## Look at it without the game (3 s)
+## Look at it without the game (3 s; every hero 10 s)
 `node tools/jetpack_view.mjs out.png w=500 h=500 [lo] [bare] [clips=/_clips.json] k@clip@u@yaw@pitch@size@up ...`, e.g. `.4@-@0@200@10@.3` = 40 % open in the bind pose, seen from behind and a little to the side.
+
+`node tools/jetpack_view.mjs out.png lo w=300 h=240 cols=6 heroes=kuro:models/characters/kuro_game.glb,...` = other heroes from behind and from the side in their colours; `lo` or `far` = the lighter shapes.
