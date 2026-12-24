@@ -566,6 +566,7 @@
 15r_cityfind
 15s_xray
 15t_evilscreens
+15v_hudclean
 15m_carram
 15n_prizes
 15j_racemode
