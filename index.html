@@ -357,6 +357,7 @@
   #mm .mmback { padding: 8px 12px; color: #36f4ff; background: rgba(54,244,255,.08); border: 1px solid rgba(54,244,255,.6); border-radius: 3px; font: 800 12px/1 system-ui, sans-serif; letter-spacing: .14em; }
   #mm .mmst { color: #ffb0ec; font-weight: 700; font-size: 11px; text-align: right; min-height: 0; } #mm .mmst:empty { display: none; }
   #mm .mmbody { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; overflow-y: auto; overflow-x: hidden; }
+  /* (Dec 24) the list scrolls under a finger wherever it lands, tiles included */ #mm .mmbody { touch-action: pan-y; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; } #mm .mmbody *, #mm .mmbody button { touch-action: pan-y; } #mm .tapw { filter: none; opacity: .82; }
   #mm, #mm * { scrollbar-width: none; -ms-overflow-style: none; } #mm::-webkit-scrollbar, #mm *::-webkit-scrollbar { display: none; width: 0; height: 0; } /* (his: no scroll bars in the menu -- they flashed with the gamepad focus) */
   #mm .tile { position: relative; min-width: 0; overflow: hidden; overflow-wrap: break-word; min-height: 64px; padding: 10px 12px 10px 46px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px;
     text-align: left; color: #e9fbff; background: linear-gradient(135deg, rgba(54,244,255,.14), rgba(255,58,210,.08) 70%, rgba(20,8,40,.4)); border: 2px solid rgba(54,244,255,.8);
