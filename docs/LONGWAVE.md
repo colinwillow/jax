@@ -1,6 +1,7 @@
 # LONGWAVE, the big battle map
 
-One map for the Mother mode, 640 x 640 m, four homes. You need your car. Open it: `?sb=longwave` = the match; `?sb=longwave&empty=1` = only the land, to drive (DEV PLACES, MODES, LONGWAVE).
+One map for the Mother mode, 640 x 640 m, four homes. You need your car. In the menu: PLAY, BATTLEGROUND, MAP: LONGWAVE (`maps` in `src/17a_onemenu.js`, picture `images/modes/longwave.webp`).
+Open it: `?sb=longwave` = the match; `?sb=longwave&empty=1` = only the land, to drive (DEV PLACES, MODES, LONGWAVE).
 The paper: `images/reference/battle_layouts/longwave/longwave_plan.jpg`.
 
 | file | what is in it |
@@ -31,7 +32,7 @@ It stands on the battleground's page (`12zzzzz_battle`, its homes, middle, pads,
 |---|---|---|---|
 | HIGHROCK | a table of rock, 11 m up | none: cliffs | south, at the top of a dirt track out of the cut |
 | HARBOUR | flat, by the water | the water (east) | west, from the north field, under the race road |
-| THE PIT | low, a 5.5 m bank of earth round it | the shore road (north) | north, from the lake |
+| THE SINK | low, a 5.5 m bank of earth round it | the shore road (north) | north, from the lake |
 | THE BANK | 6 m up, a palisade | the hill behind it (west) | east, from the south field, under the race road |
 
 ## Numbers to change
@@ -61,11 +62,11 @@ Times from home to home. **Car** = the truck with its own physics and an autopil
 | | the race road | 576 | 23.6 / 23.3 | 82 | 21 |
 | | the ring | 692 | 31.2 / 31.3 | 99 (c) | 26 |
 | | back: north field, wall | 588 | 31.5 / 30.0 | 87 | 22 |
-| HARBOUR, THE PIT | the east jump | 550 | 25.6 / 26.1 | - | - |
+| HARBOUR, THE SINK | the east jump | 550 | 25.6 / 26.1 | - | - |
 | | the race road | 906 | 35.3 / 35.4 | 127 (c) | 33 |
 | | the ring | 693 | 31.0 / 31.0 | 99 (c) | 26 |
 | | the water, on hover jets | 500 | 34.2 / 28.6 | - | - |
-| THE PIT, THE BANK | the south jump | 495 | 23.5 / 23.7 | - | - |
+| THE SINK, THE BANK | the south jump | 495 | 23.5 / 23.7 | - | - |
 | | the race road | 578 | 23.4 / 23.4 | 82 | 21 |
 | | the ring | 698 | 30.8 / 31.1 | 100 (c) | 26 |
 | | back: south field, wall | 555 | 25.5 / 25.3 | 79 (older line) | 20 |
@@ -79,8 +80,8 @@ A jump counts 2.0 s of flight and a landing at 42 m/s in these times (measured: 
 | other | |
 |---|---|
 | a lap of the race road | 2.8 km: truck 94.3 s, buggy 95.5 s, no wall touched |
-| the eight big jumps | the six with a straight run-up: 18 of 18 land with the foot down (truck, buggy, rambler). The two behind a bend (north from HIGHROCK, south from THE PIT): 24 of 24 when the driver brakes for the bend, 21 of 24 with the foot down all the way |
-| the back ways and the pass, three cars, both directions | all arrive (the way into THE PIT was driven again after its dirt ramp was built: 6 of 6) |
+| the eight big jumps | the six with a straight run-up: 18 of 18 land with the foot down (truck, buggy, rambler). The two behind a bend (north from HIGHROCK, south from THE SINK): 24 of 24 when the driver brakes for the bend, 21 of 24 with the foot down all the way |
+| the back ways and the pass, three cars, both directions | all arrive (the way into THE SINK was driven again after its dirt ramp was built: 6 of 6) |
 | the throwers | 4 of 4 come down on the island in the middle, 8 s in the air |
 | the switch | all four bridges up, and down again by themselves |
 | worst picture (LOW, 390 x 844, four times of day, 14 views) | 101 draws, 156k triangles, 224 programs once settled, 81 MB textures. In the first seconds 260 programs, over the limit of 250; the battleground's page does the same (271, then 229) |
@@ -116,7 +117,7 @@ The shared Mother match (docs/BATTLEGROUND.md), four sides, nothing of its own i
 | the robots' grid reaches 262 m out and 24 m up | HIGHROCK lies 11 m up, the throwers stand 24 m beside their Mother |
 | the robots' net: roads + points on open land and in the yards, joined only where a robot can walk both ways | before that no home hung together with any other |
 | throwers: noticed from 48 m, 6 s in the air, 45 m high | the shared arc is made for a third of the way |
-| the rivals' car net reaches into every yard | HARBOUR and THE PIT hung on nothing |
+| the rivals' car net reaches into every yard | HARBOUR and THE SINK hung on nothing |
 | a lever raises the bridges in all four gaps, both nets know them | |
 
 For online: `lwvWall(home, wall, dir)` breaks a wall, `lwvAirTake(i, side)` takes a chip in the air: the only two places that decide something. `LWVA.L`, `LWVS.C[home].brk`, `LWVS.split` are fixed lists.
@@ -124,3 +125,5 @@ For online: `lwvWall(home, wall, dir)` breaks a wall, `lwvAirTake(i, side)` take
 Room for a moving part: the west gap over the cut (-140, 0), the east gap over the lake (140, 0), 88 m wide each.
 
 Look at the ground without playing: `tools/battle/longwave_match.js` (`lwNet()`), whole matches: `tools/battle/match.js` (`bgmSeries(12)`), both in a `live.mjs` with `SB=sb=longwave`.
+
+Pictures from her eye: `images/reference/battle_layouts/longwave/eye_*.jpg`. Take them with the game's own camera and her standing there: the fog wall is centred on HER camera, so a test camera far from her shows a strip of sky that no player sees.
