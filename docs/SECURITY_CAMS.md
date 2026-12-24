@@ -2,13 +2,14 @@
 
 Cameras that look, spot her, and call little wasps. Being seen is never a fail, it is a fight.
 Painting: `images/reference/bigpush/security_cam/cams.webp`. Pink is OUR side; enemy cameras are the same paint in worn teal. Red only for the siren.
-Try it: DEV list > ENEMIES > SECURITY CAMERAS (`?sb=cameras`, floats alone). Showroom: ROBOTS > SECURITY CAMERA.
+Try it: DEV list > ENEMIES > SECURITY CAMERAS (`?sb=cameras`, floats alone). Through the gate at the end of the first yard is the second. Showroom: ROBOTS > SECURITY CAMERA, TRAFFIC LIGHT CAMERA, CEILING EYEBALL, TATTLER ON THREE LEGS.
 
 ## Files
 - `src/12zzx_camkit.js` the body: one skinned mesh + one for its lights, built from the painted atlas; `camPose(R)` puts `R.P` (pan, tilt, lean, iris, lid, siren ...) on the bones.
 - `src/12zzx_camlight.js` the light: the patch cut by walls, the dusty air, lit lamps, siren blades. TWO draws for all cameras together.
 - `src/12zzx_cams.js` what they do: the round, seeing, hearing, the alarm, the wasps, every way to beat them.
-- `src/12zzx_camyard.js` the test yard.
+- `src/12zzx_camkinds.js` the other bodies: `CMK.light`, `CMK.eye`, `CMK.walk` (each: rig, pose, where its lens is, what counts as lens or head).
+- `src/12zzx_camyard.js`, `src/12zzx_camyard2.js` the two test yards.
 - `images/cams/` the paint (teal, pink) + the light's picture, packed by `tools/cams/atlas.py` from `images/reference/style_guide/sheets/security_cams.webp`.
 
 ## How it plays
@@ -17,6 +18,11 @@ Try it: DEV list > ENEMIES > SECURITY CAMERAS (`?sb=cameras`, floats alone). Sho
 - SPOTTED: siren out of its hatch, the whole line turns to her, the lamps along the cable run red, the tower throws six little wasps. They fly to where she was LAST SEEN and only know her when they see her themselves.
 - Out of sight 2.6 s = it searches 8 s round that place, then all is calm and the wasps go home into the tower.
 - BEATING IT: the lens (blind, but it still hears: runs within 6.5 m, shots, blasts) / the head, 6 hits (hangs on its hose, sparks, falls after 16 s or 5 more hits) / EMP (asleep 15 s) / the box at the end of the cable, 5 hits (the whole line goes dark, camera by camera) / its back / a timed run.
+
+## The other three
+- TRAFFIC LIGHT (`kind: 'light'`, on a pole: `camPole`): it looks out of ONE lens at a time, the top one when calm, the middle one when it doubts, all three + the big siren when it has her. A shot lens is one of three lives, then it uses the next.
+- CEILING EYEBALL (`'eye'`, the point = the ceiling): looks right round and straight down, a wider view, notices twice as fast in the yard (`sus: .5`). `round: [['go', pan, tilt], ['stop', s], ['back', pan, tilt], ...]` = its own round. Beaten it hangs like a yo-yo.
+- TATTLER (`'walk'`, `path: [[x, z] ...]`, `tell: [x, z]`, `y`): walks its loop, stops, looks about. Sure of her, it squeaks and RUNS to its box; the alarm comes only when it gets there, about 6 s, so there is time to shoot it (6 hits). Box cut = it finds nobody to tell and strolls on. EMP = it sits down asleep.
 
 ## Making more
 `camLine({ cams: [{ p, yaw, a, b, tilt, sp, wait, ph, cable }], box: { p, yaw, door }, lamps: [points, box first], tower: i => ({ p, v }) or null })`. `yaw` = the way the wall looks, `a` `b` = the two ends of the sweep, `ph` = its own rhythm, `cable` = seconds until it dies after the box.
@@ -27,4 +33,6 @@ All numbers: `SCAM` (game) and `CLGT` (light). Asleep beyond 75 m, plain body be
 `node tools/cams/game.mjs <out> look,beat,way,cost` in the game (iPhone 13, LOW). `serve` keeps the browser open and runs `<out>/cmd.js`. `way` works out the safe way through, every cell and every moment.
 `node tools/cams/model.mjs shots.json out.png` = the body alone, 3 s.
 Yard, measured: a timed way through takes 13 to 22 s at 4.5 m/s, from every start; the never-seen ground ends at 15 of 45 m. Three cameras = 5 to 8 draws, 2 of them shared; no new shader programs; under 1 ms a frame on the test computer.
+Second yard (`way2`, `cost2`, `kinds`): somebody who just runs is caught in 60% of the tries (first yard 39%), a clean way exists from every start; three cameras = 10 draws, 20k triangles; all six at once 2 to 3 ms a frame on the (slow) test computer, nearly all of it cutting the lights. Lights out of the picture are not drawn. NOT measured on a phone.
 - `images/feedback/bigpush/security_cams/build1.webp` = the painting beside ours: day, night, spotted by day + night, the light by night, the hanging head, the cut box.
+- `build2.webp` = the painting beside the three others: day, night, spotted.

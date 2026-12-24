@@ -31,7 +31,7 @@ function gmemBig(b, what) { if (b < 2e6) return; try { GMEM.big = what + ' ' + (
   const rs = gl.renderbufferStorage.bind(gl); gl.renderbufferStorage = function (t, f, w, h) { put(f, w, h, 1); return rs(t, f, w, h); };
   if (gl.renderbufferStorageMultisample) { const rsm = gl.renderbufferStorageMultisample.bind(gl); gl.renderbufferStorageMultisample = function (t, smp, f, w, h) { put(f, w, h, smp); return rsm(t, smp, f, w, h); }; } }
 function gmemRbMB() { let t = 0; for (const b of GMEM.rb.values()) t += b; return Math.round(t / 1e6); }
-{ const gl = renderer.getContext(), bt = gl.bindTexture.bind(gl), del = gl.deleteTexture.bind(gl), BPP = { 6408: 4, 32856: 4, 6407: 3, 32849: 3, 6409: 1, 6406: 1, 33321: 1, 33323: 2, 34842: 8, 34836: 16, 35907: 4,
+{ const gl = renderer.getContext(), bt = gl.bindTexture.bind(gl), del = gl.deleteTexture.bind(gl), BPP = { 33189: 2, 6408: 4, 32856: 4, 6407: 3, 32849: 3, 6409: 1, 6406: 1, 33321: 1, 33323: 2, 34842: 8, 34836: 16, 35907: 4,
     /* (1508) compressed (KTX2 transcodes): ASTC 4x4 / ETC2 RGBA / BC7 / BC3 = 1 byte a pixel; ETC2 RGB / ETC1 / BC1 / PVRTC 4bpp = half */ 37808: 1, 37840: 1, 37496: 1, 37497: 1, 36492: 1, 36493: 1, 33779: 1, 33778: 1, 37492: .5, 37493: .5, 36196: .5, 33776: .5, 33777: .5, 35840: .5, 35842: .5 };
   gl.bindTexture = function (t, tex) { if (t === gl.TEXTURE_2D || t === gl.TEXTURE_CUBE_MAP || t === gl.TEXTURE_2D_ARRAY || t === gl.TEXTURE_3D) GMEM.cur = tex; return bt(t, tex); };
   gl.deleteTexture = function (tex) { GMEM.m.delete(tex); return del(tex); };

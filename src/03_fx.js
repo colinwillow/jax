@@ -21,7 +21,7 @@ let debHead = 0;
 const FAMDEB = {};
 function famDeb(fam) { if (!fam || fam === 'base') return null; if (FAMDEB[fam]) return FAMDEB[fam]; const src = famMesh(fam); if (!src) return null;
   const m = new THREE.InstancedMesh(fam.startsWith('crate') ? src.geometry : bevTag(CHIPGEO.clone()), src.material, 400); m.count = 0; m.castShadow = true; m.frustumCulled = false;
-  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(400 * 3).fill(1), 3); m.userData.n = 0; m.userData.k = fam.startsWith('crate') ? 1 / (CELL * .985) : 1; scene.add(m); return FAMDEB[fam] = m; }
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(400 * 3).fill(1), 3); m.userData.n = 0; m.userData._by = 'famDeb'; /* 10's shader warm-up finds it by this name */ m.userData.k = fam.startsWith('crate') ? 1 / (CELL * .985) : 1; scene.add(m); return FAMDEB[fam] = m; }
 function spawnDebris(x, y, z, vx, vy, vz, color, size, life, spin = 6, fam = null) {
   if (RPH.on && size >= RPH.min && !GF.local && !ugDeep(x, y, z)) { const r = rphSpawn(x, y, z, vx, vy, vz, color, size, life, spin, fam); if (r) return r; } /* (build 383) PHYSICS: RAPIER -- a real rigid body (02c) */
   const d = { p: new THREE.Vector3(x, y, z), v: new THREE.Vector3(vx, vy, vz), q: new THREE.Quaternion(),
