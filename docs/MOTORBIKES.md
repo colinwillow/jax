@@ -67,6 +67,15 @@ A scrap bike on long legs with all she owns behind her and a plough on the fork 
 - **`FLTD.<id>.ram = [part, times]`**: a hit from ahead hurts that many times less while the part is on.
 - `tools/live/page.mjs`: a bike unfolds in `truckPost`, not in `update`: a script that steps `update` alone sits her on a closed crate.
 
+## Open points (this line of work has stopped, Dec 24)
+- Never tried: a real phone, touch, a pad, online (two players, a bike seen from the other side), the story city, the showroom and paint shop screens for THE BATTERING GUN and THE RAT.
+- CHOOSE YOUR RIDE: rows for `battergun` and `rat` were sent to that session as a proposal; not tried there.
+- The buggy (and likely the other cars) still stops dead at a small robot in the sandboxes (`?sb=street`, `?sb=roads`); only the bikes were changed.
+- After a hard crash THE RING can put her down almost inside it (0.2 m, seen once).
+- In some laps the autopilot missed the loop's lane with chopper, battering gun and rat; each made it in another lap. One chopper lap had a water rescue at the last jump.
+- One dead stop of the battering gun in the street was seen before the robot fix and not since.
+- THE RAT: far version 8.4k triangles (goal 8k); lower and shorter in the fork than the sheet.
+
 ## THE STUB: paused, a draft
 Not in the game: it comes after Colin has ridden the others. `docs/drafts/stub/stub.patch` holds its shape, fold, paint, life and docs.
 - Take it up: `git apply --3way docs/drafts/stub/stub.patch`; add `'12zzr_stub'` after `'12zzr_rat'` in `index.html`'s PARTS; copy THE RING's `herocar_ring.webp` + `_ink.webp` to `herocar_stub.webp` + `_ink.webp` (the painters open them), then `python3 -B tools/vehicles/paint_stub.py; python3 tools/herocar_crate.py stub; python3 -B tools/vehicles/ink.py stub`. Then delete the draft.
