@@ -4,7 +4,7 @@
 //   THE BLADES: each wheel tips flat on its own fork, spins up and glows: a lift fan. She glides (no strides), slides wider, drifts longer.
 //   DEEP WATER AHEAD = hover by itself; wheels again at the shore only if the water had switched it (12zzn's rule).
 var BFM = { on: (() => { try { return localStorage.getItem('jax.forms') !== 'OFF'; } catch (e) { return true; } })(), d: .5, cur: null, q: null, water: false, shore: 0, near: false, over: false, hs: null, bl: 0, blTo: 0, P0: null, t: 0, sq: 0, warm: {}, wT: 0, n: { on: 0, off: 0, water: 0 }, err: 0,
-  keep: .85, spray: 1, lx: 0, ck: 0, up: .115, pull: 11, max: 25, par: { gripA: 22, grip: 2.6, turn: 7, turnV: 2.5, coast: .05, roll: .015, brake: 13, pushV: 0, carve: 1.5 } };
+  keep: .85, keepB: 1, spray: 1, lx: 0, ck: 0, up: .115, pull: 11, max: 25, par: { gripA: 22, grip: 2.6, turn: 7, turnV: 2.5, coast: .05, roll: .015, brake: 13, pushV: 0, carve: 1.5 } };
 const frmRide = () => BFM.on && !selecting && !player.kd && !!(player.sk || player.grind && brdOn()) && SKFD.k >= 1 && !skVeh();
 /* does she hover now, or is she about to */
 const frmHover = () => brdOn() ? (BFM.cur ? BFM.cur.to : BOARD.kind) === 'hover' : BFM.blTo > 0;
@@ -47,7 +47,7 @@ skateFeet = (up => function (dt) { if (BFM.on) try { frmTick(dt); } catch (e) { 
 /* ---- HOVER BLADES: they pull her along while the stick is held, she stands in them and glides */
 /* a hover carve slides, and the slide does not eat her speed: most of what the sideways drift loses comes back along her line (hoverboard and blades; not on a slope, not on the brake) */
 bladeStep = (up => function (P, dt, wish) { const S0 = P.sk, hov = P === player && S0 && S0.gnd && frmHover() && BFM.on, v0 = hov ? S0.v.length() : 0, r = up(P, dt, wish), S = P.sk; if (P !== player || !S) return r;
-  if (hov && S.gnd && S.thumbGo && !S.braked && !S.hk && !S.strafe && v0 > 3) { const v1 = S.v.length(), l = v0 - v1; if (l > 0 && l < 2 && Math.abs(S.v.y) < v1 * .1) { S.v.multiplyScalar(1 + l * BFM.keep / v1); P.vel.copy(S.v); } }
+  /* the stick held and not pulled back against her way (while it swings across in a chain she counts as not pushing: that is when the slide costs most) */ if (hov && S.gnd && !S.braked && !S.hk && !S.strafe && v0 > 3 && wish && wish.x * S.v.x + wish.z * S.v.z > -.5 * v0 * Math.hypot(wish.x, wish.z) && input.move.length() > .35) { const v1 = S.v.length(), l = v0 - v1; if (l > 0 && l < 2 && Math.abs(S.v.y) < v1 * .1) { S.v.multiplyScalar(1 + l * (brdOn() ? BFM.keepB : BFM.keep) / v1); P.vel.copy(S.v); } }
   if (!BFM.P0 || brdOn()) return r; if (S.gnd && S.thumbGo && !S.braked && !S.strafe && !S.hk) { const d = _brdA.copy(S.H).multiplyScalar(S.stance), a = BFM.pull * (.35 + .65 * S.drive) * Math.max(0, 1 - S.v.dot(d) / BFM.max); S.v.addScaledVector(d, a * dt); P.vel.copy(S.v); } return r; })(bladeStep);
 skBrain = (up => function (P, dt, act) { const S = P.sk; if (!S || P !== player || !frmBlades() || !S.gnd || S.strafe) return up(P, dt, act); const g = S.thumbGo; S.thumbGo = false; let r; try { r = up(P, dt, act); } finally { S.thumbGo = g; } if (P.vel.length() > 1.5) r.calm = false; return r; })(skBrain);
 skLiftLearn = (up => dt => { if (!BFM.bl) up(dt); })(skLiftLearn);

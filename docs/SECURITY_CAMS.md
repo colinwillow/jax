@@ -35,7 +35,7 @@ Each place finds its own free spots round its hive when it is built, away from t
 Another place = one more line in `CCT.places`. Switch: DEBUG > ENEMIES > CAMERAS IN THE CITY.
 
 THE PINK ONE (`kind 'pink'`, `ccLook`) looks round until something hostile stands in its light, stays on it, and puts four pink corners round EVERYTHING hostile in the light. She sees the corners through walls. A mark lasts 6 s after the light has left it. It marks what the aim help calls an enemy (`aimCands`, tier 1), not cameras, boxes or armour (`CCT.skip`).
-THE EMP GRENADE (`src/12zzx_empnade.js`) is a normal choice in the grenade picker everywhere: 4 of them. It lands, clicks, and lets go of the known pulse within 7 m: cameras sleep 13 s, homing missiles burst, small golems stagger. Every camera can also be beaten without it.
+THE EMP GRENADE (`src/12zzx_empnade.js`) is a normal choice in the grenade picker everywhere: 4 of them. It lands, clicks, and lets lightning crawl over what is really there (ground, walls, robots; no ring) within 7 m. Cameras sleep about 15 s; at the grey box ALL cameras of that box sleep; walking robots and spiders stand still 4 s, the big robot 2.5 s; homing missiles burst; flyers and wasps only take a little damage. Every camera can also be beaten without it.
 
 Measured there: three cameras with stands, cable, box and light = 12 draws (4 each, the limit) and 27k triangles, no new shader programs, 0.4 to 3 ms a frame on the (slow) test computer, measured twice, not on a phone. The longest single building step was 40 to 87 ms there (the first time a body is made). That view of the city is by itself about 155 draws / 230k triangles, so with the cameras it is over the LOW budget.
 
@@ -65,3 +65,10 @@ It multiplies the ground's own paint (no floor is painted into it), strongest in
 `CLGT`: `patch` strength, `veil` = the little that is added on top (more = milky again), `band`, `air` = the beam. The picture comes from `tools/cams/atlas.py`, so does the worn teal.
 Only the two lights nearest her are cut anew every frame, and only while something moves (a still one 4 times a second); the others take turns. Six cameras: 1.5 ms a frame on the test computer, before 2.6.
 Not done: it does not climb a kerb's step (the ground counts as one height), and it is cut by a car's box but does not lie on its bodywork.
+- `build5_emp.webp` = the EMP's lightning on the crosswalk, night and day, two robots held.
+
+## Cost, after the last pass
+A camera near: 5.2 to 6.3k triangles; from 24 m on 2.1 to 2.2k, without shadow. The stands lose their ink lines from 33 m (5.8k to 2.9k). The place with the pink camera: cameras and their things about 19k near (before 27k).
+A place is built in some 60 small steps: longest 8 ms on the test computer (before 41 to 87). `camPack` packs one part at a time, `ccTick` stops after 2 ms.
+The whole view there is still over the budget without the cameras: the block faces of the city (6 to 8 draws of 7 to 17k triangles), 1848 boxes in one draw (22k), the flying sky life (28.5k).
+Online: a guest's EMP does not hold robots on the host's screen (not built).

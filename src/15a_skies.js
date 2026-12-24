@@ -36,7 +36,7 @@ function sk6Mat() { const V = (x = 0, y = 0, z = 0, w = 0) => ({ value: new THRE
         float cap = smoothstep(uGe.z - 7., uGe.z + 3., e + (w.x - .5) * 6.);
         if (cap < .999) c = mix(pano(x + f.x * (a - .5), e + f.y * (a - .5)), pano(x + f.x * (b - .5), e + f.y * (b - .5)), k);
         /* STRAIGHT UP (and straight down): the painting laid flat, no pole */
-        float dn = smoothstep(-3., -14., e); if (cap > .001 || dn > .001) { float s = .22 * sin(uT * .006); vec2 p = d.xz / (abs(d.y) + .42) * 1.15; p = mat2(cos(.6), sin(.6), -sin(.6), cos(.6)) * p + vec2(s, s * .6); c = mix(c, flat_(p + (w - .5) * .10), max(cap, dn)); }
+        float dn = smoothstep(-1.2, -5., e); if (cap > .001 || dn > .001) { float s = .22 * sin(uT * .006); vec2 p = d.xz / (abs(d.y) + .42) * 1.15; p = mat2(cos(.6), sin(.6), -sin(.6), cos(.6)) * p + vec2(s, s * .6); c = mix(c, flat_(p + (w - .5) * .10), max(cap, dn)); }
         /* THE HOUR */
         float l0 = dot(c, vec3(.2126, .7152, .0722)), l = (pow(l0, .4545) - uLu.x) / (uLu.y - uLu.x), q = clamp(l, 0., 1.); vec3 g = mix(uA, uB, smoothstep(0., .52, q)); g = mix(g, uC, smoothstep(.42, 1., q)); g += uC * max(l - 1., 0.) * .8; c = mix(c, g, uG.x) * uG.y;
         /* the focal point breathes, in its light parts only */

@@ -55,6 +55,9 @@ With the arcade and the laundromat (Dec 24, one run each on the same code): wors
 
 **Textures, all places together (Dec 24, LOW, the same walk with CITY PLACES on and off, everything of mine loaded): +3.9 MB.** It was about +19. How: the shops' sheets, the surfaces, the noise, the far cards and the rabbit's sheet are compressed copies (`tools/inside_ktx.mjs`: run it after `inside_pack.py` or `placecards.py`); every open-air place shares one shadow map (384) and one sign sheet (320), `CPL.kits`; the shops' light grids are half as wide. Nothing of it is freed when she walks away, so nothing is made twice. The memory tool had counted 16-bit depth double.
 
+## Open (Dec 24)
+The start view holds about 5k triangles of the places (the rabbit, a sign); SHOES (street-cable) stands only in the showroom, not in the city. Left: the flyover beside the sleeper 236 to 273k (about 10k of it the alley), the canal seen from its back exit up to 269k, the wash exit's view to the west, the straight floor line at the wash door. After a change to the shared kit open the sandboxes too (`?sb=canal`, `stairalley`, `arcade`, `laundry`): the signs broke two of them for a while and the city did not show it.
+
 ## Not checked
 A real phone; sound; a car driven at the bridge's gap (the wall's bit was read, not hit).
 
