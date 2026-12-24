@@ -78,5 +78,5 @@ Phone upright, LOW, six cameras in each of the four phases, up to 25 robots: at 
 - The south bank won 33 of the first 48 here though the land's own shape is a mirror. The ground as it is walked on is not quite: `rdTerrAt` lies up to .3 m apart between the banks (the ground's own grid), .6 near the towers. No cause proven; the drawn bank (`16zz_bank`) evens it out.
 - `next` of the crane (its RUN button) turns on in one direction; the plan swings there and back.
 
-Pictures: `images/feedback/moving/`: `changing_plan.jpg`, `build1_bridge.jpg`, `build1_floor.jpg`, `build2_tower.jpg`, `build2_crane.jpg`, `build3_end.jpg`, `build3_lights.jpg`, `build3_two_phones.jpg`.
+Pictures: `images/feedback/moving/`: `changing_plan.jpg`, `build1_bridge.jpg`, `build1_floor.jpg`, `build2_tower.jpg`, `build2_crane.jpg`, `build3_end.jpg`, `build3_lights.jpg`.
 Tests of a part (stand under it, ride it, park a car on it): `?sb=moving&still=1`, then in the page `mvFire('wall', 1, 0)`, `mvtCar(x, z)`, `mvtRobots(4)`, `update(1/60)` in a loop, and look at `mvSolid(x, y, z, -.05)` for "inside a part". In the arena: `JAX.changing.go(seconds)` puts the match clock there.
