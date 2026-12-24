@@ -498,6 +498,7 @@
 12zzzz_bigshop
 12zzzz_sevenhome
 12zzzz_sevenden
+12zzzz_sevenhack
 12zzzz_downtown
 12zzzz_sidestreet
 12zzzz_farweld
@@ -543,6 +544,13 @@
 15g_squidfar
 15g_ridepick
 15g_ridepaint
+15g_riderec
 15h_skysecret
 15i_cityrides
+15j_cityheroes
+15k_citytrouble
+15i_netline
+15j_netcars
+15k_netlook
+15l_netrace
 15j_racemode
