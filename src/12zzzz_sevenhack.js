@@ -26,12 +26,12 @@ const svkRow = () => 2 - SVK.n;
 function svkGo() { if (SVK.st === 'idle') { if (!svkGlass()) return; SVK.st = 'drop'; SVK.t = 0; SVK.n = 0; SVK.stop = [0, 0, 0]; SVK.press = null; svkSnd('pad_latch', .6, .7, .8); return; }
   if (SVK.st !== 'play' || SVK.bad > 0) return; const i = svkRow(), x = SVK.press === null ? SVK.x[i] : SVK.press; SVK.press = null;
   if (Math.abs(x) <= SVK.tol) { SVK.stop[i] = 1; SVK.n++; svkSnd('imp_metal', .7, .8 + SVK.n * .12, .82 + SVK.n * .12); svkSnd('beep', .5, .9 + SVK.n * .25, .92 + SVK.n * .25); if (SVK.n === 3) { SVK.st = 'won'; SVK.t = 0; svkSnd('pu_chime', .7, 1, 1.02); } }
-  else { SVK.bad = .55; SVK.x[i] = x; svkSnd('spark_dry', .7, .6, .7); svkSnd('beep', .5, .38, .4); } }
+  else { SVK.bad = .55; SVK.x[i] = x; svkSnd('spark_dry', .7, .6, .7); svkSnd('beep', .5, .38, .4); if (SVK.tell) SVK.tell('miss'); } }
 /* once a frame, from the den's tick. A = the den */
 function svkTick(A, dt) { const S = SVK, [hx, hy, hz] = A.her, [dx, dz] = SVD.desk, here = player && !player.ride && Math.hypot(hx - dx, hz - dz - .9) < S.near && Math.abs(hy) < 1.2; S.here = here; S.A = A; S.t += dt; if (S.st !== 'idle' || here) svkArt();
   if (S.st !== 'idle' && S.st !== 'won' && S.st !== 'show' && Math.hypot(hx - dx, hz - dz - .9) > S.near + 1.1) { S.st = 'idle'; S.t = 0; svkSnd('pad_rel', .5, .7, .8); }
   if (S.st === 'drop' && S.t > 1.0 && S.img) { S.st = 'play'; S.t = 0; svkSnd('clang', .5, .6, .7); } if (S.st === 'won' && S.t > 1.5) { S.st = 'show'; S.t = 0; svkSet(S.on ? 0 : 1, true); }
-  /* the look out: the screens go up, the eye goes to the hole; ends by itself or as soon as she walks */ if (S.st === 'show' && (S.t > 4.2 || S.t > .8 && player && Math.hypot(player.vel.x, player.vel.z) > 1.2)) { S.st = 'idle'; S.t = 0; }
+  /* the look out: the screens go up, the eye goes to the hole; ends by itself or as soon as she walks */ if (S.st === 'show' && (S.t > 4.2 || S.t > .8 && player && Math.hypot(player.vel.x, player.vel.z) > 1.2)) { S.st = 'idle'; S.t = 0; if (S.tell) S.tell(S.on ? 'won' : 'back'); }
   S.lk = clamp((S.lk || 0) + (S.st === 'show' ? dt * .9 : S.ck <= 0 ? -9 : 0), 0, 1);
   const play = S.st !== 'idle' && S.st !== 'show'; S.k += ((play ? 1 : 0) - S.k) * (1 - Math.exp(-5 * dt)); if (S.bad > 0) S.bad -= dt;
   /* where the finger came down counts, not where it left */ const D = typeof IXB !== 'undefined' && IXB.dn; if (D && D.o === SVK && S.dn !== D.t) { S.dn = D.t; if (S.st === 'play') S.press = S.x[svkRow()]; }
@@ -68,6 +68,6 @@ function svkWall(dt) { const S = SVK, W = SVKW; if (S.wall && (!RD.city || !RD.o
 /* ---- hooks: once, the live tool may load this file again */
 SVK.each = dt => { if (SVK.flick > 0) SVK.flick -= dt; if (!SVK.on && !SVK.city && !SVK.wall) return; if (SVK.on) svkArt(); if (SVK.on && !SVK.cam0) svkCams(); svkAds(); svkWall(dt); };
 if (CPL.on) { if (!CPL.hack7) { stfTick = (f => function (dt) { f.apply(this, arguments); try { CPL.hack7(Math.min(dt, .1)); } catch (e) { if (!SVK.err) { SVK.err = String(e && e.stack || e); console.warn('city place seven city', SVK.err); } } })(stfTick); }
-  CPL.hack7 = dt => { if (!CPL.ix7) { CPL.ix7 = 1; IXB.more.push(add => CPL.hackIx(add)); } /* (15z_onebutton comes after this file) */ SVK.each(dt); };
+  CPL.hack7 = dt => { if (!CPL.ix7) { CPL.ix7 = 1; IXB.more.push(add => CPL.hackIx(add)); } /* (15z_onebutton comes after this file) */ SVK.each(dt); if (CPL.in7) CPL.in7(); };
   CPL.hackIx = add => { const S = SVK, A = S.A; if (!A || A.dead || !S.here && S.st === 'idle' || SVD.A !== A || S.st === 'drop' || S.st === 'won' || S.st === 'show') return; const w = S.st === 'play', [dx, dz] = SVD.desk, p = A.w(dx + .42, 1.0, dz + .05); add(S, w ? 'STOP' : 'HACK', svkGo, p.x, p.y, p.z, .75, w ? 9 : .6, { mark: !w }); }; }
 setTimeout(() => { if (window.JAX) window.JAX.sevenhack = Object.assign(SVK, { set: v => svkSet(v ? 1 : 0, true), go: svkGo }); if (!CPL.on || !RD.city || typeof perfRow !== 'function' || SVK.row) return; SVK.row = 1; const b = document.createElement('button'), lb = () => { b.textContent = "SEVEN'S HACK: " + (SVK.on ? 'THE CITY IS HERS' : 'OFF'); }; lb(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); svkSet(SVK.on ? 0 : 1, true); lb(); }); perfRow('MISC', b); }, 0);
