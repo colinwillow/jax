@@ -566,11 +566,15 @@
 15r_cityfind
 15s_xray
 15t_evilscreens
+15v_hudclean
 15m_carram
 15n_prizes
 15j_racemode
 15p_racecube
 15q_racecity
+15r_cityjump
+15r_citycut
+15r_citysee
 12zzzzz_rgkit
 12zzzzz_racegarage
 12zzzzz_rgmenu
