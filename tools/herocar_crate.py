@@ -3,7 +3,7 @@
 import os, sys
 from PIL import Image, ImageDraw, ImageFilter
 D = 'textures/vehicles/herocar_'; K = 4; N = 96 * K; INK = (11, 9, 16, 255); PINK = (255, 58, 168, 255); CREAM = (242, 234, 216, 255); YEL = (240, 176, 32, 255); CYAN = (90, 238, 255, 255)
-BASE = dict(cyan=(520, 456, 200, 140), kuro=(576, 740, 200, 110), mammoth=(300, 480, 130, 90), plain=(524, 470, 170, 110), stretch=(20, 20, 200, 120), van=(330, 40, 100, 60), flat=(80, 6, 60, 36), needle=(30, 250, 60, 36), scooter=(20, 20, 60, 36), chopper=(20, 20, 60, 36), fatwheels=(20, 20, 60, 36))   # a clean piece of that car's own paint
+BASE = dict(cyan=(520, 456, 200, 140), kuro=(576, 740, 200, 110), mammoth=(300, 480, 130, 90), plain=(524, 470, 170, 110), stretch=(20, 20, 200, 120), van=(330, 40, 100, 60), flat=(80, 6, 60, 36), needle=(30, 250, 60, 36), scooter=(20, 20, 60, 36), chopper=(20, 20, 60, 36), fatwheels=(20, 20, 60, 36), ring=(776, 640, 100, 50))   # a clean piece of that car's own paint
 def car(w):   # a chunky off-road car from the side, as a die-cut sticker
     im = Image.new('RGBA', (w, w)); d = ImageDraw.Draw(im); q = w / 100; P = lambda *a: [(x * q, y * q) for x, y in a]; L = lambda a, c, t: d.line(P(*a), fill=c, width=int(t * q), joint='curve')
     body = [(7, 60), (9, 47), (30, 42), (72, 42), (92, 48), (94, 61), (80, 66), (20, 66)]; cage = [(30, 43), (39, 23), (66, 23), (77, 43)]
@@ -29,6 +29,9 @@ def bike(w, kind):   # the motorcycles' own sticker: the bike from the side, in 
     if kind == 'chopper':
         O(17, 65, 16, INK); O(17, 65, 9, CREAM); O(17, 65, 4, INK); O(85, 66, 14, INK); O(85, 66, 10.5, CREAM); O(85, 66, 3, INK); [L([(85, 66), (85 + 10 * math.cos(i * math.pi / 4), 66 + 10 * math.sin(i * math.pi / 4))], INK, 1.1) for i in range(8)]
         B([(85, 66), (59, 33)], CREAM); B([(59, 33), (53, 23), (45, 24)], CREAM); B([(17, 65), (34, 52), (52, 40), (58, 36)], PINK, 4); B([(33, 54), (37, 71), (55, 71), (59, 38)], PINK, 4); poly(GREY, (38, 52), (52, 46), (55, 66), (40, 68)); poly(PINK, (39, 42), (50, 32), (59, 35), (56, 44), (42, 48)); B([(35, 47), (29, 23)], CREAM); B([(42, 70), (20, 78), (5, 77)], CREAM, 4); poly(PINK, (3, 57), (8, 46), (20, 43), (31, 50), (28, 53), (18, 49), (9, 54))
+    elif kind == 'ring':
+        O(36, 47, 33, INK); [d.pieslice([(36 - 29.5) * q, (47 - 29.5) * q, (36 + 29.5) * q, (47 + 29.5) * q], i * 30, i * 30 + 26, fill=(PINK, CREAM, GREY)[i % 3]) for i in range(12)]; O(36, 47, 21, INK); O(36, 47, 18, CREAM); O(85, 68, 13, INK); O(85, 68, 8.5, CREAM); O(85, 68, 3, INK)
+        B([(85, 68), (64, 47), (52, 45)], PINK, 5); B([(26, 58), (45, 58)], GREY, 5); B([(24, 56), (21, 44)], GREY, 4); B([(50, 46), (43, 39)], INK, .1); O(80, 38, 8, INK); O(80, 38, 4.6, YEL); poly(PINK, (36, 55), (44, 46), (52, 48), (50, 57))
     else:
         O(20, 61, 21, INK); O(20, 61, 11, CREAM); O(80, 61, 21, INK); O(80, 61, 11, CREAM); B([(24, 61), (50, 57), (74, 61)], GREY, 6); O(50, 56, 11, INK); O(50, 56, 7, GREY); O(50, 56, 3, INK)
         poly(PINK, (14, 32), (30, 30), (36, 36), (46, 37), (54, 26), (70, 29), (78, 35), (66, 42), (62, 54), (54, 44), (32, 44)); B([(70, 34), (95, 34)], CREAM, 4); B([(54, 28), (47, 27)], CREAM, 3)
@@ -47,7 +50,7 @@ def art(lid, who='car'):
     im.paste(h, (0, 0), m)
     for a, b in (((c, 0), (0, c)), ((N - c, 0), (N, c)), ((c, N), (0, N - c)), ((N - c, N), (N, N - c))): d.line([a, b], fill=INK, width=2 * K)
     d.rectangle([0, 0, N - 1, N - 1], outline=INK, width=int(2.5 * K)); w = int(N * .74); im.alpha_composite(car(w) if who == 'car' else bike(w, who), ((N - w) // 2, (N - w) // 2 + (0 if lid else int(N * .05)))); return im
-ART = {w: [art(True, w), art(False, w)] for w in ('car', 'chopper', 'fatwheels')}
+ART = {w: [art(True, w), art(False, w)] for w in ('car', 'chopper', 'fatwheels', 'ring')}
 for k in (sys.argv[1:] or BASE):   # names = only those cars
     A = ART.get(k, ART['car'])
     for ink in ('', '_ink'):

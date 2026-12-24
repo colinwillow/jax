@@ -27,7 +27,7 @@ Everything it knows that the code does not say goes in its area's doc in `docs/`
 - Switches and tuning steps go in the debug perf panel, never on the HUD.
 - The orchestrator deploys; "pushed" is not live. Report: build number, what changed, frames in `images/feedback/`, what was NOT checked.
 - Look: subtle self-light on everything; right at day, evening, night and dream; no glow balls, no flat 2-D rings, no camera shake, no CSS filters. Enemies cyan, ours pink. Laser sounds only for energy weapons.
-- iPhone: at most 16 textures per shader, no non-constant uniform array indexing, no "free it and rebuild it" memory tricks. LOW budget in the street: 160 draws / 220k triangles.
+- iPhone: at most 16 textures per shader, no non-constant uniform array indexing, no "free it and rebuild it" memory tricks. LOW budget in the street: 160 draws / 220k triangles. Put something into `?sb=street`? `bash tools/check.sh --street` before the push (3 min): it fails at +3 MB of textures or +10 draws in a view.
 - Short tests, one headless browser at a time.
 
 ## Motions: we have nearly all of Mixamo
