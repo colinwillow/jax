@@ -1043,13 +1043,13 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       /* the street pieces' LAYING variant (02 layMat: every new chunk's streets lay themselves in) compiled once per street material the first time a
          chunk laid it -- in play, right after entering and as new areas streamed in. Each street material's lay variant gets a tiny proxy here. */
       { const U = { value: new THREE.Vector4(0, 0, 1e5, 1e5) }, seen = new Set();
-        scene.traverse(o => { if (!o.isMesh || !o.userData.street) return; const m0 = o.userData.mat0 || o.material; if (!m0 || Array.isArray(m0) || seen.has(m0)) return; seen.add(m0);
+        scene.traverse(o => { if (!(o.isMesh || o.userData.rweld) || !o.userData.street) return; const m0 = o.userData.mat0 || o.material; if (!m0 || Array.isArray(m0) || seen.has(m0)) return; seen.add(m0);
           try { const lm = layMat(m0, U); lm.userData.zooOwn = 1; const p = new THREE.Mesh(o.geometry, lm); p.scale.setScalar(.02); zoo.add(p); } catch (e) {} }); PLOAD.lay = seen.size;
         /* ...and the EARLY lay variant: the first chunks lay before the shared street materials are patched, so their lay clone is built from the RAW
            material (key raw|lay|look|gi, not raw|look|gi|lay): fresh raw street materials per road width (the cache put back after), each with its lay
            variant, patched below like any new object */
         if (typeof STREETM !== 'undefined') for (const w of Object.keys(STREETM)) { const keep = STREETM[w]; delete STREETM[w]; let fresh = null; try { fresh = streetMats(+w); } catch (e) {} STREETM[w] = keep;
-          if (fresh) for (const k in fresh) { const m = fresh[k]; if (!m || !m.isMaterial) continue; let geo = null; scene.traverse(o => { if (!geo && o.isMesh && o.userData.street && (o.userData.mat0 || o.material) === keep[k]) geo = o.geometry; });
+          if (fresh) for (const k in fresh) { const m = fresh[k]; if (!m || !m.isMaterial) continue; let geo = null; scene.traverse(o => { if (!geo && (o.isMesh || o.userData.rweld) && o.userData.street && (o.userData.mat0 || o.material) === keep[k]) geo = o.geometry; });
             try { m.userData.zooOwn = 1; const lm = layMat(m, U); lm.userData.zooOwn = 1; const bg = geo || new THREE.BoxGeometry(1, 1, 1); if (!geo) bg.userData.zooOwn = 1; const p = new THREE.Mesh(bg, lm); p.scale.setScalar(.02); zoo.add(p); PLOAD.lay++; } catch (e) {} } } }
       /* the GOLEM's shared stone + glow (every golem / robot-kind body wears them) and every shared HIVE / BASE material (bunker, generator line,
          drum, pipes, the flyer base, the field) -- compiled the first time one came into view in play */

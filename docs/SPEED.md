@@ -201,6 +201,13 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 30. **`Math.hypot` in the hot loops** makes garbage at every call: 14,268 calls a frame in a city fight, 3,997 in the street. The hot ones (warp sheets, golems, the scarf on her car, road search, poles) now ask `hyp2(a, b)` / `hyp3(a, b, c)` (00_core):
    491 / 643 calls. Garbage 1,360 > 1,330 KB (fight), 1,700 > 1,594 KB (street); script time the same. Small; use `hyp2` in new code that runs many times a frame.
 
+31. **The city's streets, one draw a material** (NEW `src/12zzzzzz_cityweld.js`, `CWE`; LOW; switch PERFORMANCE > CITY STREET DRAWS, `jax.cityweld`, live). Every 32 m square lays its street as ~9 meshes of nine shared materials; a fight drew 24 of them. A piece
+   that lies still is copied into one long mesh a material (written into in place, it only grows) and stops being a mesh (`isMesh` false, `userData.rweld`). Another material, a move, its square taken away: back on its own at once. A shot lamp's `aDead`
+   is copied over.
+   - Moving, two browsers side by side: fight 188 > 178 draws (worst 218 > 211; an earlier pair 186 > 171), city 135 > 127 (179 > 166). Triangles the same. +1.4 MB of geometry (measured twice).
+   - Fourteen jumps of 60 m through the city: no piece lost, doubled or in the wrong place. `r23_cityweld.jpg` (off / on, three views).
+   - Code that looks for street meshes tests `m.isMesh || m.userData.rweld`.
+
 ## Tried and left out
 
 - **Leaving objects alone that stand still** (a fight calls `updateMatrix` 11,700 times a frame, 95 % for things that did not move; the heroine's 195 bones are worked out ~14 times over). A version of `Object3D.updateMatrixWorld` that remembers
