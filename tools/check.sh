@@ -16,6 +16,9 @@ const a = [...m[1].matchAll(/["\x27]([^"\x27]+)["\x27]/g)].map(x => x[1]), b = f
 if (a.join() !== b.join()) { const miss = b.filter(x => !a.includes(x)), extra = a.filter(x => !b.includes(x)), i = a.findIndex((x, k) => x !== b[k]);
   console.error("check FAIL: index.html PARTS != src/PARTS.txt" + (miss.length ? " | missing in index.html: " + miss : "") + (extra.length ? " | extra in index.html: " + extra : "") + (!miss.length && !extra.length ? " | order differs at #" + i + ": index.html " + a[i] + " vs PARTS.txt " + b[i] : "")); process.exit(1); }
 console.log("parts match (" + a.length + ")");'
+# the borrowed clips (tools/clipsonly.mjs) must be cut from today's cybergirl.glb
+node -e 'const fs = require("fs"), p = "models/characters/cybergirl", f = fs.readFileSync(p + ".clips.glb"), g = JSON.parse(f.subarray(20, 20 + f.readUInt32LE(12)));
+if (g.asset.extras.from !== require("crypto").createHash("md5").update(fs.readFileSync(p + ".glb")).digest("hex")) { console.error("check FAIL: cybergirl.glb changed: node tools/clipsonly.mjs " + p + ".glb"); process.exit(1); }' || exit 1
 # (2734) zap / laser / beam sounds belong to energy weapons only (Colin: a laser on her kick + slam)
 node tools/sndcheck.mjs || exit 1
 # (1577) `bash tools/check.sh --full`: + every sandbox booted headless to play, no page errors (tools/sbcheck.mjs, ~10 min) -- his BUILD 1417 manholes TDZ flood
