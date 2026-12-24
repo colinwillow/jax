@@ -188,6 +188,7 @@ readPad = (f => function () { const g = f.apply(this, arguments); if (!PS.built 
 /* B = the first tab, then DONE lit, then out; START = DONE; the keys do the same as the pad */
 function psBack() { const d = PS.ui.rooms.done; if (PS.foc === d) { czDone(); return; } if (PS.tab !== 'looks') { psTab('looks'); psFoc(PS.ui.tabs.looks); } else { psFoc(d); psSnd('ui', .3); } }
 const psRoomKey = a => psPad({ lx: 0, ly: 0, rx: 0, ry: 0, lt: PS.ltW ? 1 : 0, rt: PS.rtW ? 1 : 0, hit: i => i === { up: 12, down: 13, left: 14, right: 15, ok: 0, back: 1, lb: 4, rb: 5 }[a] });
+globalThis.psFoc = psFoc;
 MNSCR.push({ own: 1, on: () => PS.built && !PS.off && !selecting && !czCover() && !document.body.classList.contains('paused'), start: czDone, back: psBack, el: () => PS.ui.el });
 
 // ---- EVERY FRAME

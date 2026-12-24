@@ -1,0 +1,4 @@
+// node tools/derby/neg.mjs : the checker must refuse these broken layouts
+import { judge } from './run.mjs'; import * as A from './layouts.mjs';
+const bend = (L, f) => { const c = structuredClone(L); f(c); return c; }, T = [['floors squashed together', bend(A.BRAID, c => c.p.forEach(p => p[2] *= .4)), /apart in height/], ['a wall of a climb', bend(A.DRAIN, c => c.p.forEach(p => p[2] *= 2)), /steep/], ['a rail through a floor', bend(A.SKEWER, c => { c.S[1].up = 0; c.S[1].b = 556; }), /over the floor|under the floor/], ['a jump she cannot make', bend(A.BOW, c => { c.S[1].parts = [['rail', .4], ['gap', 1]]; }), /a gap of/], ['a trick line that wins nothing', bend(A.BRAID, c => { c.S = c.S.slice(0, 2); }), /skill line wins/]];
+let ok = 1; for (const [n, L, re] of T) { const b = judge(L).bad, hit = b.some(x => re.test(x)); ok &= hit; console.log(hit ? 'refused' : 'MISSED ', n, '-', b[0]); } process.exit(ok ? 0 : 1);
