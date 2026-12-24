@@ -61,11 +61,11 @@ function wakeBlip(i) { try { if (!AC || (typeof IMPMUTE !== 'undefined' && IMPMU
     o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * .55, t + .07); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.045, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + .09);
     o.connect(g); g.connect(OUT()); o.start(t); o.stop(t + .11); } catch (e) {} }
 // ---- go: on the press; wakeAfter(fn) runs fn once the wake has played (a skip still waits for most of it)
-function wakeGo() { if (!WAKE.on || !selecting || !WAKE.g || !WAKE.g.parent || WAKE.t0) return false; WAKE.t0 = performance.now(); WAKE.blipI = 0; WAKE.arms = WAKE.iris = false; WAKE.log = [{ ev: 'go' }]; wakeSnd(); return true; }
+function wakeGo() { if (!WAKE.on || !(selecting || CHB.keep) || !WAKE.g || !WAKE.g.parent || WAKE.t0) return false; WAKE.t0 = performance.now(); WAKE.blipI = 0; WAKE.arms = WAKE.iris = false; WAKE.log = [{ ev: 'go' }]; wakeSnd(); return true; }
 function wakeAfter(fn) { const left = WAKE.t0 ? WAKE.dur - (performance.now() - WAKE.t0) / 1000 : 0; if (left > .02) setTimeout(fn, left * 1000); else fn(); }
 const _wkV = new THREE.Vector3();
 function wakeTick() { const host = typeof CHB !== 'undefined' && CHB.live && CHB.g && CHB.g.visible && CHB.view !== 'KIT' ? CHB.g : null;
-  if (!WAKE.on || !selecting || !host) { if (WAKE.g) WAKE.g.visible = false; return; }
+  if (!WAKE.on || !(selecting || CHB.keep) || !host) { if (WAKE.g) WAKE.g.visible = false; return; }
   if (!WAKE.g) { if (!CHB.mats || typeof mergeGeometries !== 'function') return; try { wakeBuild(); } catch (e) { console.warn('[wake]', e); WAKE.on = false; return; } }
   if (WAKE.g.parent !== host) { host.add(WAKE.g); WAKE.anc = null; } WAKE.g.visible = true; WAKE.U.uT.value = (performance.now() / 1000) % 628.3185307;
   if (!WAKE.t0) return;
