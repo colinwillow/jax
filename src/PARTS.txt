@@ -171,6 +171,7 @@
 12qe_gunshow
 12qf_hammer
 12qh_whip
+12qi_beamfeel
 12r_flame
 12r_water
 12r_court
@@ -611,6 +612,7 @@
 16b_reveal
 15wa_things
 15wb_backpack
+15wc_hudtidy
 15x_animemouth
 15w_world
 15x_worldplace
