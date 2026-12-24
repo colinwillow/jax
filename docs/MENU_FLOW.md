@@ -1,5 +1,55 @@
 # Main menu flow
 
+## ONE MENU (Dec 24): one place to play (`src/17a_onemenu.js`)
+
+Colin: "I can never find online race or anything ... ROBUGS has its own menu, and the old online modes need to be integrated into the new system. Everything needs to be unified."
+
+![the pages](../images/feedback/onemenu/build2.webp)
+
+- **The ring**: PLAY, JOIN A FRIEND, JACK IN (the hub), LOCKER, TUNES, OPTIONS, DEV. ONLINE and ROBUGS are no longer places of their own.
+- **PLAY**: cards by what you do: RACE, BATTLE, FIGHT, BALL + PARTY, EXPLORE, YOUR STUFF. On top ALL / ONLINE / WITH FRIENDS (LB / RB on a pad): with ONLINE on, only what works online is there, racing first. A card that can be played online says ONLINE; ROBUGS says FRIENDS, because there is no match list for it.
+- **One page per mode**: ALONE / ONLINE / FRIENDS first, then the mode's own choices, then START. What does not exist yet is grey and says ONLINE COMING. A card opened under ONLINE or WITH FRIENDS has that choice made. Places to explore start at once.
+- **FRIENDS** shows the code before the room is open, the same one for the whole visit. START opens the waiting room (a race: its garage or grid).
+- **JOIN A FRIEND** takes any code: F, P, Q, L = a race on that track, anything else = the room, and the host's phone says which mode it is.
+- **The waiting room** (`12zzze_room.js`) is now the one for all modes but the race, also with the menus' older frame (`html.oner`).
+- **BACK TO MENU** leads to `?menu=play&card=<id>`: the page she started from.
+- **After a game**: the race's end card has MENU (online LEAVE, which leaves the room); ROBUGS' LEAVE goes to its page; the pause menu's BACK TO MENU and SHOOTOUT's end card too. A friend who stays keeps playing.
+- **Gamepad**: left / right stay in the row, LB / RB = the filter, B = back to the card she came from. JOIN always starts empty.
+- Debug panel, TITLE: ONE MENU NEW / OLD (`jax.onemenu`).
+
+### Handover (Dec 24)
+Everything is in `src/17a_onemenu.js` (the last part, so it wraps the finished functions); the page builder is `12zzz_modes.js`, the waiting room `12zzze_room.js`, the race's own online rows `15s`. Not checked: real phones, a real gamepad, the live server. Weak: a `?room=` link says FREE FOR ALL until the host answers; sideways on a 390 px high screen SHOOTOUT > ALONE only just fits. Next: ROBUGS with strangers needs a match list on the server.
+
+### A new mode
+A row in `ONEC`: group, name, line, `{ k: its page, on: 'of' }` (`o` = online, `f` = friends, none = neither), and a picture `images/modes/<id>.webp`. Its page is a `SETUP` row with `three(...)` as the first row. `go` = the address for ALONE, `play` = what happens for the rest (returns true). Online play added to a mode later: its letters in `on` (the card and the row) and a `play`.
+
+### Every old entry and its new place
+
+| Old | New | Starts |
+|---|---|---|
+| ONLINE > 1v1, 2v2, 3v3, FREE-FOR-ALL | SHOOTOUT > ONLINE > players | `mmQuick(mode)` |
+| ONLINE > PRIVATE MATCH > HOST > mode | SHOOTOUT > FRIENDS > players | `mmHost(mode)` |
+| ONLINE > PRIVATE MATCH > JOIN | JOIN A FRIEND on the ring, or JOIN on any FRIENDS page | `mmJoin()` |
+| ONLINE > CO-OP > HOST CO-OP | HAZARD CITY > FRIENDS | `mmHost('coop')` |
+| ONLINE > CO-OP > QUICK CO-OP | HAZARD CITY > ONLINE | `mmQuick('coop')` |
+| ONLINE > CO-OP > JOIN | JOIN A FRIEND | `mmJoin()` |
+| ONLINE > CO-OP > ROBUGS (SOON) | ROBUGS > FRIENDS | `mmHostRb()` |
+| ONLINE > RACE, RACE FRIENDS (build 3313) | a track > ONLINE, FRIENDS | the race's page |
+| ROBUGS > SOLO | ROBUGS > ALONE | `mmRobugs()` |
+| ROBUGS > ONLINE | ROBUGS > FRIENDS | `mmHostRb()` |
+| PLAY > RACE, its four tracks | four cards: FUN TRACK, THE PEAK, CUBE RACE, CITY LAP | the race's page |
+| PLAY > SHOOTOUT, SMASHBALL | the same cards, ALONE | their old address |
+| PLAY > HAZARD CITY | the same card, ALONE | `qdGo('story')` |
+| PLAY > every other card | the same card, in its new group | its old address |
+| JACK IN, LOCKER, TUNES, OPTIONS, DEV | the same places on the ring | as before |
+| links `?match=`, `?room=`, race links, `?quick=` | her hero, then the waiting room, the race or the search | as before |
+
+Not online: BATTLEGROUND, MOTHER MATCH, CUBE BASE, SMASHBALL, TERRITORY, CUBE PAINT; ROBUGS with strangers.
+
+### Tests
+- `node tools/menushot.mjs --nopad=1 --vp=390x844 --js=tools/onemenu.mjs`: every card and every choice by touch, to its address (about half a minute; sideways and a pad: tools/menushot.mjs).
+- `node tools/onemenu_net.mjs <out> shoot|quick|robugs|story|race`: two phones from the new pages into one game, then the way back to the page.
+
 ## THE LINE NOW (Dec 24): hero, CUSTOMIZE over PLAY, the modes. The car is a side door (`src/15r_sidedoor.js`)
 
 Colin: "you choose your car and then you either choose your car again later if you do race mode, or you do a mode where you don't even necessarily have a car."
