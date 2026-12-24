@@ -207,7 +207,7 @@ setTimeout(() => { try { const W = new THREE.Group(), bx = new THREE.BoxGeometry
     const sg = bx.clone(); sg.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(n * 4), 4)); sg.setAttribute('skinWeight', new THREE.Float32BufferAttribute(new Float32Array(n * 4).map((_, i) => i % 4 ? 0 : 1), 4));
     const bone = new THREE.Bone(); for (const m of Object.values(XRM)) { const sm = new THREE.SkinnedMesh(sg, m); sm.add(bone.clone()); sm.bind(new THREE.Skeleton([sm.children[0]])); W.add(new THREE.Mesh(bx, m), sm); }
     scene.add(W); renderer.compile(W, camera, scene); scene.remove(W); } catch (e) { console.warn('xray warm', e); } }, 0);
-function gogSet(on) { if (on === GOG.on || selecting) return; GOG.on = on; GOG.t = 0; if (on) { GOGU.uScan.value = 1.05; GOGE.last = -99; GOGE.sweepT = 0; } gogBtn.classList.toggle('on', on); try { sfxSet('ui', .55, on ? .7 : .55, on ? .8 : .65); } catch (e) {} }
+function gogSet(on) { if (on === GOG.on || selecting || on && !havHas('gog')) return; GOG.on = on; GOG.t = 0; if (on) { GOGU.uScan.value = 1.05; GOGE.last = -99; GOGE.sweepT = 0; } gogBtn.classList.toggle('on', on); try { sfxSet('ui', .55, on ? .7 : .55, on ? .8 : .65); } catch (e) {} }
 function gogTick(dt) { GOGU.uT.value += dt; const want = GOG.on && !selecting ? 1 : 0;
   GOG.k += (want - GOG.k) * Math.min(1, dt / GOG.ease * 2.2); if (Math.abs(want - GOG.k) < .004) GOG.k = want;
   const vis = GOG.k > 0; gogTint.visible = gogGlow.visible = gogWire.visible = vis;

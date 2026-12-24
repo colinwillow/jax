@@ -298,7 +298,7 @@ function usClear(S, k) { const cm = S.D.cm, T = S.D.L.torso, [w, q, dir, sh, el]
 // ---- ON / OFF
 const usRide = () => (typeof BIKE !== 'undefined' && !!BIKE.ride) || (typeof JETV !== 'undefined' && !!JETV.ride) || (typeof VEH !== 'undefined' && VEH.list.some(V => V.ride));
 const usCan = () => !!(US.show && USFIT[charId] && RECS[charId] && model === RECS[charId].scene);
-function usSet(on, quick) { if (on === US.on) return; US.on = on; if (quick) US.sec = on ? US.T : 0; try { if (quick) USP.a = null; else uspStart(on); } catch (e) {} try { if (!quick) { SFX.mech.servo(); sfxSet('pad_latch', .35, 1.2, 1.3); } } catch (e) {} usBtn(); }
+function usSet(on, quick) { if (on === US.on || on && !havHas('suit')) return; US.on = on; if (quick) US.sec = on ? US.T : 0; try { if (quick) USP.a = null; else uspStart(on); } catch (e) {} try { if (!quick) { SFX.mech.servo(); sfxSet('pad_latch', .35, 1.2, 1.3); } } catch (e) {} usBtn(); }
 const usLift = () => US.S && US.vis ? (US.S.fit.lift || 0) * usRise() : 0;   /* her boots' soles lift her */
 function usTick(dt) { if (!usCan()) { if (US.S) US.S.mesh.visible = false; US.vis = false; usBtn(); return; } const rec = RECS[charId]; if (!US.S || US.S.rec !== rec) { if (typeof ufWait === 'function' && ufWait()) return; if (US.S) { US.S.mesh.removeFromParent(); US.S.mesh.geometry.dispose(); } US.S = usBuild(rec); if (!US.S) { US.show = false; return; } }
   const S = US.S, s0 = US.sec; let r = model, vis = true; while (r) { if (!r.visible) vis = false; if (!r.parent) break; r = r.parent; } if (S.mesh.parent !== r) r.add(S.mesh); S.mesh.visible = US.vis = vis;
@@ -313,7 +313,7 @@ function usTick(dt) { if (!usCan()) { if (US.S) US.S.mesh.visible = false; US.vi
   usgLoose(dt); if (US.sec !== s0) { usgSound(S, s0, F); if (US.on && US.sec >= US.T) { for (let i = 1; i < 16; i++) F[i] = Math.max(F[i], .35); try { SFX.mech.lever(.4); } catch (e) {} } usBtn(); } }
 /* the button in the bottom row (only on a hero with a suit) */
 const USSVG = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 3v6c0 5-3 8.6-7 11-4-2.4-7-6-7-11V5l7-3zm0 3.2L7.6 7v4c0 3.4 1.8 6 4.4 7.8 2.6-1.800 4.400-4.400 4.400-7.800V7L12 5.200z"/><circle cx="12" cy="11" r="2.600"/></svg>';
-function usBtn() { const b = US.btn; if (!b) return; const c = usCan(), k = (c && !selecting ? 1 : 0) + (US.on ? 2 : 0); if (k === US.bk) return; US.bk = k; b.classList.toggle('on', US.on); b.style.display = k & 1 ? 'flex' : 'none'; }
+function usBtn() { const b = US.btn; if (!b) return; const c = usCan() && havHas('suit'), k = (c && !selecting ? 1 : 0) + (US.on ? 2 : 0); if (k === US.bk) return; US.bk = k; b.classList.toggle('on', US.on); b.style.display = k & 1 ? 'flex' : 'none'; }
 if (typeof HUDL !== 'undefined' && !HUDL.ids.includes('suitbtn')) HUDL.ids.push('suitbtn');
 setTimeout(() => { const b = US.btn = document.createElement('button'); b.id = 'suitbtn'; b.title = 'ARMOUR'; b.innerHTML = USSVG; const st = document.createElement('style');
   st.textContent = '#suitbtn { position: fixed; z-index: 30; width: 46px; height: 46px; border-radius: 23px; border: 1px solid rgba(255,255,255,.34); background: rgba(10,14,10,.3); color: rgba(255,214,244,.92); display: none; align-items: center; justify-content: center; padding: 0; touch-action: none; pointer-events: auto } #suitbtn svg { width: 24px; height: 24px } #suitbtn.on { border-color: #36eeff !important; color: #bff8ff !important; } body.selecting #suitbtn, body.film #suitbtn { display: none !important; }'; document.head.appendChild(st);
