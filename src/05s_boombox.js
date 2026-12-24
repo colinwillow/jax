@@ -1442,7 +1442,7 @@ function lcrTick(dt) { if (!LCR.on) { for (const C of LCR.list.slice()) lcrRemov
     if (C.D) { const D = C.D; if (!drops.includes(D)) { lcrHoloOff(D); C.D = null; C.taken = true; } else { C.rise = Math.min(1, (C.rise || 0) + dt / .7); const e = 1 - Math.pow(1 - C.rise, 3); D.rest = true; D.hold = true; D.floor = C.y + .05 + e * .95; D.m.position.x = C.x; D.m.position.z = C.z; if (D.pull) lcrHoloOff(D);
         if (C.rise >= 1 && C.item && C.item.beacon && !C.item.beacon.D) { C.item.beacon.D = D; } } }
     if ((C.taken || C.state === 'broken') && C.t > 20 && !C.D) { /* emptied: it fades away after a while */ lcrRemove(C); break; } }
-  /* the open hold */ const R = pads.R, thumb = R.id !== null && !R.pend && R.trav < .35, held = !!near && !LCR.kick && (thumb || (typeof keys !== 'undefined' && keys.KeyG) || (typeof LOAD !== 'undefined' && LOAD.padHold));
+  /* the open hold */ const R = pads.R, thumb = ixThumb(R), held = !!near && !LCR.kick && (thumb || (typeof keys !== 'undefined' && keys.KeyG) || (typeof LOAD !== 'undefined' && LOAD.padHold));
   LCR.hold = held ? LCR.hold + dt : 0; LCR.near = near; if (LCR.hold >= LCR.holdT && near) { LCR.hold = 0; lcrOpen(near); }
   if (LCR.kick) { const K = LCR.kick; K.t += dt; lcrKickPose(K.t / .38); if (K.t > .38) LCR.kick = null; } }
 // ---- PICKUP LOOK (his: 'the hologram of the gun I like, but this hologram BOX around them that's always been there, I don't love it -- just the gun
@@ -1712,7 +1712,7 @@ function ridePromptWant() { if (typeof bkP === 'undefined' || !player || (typeof
   if (typeof JETV !== 'undefined') { const J = JETV; if (J.on && J.root && J.root.visible && !J.ride && J.state === 'park' && J.near && J.pos.distanceTo(P.pos) < RIDEP.r)
       return { k: 'jet', u: clamp(J.hold / JV.holdT, 0, 1), t: 'FLY' }; }
   return null; }
-function ridePrompt() { if (typeof bkP === 'undefined') return; const W = ridePromptWant(), show = !!W, disp = show ? 'flex' : 'none'; if (bkP.style.display !== disp) bkP.style.display = disp;
+function ridePrompt() { if (typeof bkP === 'undefined') return; const W0 = ridePromptWant(), W = IXB.on && !gioRiding() ? null : W0, show = !!W, disp = show ? 'flex' : 'none'; if (bkP.style.display !== disp) bkP.style.display = disp;
   RIDEP.on = W ? W.k : ''; if (!show) return; const R = pads.R, sp = ISPOT.on ? ispotXY() : null; bkP.style.left = (sp ? sp[0] : R.ox > 0 ? R.ox : innerWidth * .8) + 'px'; bkP.style.top = (sp ? sp[1] : R.oy > 0 ? R.oy : innerHeight * .72) + 'px';
   if (bkP._u !== W.u) { bkP._u = W.u; bkPf.setAttribute('stroke-dashoffset', (402.1 * (1 - W.u)).toFixed(1)); }
   if (bkPt.textContent !== W.t) bkPt.textContent = W.t; }

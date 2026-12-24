@@ -203,7 +203,7 @@ reachPose = (rp => function (dt) { rp.apply(this, arguments); const M = XMECH.cu
 function mcTick(dt) { const P = player; if (selecting || !XMECH.on) return;
   mcPlace();
   const M = XMECH.cur;
-  if (!M) { const near = mcNear(), Rp = pads.R, thumb = Rp.id !== null && !Rp.pend && Rp.trav < .35 && Rp.t0 > XMECH.armT, held = !!near && (thumb || keys.KeyG || LOAD.padHold);
+  if (!M) { const near = mcNear(), Rp = pads.R, thumb = ixThumb(Rp) && Rp.t0 > XMECH.armT, held = !!near && (thumb || keys.KeyG || LOAD.padHold);
     if (held) { XMECH.hold += dt; if (XMECH.hold >= XMECH.holdT) { XMECH.hold = 0; XMECH.armT = Rp.id !== null ? Rp.t0 : XMECH.armT; mcBoard(near); } } else XMECH.hold = Math.max(0, XMECH.hold - dt * 4);
     if (near && !LOAD.near) { LOAD.hold = XMECH.hold / XMECH.holdT * LOAD.holdT; try { eqPromptTick({ sub: 'mech' }); } catch (e) {} } }
   for (const Q of XMECH.list) { if (Q.st === 'dead') { Q.t += dt; if (Q.t > XMECH.respawn) mcRespawn(Q); continue; } if (Q !== XMECH.cur) { Q.vel.set(0, 0, 0); Q.clamp = damp(Q.clamp, 0, 5, dt); Q.stand = damp(Q.stand, 0, 2.5, dt); mcLegs(Q, dt); } }
