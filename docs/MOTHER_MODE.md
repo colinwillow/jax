@@ -31,16 +31,27 @@ Picture: `images/reference/bigpush/mother/mother_sheet.webp`. 2.8 m, metres, on 
 - Death (`MOMDY`): she shakes, steam, eyes wide, plates pop off; she is still, her eyes close; she goes up in all her real parts, her head comes down last.
 - `JAX.mother`: `hurt(M, d)`, `fix(M, v)`, `die(M)`, `come(M)`, `MOM.L` = [hers, theirs], `MOM.hold` = makes none.
 
-## Chips, the wheel, the rival, the match (12zzx_mothergame, 12zzx_motherkit = what a pod can grow)
+## Chips, the wheel, the rival, the match (12zzx_mothergame; what a pod can grow = the shared parts of 12zzx_podup)
 Everything about a match is in `MMG` (`JAX.mothergame.MMG`; in the file `MGM`), every number in `MTGR`, the levels in `MTGLV`.
-- **Chips**: `mtgDrop(p, n)` throws real chips on the ground (green = 5); whoever walks over them has them (`mtgTake`). A walker drops 2, a pod 5, a wasp now and then 1, a hero who is down a third of the pocket. 1 every 5 s while the Mother lives. The PRESS on the ridge stamps one every 2.6 s, 12 lie there at most.
+- **Chips**: `mtgDrop(p, n)` throws real chips on the ground (green = 5); whoever walks over them has them (`mtgTake`). A walker drops 2, a pod 5, a wasp now and then 1, a hero who is down a third of the pocket. 1 every 5 s while the Mother lives, half as fast again for the side whose Mother is a quarter worse off. The PRESS on the ridge stamps one every 2.6 s, 12 lie there at most.
 - **Pods cost chips** (`MTGR.cost`): the throwables' numbers show how many she can pay (`mtgAmmo`); paid when it leaves the hand (`ballSpawn`).
-- **The wheel**: stand at the Mother or a pod, hold interact (right thumb still / G / the pad's Y), slide to one and let go, or tap it, or 1 to 4. `mtgBuy(side, thing, 'guns' | 'armour' | 'oven' | 'arm')`; it unfolds in 2 to 2.6 s and works only then. Guns shoot by themselves, armour takes 40 to 45 % off, an oven makes more walkers, the arm mends her (or the pod and the robots beside it).
+- **The wheel**: stand at the Mother or a pod, hold interact (right thumb still / G / the pad's Y), slide to one and let go, or tap it, or 1 to 4. `mtgBuy(side, thing, 'guns' | 'armour' | 'oven' | 'arm')`; on the Mother it unfolds in 2.6 s and works only then: guns shoot by themselves, armour takes 40 % off, a second oven makes robots faster, the arm mends her slowly (until 3:30 into the match). On a pod it is `podUp` (docs/HIVE_BALL.md): GUN CROWN, ARMOUR SKIRT, SECOND BAY (two wasps more), REPAIR ARM; the enemy's gun crown is given our side as targets here. A broken one can be bought again.
 - **Two equal sides**: in this mode both sides' bolts can be dodged and cost a hero 1; robots flee home only from their own half, and mend slowly there unless their Mother has the arm; wasps guard their own pod; walkers go for hives before wasps.
 - **The rival** is a 12_bots hero with `mtgBrain`: it builds up, then PUSHES with its robots (`MTGLV.push`), or at once when the other hero is down; it walks to what it buys and holds as long as she does. It knows and gets nothing extra. Easy / medium / hard change aim, dawdling and how often it pushes.
-- **The match**: 8 chips, a Mother and two pods each. Theirs broken = won. After 5:00 both OVERHEAT (they lose health, faster and faster, `MTGR.burn`): with nobody hitting anybody that ends at 8:08, the longest a match can take.
+- **The match**: 8 chips, a Mother and two pods each. Theirs broken = won. After 6:00 both OVERHEAT (`MTGR.burn`), only so that a match always ends.
+- **THE PUSH** (what makes a Mother fall):
+  - Her robots come faster for each pod that stands, and more may be out at once (`MOM.rateFn`, `MOM.capFn`): losing pods means smaller waves.
+  - Every third walker goes for her Mother whatever happens; after a hero's K.O. the other side SURGES: for 13 s all its walkers do, running (`MOM.siege`, `MOM.haste`).
+  - A STAGE (three quarters, half, a quarter of her health) opens her oven for 12 s: a hero's hits count three times then, a robot's one and a half (`M.weak`). She answers with two quick robots, then shuts tight for 10 s (hits count .6, `M.shut`), so a Mother does not fall in one go.
+  - Every hit on a Mother grows from 1 to 2.9 times between 1:00 and 5:30 (`MTGR.ramp`).
+  - The rival spends: when it has chips over it throws a walker from where it stands, also in a push (`MTGLV.save`, `every`).
 - **Measured by itself**: `JAX.mothergame.MMG.auto = 'medium'; JAX.mothergame.start('medium')` puts a second bot on her side; `JAX.mothergame.step(1/60)` runs it; `MMG.log` has one line per match.
 - **Online later**: all that changes a match goes through mtgThrow, mtgBuy, mtgTake, momHurt, momKid. Those five go to the owner of the match.
+
+### In the two-sided arena: `?sb=twoside&mom=1`
+The same match, other places. The whole mode counts in the battleground's metres (ours z -32, theirs +32, middle 0); `swgAt` turns those into the world, and in the arena `swgAt2` (12zzx_swarmground) lays them out over `TS.bases()`: from 19 on = round that side's Mother, under 7.5 = the court, between = the way to the bridge. `SWG.two` = we are there, `SWG.yaw` = the way our side looks. `swgBuild2` builds no ground, only what the match needs, and asks for `TS.nav()` (about a second, at the start). Robots walk `MTGR.far` times as fast (113 m from base to base, not 64). The press stands on the court, beside the hand. A third place needs only its own `swgAt2`.
+
+The fall through the land (build 3071 had it): `rdOverlaps` (12z_roads) gives the ground as a column 60 m deep, and `moveAxis` going UP takes the underside of whatever it touches as a ceiling. Whoever jumped with the feet a hair inside a slope was set 60 m down. In a match the ground is left out while a body goes up (`SWG.two`, 12zzx_swarmground). Outside a match the road places still have it, for the player too.
 
 ### Measured (medium against medium, both sides played by the machine, builds 2980 to 2988)
 | | ended | who | Mothers' health at the end | chips earned | K.O.s | robots broken | idle |

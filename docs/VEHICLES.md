@@ -7,6 +7,7 @@ The hero cars are in `docs/HERO_CARS.md`. These stand in the drive lot (`?sb=dri
 | **GUN BUGGY** | `?sb=drive`, at the end of the row of cars; `?sb=showroom&piece=gun-buggy` | `src/12zzr_gunbuggy.js` | `tools/vehicles/paint_gunbuggy.py` | `images/reference/bigpush/vehicles/gun_buggy.webp` |
 | **HOVERCRAFT** | `?sb=drive`, left of the row, nearest the lake; `?sb=showroom&piece=hovercraft` | `src/12zzr_hovercraft.js` | `tools/vehicles/paint_hovercraft.py` | left half of `images/reference/bigpush/vehicles/hover_and_egg.webp` |
 | **THE EGG** (flyer) | `?sb=drive`, left of the row, past the hovercraft; `?sb=showroom&piece=egg` | `src/12zzr_egg.js`; flies in `src/12zzzzz_eggfly.js` | `tools/vehicles/paint_egg.py` | right half of `images/reference/bigpush/vehicles/hover_and_egg.webp` |
+| **THE CHOPPER** | `?sb=drive`, in front of the row; `?sb=showroom&piece=chopper` | `src/12zzr_chopper.js`; rides in `src/12zzzzz_motorbikes.js` | `tools/vehicles/paint_chopper.py` | `images/reference/bigpush/vehicles/bikes.webp`; docs/MOTORBIKES.md |
 
 ## How one is made
 1. A design sheet (one picture) in `images/reference/bigpush/vehicles/`.
@@ -62,3 +63,12 @@ Open:
 - The four fleet vehicles are not in the paint shop.
 - Heroes still without a car: KILO, BUNNY, HONEY, HAVOC (the strange cars' worker), then PEACHES, R0-H4, MOUSSA, RELIC.
 - The drive lot stands at 160-167 draws and 207-224k triangles in the LOW upright view: at the budget before one more thing is put there.
+
+## Second round (Dec 24)
+- **Paint.** All seven vehicles are painted with `tools/vehicles/painted.py`: `rusty()` takes its strokes, rain streaks and edge chips from `surfaces_painted.webp`, `blotch()` peels in from one low corner, `carved(sheet, column, row, w, h)` + `put()` lay a picture of the carved street art on a panel. After painting: `tools/herocar_crate.py` + `tools/paintshop/make.py car:<tex>` for rodeo / van / flat / needle, `tools/vehicles/ink.py` for gunbuggy / hovercraft / egg. A new picture without a new ink layer shows old wear on top of a paint job.
+- **Shapes.** Truck: bigger round lamps, a higher load. Buggy: wider shield, yellow muzzles, a thicker belt. Egg: a lighter inside.
+- **The boat's splash** (`hovSplash`, 12zzzzz_fleet): low, broken into drops, outwards. `cwSplash` (12zzn_carwater) asks `V.hv.splash` first.
+- **Paint shop** (`src/12zzzzz_fleetpaint.js`): the gun buggy, the hovercraft and the Egg lie on the table as themselves (`vshCar`), one 1024 picture each and only while painted. Which part is what: `FPSHOP`. In the lot + the showroom they wear the saved look.
+- **`tools/showroom.mjs`** now waits until a vehicle has unfolded; before that its first picture showed it half built (the Egg without fans, the truck without horns).
+- **The Egg, with real touch events** (drawing switched off, 60 frames/s): hold = climb, tap = a step, flicks L / R = rolls, flick up = boost, pull down = lands. Getting out in mid-air: she drops and lands, it comes down by itself.
+- Not checked: a real phone, a real pad, the paint shop inside the workshop (`?sb=garage`), online. The drive lot's sky does not follow NIGHT, so the night pictures are the showroom's.

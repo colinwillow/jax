@@ -1,0 +1,5 @@
+// ================================================================ THE SMALL HIP PLATE STAYS OFF OVER SHORTS (Dec 24: alone on light denim it looked like a stray badge). Over trousers, leggings and suits it is worn as before.
+// Only the wearer's own look decides, frame by frame: change the clothes and it is there or gone. tools/armour/cloth.mjs knows it too: the shorts keep their cloth where the plate would have covered it.
+const HPS = { names: ['hip shield'], over: ['shorts', 'bikers', 'pleats', 'scrapcargo', 'gremshorts'] };
+const hpsOff = S => { const O = S.rec && S.rec.ofS, L = O && O.look, b = L && !(L.one && L.one.id) && L.bottom; return !!b && HPS.over.includes(b.id); };
+usPose = (f => function (S) { const r = f.apply(this, arguments); if (!S.hps) { const at = []; S.P.forEach((p, i) => { if ((HPS.names.includes(p.name) && !p.set) || (p.par != null && at.includes(p.par))) at.push(i); }); S.hps = at; } if (S.hps.length && hpsOff(S)) { const A = S.skel.boneMatrices; for (const i of S.hps) A.fill(0, i * 16, i * 16 + 16); } return r; })(usPose);

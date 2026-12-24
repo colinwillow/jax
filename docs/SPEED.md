@@ -66,6 +66,26 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    The files still load at boot. A menu opened for the first time sends its words then: about 2 ms a word on this server, not measured on a phone.
    Perf PERFORMANCE: UNSEEN PICTURES (`jax.offcard`), next load. A render target's `texture.dispose()` frees nothing in three: call `renderTarget.dispose()`.
 
+9. **The boxes near a point** (`src/12zzzz_boxgrid.js`). The floor under a thing, the walls around it, a raindrop's landing: about 700 times a frame each walked
+   all ~480 unbreakable boxes. `for (const b of stNear(x, z, r))` walks the few near it: the same boxes in the same order, and the test itself still reads the live
+   box. A box that has ever moved is in every list. `jax.boxgrid` = `test` compares each answer with the plain walk: **0 of about 1.5 million differ** over all nine places.
+   Script a frame, switch off / on, side by side: fight **25.8 > 24.6 ms**, city **31.7 > 30.7** (this server; the functions changed account for about 1.2 to 1.4 of it).
+   Perf PERFORMANCE: NEAR BOXES ONLY, live. For your own walk over STATIC inside `update`: `stNear(x, z, r)`, r up to 1.5 m. A box that never moved and jumps more
+   than 1 m into the way is seen one frame late.
+
+10. **A start doesn't ask again for code it already has** (CODE STAMPS: `index.html` CODE, `codePage` in `tools/leancode.mjs`, written by the deploy). The code is 468 files
+   (322 before the push), and every start asked the server about each one. The page now carries the first 10 letters of each file's sha-256; a copy the browser holds
+   under that name is used without asking, after its content is checked. `node tools/codeload.mjs <rtt> <Mbit>`, code all in, same build again:
+   150 ms / 5 Mbit **1.28 > 0.32 s, 468 > 0 requests**; 60 ms / 20 Mbit 0.38 s both ways. A new build with 12 changed files: 1.43 > 0.39 s, 12 requests. A first visit costs
+   the same. The test server answers at once; the live one looks each file up, so it should gain more (not measured). A wrong copy under a right name is noticed and
+   fetched fresh (tested). Off: perf PERFORMANCE: CODE STAMPS (`jax.codestamps`), next load, `CF_CODEST=0` at the deploy. Works from the first deploy that has it.
+
+11. **Copies travel light; guns are cut once, not number by number** (`src/00_core.js` UDL, `src/12qc_unfold.js`). three copies a thing's `userData` through JSON, and a mesh, material
+   or texture kept there was written out whole, pictures as PNGs in letters. A copy of the hero you are playing: **about 0.65 s and 53 MB of text > 1 ms and 6 KB**, every other value
+   the same (340 compared). On the way into play that was **1.74 > 0.02 s** (her mirrored clips); it also hit whenever a bot or player wearing her hero appeared. The copy now gets
+   `{ lite: 1 }` in place of such a thing. In a real match (`?sb=territory`, one bot, switch off / on): the bot appearing **572 > 1 ms**, memory held after it **135 > 106 MB**. Perf PERFORMANCE: LIGHT CLONES (`jax.udlite`), live. **Never read a mesh or texture from a copy's userData**: it never was one.
+   The guns' unfolding cuts: 1.52 > 0.28 s at every start, 0 of 8.05 million numbers differ. `node tools/bootwho.mjs "go=1"` (new) says what a start spends its script on.
+
 ## Tried and left out
 
 - **Skipping the matrices of things that stand still.** Exact (0 of 4200 matrices differed) and 4200 > 1362 were worked out, but a walk over the scene only went
@@ -77,6 +97,7 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 
 ## Open, biggest first
 
+- The code itself: 468 parts, 13.7 MB of text without comments (4.6 MB zipped), all parsed and run at every start, also the parts of places you are not in. +146 parts since build 2898, script at the title 17.4 > 19.2 s on this server.
 - Textures no draw of a 5 s fight used: about 41 MB. 6 MB is the title's studio light (needed again on the way back to the title), the rest mostly effects that wait for their moment (dodges, jets, other guns): sent early on purpose, so look at each before moving it.
 - The SKY switch in the panel leaves the old sky's light (6 MB) on the card.
 - 116 to 180 MB of arrays held by JS (`tools/heapwho.mjs` names the holders).

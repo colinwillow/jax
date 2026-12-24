@@ -32,7 +32,20 @@ It stands on the ROAD KIT (12z_roads): its ground, lake water, trees, grass, car
 Whole arena, LOW upright, eight spots (roof, house, base at night, woods, court, bridge in the evening, ford, pipe): 78 to 103 draws, 111k to 136k triangles (woods, while the night sky still fades out: 143k). Before: up to 134 draws, 212k. Her see-through outline (12.3k) is in the 136k; it comes and goes with what stands in front of her. Leave the rest for the fight.
 
 ## For the rules (the MOTHER mode)
-`TS.bases()` gives both sides in world metres: `{ side, C, mother, pods[3], crate, gate, back, spawn[4], yaw, out[3] }`. Side 0 = +z. `out` = goals in steps from the gate to the bridge. The crate is only a model: opening it is for the rules. Nothing repairs what is broken in the house yet.
+`TS.bases()` gives both sides in world metres: `{ side, C, mother, pods[3], crate, gate, back, spawn[4], yaw, out[3] }`. Side 0 = +z. `out` = goals in steps from the gate to the bridge. The crate is only a model: opening it is for the rules.
+
+- **`TS.nav()`** (`12zzzzz_tsmatch.js`): lays the robots' walking grid (`navArena`) over the whole arena, about a second of work (headless), so call it behind the match's start screen. Both gates count as open. Deep water is no ground; the shallows (court arms, ford) cost double, so the bridge wins where it is near. `navOff()` ends it. Ways found in 0.2 to 15 ms.
+- **`TS.ways`**, `TS.way(i, side)`: the three crossings (bridge, pipe, ford) as points from that side's end to the other, to send squads different ways. Without them everybody takes the shortest: the bridge from the bases, the pipe from the right.
+- Walked by real walkers: base to base over the bridge both ways, 50 s each (113 m at 2.6 m/s); through the pipe; into the ford; off the court.
+- Memory, LOW: 121 MB of textures at the start, 124 MB after all eight spots (limit 135). The arena's own shapes: 4.6 MB.
+
+### What the match must call here (the MOTHER worker makes this change; the arena's half is done)
+1. Wait for `TS.ready`. Behind the start screen: `TS.nav()` in place of the battleground's `navArena(...)` (about 1 s, headless). `navOff()` when the match ends.
+2. `TS.bases()` for the Mothers, pods, hero spawns and gates, in place of `swgAt(...)` / `SWG.home`. Index 0 is OUR side at +z; the battleground has us at -z.
+3. `TS.way(i, side)` (0 bridge, 1 ford, 2 pipe) to send squads different ways.
+4. The way from base to base is about 113 m (battleground: 64 m between the Mothers), about 50 s for a walker: making times, match length and the rival's distances need their own numbers here.
+5. Room left on LOW: the arena's worst view takes about 142k triangles / 103 draws of 220k / 160.
+Then a joint test: both workers, a whole match in `?sb=twoside`. Not done yet.
 
 ## Checked (headless, the game's own update stepped by hand)
 - On foot: over the bridge, through + over the pipe, over the court + up its ramps + under its platforms, both wades, the drop. By car: bridge at 20 m/s, jump at 28 and 31 m/s, ford, across the drop.
@@ -46,7 +59,7 @@ Whole arena, LOW upright, eight spots (roof, house, base at night, woods, court,
 
 ## What is left (handover)
 1. Colin's yes or no on the layout (`images/feedback/bigpush/arena/layout.jpg`).
-2. The MOTHER match here: its hook, base pads, robot paths over bridge / ford / pipe. `navArena` (12zzx_swarmnav) has not been tried: the decks are the arena's own floors (`tsFloorAt`), not boxes in STATIC.
+2. The MOTHER match here: the paths and places are ready (`TS.nav`, `TS.ways`, `TS.bases`); the match itself still counts in the battleground's own metres (`swgAt`).
 3. The car crate should open.
 4. Try on a phone, with a gamepad, with two players, with every weapon; the stepping stones on foot; memory.
-5. The shared hive paint sheet (`HVAH`) sets how `HVKit.uv` counts: the arena's paint follows it. If the hives grow it again, look at the arena once.
+5. The arena's paint asks `HVKit.uv` where its cells land and lays its picture there (`tsMats`), so the hives' sheet may grow.

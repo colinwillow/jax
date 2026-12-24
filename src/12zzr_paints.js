@@ -7,7 +7,7 @@
 // Pictures are fetched when something wears them, drawn onto that thing's ONE canvas, and let go again (only the last few stay): nothing here is a texture of its own.
 const PAINTS = { flames: 'FLAMES', graffiti_wild: 'WILDSTYLE', tiger_glitch: 'GLITCH TIGER', hazard: 'HAZARD', checker_melt: 'MELTED CHECKER', skulls: 'HEADPHONE SKULLS', toxic_camo: 'TOXIC CAMO', scales: 'DRAGON SCALES', halftone_split: 'HALFTONE', smiley_a: 'DRIP SMILEYS', smiley_b: 'SPLAT SMILEYS', tie_dye: 'TIE DYE',
   spraycans: 'SPRAY CANS', eyes: 'EYES', junkfood: 'JUNK FOOD', poster_wall: 'POSTER WALL', doodles: 'DOODLES', bugs: 'BUGS', sakura_oil: 'OIL SLICK', circuit_moss: 'CIRCUIT MOSS', tartan_punk: 'PUNK TARTAN', patchwork: 'PATCHWORK', hivis: 'HI-VIS', acidwash: 'ACID WASH' };
-const STICKERS = { skulls: 'SKULLS', street: 'STREET', food: 'FOOD', ads: 'WORDS', patches: 'PATCHES', big: 'BIG ONES', carved: 'CARVED' };
+const STICKERS = { skulls: 'SKULLS', street: 'STREET', food: 'FOOD', ads: 'TAGS', patches: 'PATCHES', big: 'BIG ONES', carved: 'CARVED' };
 /* the paint cans: our own colours, by name */
 const PAINTCOL = [['HOT PINK', '#ff4aa0'], ['CYAN', '#2fd3e6'], ['LIME', '#a6ea2c'], ['YELLOW', '#ffc72e'], ['BONE', '#f1e8da'], ['INK', '#1d1826'], ['VIOLET', '#7a49d6'], ['ORANGE', '#ff7426'], ['LILAC', '#cdbfe0'], ['TEAL', '#179a94'], ['BLOOD', '#c8203c'], ['MIDNIGHT', '#2e2a63'], ['MINT', '#8ff0c4'], ['MOSS', '#5f7a35'], ['STEEL', '#7d7c92'], ['PEACH', '#ffb18a']];
 const PNT = { imgs: new Map(), duo: new Map(), keep: 6, n: 0 };

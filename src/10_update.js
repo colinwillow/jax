@@ -416,7 +416,7 @@ function update(dt) {
     P.leanF = damp(P.leanF || 0, on * (clamp((ax * fxl + az * fzl) * LEAN.acc + spd * LEAN.run, -LEAN.max, LEAN.max) + (typeof FSPR !== 'undefined' && FSPR.feel.LEAN ? FSPR.lean * fsprK() : 0)), LEAN.rate, dt); /* (07b SPRINT LEAN) */
     P.bank = damp(P.bank || 0, on * clamp(-yr * spd * LEAN.bank, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.dip = damp(P.dip || 0, 0, 9, dt); P.dipS = damp(P.dipS || 0, P.dip, 28, dt); /* (614) the landing dip EASES in (it used to drop the body in one frame) */
-    model.rotation.set(P.leanF, 0, P.bank); model.position.set(0, -P.dipS, 0);   /* (05zt LAND ROLL) the rise out of the roll's tuck */
+    model.rotation.set(P.leanF, 0, P.bank); model.position.set(0, (P.danceY || 0) - P.dipS, 0); /* danceY: 14e, an upside-down dance */   /* (05zt LAND ROLL) the rise out of the roll's tuck */
     if (P.kd && P.kd.ph === 'fly') { // tipped about his HIPS so the arc is traced head-first (forward on his stomach, backward on his back)
       const th = (P.kd.back ? -1 : 1) * Math.min(P.kd.tilt, KD.tiltMax), h = KD.hip;
       model.rotation.set(th, 0, 0); model.position.set(0, h - h * Math.cos(th), -h * Math.sin(th));
@@ -1653,6 +1653,8 @@ const SANDBOXES = [
   { q: 'sb=diner', name: 'BAD EGG', d: 'a building you can go inside: a diner in a tram. It stands still outside and rolls inside. ORDER an egg from the giant cook; break too much and he throws plates' },
   { q: 'sb=clinic', name: 'SPARE PARTS', d: 'a building you can go inside: a clinic for robots in a giant bandaged head. OPERATE: the surgeon on the ceiling puts a heart into the patient' },
   { q: 'sb=club', name: 'DROOL', d: 'a building you can go inside: a club. The floor shows the music, one column per instrument. Step on the white tile, eight times: the drop. An octopus at the decks' },
+  { q: 'sb=noodles', name: 'SLURP', d: 'a building you can go inside: a noodle kitchen with one giant pot. BOIL, stand on the egg in the middle: it throws you out through the roof into the bowl' },
+  { q: 'sb=cinema', name: 'YAWN', d: 'a building you can go inside: a cinema. NEXT FILM turns the screen, walk into it: it opens, the film set is behind it. LAUNCH the paper rocket: it goes up through the roof' },
   { q: 'sb=mart', name: 'THE MART', d: 'the shop behind the alley door: a walk-through blockout with its light in (fridge wall, counter, wet checker floor, the street behind the glass); perf MISC: MART BEHIND THE ALLEY DOOR' },
   { q: 'sb=neonwater', name: 'NEON WATER', d: 'the future ocean: a neon-grid sea (waves in the shader), rings where you land / skate / shoot, blasts push a big ring + a glitch; perf MISC: WATER STYLE neon grid / real / mix' },
   { q: 'sb=jet', name: 'JET', d: 'the hover craft parked right in front of her: hold to get on; left stick = fly + turn, right thumb held = up (let go = sink), its x = strafe, push it up = guns; EXIT button to get off' },
@@ -1688,6 +1690,8 @@ const SANDBOXES = [
   { q: 'sb=voxel', name: 'VOXEL MESHER', d: 'the voxel mesher test' },
   { q: 'sb=supers', name: 'SUPER GROUND', d: 'every hero\'s SUPER: pick a HERO, slam the canister on her hip (the button; pad L3 + R3 together; keys U); STRAY = the flying machine that carries one, CRATE, ENDLESS, dummies that stand, move or fight back' },
   { q: 'sb=mother', name: 'MOTHER', d: 'two big machines that make little robots, one on each side: guard yours, break theirs; the same ground as the robot battleground' },
+  { q: 'sb=cameras', name: 'SECURITY CAMERAS', d: 'three cameras on one cable: sneak past their light, or shoot the lens, knock the head off, send an EMP (X), cut the box; spotted = the tower sends wasps; the start plate puts it all back' },
+  { q: 'sb=homeportal', name: 'HOME PORTAL', d: 'throw a puck: it unfolds into a doorway, you see the other yard through it, walk in and you are there; it folds up behind you' },
   { q: 'sb=swarm', name: 'ROBOT BATTLEGROUND', d: 'your little walkers, flyers and wasps against an enemy base 64 m away: watch them attack, retreat, get patched up and go back; buttons RESET, DUMMIES (stand / move / fight back), HOW MANY, AUTO RESET; every throwable is unlimited' },
   { q: 'sb=mech', name: 'BIG LUG, THE WALKER', d: 'a clean pad in the sky: a crate that unfolds into a 4.7 m walker she rides. Walls to go through, cars + robots to grab and throw, stairs, rubble (STYLE, FROM THE SKY, HURT IT, +ROBOT, TIME at the top)' },
   { q: 'sb=hiveball', name: 'HIVE BALL', d: 'a clean pad in the sky: throw a ball, it unfolds into your own small hive with 3 flyers, or into the WASP TOWER with 4 wasps (KIND; STYLE = the player styles, SLOW, BREAK, +ENEMY, TIME at the top; a wall and a step to try it against)' },
@@ -1801,6 +1805,8 @@ const SBF = {
   'sb=diner': ['CITY', 'a building you can go inside: the diner'],
   'sb=clinic': ['CITY', 'a building you can go inside: the clinic for robots'],
   'sb=club': ['CITY', 'a building you can go inside: the club'],
+  'sb=noodles': ['CITY', 'a building you can go inside: the noodle kitchen'],
+  'sb=cinema': ['CITY', 'a building you can go inside: the cinema'],
   'sb=mart': ['NATURE & LOOK', 'the shop behind the alley door (blockout)'],
   'sb=neonwater': ['NATURE & LOOK', 'the neon-grid future ocean'],
   'sb=napyard': ['CITY', 'city piece: stacked pods, a king asleep in a walking chair'],
@@ -1817,6 +1823,8 @@ const SBF = {
   'sb=sigilpad': ['MECHANICS', 'the turning sigil platform: land, it dips + expands'],
   'sb=supers': ['MECHANICS', 'every hero\'s super attack, the stray that carries one, dummies'],
   'sb=mother': ['MODES', 'two Mothers, one a side: guard yours, break theirs'],
+  'sb=cameras': ['ENEMIES', 'three security cameras, their cable box, a wasp tower, a prize'],
+  'sb=homeportal': ['MECHANICS', 'throw a doorway, walk through it to another place'],
   'sb=swarm': ['MECHANICS', 'your thrown robots against an enemy base: attack, defend, follow'],
   'sb=mech': ['VEHICLES', 'the big walker: ride, smash, grab, throw'],
   'sb=hiveball': ['MECHANICS', 'throw a ball: it unfolds into your own small hive'],

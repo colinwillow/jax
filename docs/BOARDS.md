@@ -15,12 +15,29 @@ Design sheet: `images/reference/bigpush/boards/boards.webp`. See each alone: `?s
 |---|---|
 | Skateboard | slower, bigger pushes, wider carve, a small pull of its own; above 15 m/s she only tucks |
 | Hoverboard | no pushes: it pulls while the stick is held, the loosest carve, springy, banks with her |
-| Brake | a powerslide: the board across her travel, her weight behind it |
+| Brake | a powerslide: the board across her travel, her weight behind it. The skateboard comes out of it in a new direction (below) |
 | Jump | an ollie off the tail; the double jump is the skates' |
 | Left flick, left / right | the board flips under her (on the ground: with a hop), the dodge's push that way |
 | Left flick, up / down | the skates' front / back flip, with a grab |
 | Rail | along it = on the trucks; come at it across (over 24 degrees) = a boardslide |
 | Shooting | she faces the shot, the board goes on along her travel, whichever end suits |
+
+## The carve (skateboard, on the ground): `src/05zwa_carve.js`
+The skates' ground step still moves her; this decides the steering just before it. Off: debug panel, SKATEBOARD CARVE: OLD.
+- **The edge** (`CRV.e`, -1 to 1): the stick asks, she rolls onto it on a spring, about .2 s from side to side. How deep the edge is = how fast she turns. Her line turns with the board, so a turn costs no speed.
+- **The link**: from one edge onto the other = a push out of her legs, more with each one of the chain. Her foot stays on the board on an edge.
+- **The powerslide**: thumb pulled back past 136 degrees off her nose and staying there = the board across, 11 m/s2 off, her line bends to the thumb's side; straight back = a plain stop. Thumb sideways or forward again = she comes out that way.
+- **The pump**: a hollow pressed through with the stick held = speed (8 m/s into the yard's pipe: up to 10.3 at its foot; at 12 m/s she flies 4.9 m high, 3.0 without).
+- **Pushing** fades out at 18 to 20 m/s. Faster = carve, pump, a slope, the boost.
+- **Her body** (`brdStand`): lean up to 53 degrees, hips low and inside, the rear hand down to the ground, the front one (with its gun) up and out; she rises between two edges.
+
+| measured (thumb 60 degrees left, right, left) | before | now |
+|---|---|---|
+| speed at each change, from 12 m/s | 14, .7, 8.9, 6.7, .7, 13, .3 | 16.7, 17.1, 17.8, 18.5, 19, 19.4, 20 |
+| slowest | 0 | 12 |
+| turn radius at 3 / 6 / 10 / 15 / 20 m/s | 1.2 / 1.3 / 1.4 / 2.8 / 4.7 m, ending at 0 to 3 m/s | 1.2 / 1.9 / 3.4 / 6 / 9 m, speed kept |
+
+Why it stopped her before: the brake began 110 degrees off her nose, and a thumb going left to right passes that. The hoverboard has the new rule too (now 9 to 12 m/s through the same chain, wide and sliding); the skates are as they were.
 
 ## The code
 - `src/05zv_boardkit.js`: the things. One skinned mesh a board (1 draw, 4.2k / 4.5k triangles, one picture), a bone per moving part, each built round its own hinge. `brdPose(S, M, q)` sets all of it from one matrix and `q.k` (0 folded, 1 open). True size all the way: no part is scaled or faded. Her paint, print and stickers are laid under the ink of `textures/boards/plates.webp` (`styMine()` if she has a style, else `BDLOOK` by hero).
