@@ -111,3 +111,7 @@ One reaction for every small robot (walker, builder, gunner, scout, shield carri
 - Numbers: fist 11, sword 20, smash 24, last blow of a chain x 1.7; walker 30, scout 22, mine dog 34, gunner 45, shield carrier 60.
 - Trap found on the way: `12zzzzz_bgmatch` hides robots off the screen (`R.mesh.visible`). One that died hidden went back to the pool hidden, and the next one walked round as two floating eyes. `hvbSpawn` now shows it again.
 - Switch: DEBUG > ENEMIES > SMALL ROBOTS REACT + MELEE.
+- BY SIZE (`rbhSize`): nothing = small (slides .5 m, tips over). `K.mid: 1` = medium (slides .15 m, staggers at 3/4, 1/2, 1/4). `K.big: 1` = big (stands, a small flinch, the flash on the hit part grows with `K.top`; pieces come off as its `K.shed` says). Medium and big ones can't be squashed.
+- A big / medium thing in `HBL.list` that stands (no `K.walk`) is found by her melee by itself: `K.r` and `K.top` in metres (solid + shots: `hvbAt`), she aims at the side nearest to her. It must be `B.sand = true`, `B.sd = 1..3`, `st === 'live'`.
+- LOW: with more than three robots and pods in view only the three nearest are drawn with every bolt (`RBHL`, never further than the match's own `HBL.far`), and 6 wasps instead of 16 (`LWK.nearL`).
+- A whole fight on LOW, upright, she stands where most robots are (Dec 24, 44 looks round, two each): 38 within 160 draws / 220k triangles, 6 over it, all where the fight is thickest: at worst 246k triangles, one of 191 draws. In a scene like that: robots + pods 37k, grass 25k, heroes 16k + 12k, wasps 25k (before the LOW rule), homes 8k.
