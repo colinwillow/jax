@@ -80,4 +80,24 @@ One small plate in EXIT's column says what she can do here: OPEN, GET IN, TALK, 
 - Debug panel, HUD / BUTTONS: INTERACT BUTTON (`jax.ixring` = 1: the old ring). `JAX.ix.list()` = what is in reach now.
 - Test, real touches, upright and sideways: `node tools/onebutton.mjs out gun car crate` (`SIZE=430x932`, `SHOTS=1`).
 
-@@TABLE@@
+### Every place that has a prompt
+
+Tried on 375 x 667 with real touches: a thumb rests on the look side for a second (nothing may happen), then one tap on the button.
+
+| place | word | tried |
+|---|---|---|
+| a gun on the ground (`?sb=holster`) | PICK UP / SWAP | yes |
+| a loot crate (the city) | OPEN | yes, also with a gun beside it |
+| a car | GET IN | yes |
+| the walker's crate, the walker (`?sb=mech`) | OPEN, GET IN | yes |
+| a bin or skip, junk (`?sb=nightalley`) | KICK, PICK UP, PUT DOWN (hold) | yes |
+| a locked door (`?sb=nightalley`) | TRY | yes, also with junk in her hand |
+| the vault door (`?sb=door`), the shelf (`?sb=reach`) | OPEN, PICK UP | yes |
+| a slackjaw (`?sb=gawkers`) | LIFT | yes |
+| the hub's people (`?sb=construct`) | TALK | yes |
+| the Mother (`?sb=mother`) | USE: tap, or hold and slide to one | yes |
+| machines (`13b` to `13d`): 13 of 14 kinds | PULL, PUSH, TURN, RIDE ... | yes; not the rocket tank |
+| arcade, laundry, cinema, diner, club, clinic, workshop, noodles | PLAY, OPEN, ORDER ... | yes |
+| the beacon's ARM, the nap creature's SIT, the hotel of tubes' RING, bike, jet, truck, carrying the Mother | | not yet |
+
+![before and after](../images/feedback/bigpush/onebutton/before_after_up.jpg)
