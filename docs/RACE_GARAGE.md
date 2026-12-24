@@ -56,8 +56,19 @@ Measured (headless, software drawing): hall built in 180-350 ms, a ring car 100-
 ![to go](../images/feedback/racegarage/3_to_go_sideways.webp)
 ![to go, upright](../images/feedback/racegarage/3_to_go_upright.webp)
 
+## The show, second pass
+- Iris opening: the camera is low behind your car and looks up over it at the blades, goes up through the hole ahead of the plate, then back over the road.
+- Waiting on the plate: the view drifts over the others by itself until you touch.
+- The shut iris lies 2 cm above the solid road (measured at 24 points; 2 of them, outside the middle, read 21 cm BELOW another surface). So it has no collider of its own: wheels and grenades should rest on the road under it. Not tried with a real grenade.
+- PLAY > RACE on the fun track opens this garage first. Test menu, VEHICLES: "RACE STARTS: IN THE GARAGE / ON THE GRID" (`jax.racegarage`). THE PEAK and CUBE RACE start as before.
+- Online: seats, grid boxes and the clock come from 15l_netrace (same four boxes). Not joined yet.
+
+Triangles upright: 125-175k underground, 208-224k on the road, but up to 259k for a moment as the camera comes out of the hole (T 3.6) and 236k just before the swap (T 13.4). The budget is 220k.
+
+![the show](../images/feedback/racegarage/4_upright.webp)
+
 ## Not there yet
 - The track building itself ahead of you.
 - The real pickers + the track menu (4), the look (5).
 - If you pick the same hero as a rival there are two of them.
-- 8 players (a second plate); a collider on the shut iris (cars drive on the road under it, .05 m); THE PEAK and other tracks.
+- 8 players (a second plate); THE PEAK and other tracks.

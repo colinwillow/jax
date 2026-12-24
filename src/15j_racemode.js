@@ -8,9 +8,9 @@ const RCT = [ { id: 'fun', n: 'FUN TRACK', s: 'jumps, a loop, stompers, the lake
   { id: 'cuberace', n: 'CUBE RACE', s: 'all six sides of a cube', url: 'sb=cuberace', laps: 1, riv: [] } ];
 const RCL = { easy: { n: 'EASY', pace: .87, band: .07, pay: 1 }, medium: { n: 'MEDIUM', pace: 1.01, band: .05, pay: 1.5 }, hard: { n: 'HARD', pace: 1.09, band: .035, pay: 2 } };
 const RCR = { kuro: ['KURO', '#b07cff'], mammoth: ['MAMMOTH', '#7fe07a'], rodeo: ['RODEO', '#ff5aa0'], roach: ['ROACH', '#ff5a44'], robot: ['FUSE', '#ff9a3c'], cyan: ['CYAN', '#35e0ff'], peaches: ['SEVEN', '#c77bff'], plain: ['SCOUT', '#ffd23c'] };
-const RCM = { on: /[?&]race=1\b/.test(location.search) && FT.on, st: 'wait', t: 0, lvl: 'medium', T: null, drv: null, pod: null, el: null, card: null, won: null, skill: {}, intro: 4.2, fin: 2.8, look: 2.4, pay: [40, 28, 20, 14, 10, 8], err: 0, n: 0 };
+const RCM = { garage: (() => { try { return localStorage.getItem('jax.racegarage') !== 'OFF'; } catch (e) { return true; } })(), on: /[?&]race=1\b/.test(location.search) && FT.on, st: 'wait', t: 0, lvl: 'medium', T: null, drv: null, pod: null, el: null, card: null, won: null, skill: {}, intro: 4.2, fin: 2.8, look: 2.4, pay: [40, 28, 20, 14, 10, 8], err: 0, n: 0 };
 { const q = new URLSearchParams(location.search).get('lvl'); RCM.lvl = RCL[q] ? q : 'medium'; RCM.tr = RCT.find(t => t.id === (/[?&]peak=1\b/.test(location.search) ? 'peak' : 'fun')); }
-const rcmErr = (w, e) => { if (RCM.err++ < 6) console.warn('racing ' + w, e); }, rcmUrl = (t, l = RCM.lvl) => './index.html?' + t.url + '&race=1&lvl=' + l + '&go=1&menu=1', rcmLvl = () => RCL[RCM.lvl];
+const rcmErr = (w, e) => { if (RCM.err++ < 6) console.warn('racing ' + w, e); }, rcmUrl = (t, l = RCM.lvl) => './index.html?' + t.url + (RCM.garage && t.id === 'fun' ? '&rg=1' : '') /* (12zzzzz_racegarage) picking to GO in one shot; perf VEHICLES: RACE STARTS */ + '&race=1&lvl=' + l + '&go=1&menu=1', rcmLvl = () => RCL[RCM.lvl];
 const _rcA = new THREE.Vector3(), _rcB = new THREE.Vector3(), _rcC = new THREE.Vector3(), _rcD = new THREE.Vector3(), _rcM = new THREE.Matrix4(), _rcQ = new THREE.Quaternion(), _rcS = new THREE.Vector3(), _rcE = new THREE.Euler();
 
 // ---- THE FIELD: five heroes in their own cars, never the one she drives
