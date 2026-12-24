@@ -11,7 +11,7 @@
 // It is hit by everything that hits a player (bullets, the blade, blasts: hooks in 09 bulletHit / meleeTick and 03 explode) and its bullets hurt the
 // player through the normal player-hurt path (hitN / hitDmg -> hpTick, like a VERSUS hit: they land through GOD mode), other bots, enemies and blocks.
 // Perf panel: BOTS 0 / 1 / 3 (offline, free-for-all against you). In an online match the netcode sets the count: botMatch(n, opts) (BOTS.md).
-const BOTX = { names: ['VEX', 'NOVA', 'RAZOR', 'JINX', 'KILO', 'ROOK', 'ECHO', 'HEX'], r: .45, tall: 1.8, eye: 1.45, downT: 3.2, grace: 1.2, spawnR: [10, 20],
+const BOTX = { names: ['VEX', 'NOVA', 'RAZOR', 'JINX', 'ONYX' /* (KILO is a hero) */, 'ROOK', 'ECHO', 'HEX'], r: .45, tall: 1.8, eye: 1.45, downT: 3.2, grace: 1.2, spawnR: [10, 20],
   push: { bullet: 3, melee: 9, blast: 12 }, dmgMul: 1, tagH: .5,
   LO: ['idle', 'legs_f', 'legs_b', 'legs_l', 'legs_r', 'jump', 'fall', 'flip', 'hitback', 'up_back', 'up_belly', 'float_back', 'float_belly', 'hithead1', 'hithead2', 'melee_01', 'melee_02', 'melee_03', 'flying_kick'],
   UP: ['idle', 'p_idle', 'p_run', 'p_runb', 'p_strl', 'p_strr', 'pose_rifle', 'run_f', 'jump', 'fall', 'flip', 'hitback', 'up_back', 'up_belly', 'float_back', 'float_belly', 'hithead1', 'hithead2', 'melee_01', 'melee_02', 'melee_03', 'flying_kick'],
@@ -33,6 +33,8 @@ function botClone(rec) { const held = [];
 // a hero that has the PISTOL PACK (its upper body holds a gun: the CYANIDE models) -- waits up to 15 s of play for one to finish loading, then takes any
 function botPickRec(i) { if (BOT.recFn) { const r = BOT.recFn(i); if (r !== undefined) return r; } /* (12h TERRITORY) the mode picks each seat's hero (null = wait for it to load) */ let ids = CHARS.map(c => c.id).filter(id => RECS[id]); const armed = ids.filter(id => RECS[id].act.p_run); if (armed.length) ids = armed; else if ((BOT.t || 0) < 15) return null;
   if (!ids.length) return null; const others = ids.filter(id => id !== charId); const pool = others.length ? others : ids; return RECS[pool[i % pool.length]]; }
+/* THE ONE NAME of a machine hero: tag, knockout line, tables, end screen, on every phone (the owner's bots send it, 11_net). Its hero's name; when a player or another bot has that one already, its own (VEX, NOVA, ...) */
+function botName(rec, i) { const own = BOTX.names[i % BOTX.names.length]; try { const n = esHero(rec.def.id), L = [esHero(charId), ...BOT.list.map(B => B.name)]; if (NET.on) for (const id of netHumanIds()) if (NET.peers[id]) L.push(esHero(NET.peers[id].c)); return n && !L.includes(n) ? n : own; } catch (e) { return own; } }
 function botMake(i) { const rec = botPickRec(i); if (!rec) return null;
   const m = botClone(rec), root = new THREE.Group(); root.add(m); scene.add(root);
   const bones = {}; m.traverse(o => { if (!o.isBone) return; for (const k of ['Hips', 'Spine', 'Spine1', 'Spine2', 'Head', 'RightHand']) if (o.name.endsWith(k)) bones[k] = bones[k] || o; });
@@ -42,7 +44,7 @@ function botMake(i) { const rec = botPickRec(i); if (!rec) return null;
     if (BOTX.ONCE.includes(n)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; } return a; };
   for (const n of BOTX.LO) { const a = mk(n, 'lo'); if (a) (A[n] = A[n] || {}).lo = a; }
   for (const n of BOTX.UP) { const a = mk(n, 'up'); if (a) (A[n] = A[n] || {}).up = a; }
-  const B = { i, id: 'b' + i + '_' + Math.floor(Math.random() * 1e6), name: BOTX.names[i % BOTX.names.length], rec, root, m, mixer, A, Wt: {}, bones,
+  const B = { i, id: 'b' + i + '_' + Math.floor(Math.random() * 1e6), name: botName(rec, i), rec, root, m, mixer, A, Wt: {}, bones,
     pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: Math.random() * 6.28, grounded: false, air: 0, jumps: 0, pushT: 0, fuel: JET.max, jetOn: false,
     hp: HP.max, down: 0, grace: 0, team: i + 1, k: 0, d: 0, shots: 0, hits: 0, w: 'pistol', fireCd: 0, I: botInput(), once: null, onceT: 0, clipPose: null, tagDirty: 1, flashT: 0,
     lastBy: null, lastByT: 0, brain: {}, ammo: { rifle: 20, rifle_auto: 80 }, swapT: 0, gun: null, gunKind: null, aimYawS: 0, aimPitchS: 0, hitWall: false };

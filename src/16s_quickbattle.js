@@ -1,7 +1,7 @@
 // ================================================================ MOTHER MATCH, BATTLEGROUND, LONGWAVE WITH WHOEVER IS THERE (docs/ONLINE_BATTLE.md "WHOEVER IS THERE"). The match: 16n_netbattle; the way in with a code: 16o_battlefriends
 //   ONLINE on the page asks the match list for an open battle (mode = the menu's id). None: a room of one's own, told to the list; nobody in QBT.door seconds = the match starts with bots, and who comes later takes a bot's place.
-//   OFF until the server knows the modes (server/worker.js MODES: 'mother', 'battle', 'pit'): QBT.live = true opens the button. ?qb=1 = open it on this phone. Page: &match=CODE&pub=1[&host=1]. Debug: JAX.quickbattle.
-const QBT = { live: false, on: false, door: 15, every: 3, lost: 14, t: 0, tA: 0, t0: 0, code: null, n: { ann: 0, looks: 0, found: 0, own: 0 }, err: 0 };
+//   ON since Dec 24 (the server knows 'mother', 'battle', 'pit'). QBT.live = false takes the ONLINE button away again. Page: &match=CODE&pub=1[&host=1]. Debug: JAX.quickbattle.
+const QBT = { live: true, on: false, door: 15, every: 3, lost: 14, t: 0, tA: 0, t0: 0, code: null, n: { ann: 0, looks: 0, found: 0, own: 0 }, err: 0 };
 const qbtErr = (w, e) => { if (QBT.err++ < 5) console.warn('quick battle ' + w, e); };
 if (/[?&]qb=1\b/.test(location.search)) QBT.live = true;
 /* the pit has its own owner and seats (16u) */ const qbtP = BPT.sb, qbtOn = () => qbtP ? NPT.on : NBT.on, qbtReady = () => qbtP ? BPT.built : NBT.ready(), qbtN = () => qbtP ? 2 : MGM.N;

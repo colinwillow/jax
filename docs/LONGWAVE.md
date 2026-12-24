@@ -127,3 +127,94 @@ Room for a moving part: the west gap over the cut (-140, 0), the east gap over t
 Look at the ground without playing: `tools/battle/longwave_match.js` (`lwNet()`), whole matches: `tools/battle/match.js` (`bgmSeries(12)`), both in a `live.mjs` with `SB=sb=longwave`.
 
 Pictures from her eye: `images/reference/battle_layouts/longwave/eye_*.jpg`. Take them with the game's own camera and her standing there: the fog wall is centred on HER camera, so a test camera far from her shows a strip of sky that no player sees.
+
+## BUILD 3: the look, and waves of robots
+
+Before / after from the same eight spots: `b3_before_after.jpg`. A home under attack: `b3_siege.jpg` (both in `images/reference/battle_layouts/longwave/`). The old look: `&lwlook=0`.
+
+| what | where | the rule |
+|---|---|---|
+| beside the roads: crash barriers with sponsors, tyres, drums, pipes, blocks, scrap, stripped cars, rocks, tall grass | `src/12zzzzz_lwlook.js`, table `LWL` | two or three groups close together, then 60 to 130 m of nothing. Never strewn (Colin on the race track: "like a dirty room that needs to be cleaned") |
+| boards on the walls of the race road, five gantries over it | `LWL.wall`, `LWL.over` | turned to those who come. Colin's invented brands only, all in one draw |
+| each big jump: something to fly through, arrows, a striped lip | `LWLJ` | north a scaffold with a board, east two leaning cranes, south jaws, west three pipes over the cut |
+| a landmark per home | `LWLM` | HIGHROCK the tower, HARBOUR a dock crane, THE SINK a pit head with two wheels, THE BANK a stump with a dish |
+| tyre marks | in the bends | `12zzzzz_tidy` drops arrows and skid marks on every race road; this map lays a few on purpose (`TDY.keep`) |
+| **waves** | `src/12zzzzz_lwwave.js`, table `LWW` | a machine side gathers its robots at home and sends 6 at once every 60 s, or 5 after 90 s. `lwwGo(side, robots, seconds)` is the one place that decides. State: `MGM.S[side].wave` |
+
+Her own robots keep doing what she tells them. For every side: x 1.45 walking pace on the open road, until 62 m before the enemy.
+
+### Found on the way, fixed
+
+* Whole waves stood at the road's edge at three homes: the land lies half a metre lower there, one step too deep for a robot. Robots now take a step of up to 1 m.
+* Robots walked to the lip of a raised bridge and back: the gap is 88 m, they look 45 m ahead. Three points on each bridge now.
+* A robot that landed on the Old Mother's back stayed there. It jumps down now.
+* On LOW, in a crowd, only the three nearest robots should have every bolt. On every battleground another line set that back each frame. Fixed in `12zzzzz_bgtoys`, so it helps all of them.
+
+### Measured
+
+| | |
+|---|---|
+| 12 matches, waves, no errors | 388 to 451 s each; 174 waves: 81 % of 5 to 7 robots, 19 % smaller |
+| seconds with 5 or more enemies within 60 m of the Mother, all 12 matches together | HIGHROCK 218, HARBOUR 175, THE SINK 184, THE BANK 164. Before, never more than three at once in the match watched |
+| the 8 jumps with the gates in place | truck 8 of 8, buggy 8 of 8 |
+| the 15 ways, both directions, truck | 30 of 30, the same times as in build 1 |
+| empty map, LOW, upright | at most 112 draws, 173k triangles |
+| a home under siege, LOW, upright | 106 to 146 draws, 180k to 217k; one moment 138 / 245k |
+| the same sideways | **over the limit**: up to 182 draws, 290k |
+
+### Is the map fair?
+
+Place 1 = best; fair = 2.5 on average and a quarter of the wins. In every round each type lives equally often at each home.
+
+| home | round 1 (12 matches) | rounds 2 to 4 together (29 matches) | wins of 29 |
+|---|---|---|---|
+| HIGHROCK | 3.42 | 2.66 | 5 |
+| HARBOUR | 2.08 | 2.14 | 13 |
+| THE SINK | 1.67 | 2.52 | 7 |
+| THE BANK | 2.83 | 2.69 | 4 |
+
+Chance alone moves each of the numbers from 29 matches by about 0.2.
+
+| type | rounds 2 to 4 | wins of 29 |
+|---|---|---|
+| cars | 2.59 | 6 |
+| towers | 2.72 | 7 |
+| wasps | 2.69 | 7 |
+| walkers | 2.00 | 9 |
+
+* **What was wrong:** HIGHROCK's front is a cliff, so its enemies come in by the east gate, all at one spot. Its own robots gathered in front of the Mother, beside that line. Of the attackers that got near, 82 % reached her (60 to 63 % at the other homes). Its robots now gather on the line (`LWW.at[0]`).
+* **HARBOUR** looked too strong in rounds 2 and 3 (1.6). In round 4 other sides lived in the homes (`NBT.setFlip`), and it came to 2.92. So its lead is not shown to come from the map, but it is the home to watch.
+* **Walkers** are the strongest type here (2.00). Not touched: the types are shared by all maps.
+* Rounds 2 to 4 are not all the same rules: in round 2 HIGHROCK's robots stood at (24, 12), since then at (32, 2).
+
+### Weak
+
+* Sideways, a home under siege costs up to 182 draws and 290k triangles on LOW; the limit is 160 / 220k. Most of it is shared: robots, cars, heroes.
+* Her copy that shows through walls was drawn in every picture looked at, 12 500 triangles, also when nothing hid her (shared, not touched).
+* Two places on the race road's banked edge show up in `lwClear()` as solid (222, -148 and -224, 147): it is the road's own tilt 3 m ahead of the probe. No car touched anything there.
+
+### Not checked
+
+The full texture memory with the sponsor pictures (66 of the 159 textures were counted: 82 MB; the limit is 135). A real phone; online with friends; rival cars against each new barrier; blades and hover board; the summit track; the jumps and the ways once more after the last savings (those only change what is drawn).
+
+### Handover
+
+* Everything is on main. Switches: `&lwlook=0` = the old look; `LWW.on` = the waves (console: `JAX.longwaveWaves`).
+* Tests, in a `live.mjs` with `SB=sb=longwave`: `match.js` `bgmFair(12)` (about four minutes a match), `longwave_drive.js` `lwJump`, `lwGo`, `lwClear`, `lwSolid`. For fairness always turn the sides over the homes as well (`NBT.setFlip(1..3)`): without it a home and a side number cannot be told apart.
+* In `MGM.auto` she stands far away, and robots far from her are not drawn: for pictures or numbers of a fight set `MGM.auto = null` and let her stand there.
+* Which build the fairness rounds ran on: round 1 = build 3356 with the waves added, before they were on main; round 2 = 3385; rounds 3 and 4 = 3385 with HIGHROCK's robots at (32, 2), on main since 3398. When all Mothers overheat (`MTGR.heat`, shared): see the table below.
+
+| round | overheat from | a match lasted |
+|---|---|---|
+| 1 | 5:00 | 388 to 451 s |
+| 2 to 4 | 4:30 | 366 to 446 s |
+
+Nobody has compared the two times on this map with everything else the same.
+
+**Open, nothing of it started (the orchestrator's list, Dec 24):**
+
+1. The long open roads still look empty from the driver's eye (pictures 1, 3 and 8 of `b3_before_after.jpg`). Not more things everywhere: one strong sight per road that pulls you on.
+2. The landmarks bigger on the horizon, so you always know which home you drive to (`LWLM` in `12zzzzz_lwlook`).
+3. Sideways under siege: agree with PERFORMANCE who cuts what; the map's own part belongs here.
+4. A match with a friend in two local browsers: are the waves and the gates the same on both? (`tools/netplay.mjs`, `tools/netbattle_match.js`)
+5. A match on a real phone. After that a moving part in the west or east gap.

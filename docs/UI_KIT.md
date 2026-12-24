@@ -67,7 +67,8 @@ esShow({ win: true, sub: '2:31',                       // true, false, or null f
 
 - Also: `changeT` (the word on CHANGE), `levels` + `lvl` (how good the bots are, alone only), `cam: (camera, t) => ...`, `next: () => seconds` (a round that starts by itself: no PLAY AGAIN).
 - The first row is the big card. The art is `images/ui/heroes/<id>.webp`; a hero without one gets the name in brush letters.
-- Sideways the values in the rows are left out: names first.
+- Names: `esHero(id)` = the word painted on the hero's card (every Cyan skin is CYAN). A machine hero has one name everywhere (`botName`, `src/12_bots.js`): its hero's, or its own (VEX) when that hero is already in the match; pass it on, don't make another. `more: ['SLOTS', fn]` = one extra button; online the match's owner says who they are (`eb`).
+- Rows too narrow: in all rows the word behind the number goes first, then the home. Stats that are all 0 are not shown.
 - Friends (MOTHER MATCH, BATTLEGROUND, LONGWAVE, THE PIT; `esRoom` says who sits there and who owns the match): who pressed PLAY AGAIN shows READY. All pressed, or `ESC.wait` (10 s) after the first: the match's owner starts. One message, `ea`, no server change.
 - Not counted by the game, so not shown: the best bomb.
 - Racing keeps its podium (15j). Debug panel, TITLE: END SCREEN NEW / OLD (`jax.endscreen`).
