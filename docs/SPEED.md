@@ -54,6 +54,11 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    city **317 > 276 programs**, title 204 > 174, and 52 compiles fewer on the way into the city. The shaders are the same, so the picture can't differ.
    Three small hooks in `vendor/three.module.min.js` (`globalThis.PSHARE`): **a new three.js needs them again**. Perf PERFORMANCE: ONE PROGRAM A SHADER
    (`jax.pshare`), next load. Not measured: how many MB and seconds that is on an iPhone. `src/07_player.js` also lets go of a model file's bytes once it is loaded (about 5 MB).
+7. **The same corner once** (`src/00n_weld.js`). Our kits write each triangle's corners out in full; `geoWeld(g)` keeps identical ones once + an index.
+   Exact to the bit (`jax.weld` = `test` checks every corner: 0 of about 190,000 differ). Guns, boombox, beat 1's stone kit + vines, sky rings.
+   Hive fight, switch off / on: geometry on the card **47.3 > 36.5 MB**, arrays in JS 158 > 148 MB. It costs about 0.15 s behind the loader (this server).
+   Perf PERFORMANCE: SAME CORNER ONCE (`jax.weld`), next load. For your own kit: `geoWeld(g)` on the finished geometry before it is first drawn; after it,
+   corners are not three in a row any more (`geoIx(g)` walks the triangles). Not for the cars: they are cut apart by triangle.
 
 ## Tried and left out
 
@@ -67,6 +72,7 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 ## Open, biggest first
 
 - 116 to 180 MB of arrays held by JS (`tools/heapwho.mjs` names the holders).
+- Geometry: about 4 MB more of identical corners (static merges, rambler, truck, hub sump, horizon). A gun's 27 per-part numbers a corner could be one part number + a table.
 - Shader programs: still over the LOW budget of 250. About 31 in a fight are a second version of a material that currently draws with another: half of them the same material under another light count (find which view asks for it before touching them), the rest from before a late patch.
 - Title: a canvas or video sent to the card every frame. About 1200 files are asked for on the title.
 - `03b_warp` `_col` / `_rebuild`, `10b_weather` `wxTop`, `solidAt`, `updateGolems`, `clothTick`, `getParameters`: garbage every frame.
