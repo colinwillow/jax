@@ -284,7 +284,7 @@ function hiPass(R, S, cam, q, W, H, hf, ms, pw) { const k = KL.hiK, Wl = Math.ma
 function fltMat() { const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
   return new THREE.ShaderMaterial({ defines: {}, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: VS,
     uniforms: { tC: { value: null }, tP: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uLo: { value: new THREE.Vector2(1, 1) }, uPx: { value: 3 }, uOff: { value: new THREE.Vector2() },
-      uK: { value: .5 }, uScan: { value: 3 }, uMask: { value: 1 }, uCurve: { value: 1 }, uGhost: { value: 0 }, uNoSM: { value: 0 }, uBlend: { value: 1 }, tZ: { value: null }, tZw: { value: null }, tFx: { value: null }, uFxM: { value: 0 }, uInk: { value: 0 }, uNF: { value: new THREE.Vector2(.1, 700) } },
+      uK: { value: .5 }, uScan: { value: 3 }, uMask: { value: 1 }, uCurve: { value: 1 }, uGhost: { value: 0 }, uNoSM: { value: 0 }, uBlend: { value: 1 }, tZ: { value: null }, tZw: { value: null }, tFx: { value: null }, uFxM: { value: 0 }, uInk: { value: 0 }, uNF: { value: new THREE.Vector2(.1, 700) }, uAsp: { value: 1 }, uWp: { value: new THREE.Vector4() }, uWn: { value: 0 }, uWa: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWb: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) } },
     fragmentShader: `uniform sampler2D tC, tP, tZ, tZw, tFx; uniform float uFxM; uniform vec2 uRes, uLo, uOff, uNF; uniform float uPx, uK, uScan, uMask, uCurve, uGhost, uInk, uNoSM, uBlend; varying vec2 vUv;
       vec3 C(vec2 u) { return texture2D(tC, u).rgb; }
       #ifdef TOON
@@ -292,7 +292,17 @@ function fltMat() { const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Pos
          (normal change) -- the depth stands in for a normal buffer. Marked on the NEARER side, uInk px wide, as a dark tint of the colour under it.
          TOON + CRT: the CRT branch inks its own (curved) sample first, then scanlines / mask / curve go over the ink -- still the one pass */
       #define IZ(u) ((uNF.y - min(texture2D(tZ, u).r, texture2D(tZw, u).r) * (uNF.y - uNF.x)) / (uNF.x * uNF.y))   /* (Dec 16, the rectangle round her / the jet bike + the stray vertical lines) her hi-res depth is only filled inside HER BOX (the box crop): outside it reads cleared = far, an edge at the box. min() with the WORLD's own depth is right everywhere */
-      vec3 ink(vec2 uv, vec3 c) { if (uInk < 0.5) return c; vec2 t = uInk / uRes;
+      /* THE INK FOLLOWS THE BENT PICTURE (his: 'thin black lines float beside the car and round empty space'): the composite bends the colour (blast / melee rings, tracers, the
+         combo ripple), the depth is not bent -- so the line stood where the thing would be without the ring. The same shift as postQuad's green sample. KL.inkWarp false = as before */
+      uniform float uAsp, uWn; uniform vec4 uWp, uWa[8], uWb[8];
+      vec2 inkUv(vec2 u) { vec2 r = u, ap = vec2(uAsp, 1.0);
+        if (uWn > 0.5) { vec2 p = u * ap, off = vec2(0.0); for (int i = 0; i < 8; i++) { if (float(i) >= uWn) break; vec4 A = uWa[i], B = uWb[i]; vec2 a = A.xy * ap;
+            if (B.z < 0.5) { vec2 ab = A.zw * ap - a; float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-7), 0.0, 1.0); vec2 q = p - a - ab * t; float d = length(q), x = d / B.x; off += q / max(d, 1e-5) * x * exp(-x * x) * B.y * (0.25 + 0.75 * t); }
+            else { vec2 q = p - a; float d = length(q), x = (d - B.w) / B.x; off += q / max(d, 1e-5) * exp(-x * x) * B.y; } }
+          if (length(off) > 1e-4) return u - off / ap; }
+        if (uWp.z > 0.002) { vec2 dq = (u - uWp.xy) * ap; float d = length(dq), x = (d - uWp.w) * 14.0, w = exp(-x * x) * uWp.z; if (w > 0.002) r = u + dq / max(d, 1e-4) / ap * w * 0.012; }
+        return r; }
+      vec3 ink(vec2 uv, vec3 c) { if (uInk < 0.5) return c; vec2 t = uInk / uRes; uv = inkUv(uv);
         float i0 = IZ(uv), il = IZ(uv - vec2(t.x, 0.0)), ir = IZ(uv + vec2(t.x, 0.0)), id = IZ(uv - vec2(0.0, t.y)), iu = IZ(uv + vec2(0.0, t.y));
         float ex = abs(il + ir - 2.0 * i0), ey = abs(id + iu - 2.0 * i0), e = max(ex, ey) / max(i0, 1e-6);
         bool near = (ex >= ey) ? (i0 >= 0.5 * (il + ir)) : (i0 >= 0.5 * (id + iu));
@@ -394,7 +404,7 @@ function fltPass(R, q, F, prevT, W, H, Wd, Hd, cam) { if (F.mode === 'CAM') { fl
   if (!q.fl) q.fl = fltMat(); const m = q.fl, U = m.uniforms; if (q.fdef !== def) { q.fdef = def; m.defines = TC ? { TOON: 1, CRT: 1 } : { [def]: 1 }; m.needsUpdate = true; }
   U.tC.value = q.ft[q.fi].texture; U.tP.value = q.ft[q.fi ^ 1].texture; U.uRes.value.set(Wd, Hd); U.uLo.value.set(W, H);
   if (PX) { U.uPx.value = F.px; U.uOff.value.set(F.off ? F.off[0] : 0, F.off ? F.off[1] : 0); }
-  if (def === 'TOON' || TC) { U.tZ.value = q.tzT || null; U.tZw.value = q.tzW || q.tzT || null; U.uFxM.value = q.fmOn ? 1 : 0; U.tFx.value = q.fmOn ? q.fm.texture : null; U.uInk.value = q.tzT ? (F.tW || 1) * Math.max(1, Math.round(R.getPixelRatio() * .75)) : 0; U.uNF.value.set(cam.near, cam.far); }
+  if (def === 'TOON' || TC) { const V = q.m.uniforms, wo = KL.inkWarp !== false; U.uAsp.value = V.uAsp.value; U.uWp.value.copy(V.uWp.value); U.uWn.value = wo ? V.uWn.value : 0; if (!wo) U.uWp.value.z = 0; U.uWa.value = V.uWa.value; U.uWb.value = V.uWb.value; U.tZ.value = q.tzT || null; U.tZw.value = q.tzW || q.tzT || null; U.uFxM.value = q.fmOn ? 1 : 0; U.tFx.value = q.fmOn ? q.fm.texture : null; U.uInk.value = q.tzT ? (F.tW || 1) * Math.max(1, Math.round(R.getPixelRatio() * .75)) : 0; U.uNF.value.set(cam.near, cam.far); }
   if (def === 'CRT' || TC) { const pr = R.getPixelRatio(); U.uK.value = F.crtK; U.uScan.value = Math.max(2, Math.round(F.scan * pr)); U.uMask.value = Math.max(1, Math.round(pr)); U.uCurve.value = F.curveA != null ? Math.min(1, Math.max(0, F.curveA)) : (F.curve ? 1 : 0); U.uGhost.value = F.ghost && q.fgv ? 1 : 0; U.uNoSM.value = F.ovl ? 1 : 0; }
   U.uBlend.value = F.blend != null ? Math.min(1, Math.max(0, F.blend)) : 1;
   q.me.material = m; R.setRenderTarget(prevT); R.render(q.s, q.cam); q.fgv = 1; q.fi ^= 1; }
