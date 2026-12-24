@@ -16,6 +16,14 @@ function stxTick() { const n = STATIC.length, R = STX.ref; if (STX.at.length < n
   if (drop || STX.dirty) stxDrop(); }
 function stxMake(i, k) { const c = STX.c, m = STX.m, x0 = i * c - m, x1 = (i + 1) * c + m, z0 = k * c - m, z1 = (k + 1) * c + m, L = []; STX.made++;
   for (const b of STATIC) if (STX.mov.has(b) || !(b.max.x < x0 || b.min.x > x1 || b.max.z < z0 || b.min.z > z1)) L.push(b); return L; }
+/* where every box stood at the start of this frame, six numbers each in STATIC's order (a caller adds 1.5 m), or null = look at the boxes themselves */
+function stxWhere() { return STX && STX.live && !STX.dirty && STX.ref.length === STATIC.length ? STX.at : null; }
+/* (docs/SPEED.md 29) is there any block at all in the 2 m-ish square column over (x, z)? The rain asked ~60 cells down 64 columns a frame, nearly all empty. Counted as blocks come and go. */
+const STXC = new Map(), stxCol = (i, k) => ((i >> 2) + 8192) * 16384 + (k >> 2) + 8192, stxColK = K => { const a = Math.floor(K / 65536); return stxCol(Math.floor(a / 4096) - 32768, K - a * 65536 - 32768); };
+{ const st = cells.set, de = cells.delete, cl = cells.clear, def = (n, f) => Object.defineProperty(cells, n, { value: f, enumerable: false, configurable: true, writable: true }); for (const K of cells.keys()) { const c = stxColK(K); STXC.set(c, (STXC.get(c) || 0) + 1); }
+  def('set', function (K, v) { if (!cells.has(K)) { const c = stxColK(K); STXC.set(c, (STXC.get(c) || 0) + 1); } return st.call(cells, K, v); });
+  def('delete', function (K) { const r = de.call(cells, K); if (r) { const c = stxColK(K), n = STXC.get(c) - 1; if (n > 0) STXC.set(c, n); else STXC.delete(c); } return r; }); def('clear', function () { STXC.clear(); return cl.call(cells); }); }
+function stxBare(x, z) { if (!STX.on || GF.local || (VOX && VOX.on)) return false; const bare = !STXC.has(stxCol(Math.floor(x / CELL), Math.floor(z / CELL))); if (bare && STX.test) { const i = Math.floor(x / CELL), k = Math.floor(z / CELL); for (let j = 0; j < 200; j++) if (cells.has(key(i, j, k))) { STX.miss++; STX.missAt = 'column ' + i + ' ' + j + ' ' + k; } } return bare; }
 /* r: how far from (x, z) the caller looks, up to 1.5 m; more = the plain walk */
 function stNear(x, z, r) { if (!STX || !STX.live || !(r <= 1.5) || GF.local) { if (STX) STX.plain++; return STATIC; } if (STX.dirty || STATIC.length !== STX.len) stxDrop(); STX.asks++;
   const i = Math.floor(x / STX.c), k = Math.floor(z / STX.c); if (!(Math.abs(i) < 32000 && Math.abs(k) < 32000)) return STATIC; const key = (i + 32768) * 65536 + k + 32768; let L = STX.cells.get(key); if (!L) { L = stxMake(i, k); STX.cells.set(key, L); }

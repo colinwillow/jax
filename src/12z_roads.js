@@ -112,7 +112,7 @@ function rdRoadAt(x, z, y, out = _rdHit) { if (!RD.hash) return null; const L = 
     const px = x - r.X[i], pz = z - r.Z[i], dtx = r.TX[b] - r.TX[i], dtz = r.TZ[b] - r.TZ[i], qa = -(sx * dtx + sz * dtz), qb = px * dtx + pz * dtz - (sx * r.TX[i] + sz * r.TZ[i]), qc = px * r.TX[i] + pz * r.TZ[i];
     let t; if (Math.abs(qa) < 1e-9) t = -qc / qb; else { const D = qb * qb - 4 * qa * qc; if (D < 0) continue; const sq = Math.sqrt(D), t1 = (-qb + sq) / (2 * qa), t2 = (-qb - sq) / (2 * qa); t = t1 >= -1e-3 && t1 <= 1.001 ? t1 : t2; }
     if (!(t >= -1e-3 && t <= 1.001)) continue; void l2;
-    const nx = -(r.TZ[i] + dtz * t), nz = r.TX[i] + dtx * t, nl = Math.hypot(nx, nz) || 1, cx = r.X[i] + sx * t, cz = r.Z[i] + sz * t, u = ((x - cx) * nx + (z - cz) * nz) / nl;
+    const nx = -(r.TZ[i] + dtz * t), nz = r.TX[i] + dtx * t, nl = hyp2(nx, nz) || 1, cx = r.X[i] + sx * t, cz = r.Z[i] + sz * t, u = ((x - cx) * nx + (z - cz) * nz) / nl;
     const w = r.W[i] + (r.W[b] - r.W[i]) * t, au = Math.abs(u); if (au > w + RDK.kw + RDK.apron) continue;
     const h = r.Y[i] + (r.Y[b] - r.Y[i]) * t + u * (r.G[i] + (r.G[b] - r.G[i]) * t) + rdProf(au, w, rdNK(r, i, u)); let bank = false; if (h > lim) { if ((got && !bk) || !RD.meet || h > lim + 3.8 || (r.BR[i] && r.BR[b]) || rdTerrAt(x, z) < h - 4) continue; bank = true; }   /* under a road that lies on its bank there is no way through: the road itself is the ground, unless a real one is found below (a deck's underside stays open) */ else if (bk) { bk = false; best = -1e9; } if (h <= best) continue; bk = bank;
     best = h; got = true; out.h = h; out.u = u; out.w = w; out.ri = L[q]; out.i = i; out.t = t; }
@@ -616,7 +616,7 @@ function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1;
             else { float trk = exp(-pow((abs(v) - .95) / .5, 2.)), cl = texture2D(srfTN, vWp / 6.).g; c *= (.7 + .6 * cl) * (.75 + .5 * mid) * (1. - .38 * trk * (.6 + .8 * nr)); bmp = cl * .03 - trk * .03; }   /* the MUD: clods + two worn ruts */
             c = mix(c, c * .66, damp);   /* wet = darker */
             diffuseColor.rgb = c; }
-          else { wF *= asp; diffuseColor.rgb *= 1. - .3 * asp * (1. - wF); } }`)
+          else { wF *= asp; diffuseColor.rgb *= 1. - .3 * asp * (1. - wF); } }${RD.mudX || '' /* (12zzzzz_bgwild: grass eats a worn track's edge) */}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         if (srf > .5 && uSt > .5 && krb < .5) { float dry = mix(.93, .78, agg) - gloss * .35; roughnessFactor = mix(mix(dry, .42, damp), .05, wF); }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -627,7 +627,7 @@ function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1;
           float ndv = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0., 1.), fr = mix(mix(1., .35 + .65 * pow(1. - ndv, 2.), uReal), (.1 + .88 * pow(1. - ndv, 2.4)) * mix(.3, 1., smoothstep(.0, .05, hWet)), uSt); outgoingLight = mix(outgoingLight, m, wF * (asp > .5 ? .92 : krb > .5 ? .5 : .6) * fr); }   /* the sheet: looking down (or in its shallow edge) you see the wet tarmac through it; the mirror takes over at low angles */
         ${RD.city ? ST_WETADD : ''}
         #include <opaque_fragment>`); };
-  mat.customProgramCacheKey = () => RD.city ? 'rdmir16w' : 'rdmir14'; mat.needsUpdate = true; return mat; }
+  mat.customProgramCacheKey = () => (RD.city ? 'rdmir16w' : 'rdmir14') + (RD.mudX ? 'bgw' : ''); mat.needsUpdate = true; return mat; }
 /* THE WATER (ponds, channels, the sea): the one plane, its material patched. The bed's real height under every pixel (tD: the terrain grid, read on the
    ground's own triangles, so the shoreline is exact) gives the depth: wet sand -> his turquoise -> deep teal; a thin breathing foam line at the edge; two
    drifting wave layers; the sky + trees reflected from the ROAD's mirror (looked up by direction: the plane is 1.65 m lower), stronger at a glance. 0 passes */

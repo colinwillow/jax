@@ -1,6 +1,6 @@
 // ================================================================ WHAT THE PODS SHARE (garage, egg cluster, beacon): a new kind of 12zzx_hiveball, small walkers on the ground, parts shot off in stages. docs/HIVE_BALL.md
 /* a new kind: the hive ball's table (HBKIND), her throwables, the icon. o.shed = [[share of its health, R => the nodes that fall off]] */
-function podKind(k, o) { HBKIND[k] = Object.assign({ k, pool: [] }, o, { reset: R => { R.over = []; if (o.reset) o.reset(R); }, hurt: (B, dir, d, p) => { if (o.hurt) o.hurt(B, dir, d, p); podHurt(B, dir); }, live: (B, dt, near) => { const a = podOver(B, dt), b = o.live ? o.live(B, dt, near) : false; return a || b; } });
+function podKind(k, o) { HBKIND[k] = Object.assign({ k, pool: [], pod: 1 }, o, { reset: R => { R.over = []; if (o.reset) o.reset(R); }, hurt: (B, dir, d, p) => { if (o.hurt) o.hurt(B, dir, d, p); podHurt(B, dir); }, live: (B, dt, near) => { const a = podOver(B, dt), b = o.live ? o.live(B, dt, near) : false; return a || b; } });
   ballSpawn = (f => function (kind, at, vel, yaw) { return kind === o.a ? hvbSpawn(at.clone(), vel.clone(), yaw + (o.def ? 0 : Math.PI), { kind: k }) : f.apply(this, arguments); })(ballSpawn);
   /* the showroom (12zzzzz_showpieces srmHive: the real one, on the real clock) */ if (o.size) (window.SHOWPIECES = window.SHOWPIECES || []).push({ id: o.a, name: o.n, kind: 'HIVES', size: o.size[0], r: o.size[1], make: () => srmHive(k)() });
   if (o.up) return; /* an upgrade (12zzx_podup): never thrown by itself */

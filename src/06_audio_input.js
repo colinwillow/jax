@@ -1515,9 +1515,14 @@ function puRead(now, up) { const R = pads.R, P = player, on = AIM3D.mode === 'PU
   if (!on) { PU.arm = null; PU.act = false; PU.want = 0; return; }
   if (PU.arm == null) { if (!input.firing) return; PU.arm = R.cy ?? R.oy; PU.act = true; PU.n++; }   /* the fire point: the thumb's SCREEN spot when today's push-up started the shot (the pad's base trails the thumb, so its own y tops out at 1) */
   input.firing = true; input.aiming = true; input.aim.set(0, 1); input.downShot = false; R.dnT = 0;   /* latched: sliding back down keeps firing; only the lift ends it */
+  if (weapon() === 'mega') puCreep(now, R);
   const off = (PU.arm - (R.cy ?? PU.arm)) / PAD_R, a = Math.abs(off), d = PU.det; let f = 0;   /* + = the thumb further UP the screen than the fire point, in pad radii */
   if (a > d) { const room = off > 0 ? PU.upR : PU.dnR; f = clamp((a - d) / room * PU.gain, 0, 1); f = f * f * (3 - 2 * f); }   /* a soft curve: a deliberate move reaches the limit, eased into it */
   PU.want = off > 0 ? f * HTF.up / 57.3 : -f * HTF.down / 57.3; }
+/* THE SUPER CANNON ROSE INTO THE AIR AFTER A WHILE OF SHOOTING (Colin, Dec 24): level was pinned to where the thumb was when the shot began. A gun held for seconds: the thumb creeps up a few pixels a second, and 40 px
+   later the beam's end stood 6 m higher. For this gun the level spot goes along with a creeping thumb, with one that swings sideways (a turn) and with every move before the beam is out; a clear push up or down still tilts it */
+function puCreep(now, R) { const y = R.cy ?? PU.arm, x = R.cx ?? 0, C = PU.cr; if (!C || C.arm !== PU.n) { PU.cr = { arm: PU.n, y, x, sy: y, sx: x, t: now }; return; } const dt = Math.min(.1, Math.max(0, (now - C.t) / 1000)), k = 1 - Math.exp(-4 * dt); C.t = now; C.sy += (y - C.sy) * k; C.sx += (x - C.sx) * k; const v = Math.abs(y - C.sy);
+  if (MGC.st !== 'fire' || v < 7 || Math.abs(x - C.sx) > v * 1.2) PU.arm += y - C.y; C.y = y; C.x = x; }
 function puTick(dt) { PU.pitch = damp(PU.pitch, PU.act ? PU.want : 0, PU.act ? 10 : 20, dt); if (Math.abs(PU.pitch) < 1e-4 && !PU.act) PU.pitch = 0;
   if (PU.act && Math.abs(PU.pitch) > .01 && typeof ATP !== 'undefined') ATP.pitch = PU.pitch; }   /* outside the detent the manual pitch is the shot's base aim (09 aimPri: the robots' assist only near it) */
 function liRings() { if (LI.rings) return LI.rings; const mk = (sz, bw) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;left:0;top:0;width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px;border-radius:50%;border:${bw}px solid rgba(255,255,255,.55);z-index:6;pointer-events:none;display:none;transition:border-color .08s, box-shadow .08s`; document.body.appendChild(d); return d; };
