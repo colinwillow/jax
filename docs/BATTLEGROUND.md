@@ -15,10 +15,13 @@ All in `src/12zzzzz_bgplan.js` unless it says otherwise. Change a number, reload
 | **Hollows** | `LAND.dips` | where, how wide, how deep |
 | **How bumpy it all is** | `LAND.rough` | 0 = a lawn |
 | **The mountains round the edge** | `LAND.rim` | where they begin, where they are full, how high |
+| **The pads you can hold** | `BGPAD` in `src/12zzzzz_bgmid.js` | `on` 0 = none (also debug panel, DEPLOY: BATTLEGROUND PADS, or `&pads=0`); `at` = one row a pad: name, x, z; `hold` = seconds alone on it; `every` = seconds between two chips; `bonus` = chips for taking it; `robots` 0 = only heroes can hold; `will` = how often a rival goes for one |
+| **What a home is made of** | `BGHS` in `src/12zzzzz_bghomes.js` | one row a home: floor slabs, wall pieces, gate posts, shed |
+| **The picture on a home's banners** | `BGEM`, same file | a name from the decal kit (docs/PAINTED_STYLE.md) |
 
 How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the top of `src/12zzzzz_bgland.js`. See the land from above without starting the game: `node tools/battle/land.mjs out.ppm`.
 
-**Where it stands (Dec 24):** the plan, the map, the match, and pass 1 of the look: THE LAND.
+**Where it stands (Dec 24):** the plan, the map, the match, passes 1 and 2 of the look: THE LAND, THE FOUR HOMES.
 
 ## The land (`src/12zzzzz_bgland.js`)
 - Everything on it is the race track's: its ground, turf, painted cliffs, boulders, water, far mountains. New is only where they stand and where earth and rock show through the grass.
@@ -28,6 +31,25 @@ How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the
 - Checked: a whole match played by itself (5:21, CITY won, no errors), throwers, lifts, footbridge, breaches, side gates, the jump both ways, truck from every home to the middle and to the next home; day, evening, night, dream, upright and sideways. LOW upright, no fight in view: 76 to 118 draws, 109k to 207k triangles. Sideways it is up to 163 draws and 223k.
 - Weak: the worn tracks are very dark at night; a view straight at two hatcheries and a fight can reach 226k to 266k for a moment.
 - Pictures: `images/feedback/bigpush/battle/land_upright.jpg` (day, night), `land_wide.jpg`, `land_evening_dream.jpg`.
+
+## The four homes (`src/12zzzzz_bghomes.js`)
+- The same yard, walls, gates, pads and colliders for everybody, so it stays fair. Only the skin differs, and the landmark behind the back wall that you see from the whole map:
+  - **CITY**: shop shutters and vending machines; a stack of flats with lit windows, a blade sign, a water tank.
+  - **QUARRY**: boulders and rust sheets; a pit head with two wheels, a belt, a heap.
+  - **WOODS**: a palisade, planks; a giant stump with a lookout, a hut and lanterns.
+  - **SWAMP**: hull plates and a pipe; a ship standing on its nose, its screw in the air.
+- All in the arena's paint (`textures/arena/kit.webp`): no new textures of their own; the pictures on banners and yard floors are the shared decal sheet. A home is 1 draw, a landmark 1, all lamps in the four side colours together 1 (`BG.lamps`).
+- LOW, upright, in a match, at each home: 122 to 134 draws, 176k to 210k triangles.
+- Weak: the banner pictures are pale by day; the high street beside the city is still plainer than the home; the landmarks cannot be climbed.
+- Pictures: `homes_upright.jpg` (day, night), `homes_inside_her_view.jpg`, `homes_wide.jpg`, `homes_from_the_middle.jpg` in `images/feedback/bigpush/battle/`.
+
+## The middle and the pads (`src/12zzzzz_bgmid.js`)
+- **Four pads**: THE LAKE (on the footbridge), THE SHOULDER, THE BANK, THE HOLLOW. Alone on one for 3.5 s and it is yours: 2 chips, then 1 every 7 s. Two sides on it: nothing moves. A side that is out loses its pads.
+- **It is read from the lamps**: ring, claws and head = whose it is, the mast fills from below in the colour of whoever is taking it. In the match bar: four small bars under the Mothers. Nobody's = grey.
+- **THE OLD MOTHER** (`TS.P.crown`): three stacks, shoulder plates, a crane, a furnace, and lamps (eyes, corners, masts, knees). Blue while nobody leads; the colour of the side that alone holds the most pads.
+- **Paths**: every pad and both ends of the footbridge are tied into the net of ways (`link` in `bgmNet`: up to three straight, dry, walkable paths each). `BGM.ways` says how many each has; 0 = nobody will ever get there. A new pad needs dry ground (or its own `y`) and gets its paths by itself. Before this no robot used the footbridge.
+- **A rival far off** (past `BGL.thin` 14 m) wears a third of her triangles: the same vertices, bones and paint, a thinner index made once at run time. Four heroes in the middle: 254-271k before, 191-201k after.
+- All lamps of the pads are one draw, hers one more; a change of colour rewrites a few vertices. No light sources, no rings, no glow discs.
 
 ## The match (`src/12zzzzz_bgmatch.js`, on top of 12zzx_mothergame)
 - `?sb=battle` = `?sb=roads&bat=1&mom=1`; `?sb=roads&bat=1` alone = the empty map with three fighters. Card: play menu, BATTLEGROUND, VS BOTS.

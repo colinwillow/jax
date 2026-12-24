@@ -109,7 +109,6 @@ From the start line on, 45 m of road stand on edge when you come out of the grou
 
 ## Not there yet
 - The look (5).
-- Speed / pick-up / turning / toughness bars per ride (the table comes from the cars-balance worker).
 - Your car can be the same model as a rival's (his own art, his own driver).
 - Only CYAN has clothes; colour skins of other heroes, stickers and single car pieces are only in the workshop (`?sb=garage`).
 - 8 players (a second plate); online in the ring; the garage under THE PEAK and other tracks.

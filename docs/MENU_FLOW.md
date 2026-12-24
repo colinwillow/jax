@@ -202,7 +202,7 @@ Each player films their own hero on the title stage, in the clothes and paint sh
 Colin: "I've seen so many cool things we created, but I can't find any of them... any of the vehicles, any of the guns."
 
 - `FLOW.step` is now `fighter` -> `ride` -> `mode`. SELECT goes on, BACK goes one back. The ride's step keeps the hero step's layout (`body.flowfighter`), plus `body.flowride`.
-- `CYRN` = one row per ride: its plate's words and colours, its length, its kind (`set` a hero's car, `fleet`, `crate` = buggy / rambler / 4x4, `lug`, `none`). A new vehicle = one row.
+- `CYRN` = one row per ride: its plate's words and colours, its length, its kind (`set` a hero's car, `fleet`, `crate` = buggy / rambler / 4x4, `lug`, `none`). A new vehicle = one row. And one row in `CBLT` (`docs/CAR_BALANCE.md`): how it drives, and the four bars beside it.
 - Hers comes first (`cyrOwn()`). The pick is saved in `jax.ride`: `own` (default: follows the hero), `none`, or an id.
 - ONE ride is loaded at a time. The arrows change the plate at once; the ride itself is built .16 s after the last press, and the one before is disposed first. Leaving the step or the title frees it.
 - She is moved inside `selRoot` (`cyrAside`), never `selRoot` itself: the chamber, the plinth and the plate follow `selRoot`.
