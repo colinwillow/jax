@@ -66,3 +66,9 @@ STILL OPEN there: thicker ink, darker undersides at night.
 - **Rabbit's slab**: `_asSlab` in `src/13g_landmarks.js`: painted concrete in two courses, a broken lip.
 - Pictures: `images/feedback/bigpush/shapes/e_bold_day.webp`, `e_bold_night.webp` (before, after; the night one still shows the slab before its last paint).
 - Open: thicker ink and darker undersides at night; a real phone; cars against the new corners, rails and piers.
+
+## The start view's triangles (-46, 121, night)
+- Heaviest: the squids in the sky 28.6k, the city's blocks 28.3k, the road 22.8k, the food pit 21.6k and AGAIN 21.6k in the wet road's mirror.
+- **Cut**: the mirror draws the pit's own far version (4.4k; `src/12zc_market.js`, `cam === RDM.cam`). Same picture.
+- **Measuring**: a debug camera (`DBG.camHook`, all our test pictures) switches off the squids' view test, so it draws all 6 (28.6k); in play only those in view are drawn (one, 4.8k, at this spot). Test numbers in the city are up to about 24k too high.
+- Now: 234k in the test count, 211k to 223k with the squids' view test on.

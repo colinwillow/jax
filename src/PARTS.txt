@@ -1,7 +1,7 @@
 00_core
 00m_pshare
 00n_weld
-00q_offcard 00s_lightver
+00q_offcard 00s_lightver 00ta_sheetlist 00t_smallsheets
 00c_backdrop
 00d_skylife
 00b_gravity
@@ -435,6 +435,7 @@
 12zzz_suprelic
 12zzz_suphoney
 12zzz_supbug
+12zzz_supseven
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
@@ -513,3 +514,4 @@
 14e_goalpick
 15a_skies
 15b_skybox
+15c_skythings
