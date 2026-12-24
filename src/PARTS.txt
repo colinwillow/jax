@@ -381,6 +381,7 @@
 12zzzz_cbrlife
 12zzzz_cbrhud
 12zzzz_unseen
+12zzzz_boxgrid
 12zzzzz_carsall
 12zzzzz_fleet
 12zzzzz_eggfly
@@ -392,6 +393,8 @@
 12zzzzz_tsways
 12zzzzz_tscourt
 12zzzzz_tsland
+12zzzzz_tsfar
+12zzzzz_tslean
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
@@ -427,6 +430,7 @@
 12zzzh_garageloads
 12zzzi_garagefx
 12zzzi_garagepieces
+12zzzi_garagerail
 12zzzz_cityads
 12zzzz_opkit
 12zzzz_opshapes
