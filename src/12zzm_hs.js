@@ -63,8 +63,11 @@ const hsM = n => (HS.limb[n] || {}).M;
 /* a point of a limb -> the car */
 const hsAt = (n, v) => { const M = hsM(n); return M ? v.applyMatrix4(M) : v; };
 /* another car is out: its limbs, its own driving numbers */
+/* the hero cars' shared numbers, without what the one that is out put over them (a rival or a fleet car built while the needle was out used to drive like the needle) */
+const hsPlain = def => { const o = { ...VEHD.hero, ...(HS.d0 || {}) }, d = def && def.drive; for (const k in d || {}) if (typeof d[k] === 'number') o[k] = d[k]; return o; };
 function hsUse() { const D = HCSETS[HC.id], S = HC.S, V = HC.V; if (HS.S === S && HS.V === V) return; HS.S = S; HS.V = V; HS.def = D; for (const n in HS.limb) { const l = HS.limb[n]; for (const m of [l.mesh, l.glow]) if (m) { m.removeFromParent(); m.geometry.dispose(); } } HS.limb = {}; HS.body = HS.glow = null; for (const o of HS.own || []) { o.removeFromParent(); } HS.own = []; HS.x = {};
   const H = VEHD.hero; if (!HS.d0) { HS.d0 = {}; for (const k in H) if (typeof H[k] === 'number' && !['base', 'track', 'wR', 'mountY', 'topY', 'midY'].includes(k)) HS.d0[k] = H[k]; } for (const k in HS.d0) { const v = D.drive && D.drive[k] !== undefined ? D.drive[k] : HS.d0[k]; H[k] = v; if (V) { if (!HS.v0) { HS.v0 = {}; for (const q in HS.d0) HS.v0[q] = V[q]; } V[k] = D.drive && D.drive[k] !== undefined ? v : HS.v0[k]; } }
+  if (V) { V._cb0 = null; cblStamp(V, HC.id); }   /* (12zzzzzz_carbalance) the table's numbers over them */
   HC.mesh.geometry = S.g; HC.glow.geometry = S.gl ? S.gl.g : S.g; if (D.limbs) { hsLimbs(S); HS.body = hsSub(S.g); HC.mesh.geometry = HS.body; if (S.gl) { HS.glow = hsSub(S.gl.g); HC.glow.geometry = HS.glow; }
     for (const n of S.limbN) if (n) { const M = new THREE.Matrix4(), m = new THREE.Mesh(hsSub(S.g), HC.mat), g = S.gl ? new THREE.Mesh(hsSub(S.gl.g), BKM.glow) : null; m.name = 'limb ' + n; m.castShadow = m.receiveShadow = true; m.userData.noPaint = true; for (const o of [m, g]) if (o) { o.matrixAutoUpdate = false; HC.mesh.parent.add(o); } if (g) { g.name = 'limb lights'; g.visible = false; } HS.limb[n] = { M, mesh: m, glow: g, i: S.limbOf[n] }; } }
   if (D.made) D.made(V, HC.mesh.parent); }

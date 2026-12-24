@@ -85,7 +85,7 @@ CTYH.table = [
   { id: 'chrhoney', at: [126.5, -90.5], q: 0, hero: ['cyber4', .22, .47, .62, 0], lit: [1.15, .84, .72] },
   { id: 'chrcold', at: [187, -141.5], q: 3, hero: ['mammoth', .5, .05, .25, .1], lit: [.88, .92, 1.15] },
   { id: 'chrheart', at: [-106.05, -88.6], q: 1, hero: ['pink', -.62, -.38, .56, 0], lit: [1.15, .85, .80], shut: 1 }];
-if (CTYH.on) for (const R of CTYH.table) { const s = 1, B = OPK.defs[R.id].bounds, w = R.q % 2 ? [(B[3] - B[2]) / 2 + 3, (B[1] - B[0]) / 2 + 1] : [(B[1] - B[0]) / 2 + 1, (B[3] - B[2]) / 2 + 3]; R.P = { id: R.id, name: OPK.defs[R.id].name, at: R.at, q: R.q, ease: 5, wake: 74, sleep: 100, top: 14, dim: .7 * s, far: ['ring', 'slab', 'house', 'store', 'shop', 'hive', 'stand', 'sign', 'still', 'jib', 'door', 'fence'], keep: [[R.at[0] - w[0], R.at[1] - w[1], R.at[0] + w[0], R.at[1] + w[1]]] }; CPL.table.push(R.P); }
+if (CTYH.on) for (const R of CTYH.table) { const s = 1, B = OPK.defs[R.id].bounds, w = R.q % 2 ? [(B[3] - B[2]) / 2 + 3, (B[1] - B[0]) / 2 + 1] : [(B[1] - B[0]) / 2 + 1, (B[3] - B[2]) / 2 + 3]; R.P = { id: R.id, name: OPK.defs[R.id].name, at: R.at, q: R.q, ease: 5, wake: 74, sleep: 100, see: 140, top: 14, dim: .7 * s, far: ['ring', 'slab', 'house', 'store', 'shop', 'hive', 'stand', 'sign', 'still', 'jib', 'door', 'fence'], keep: [[R.at[0] - w[0], R.at[1] - w[1], R.at[0] + w[0], R.at[1] + w[1]]] }; CPL.table.push(R.P); }
 CTYH.sway = t => [Math.sin(t * 2.24) * .20 + Math.sin(t * 5.1) * .03, Math.sin(t * .9) * .22, Math.sin(t * 1.7 + 1) * .09];
 
 // ---------------------------------------------------------------- THE HERO
