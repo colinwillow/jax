@@ -1,0 +1,52 @@
+# THE GRENADES: tiny robot bombs that unfold
+
+Colin: "The old grenade was fine and now it kinda doesn't match. We could do much cooler ones where you hold it and maybe it folds out in your hand, like a robotic little bomb thing... closer to one of the full robots but much, much smaller."
+
+Only the LOOK lives here. Speed, arc, fuse, damage, bounce and the ball blast are still 05_props / 09c_throw and were not touched. A tap-throw never waits for the fold: the machine finishes unfolding in the air.
+
+| file | what |
+|---|---|
+| `src/16x_nades.js` | the kit (`NdKit` on the hive kit), the plain grenade, the crowd mesh, hand / pouch / flight / ground / online |
+| `src/16y_nadekinds.js` | the other kinds, the styles of the plain one, the bench, the button pictures, the showroom rows |
+| `images/nades/nades.webp` | the ONE sheet of all of them, 512 x 512. `tools/nades/atlas.py` puts it together from a painted 4 x 4 sheet |
+| `images/nades/icons.webp` | the machines on the buttons, 96 px each: `node tools/nades/view.mjs tools/nades/icons.json images/nades/icons.webp` |
+| `tools/nades/view.mjs` | any machine in any pose without the game, 2 seconds |
+
+## The kinds (silhouette first, the kind always wins over the style)
+
+| kind | what you see | its move = what it does |
+|---|---|---|
+| plain | a closed chunk; four corner posts swing out into spider legs, a jaw drops, one eye | all plates clap open on a furnace, faster and faster |
+| plasma | wide, two heavy drums | a press: the drums slide off a hot coil and slam home |
+| cluster | a bouquet of five cans under a hat | the cans lean out and shake; each bomblet that flies off is one of these cans |
+| vortex | a wheel of six blocks round an eye | every block rolls over, its claws come out: it turns inside out, then spins up |
+| plant pod | a bud on root claws | six painted petals open round the eye |
+| EMP | a can with a coil | the prongs along its sides swing up into a crown, the coil rises and turns |
+
+## The styles of the plain one
+
+CLAW, WING NUT (a beetle), BIG HEAD (a skull bomb, the eye is in the mouth), SLURP HOT (a noodle tin), PRICKLE (uncurls). Other bodies on the same numbers. Which hero carries which: the table `NDSTY.hero`. Debug panel: GRENADE STYLE.
+
+## How it moves
+
+`ndNums()` = the numbers of one grenade: `o` unfolded 0..1, `pu` the plates' beat, `st` the eye's face, `lx ly` where it looks, `gr` how wide it stands. A model's `pose(R)` puts them on hinges and slides. Never a scale: every part has its real size from the first frame.
+
+- The eye is a drum with three painted faces: green, yellow, red = the three stages of the cooked fuse. It turns like a fruit machine.
+- In her hand: it sits in the palm (the plane of wrist + knuckles, like NGRIP), the legs straddle the fingers, the eye is on the side nearest to the target, never under the fingers.
+- In the air: 05's own spin on top of the way it left her hand, so there is no jump at the release.
+- On the ground: it stands up on its claws and looks at her; the beat goes from 1.6 to 9 a second.
+- No glow band, no ring, no glow ball: the old cook band is hidden while the new look is on.
+
+## Cost
+
+One draw a model, colour and distance: hers, the flying ones and the others' are slots of one skinned mesh (`ndCrowd`, near 6, far 12). 736 to 1,152 triangles near (bomblet 300), about a third far (beyond 11 m; 8 m on LOW). Same material recipe as the hive robots: no new shader program.
+
+## Online
+
+A grenade already sent three spare zeros; they are now kind, style and fuse (0..9), each one digit, so not one byte more. Others see the same machine in the thrower's home colour (`netTeamCol`; the sheet's pink is turned to that colour once), her own side's stay pink. An older build ignores the numbers.
+
+## Add one
+
+A model: `NDM.<id> = { leg, bones, build(K, far), pose(R) }` in 16y. A style: the same, named `nade_<style>`, plus a line in `NDSTY`. Look at it with `view.mjs`, then add it to `NDIC` and `icons.json` at the same place in the list.
+
+Debug panel, PLAYER & MOVES: GRENADES NEW / OLD, GRENADE STYLE, GRENADE BENCH (hold, throw, slow motion, all in a row; in the test menu of `?sb=dummy` by itself, anywhere with `&nadebench`).
