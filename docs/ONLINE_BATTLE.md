@@ -127,6 +127,9 @@ Menu: ONLINE asks the list; it finds one (any map: the code's letter is the map)
 Works by itself for a new map: parts that give way (`C.breaks`, 12zzzzz_twoside: `kb` [part, from where] fell, `km` [part] stands again, decided by the owner), moving parts (`mvAdd`, docs/MOVING_MAPS.md: `mv` [event], a guest's shots on one `bq` `md`).
 LONGWAVE (code letter W) needs nothing else than the battleground's part and this: its bridges are the battleground's lever. Its chips over the jumps: `la` [which, seat]. A car counts on the phone that drives it, so any phone may say `kb` first.
 
+## THE SHIP (`src/16t_netship.js`)
+Somebody else's ship (05q), any room: `nsh` in the pose. Flown it hangs on her, so she never leaves its seat; standing it is said once and every 40th pose. A copy of three draws, its arms in one set pose; its guns are the shots everybody's guns send. Her seated pose goes out at the end of the frame, as in a car.
+
 ## THE RACE (`src/15l_netrace.js`)
 - **The host runs the rivals and decides.** Everybody drives their own car and says how far they are; the host sends the order four times a second and the table. All times count on the host's clock (ping), so the countdown and GO fall together.
 - **Boxes:** person 1 to 4 get the two back rows; rivals fill to six cars. Two people = 4 rivals, four people = 2.
