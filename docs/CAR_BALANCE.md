@@ -30,6 +30,12 @@ Bugs that turned up on the way, fixed with it (both settings of the switch):
 
 **A new ride**: one row in `CBLT`, then `node tools/cars_balance.mjs <id>,rambler`. Its lap should be within 2 % of the others'. New to the picker: `CYRN` in `src/15g_ridepick.js`.
 
+## The bars
+
+The four bars on CHOOSE YOUR RIDE and in the race garage are drawn from the same row (`cblRows(id)`), with the UI kit's `uiBars`. Big Lug and ON FOOT have none.
+
+![the bars](../images/feedback/car_balance_bars.webp)
+
 ## The laps
 
 One driver for all: he knows how tight each car turns and brakes, uses 80 % of it, boosts on the straights, and is knocked to a stop five times on the way. The middle of three laps.
