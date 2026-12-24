@@ -20,3 +20,14 @@ Take them up after the weekly reset (Dec 23, 15:00 UTC). Tick with the build num
 15. Stick UP = wheelie is fine; stick DOWN stays the e-brake.
 16. [ ] NEW MOTORCYCLES (he sends concept images in the morning: WAIT for them): the current one isn't cyberpunk or custom enough. Build a few out of our own separate pieces, like the hero cars, so they really transform and break apart, with guns on them. Do no more work on the old motorcycle.
 17. [ ] GLOWING WAVE CRESTS (Dec 23, an idea, waits for his go): "the water still looks like water, but then you could have cresting glowing foam at certain parts", for certain NIGHT scenes. Picture: images/reference/water/glowing_wave_crest.webp (a thin, broken, blue-white line of light along a breaking wave, a soft glow under it on the water, everything else dark and real). The neon grid water is OUT: he prefers real, glossy water. Only the crest / foam glows, never the whole surface.
+
+## Colin, Dec 24 (after playing the alley, the city, the garage and the showroom)
+Being worked on: sideways view as high as upright; the camera's twitch on blades / boost / jet; the car too bright in the city; no car choice in the main menu; the dressing room's layout and a clear way out; the helper robot and the boom box rebuilt so they fold; x-ray hints and electric screens in the alley; smoother reveal camera; racing online on all four tracks; the open world as THE BAY.
+
+Kept for later (his ideas, not started):
+- **TWO IN A CAR:** a friend rides along, like a warthog: someone on the back can turn a mounted gun in all directions while you drive. Maybe every vehicle takes two; some have a gun on the back. Comes after racing online is solid (needs a second seat in the ride record and online).
+- **BATTLE LEVELS IN DIFFERENT SIZES:** small ones on foot, no vehicles; big open ones you drive across. Each with its own dynamic: platforms, switches, vantage points, power-ups, robots, towers, hives. After the first battleground plays well.
+- **X-RAY GOGGLES AS THE HINT TOOL everywhere:** stuck = pull out the goggles and see which things belong together (power lines, glowing screens). The alley is the first.
+- **THE EVIL SCREENS:** an AI has everybody glued to TVs; you shut the screens down. Could be the thread through the alley-size places.
+- The robot ball game needs a NAME.
+- Plain (undressed base) versions of the other heroes are coming from Colin, for outfits.
