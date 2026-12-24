@@ -426,6 +426,7 @@
 12zzzzz_tsmatch
 12zzzzz_bgplan
 12zzzzz_battle
+12zzzzz_bgmatch
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
@@ -499,6 +500,7 @@
 12zzzz_sevenhome
 12zzzz_sevenden
 12zzzz_sevenhack
+12zzzz_sevenin
 12zzzz_downtown
 12zzzz_sidestreet
 12zzzz_farweld
@@ -553,6 +555,7 @@
 15j_netcars
 15k_netlook
 15l_netrace
+15m_citycannon
 15m_carram
 15j_racemode
 12zzzzz_rgkit
