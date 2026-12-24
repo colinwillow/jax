@@ -23,7 +23,29 @@ A Mother has 420 health, a little walker about 6. **Works** = seconds of its lif
 
 **He is right, and this is why:**
 1. **A tower is worth ten robots in four minutes.** A quarter of a point a second. It works 16 seconds out of 230.
-2. **Nothing that stands ever hurts a Mother.** Not one point in nine matches. Only the crowd of little walkers does (13 points each).
+2. **Nothing that stands ever hurts a Mother.** Not one point in nine matches. The crowd of little walkers does it (about 11 points each), with a little help from gunners and mine dogs.
 3. **Everything happens at 4 metres.** Only the heavy turret reaches 14 m, and it works 4 seconds of its life.
 4. **Six toys of fourteen land nothing at all.** The heavy turret is also never shot at: the robots' aim list leaves out everything that defends.
 5. Since build 3277 what stands in a yard on the battleground is three times bigger (about 3 m). That is the look of it; it does the same work.
+
+## The three big ones (BUILD 1 to 3)
+
+The small ones stay as they were. The yard things of the battleground (3 m) are the middle size. New are three big things, one of a kind for each side at a time; when one has gone its side waits 45 s for the next. All three are thrown as a small canister; where it comes to rest a crate falls out of the sky.
+
+| | BIG GUN | BIG HIVE | BIG LUG |
+|---|---|---|---|
+| chips | 30 | 28 | 36 |
+| health | 240 | 170, 230, 300 (three stages) | 340 |
+| height | 5.2 m | 3.1, 4.3, 6 m | 4.7 m |
+| does | one shell every 4 s, 40 m, throws and breaks everything within 3.5 m; what hides behind a wall gets a high shot over it (`BTU.lob`) | left alone it grows; from stage 2 on it lets out one BRUTE (1.7 m) every 36, then 25 s, two at most | walks to the Mother it is after: gun arm 15 m, stamps 3.4 m round its boot, jumps over what it cannot break |
+| weak spot | the drum behind (x3), any shot from behind x2 | the pump behind (x3), the open gate (x2.5) | the pack behind (x2), its head (x1.6), from its shoulders (x2) |
+| breaks | shoulder plates, one leg buckles, slower; then leg by leg, then it bursts | plates fall off one by one, it shakes, the lid goes up like a cork | plates, claw arm, a leg (then it crawls), kneels, bursts |
+
+A car into BIG LUG faster than 6 m/s: it is down on its knees for 3.4 s. Slow cars are pushed aside. She can land on its shoulders and ride.
+
+**Files:** `src/12zzzzz_big0.js` (what they share: `BIGO`, `bigKind`, the blow `bigBlast`, the end, who buys them, the switches), `12zzzzz_bigtower.js` (`BTU`), `12zzzzz_bighive.js` (`BHU`, the brute `BRU`), `12zzzzz_biglug.js` (`BLU`). Switches: debug panel, DEPLOY, `BIG GUN / BIG HIVE / BIG LUG (BIG): ON / OFF`.
+**A rival buys one** by saving: `BIGO.from` s into the match the first time, `BIGO.save` s after each one (mtgBrain in big0).
+**To look at one:** `node tools/battle/bigview.mjs` (model alone); in a match: paste `tools/battle/bigshow.js` with live.mjs, then `bzPlay('')`, `bzThrow(0, 'bigtower', 8, 10)`, `bzStep(5)`, `bzCam(__B.site, __B.yaw, .6, 12, 4, 2.4)`. `tools/battle/bighot.mjs` puts a changed file into the running game.
+
+**LOW phone, three big ones + 12 walkers in view:** 104 draws, 185k triangles (without the three: 114 draws, 167k; drawn whole only nearer than about 10 m).
+**Trap:** never freeze the game with `update(0)`: cars and walkers divide by the step, everything they touch turns NaN and the floor search never ends. bigshow.js uses 1e-4.

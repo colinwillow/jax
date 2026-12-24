@@ -130,7 +130,7 @@ function scMake() { if (SCG.on) return SCG.o; const k = scGeo(), g = gnpWeld(UNF
 function scSpr(o, n, to, w, z, dt) { const v = n + 'V'; for (let i = 0; i < 2; i++) { const h = dt / 2; o[v] += (w * w * (to - o[n]) - 2 * z * w * o[v]) * h; o[n] += o[v] * h; } }
 function scTick(dt) { const G = SCG; if (!G.on) return; const st = weapon() === 'mega' ? MGC.st : 'idle', ch = st === 'charge', fi = st === 'fire', u = ch ? Math.min(1, MGC.t / MGC.chT) : fi ? 1 : 0;
   if (!ch && !fi && G.coolT > 7 && G.still && !(G.steam.visible = mcnCover())) return; G.still = false;
-  if (G.fire < .5 && fi) { G.kickV -= 1.5; G.heat = Math.max(G.heat, .5); } if (G.wasFire && !fi) { G.coolT = 0; G.kickV += .5; G.tickT = .5; try { sfxSet('imp_metal', .35, .5, .6); } catch (e) {} } G.wasFire = fi; if (!ch && !fi) G.coolT += dt; else G.coolT = 0;
+  if (G.fire < .5 && fi) { G.kickV -= 1.5; G.heat = Math.max(G.heat, .5); } if (G.wasFire && !fi) { G.coolT = 0; G.kickV += .5; G.tickT = .5; try { if (!MGC.whip) sfxSet('imp_metal', .35, .5, .6); } catch (e) {} } G.wasFire = fi; if (!ch && !fi) G.coolT += dt; else G.coolT = 0;
   // the order of it: the plates slide first, then the coil, then the jaws let go at 45%, wide at the shot; after: the vents flip, the jaws hold while it is hot, then close
   scSpr(G, 'plate', ch ? (u > .08 ? 1 : 0) : fi ? 1 : G.heat > .35 ? .8 : 0, 17, .5, dt); scSpr(G, 'open', ch ? (u > .45 ? .55 + .2 * u : 0) : fi ? 1.15 : G.heat > .5 ? .5 : 0, 19, .42, dt); scSpr(G, 'vent', fi ? .55 + .2 * Math.sin(MGC.t * 11) : G.heat > .2 && G.coolT < 6 ? 1 : 0, 15, .45, dt);
   G.spinV = damp(G.spinV, ch ? 6 + 42 * u * u : fi ? 52 : 0, ch || fi ? 5 : .9, dt); G.spin = (G.spin + G.spinV * dt) % (Math.PI * 200);
@@ -141,6 +141,6 @@ function scTick(dt) { const G = SCG; if (!G.on) return; const st = weapon() === 
   const o = G.o, sh = ch ? .0004 + .0022 * u * u : fi ? .0026 : 0, b = LONG.mega.bar; o.position.set((Math.random() - .5) * sh, (Math.random() - .5) * sh, (Math.random() - .5) * sh).addScaledVector(b, G.kick); 
   // the heat coming off it (scSteam), and the tick of it cooling
   G.steam.visible = G.heat > .05 || mcnCover();
-  if (!ch && !fi && G.heat > .06 && (G.tickT -= dt) <= 0) { G.tickT = .16 + .5 * (1 - G.heat) * (.6 + Math.random()); try { sfxSet('ui', .05 + .07 * G.heat, 1.7, 2.3); } catch (e) {} }
+  if (!ch && !fi && G.heat > .06 && (G.tickT -= dt) <= 0) { G.tickT = .16 + .5 * (1 - G.heat) * (.6 + Math.random()); try { if (MGC.whip) bfThud(.05 + .06 * G.heat, 210, 120, .05); else sfxSet('ui', .05 + .07 * G.heat, 1.7, 2.3); } catch (e) {} }
   if (!ch && !fi && G.coolT > 7) { G.heat = 0; G.spinV = 0; G.open = G.plate = G.vent = G.kick = G.openV = G.plateV = G.ventV = G.kickV = 0; G.chg = 0; o.position.set(0, 0, 0); G.U.uMv.value.set(0, G.spin, 0, 0); G.U.uGl.value.set(0, 0, G.last % 200, 0); G.still = true; G.steam.visible = false; } }
 MGC.scOn = true; /* built at the end of 12zzr_gunpaint: gnpWeld reads that part's tables, and here they don't exist yet (3010-3027 fell back to the OLD tube) */
