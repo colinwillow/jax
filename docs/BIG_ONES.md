@@ -37,7 +37,7 @@ The small ones stay as they were. The yard things of the battleground (3 m) are 
 | chips | 30 | 28 | 36 |
 | health | 240 | 170, 230, 300 (three stages) | 340 |
 | height | 5.2 m | 3.1, 4.3, 6 m | 4.7 m |
-| does | one shell every 4 s, 40 m, throws and breaks everything within 3.5 m | left alone it grows; from stage 2 on it lets out one BRUTE (1.7 m) every 36, then 25 s, two at most | walks to the Mother it is after: gun arm 15 m, stamps 3.4 m round its boot, jumps over what it cannot break |
+| does | one shell every 4 s, 40 m, throws and breaks everything within 3.5 m; what hides behind a wall gets a high shot over it (`BTU.lob`) | left alone it grows; from stage 2 on it lets out one BRUTE (1.7 m) every 36, then 25 s, two at most | walks to the Mother it is after: gun arm 15 m, stamps 3.4 m round its boot, jumps over what it cannot break |
 | weak spot | the drum behind (x3), any shot from behind x2 | the pump behind (x3), the open gate (x2.5) | the pack behind (x2), its head (x1.6), from its shoulders (x2) |
 | breaks | shoulder plates, one leg buckles, slower; then leg by leg, then it bursts | plates fall off one by one, it shakes, the lid goes up like a cork | plates, claw arm, a leg (then it crawls), kneels, bursts |
 
@@ -46,3 +46,6 @@ A car into BIG LUG faster than 6 m/s: it is down on its knees for 3.4 s. Slow ca
 **Files:** `src/12zzzzz_big0.js` (what they share: `BIGO`, `bigKind`, the blow `bigBlast`, the end, who buys them, the switches), `12zzzzz_bigtower.js` (`BTU`), `12zzzzz_bighive.js` (`BHU`, the brute `BRU`), `12zzzzz_biglug.js` (`BLU`). Switches: debug panel, DEPLOY, `BIG GUN / BIG HIVE / BIG LUG (BIG): ON / OFF`.
 **A rival buys one** by saving: `BIGO.from` s into the match the first time, `BIGO.save` s after each one (mtgBrain in big0).
 **To look at one:** `node tools/battle/bigview.mjs` (model alone); in a match: paste `tools/battle/bigshow.js` with live.mjs, then `bzPlay('')`, `bzThrow(0, 'bigtower', 8, 10)`, `bzStep(5)`, `bzCam(__B.site, __B.yaw, .6, 12, 4, 2.4)`. `tools/battle/bighot.mjs` puts a changed file into the running game.
+
+**LOW phone, three big ones + 12 walkers in view:** 104 draws, 185k triangles (without the three: 114 draws, 167k; drawn whole only nearer than about 10 m).
+**Trap:** never freeze the game with `update(0)`: cars and walkers divide by the step, everything they touch turns NaN and the floor search never ends. bigshow.js uses 1e-4.
