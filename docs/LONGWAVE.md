@@ -8,6 +8,8 @@ The paper: `images/reference/battle_layouts/longwave/longwave_plan.jpg`.
 |---|---|
 | `src/12zzzzz_lwplan.js` | **the plan, only numbers**: homes, roads, mountain, lake, hills. Read by the game and by the paper |
 | `src/12zzzzz_longwave.js` | how the plan becomes a map: roads that meet, jumps, the cut's roofs, outer walls, walls to drive through, throwers, rising bridges |
+| `src/12zzzzz_lwsights.js`, `12zzzzz_lwroads.js` | the big sights by and over the roads; what the roads are made of, rows beside them |
+| `src/12zzzzzz_lwswing.js` | the turning bridge in the east gap |
 | `tools/battle/lwplan.mjs` + `layouts/longwave.py` | the paper: `node tools/battle/lwplan.mjs /tmp/lw.json && python3 tools/battle/layouts/longwave.py <dir> /tmp/lw.json` |
 | `tools/battle/longwave_drive.js` | the drives: a lap, the eight jumps, every way from home to home, is every road free |
 | `tools/battle/floor.mjs longwave` | do her feet and the drawn floor agree |
@@ -313,3 +315,46 @@ In those matches robots crossed it 14 times (all north to south or back) and mac
 A real phone; online with friends; how the horn sounds; hovering under it; a siege held sideways.
 
 Tools: `tools/battle/longwave_bridge.js` (`lwbAt`, `lwbDrive`, `lwbRide`, `lwbJump`, `lwbCome`, `lwbWatch`), views `b1` to `b6` in `longwave_eyes.js`.
+
+## BUILD 6: what the roads are made of
+
+Before / after from the driver's seat (the eight old cameras, then eight along the ring road): `b6_before_after.jpg`. The old state: `&lwroads=0`, or LONGWAVE ROAD SURFACES in the debug panel (after a reload). It brings back the old roads, rows and sights together.
+
+**Surfaces.** `src/12zzzzz_lwroads.js`, through the hook `RD.paintX` of the road's own shader: no draw, no triangle, no new texture.
+
+| road | made of |
+|---|---|
+| west | old concrete slabs, some black, sand blown across in long tongues |
+| north | patched harbour tarmac, orange edges, a field of cargo stripes every 150 m |
+| south | two worn pink and violet racing stripes, dust at the edges |
+| east, over the lake | blue steel plates with rust, a field of grating between hazard strips every 36 m |
+| the four big jumps | yellow bars that get wider towards the lip |
+
+Turning roads change over in rough patches, not on a line. The lane paint is worn on all of them. The spokes keep the plain tarmac. At night the pink line of the shared road paint stays as it is.
+
+**Over the road.** Both in `src/12zzzzz_lwsights.js`.
+
+* THE CRANE (131, -288): the harbour crane's arm reaches over the north-east corner with one box on the hook, about 11 m above the road, right after the freighter's teeth.
+* PLEASE DON'T (-300, -166): the fallen half of the sign hangs crooked over the west road on two trestles beside it. Behind it you read SHOOT. On its back CHEW-FREE. Its lower edge is about 11 m up.
+
+**Rows.** 358 small things in clusters of 5 to 9, 24 to 62 m of nothing between them (`LWR.row`): posts, barriers and broken rail on the ground, posts with boards on the rim wall where the road is a bridge (two thirds of the race road). They stand in the draws of the small things and go at `LWL.near` (100 m). The ones on the rim wall have no collider: the wall below stops a car.
+
+### Measured
+
+| | |
+|---|---|
+| sideways, LOW, 55 views, against `&lwroads=0` | 0 draws and 0k triangles on average; at most 103 / 129k (without: 102 / 129k). Single views jump by 15 draws both ways |
+| HARBOUR with 11 robots at it, upright, LOW | at most 105 draws, 212k triangles |
+| a lap | truck 94.3 s, back 94.0 s; buggy 95.5 s, back 95.3 s; no wall touched, as before |
+| road free of colliders | 24,591 points: 4 hits at the loop, the same 4 without this build |
+| matches | 2, machines at medium: 405 and 403 s, no errors, no robot stood still near the new sights. Too few to say anything on fairness; homes, chips and ways are untouched |
+
+### Weak
+
+* The shader of the roads does more work in each pixel. Draws and triangles do not show that, and no phone was at hand. If a phone gets slower, this is the first switch to try.
+* At night the surfaces are dark; mostly the slabs' joints, the patches and the edges remain.
+* On the ground there is room for only 47 things: the rest stands on the bridges.
+
+### Not checked
+
+A real phone; a siege held sideways; cars or wasps of the machines hitting the trestles on purpose.
