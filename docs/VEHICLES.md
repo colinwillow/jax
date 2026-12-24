@@ -11,6 +11,7 @@ The hero cars are in `docs/HERO_CARS.md`. These stand in the drive lot (`?sb=dri
 | **FAT WHEELS** (twin nose guns) | `?sb=drive`, beside the chopper; `?sb=showroom&piece=fatwheels` | `src/12zzr_fatwheels.js`; rides in `src/12zzzzz_motorbikes.js` | `tools/vehicles/paint_fatwheels.py` | the same sheet, top middle |
 | **THE RING** (she sits in the wheel) | `?sb=drive`, past FAT WHEELS; `?sb=showroom&piece=ring` | `src/12zzr_ring.js`; rides in `src/12zzzzz_motorbikes.js` | `tools/vehicles/paint_ring.py` | the same sheet |
 | **THE BATTERING GUN** (skid, one huge gun, pushes through) | `?sb=drive`, past THE RING; `?sb=showroom&piece=battergun` | `src/12zzr_battergun.js`; rides in `src/12zzzzz_motorbikes.js` | `tools/vehicles/paint_battergun.py` | the same sheet |
+| **THE RAT** (plough that throws, loses its load) | `?sb=drive`, past THE BATTERING GUN; `?sb=showroom&piece=rat` | `src/12zzr_rat.js`; rides in `src/12zzzzz_motorbikes.js` | `tools/vehicles/paint_rat.py` | the same sheet |
 
 ## How one is made
 1. A design sheet (one picture) in `images/reference/bigpush/vehicles/`.
