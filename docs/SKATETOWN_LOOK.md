@@ -16,7 +16,7 @@ Picture: `images/feedback/skatetown/look_canal.jpg`. Left the grey build from he
 | part | from | new |
 |---|---|---|
 | houses | `hshHouse` (12za_shapes) and the downtown fronts | none, only placed |
-| murals | the city's mural sheet, two free cells | crow and fish, 2 paintings |
+| murals | a small sheet of its own, 2048 x 1024 (the city's mural sheet is full, and need not load here) | crow, fish and one house wall, 3 paintings |
 | street art, floor marks | the DECAL kit, 47 carved pictures | none |
 | bins, lamps, bench, barrier, fan | `STREET` things, at most 6 kinds | none |
 | canal, ramps, street, shed, fence, tin | one painted sheet, 1024, 4 x 4 | 1 painting |
@@ -28,9 +28,9 @@ Picture: `images/feedback/skatetown/look_canal.jpg`. Left the grey build from he
 |---|---|---|---|---|
 | draws | 72 | about 45 | about 117 | 160 |
 | triangles | 187k | about 40k, minus about 14k | about 213k | 220k |
-| textures | 118 MB | about 13 MB | about 131 MB | 135 MB |
+| textures | 118 MB | about 10 MB | about 128 MB | 135 MB |
 
-"Now" is measured in the test browser; what the look adds is an estimate. Triangles and textures are both tight. Triangles come back from the mountains behind (11k, the outlines cost about 1k) and simpler long rails (9k, about 4k less). Textures: murals 5.6, decals 5.6, own sheet 1.4 (compressed). The street things' own sheet is not in that sum. If either runs over, houses in the second row go first, then street things.
+"Now" is measured in the test browser; what the look adds is an estimate. Triangles and textures are both tight. Triangles come back from the mountains behind (11k, the outlines cost about 1k) and simpler long rails (9k, about 4k less). Textures: murals 2.8, decals 5.6, own sheet 1.4 (compressed). The street things' own sheet is not in that sum. If either runs over, houses in the second row go first, then street things.
 
 ## Order
 Each step ends with pictures and a count; stop after any of them and it still looks finished to that point.
