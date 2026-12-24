@@ -366,6 +366,10 @@
 12zzx_swarm
 12zzx_wasps
 12zzx_swarmground
+12zzx_camkit
+12zzx_camlight
+12zzx_cams
+12zzx_camyard
 12zzx_motherplay
 12zzx_mothergame
 12zzx_swarmcmd
@@ -444,6 +448,7 @@
 12zzzi_garagepieces
 12zzzi_garagerail
 12zzzj_carnet
+12zzzk_hub2
 12zzzz_cityads
 12zzzz_opkit
 12zzzz_opshapes

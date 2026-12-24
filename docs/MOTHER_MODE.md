@@ -43,13 +43,15 @@ Everything about a match is in `MMG` (`JAX.mothergame.MMG`; in the file `MGM`), 
   - Her robots come faster for each pod that stands, and more may be out at once (`MOM.rateFn`, `MOM.capFn`): losing pods means smaller waves.
   - Every third walker goes for her Mother whatever happens; after a hero's K.O. the other side SURGES: for 13 s all its walkers do, running (`MOM.siege`, `MOM.haste`).
   - A STAGE (three quarters, half, a quarter of her health) opens her oven for 12 s: a hero's hits count three times then, a robot's one and a half (`M.weak`). She answers with two quick robots, then shuts tight for 10 s (hits count .6, `M.shut`), so a Mother does not fall in one go.
-  - Every hit on a Mother grows from 1 to 3.6 times between 0:45 and 4:15 (`MTGR.ramp`).
+  - Every hit on a Mother grows from 1 to 2.9 times between 1:00 and 5:30 (`MTGR.ramp`).
   - The rival spends: when it has chips over it throws a walker from where it stands, also in a push (`MTGLV.save`, `every`).
 - **Measured by itself**: `JAX.mothergame.MMG.auto = 'medium'; JAX.mothergame.start('medium')` puts a second bot on her side; `JAX.mothergame.step(1/60)` runs it; `MMG.log` has one line per match.
 - **Online later**: all that changes a match goes through mtgThrow, mtgBuy, mtgTake, momHurt, momKid. Those five go to the owner of the match.
 
 ### In the two-sided arena: `?sb=twoside&mom=1`
 The same match, other places. The whole mode counts in the battleground's metres (ours z -32, theirs +32, middle 0); `swgAt` turns those into the world, and in the arena `swgAt2` (12zzx_swarmground) lays them out over `TS.bases()`: from 19 on = round that side's Mother, under 7.5 = the court, between = the way to the bridge. `SWG.two` = we are there, `SWG.yaw` = the way our side looks. `swgBuild2` builds no ground, only what the match needs, and asks for `TS.nav()` (about a second, at the start). Robots walk `MTGR.far` times as fast (113 m from base to base, not 64). The press stands on the court, beside the hand. A third place needs only its own `swgAt2`.
+
+The fall through the land (build 3071 had it): `rdOverlaps` (12z_roads) gives the ground as a column 60 m deep, and `moveAxis` going UP takes the underside of whatever it touches as a ceiling. Whoever jumped with the feet a hair inside a slope was set 60 m down. In a match the ground is left out while a body goes up (`SWG.two`, 12zzx_swarmground). Outside a match the road places still have it, for the player too.
 
 ### Measured (medium against medium, both sides played by the machine, builds 2980 to 2988)
 | | ended | who | Mothers' health at the end | chips earned | K.O.s | robots broken | idle |

@@ -1,3 +1,15 @@
+# THE NORTH STAR (Colin, Dec 23): images/reference/bigpush/downtown/NORTH_STAR.webp
+"This reference image is definitely pretty cool. The more we can push things towards this the better." It is the look the whole CITY moves toward, downtown first.
+What makes it work, in order of effect. Judge every picture against this list, side by side:
+1. DARK FIRST. Sky, walls and road are near-black blue-violet; about a tenth of the picture is bright. The light is WARM and small: amber windows, shop doors, one lamp.
+2. ONE GLOW AT THE END of the street, the brightest thing in view, its reflection running toward her on the wet road. Nothing else competes (no bright blue tower).
+3. TALL HOUSES CLOSE TOGETHER, both sides to the top of the frame; the sky is a slot. Nearest houses big and cut by the picture's edge.
+4. EVERY HOUSE A DIFFERENT KIND: brick with fire escapes, pink deco cinema with fins and a curved canopy, a raw concrete block with a round hole, stacked containers, a mushroom-topped tower, a slim corner house with bay windows.
+5. TWO HUGE MURALS on side walls facing her, muted by grime, in the carved style.
+6. SOMETHING CROSSES THE STREET: a small train on a bridge, cables, flags, hanging shoes.
+7. BLACK WET ROAD that mirrors the windows as sharp vertical streaks; a zebra crossing in the foreground, manhole, bollards.
+8. INK AND GRIME: thick dark outline, chipped paint, streaks under windows, pipes, plants on the balconies.
+
 # DOWNTOWN: many building styles, giant murals, quirky street things (Colin, Dec 24)
 
 Colin: "start designing downtown to be really cool cyberpunk and quirky... giant murals on the sides of buildings and so many different building styles... flavor, so it really feels like a metropolis." And on the security camera sheet: "those are so cool... a few building styles, billboard styles, robotic trash cans, bike racks, little generators, AC units, fire hydrants, telephone poles, street signs, ladders... we generate the images and then you can build them custom to make the city look way more interesting."
@@ -21,6 +33,8 @@ Sheets: `images/reference/bigpush/downtown/`: `buildings` (8 styles), `street` (
 - In the city: `src/12zzz_streetthings.js`. The furniture (12zi, 12zb) asks `dtsTake` for every plain piece; the table `DTS.swap` says what may stand for it. At most `DTS.most` kinds in a square of 74 m, never two alike within 27 m, wide ones only on wide pavements. Solid through the furniture's lent boxes; a car goes through them and loses 5 to 22 % of its speed; broken ones stand again after 45 s when she is 48 m away. Switch: CITY/LOOK > DOWNTOWN THINGS. `JAX.things`.
 - Look at them: `node tools/street/shots.mjs trash <out> each,far,hit,break,times,life`; triangles: `node tools/street/partcost.mjs trash`; beside the sheet: `python3 tools/street/compare.py`. In the city: `node tools/placelive.mjs`.
 - Build 1, trash cans: `images/feedback/bigpush/downtown/trash_built.webp`. 26 stand in the city.
+- Build 2, machines: `images/feedback/bigpush/downtown/machines_built.webp`. About 33 stand on the pavements; 97 wall units hang where the plain ones hung (`dtsWall`). `W.black(S, secs)` = street lamps near her go out and return; `W.lift(S, vy)` = a hop for her.
+- Build 3, poles + small things: `images/feedback/bigpush/downtown/poles_built.webp`, `small_built.webp`. `dtsKerb` sets the kerb of the whole lap by rule: telephone poles in runs of two to five with cables between, then one thing every 10 to 19 m on each side (half poles, half small things), clear of lamps, trees, tram legs, crossings and anything overhead. A POLE has no box (`dtsHer` keeps her out of it, so the camera never minds it); a car under 3.5 m/s shakes it, up to 10 m/s bends it (`S.bend`, core.js), faster breaks it.
 
 ## BUILT: the block before the spire (Dec 24)
 `src/12zzzz_downtown.js` (`DTN`, `JAX.downtown`), `?sb=street`, plan metres x 5..131, z 81..152 (x - RD.O.x). Perf VEHICLES/ROADS: DOWNTOWN (`jax.downtown` OFF = the city as it was; reloads).
