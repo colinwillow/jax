@@ -53,14 +53,17 @@ F P Q L are the race's letters. Compared = Mothers, chips, robots by kind, winne
 
 **Bytes** (kB/s, sends / receives): two people about 10 / 6 for the owner, the reverse for the guest. Four on LONGWAVE: a guest 2.6 / 12 to 13.5, the owner 7 / 8 (24 robots). With three or more, whoever has nobody within 70 m sends every second pose (`NPZ.far`, 16m).
 
-**Waiting for Colin's word:** the match list. `server/worker.js` knows 'mother', 'battle', 'pit' and is NOT deployed; after that `QBT.live = true`.
+**The match list is live** (Colin's go, Dec 24): the server knows 'mother', 'battle' and 'pit', and `QBT.live` is true.
 
 **Open:**
 - Never seen on a real phone or over the real relay. First thing to do.
 - The changing map has no letter and no row in the menu.
 - Somebody whose phone sleeps for more than 6 s loses the owner's role, and with a third person waiting in the pit also the seat.
+- A big machine's lost plates, arms and leg follow the owner's health number in the guest's tick; somebody who comes in late finds them gone (`NBT.worn`, no bang). A hive's storeys come with the 'b' message.
+- The rivals of the empty homes (`src/16w_netrivals.js`): the owner sends each like a player, 8 poses a second within 40 m of a friend, 4 within 90 m, about 1.4 beyond; in a car they are hidden (the car draws its driver). Names in the home's colour. A guest with a rival beside gets 11 (BATTLEGROUND) to 12 kB/s (LONGWAVE). MOTHER MATCH by two has no rivals.
+- A friend's hero arriving in play: its textures are made smaller one a frame (`src/16v_friendload.js`). What is left is the cloth's measuring (07 `bodyCaps`, about 45 ms once on this machine).
+- Checked with a friend, 75 ms each way, 3 % loss: FUN TRACK, one lap by two and four rivals (same order and times on both, to the hundredth) and a SHOOTOUT (hits, knockouts, places to come back).
 - Checked with a friend: a car shot at, blown up and repaired (every piece the same on both phones); machines on raised ground (`NBT.high` keeps their height the owner's).
-- A big machine that lost plates or an arm looks whole to somebody who comes in later, until its next hit.
 - Four people near each other cost a guest about 20 kB/s: the poses (16m) are two thirds of that.
 - In the pit upright you hardly see your friend on the far stand.
 
@@ -130,7 +133,7 @@ Here is what the MAP does. The owner decides and says it once, in `bw`:
 THE RIDES: with friends every phone has only its own truck, in its own yard; the others see it there (15j). What a guest buys that is planted or worn (pylon, armour, ship) is paid with `bq` `pay`.
 Somebody who comes in the middle gets all of it in `bs`.`g` (`NBT.snap`, `NBT.putSnap`). ANOTHER MAP: `NBT.x.push([name, ...])` on the owner, `NBT.ev[name]` on the others, `NBT.wishes[name]` for what a guest asks, a row in snap and putSnap.
 
-## WHOEVER IS THERE (`src/16s_quickbattle.js`), ready, OFF
+## WHOEVER IS THERE (`src/16s_quickbattle.js`), ON since Dec 24
 Mother Match, battleground, LONGWAVE and THE PIT with strangers, through the match list. Two switches: `server/worker.js` must be deployed (its `MODES` now has `mother`, `battle` and `pit`), then `QBT.live = true` shows the ONLINE button. `?qb=1` = on for one phone.
 Menu: ONLINE asks the list; it finds one (any map: the code's letter is the map) or opens a room. The room: nobody in 15 s (`QBT.door`) = bots play, the list keeps hearing how many places are free, a late one takes a bot's place (Mother Match: a new match starts). Full or silent for 14 s = a room of one's own.
 
@@ -210,7 +213,7 @@ PLAY > RACE > WITH: **RIVALS** (alone), **ONLINE** (whoever is there), **FRIENDS
 
 **Build "CUBE RACE + CITY LAP online" (Dec 24).** LOCAL, two people on each: waiting, count, GO, the same order and times, podium together; on the cube also a rematch and RACE ALONE while the other goes on. NOT checked: a whole lap driven (the finish was set by the test), two cars over an edge of the cube, a fall with somebody watching, three or four people there, a bad line there. Triangles: city 195k to 256k in the race (up to 313k in the waiting view), cube 212k to 274k: over the budget, and near it alone too.
 
-**Build "Power-ups between people" (Dec 24).** `src/15u_raceitems.js`, docs/RACING.md "POWER-UPS IN A RACE". In a race everybody's car is projected forward by the measured delay (`NRP`). LOCAL, two people, 75 ms each way, 3 %: whole races on CITY LAP and THE PEAK. A trap: a field called `to` in a message sends it to that player alone. A trap for tests: without drawing (`lookRender` off) the phones run at 25 to 30 frames; with it at 4, and places look 30 m apart. Then FUN TRACK with three people on the same line, a whole lap: everybody on average 1 to 2 m from their true place (12 m for a moment), one table. Two people of one name get their seat's number. CUBE RACE with three: other people's cars never said they were there (`o.up`, only the breakable build set it), so nobody could be aimed at or hit; fixed in 15j_netcars. Then: people 1 to 2 m from their true place, rivals 1 to 4 m, a wasp from person to person lands, one table. Four browsers ran a cube race before that fix, not after it. NOT checked: real phones.
+**Build "Power-ups between people" (Dec 24).** `src/15u_raceitems.js`, docs/RACING.md "POWER-UPS IN A RACE". In a race everybody's car is projected forward by the measured delay (`NRP`). LOCAL, two people, 75 ms each way, 3 %: whole races on CITY LAP and THE PEAK. A trap: a field called `to` in a message sends it to that player alone. A trap for tests: without drawing (`lookRender` off) the phones run at 25 to 30 frames; with it at 4, and places look 30 m apart. Then FUN TRACK with three people on the same line, a whole lap: everybody on average 1 to 2 m from their true place (12 m for a moment), one table. Two people of one name get their seat's number. CUBE RACE with three: other people's cars never said they were there (`o.up`, only the breakable build set it), so nobody could be aimed at or hit; fixed in 15j_netcars. Then: people 1 to 2 m from their true place, rivals 1 to 4 m, a wasp from person to person lands, one table. Then CUBE RACE with four people, a whole race: everybody 1 to 2 m from their true place (5 m at most), one table, no errors. NOT checked: real phones.
 
 ## THE RACE GARAGE IN FRONT OF IT
 FUN TRACK with FRIENDS or ONLINE starts in the race garage (`&rg=1`): the garage worker's `src/15o_rgonline.js`, described in docs/RACE_GARAGE.md "Online in the ring". THE PEAK, CUBE RACE and CITY LAP wait on the grid as before.
