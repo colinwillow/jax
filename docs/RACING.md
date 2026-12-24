@@ -29,7 +29,7 @@ How it was looked at: a headless browser on the LOW setting. FUN TRACK, THE PEAK
 ## 2. THE LAUNCH LINE-UP
 | | track | its character | what it lacks |
 |---|---|---|---|
-| 1 | FUN TRACK | the toy box: jumps, loop, stompers, lake | done: dry road, boards, trees, bowling pins. Left: easy is very easy |
+| 1 | FUN TRACK | the toy box: jumps, loop, stompers, lake | done: dry road, boards, trees, bowling pins |
 | 2 | THE PEAK | climb, one huge launch, a mad way down | done: painted by height, boards, banners, snowmen. Left: the start and the way down are plain |
 | 3 | CITY LAP | our city at night in the rain, flat and fast | done: race, big jump, short cut. Left: the corner at 3,790 m is over budget |
 | 4 | CUBE RACE | gravity: six sides of a cube | done: shared race, rubber ducks. Left: the start line is over budget |
@@ -46,7 +46,16 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 
 - **She starts seated** in the ride she picked. On foot or BIG LUG picked: her own car.
 - **Rivals** (`RCT.riv`, `RCR`): five heroes in their own cars, never hers, a driver in each (one draw for all). Shuffled every race: who is fast changes. A blown car throws its driver.
-- **Levels** (`RCL`): `pace` = how fast the best one laps, `band` = how much the field waits for her (3 to 7 %, it was up to 25 %). Fun track, best rival: about 3:23 on HARD, 3:30 to 3:38 on MEDIUM. A lap at 34 m/s without any mistake or boost: 3:27.
+- **THE LEVELS** (`RCPACE` in 15j, one table for all four tracks; `RCL` holds the band and the pay). One yardstick: the autopilot at 34 m/s, the common top speed, no boost, no short cut. EASY is preselected (online stays MEDIUM). `band` = how much the field waits for her, 3.5 to 7 %. Measured Dec 24 with the new car table:
+
+| | EASY | MEDIUM | HARD |
+|---|---|---|---|
+| FUN TRACK | 1st by 11 s (at .98, now 1.01) | 2nd | 6th by .1 s (at 1.17, now 1.165) |
+| THE PEAK | 1st by 5 s | 3rd, 4th (at 1.1, now 1.095) | 6th by .6 s (at 1.125, now 1.115) |
+| CUBE RACE | 1st by 5 s | 3rd, 3rd, 3rd | 5th, 4th, 5th |
+| CITY LAP | 1st by 6 s | 2nd, 3rd, 3rd | 5th, 5th, 5th |
+
+  The last small steps ("now") were not raced again. A changed car table or track means: measure again.
 - **A mistake costs seconds**: she comes back where she went off, 2 s. At the one big gap she tries again from the run-up; the third time she is over.
 - **Prizes**: 40 / 28 / 20 / 14 / 10 / 8 chips, x 1.5 on MEDIUM, x 2 on HARD. A crate for the first three; the winner's is UNCOMMON at least. The odds are on the crate's own page.
 - **The PLAY menu**: one RACE card first. FUN TRACK, THE PEAK, CUBE RACE, RACE TRACK and BIKE TRACK have no card of their own any more (CUBE RACE is in RACE); all pages still open from the sandbox list.
@@ -87,7 +96,7 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 ### Still open
 - Nobody has driven these races on a phone yet: only an autopilot, without a screen. Touch, gamepad, the other rides and the truck on the city, cube and peak: not tried.
 - Rivals do not use power-ups. They can be shot on all tracks now (city and cube: `src/15p_rivalhit.js`: a bullet takes 3.5 % of their speed, about 1.5 s of steady fire or one blast close by spins them round and they drop to walking pace; 4 s safe after that; never in the air).
-- Balance by the autopilot (30 to 34 m/s, never takes a short cut): FUN easy is won by 25 s, the other three by 2 to 8; city and cube are 6th on medium and hard. A person has to say what is right (`FRC` bands, `RCC.k.pace`, `CATC.who`).
+- Balance is set for an autopilot (THE LEVELS above). A person has to say whether it feels right.
 - Over budget (160 draws / 220k, LOW, upright): the city's shop street, 3,730 to 3,800 m (237k alone; five rivals placed close ahead: 253k at night, 276k in the evening; a whole medium race at night peaked at 230k, driven with the change named next still in). Tried and taken out: full detail for only one rival there, no gain, the cube's start line (246k), the intro films.
 - Online each phone has its own snowmen, pins, boxes and ducks.
 - Colours: evening and dream looked at on FUN TRACK and THE PEAK; the city in all four ([evening](../images/feedback/racing_city_evening.jpg)); the cube has its own six lights.
