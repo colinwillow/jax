@@ -46,6 +46,9 @@ How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the
 - **Rivals** (`core.bots`, `core.detour`, `wall.bots`): on 60 % of their drives to a Mother they fetch the core first, if the detour is short enough (they stay on the road and hook it in passing, `rb`), and on 40 % they go in through the weak wall (one long bend from the gate road, `wall.off`). Forced in a test, 8 of 8 drives arrived. The one that lit it runs home.
 - For playing online: all state is in `BGRM` (`st t s V p v sp`, `W[i].on / t`); only the owner of the match may run `bgrCore` / `bgrBoom` and break walls.
 
+### Cost, sideways (the widest view)
+On LOW a car or the truck more than 105 m off is not drawn (`BGM.car`; 220 m on other settings; it keeps its place and its rules), at most three of the sky's squids fly here (`BGM.squids`), and the giant ring on the horizon is left out when it is behind her. Night, sideways, no match running: city gate 158 draws / 220k -> 131 / 193k, table top 161 / 203k -> 143 / 175k. In the middle of a match the gate was still 169 / 229k in one look. The two "hives" that show up in such a list are rival Mothers far off (5.7k each): they are the goal, so they stay.
+
 ### The big forms and the wild side (`src/12zzzzz_bgwild.js`, pass 1b)
 - **THE TABLE** (east, between quarry and woods): 18 m high, a dirt track over its back, a cliff on the crossing's side. From its top you see the whole map. A buggy going straight at the edge flies about 20 m high and lands by the crossing.
 - **TWO BLUFFS** by the river, 12 m, one on the city's shore, one on the woods': grass behind, rock and water in front. The west stays low: THE HOLLOW and calm ground, so the high side and the low side are two different fights.
