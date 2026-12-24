@@ -37,6 +37,6 @@ Each step ends with pictures and a count; stop after any of them and it still lo
 1. Canal, street, ramps, rails: the surfaces she rides. 2. City outlines and light. 3. The country bank. 4. The houses. 5. Street art and street things.
 
 ## Open
-- **Time of day.** The painting is dusk. The game has day, evening and night here; the look must hold in all, dusk is the one it is tuned for.
+- **Time of day.** Tuned for dusk (agreed Dec 24). It must hold in day, evening, night and dream; dream is the default, so check that one first.
 - **The name.** CANAL STREET is a real place. Ideas: DRAIN STREET, THE DITCH, LOW WATER. Colin picks.
 - Waits for Colin: he skates the grey build first.

@@ -187,20 +187,31 @@ KL.wsrc = { n: 0, a: Array.from({ length: 8 }, () => new THREE.Vector4()), b: Ar
 // screen-space refraction (rings, tracers, the combo ripple: look.js KL.wscr); WSCR.blast the explosions' rings on top (1 on its slider = .6 of before)
 const WSCR = { k: 1, blast: .6 }; try { const a = parseFloat(localStorage.getItem('jax.scrw')), b = parseFloat(localStorage.getItem('jax.blastw')); if (a >= 0 && a <= 1.5) WSCR.k = a; if (b >= 0 && b <= 1.5) WSCR.blast = b * .6; } catch (e) {}
 KL.wscr = WSCR.k;
+/* IN A VEHICLE (his: 'the car looks smeared and glitchy'): rings and tracers bend the picture at WSCR.car of their strength, and the red / blue split clears round the car as it does round her
+   in a slide. A thing in motion stays readable. Perf LOOK: WARP WHILE DRIVING (jax.carwarp; 1 = as on foot) */
+WSCR.car = .3; try { const c = parseFloat(localStorage.getItem('jax.carwarp')); if (c >= 0 && c <= 1) WSCR.car = c; } catch (e) {}
+/* A LIMIT for every ring but the slide's own: a blow beside a parked car bent it by 60 px on his phone, split red / blue: no more than WSCR.cap of the screen's height now
+   (the split .4 of it). Perf LOOK: WARP LIMIT (jax.warpcap, 0 = none, as before) */
+WSCR.cap = .016; try { const c = parseFloat(localStorage.getItem('jax.warpcap')); if (c >= 0 && c <= .1) WSCR.cap = c; } catch (e) {}
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'WARP LIMIT (hits, blasts): ' + (WSCR.cap ? (WSCR.cap * 100).toFixed(1) + ' % of the screen' : 'NONE (as before)'); l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WSCR.cap = WSCR.cap ? 0 : .016; l(); try { localStorage.setItem('jax.warpcap', String(WSCR.cap)); } catch (er) {} }); perfRow('LOOK', b); }, 0);
+function warpCar() { try { return WSCR.car < 1 && typeof carBusy === 'function' && !!carBusy(null); } catch (e) { return false; } }
+setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'WARP WHILE DRIVING: ' + Math.round(WSCR.car * 100) + ' % (100 = as on foot)'; l();
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); WSCR.car = { 0: .3, .3: 1, 1: 0 }[WSCR.car] ?? .3; l(); try { localStorage.setItem('jax.carwarp', String(WSCR.car)); } catch (er) {} }); perfRow('LOOK', b); }, 0);
 const WRINGS = []; const _wA = new THREE.Vector3(), _wB = new THREE.Vector3(), _wC = new THREE.Vector3();
 function warpPow(U) { const c = typeof COMBO !== 'undefined' ? COMBO.n : 0, lv = c >= 10 ? 3 : c >= 6 ? 2 : c >= 3 ? 1 : 0;   // the weapon, a power-up, the combo level
   return (U && U.pw ? 1.4 : 1) * (1 + lv * .35); }
 function warpScr(p, o) { o.copy(p).project(camera); return o.z < 1 && Math.abs(o.x) < 1.6 && Math.abs(o.y) < 1.6; }
-function warpLocal(dt) { const W = KL.wsrc; let n = 0; const tanH = Math.tan(camera.fov * Math.PI / 360);
+function warpLocal(dt) { const W = KL.wsrc; let n = 0; const tanH = Math.tan(camera.fov * Math.PI / 360), car = warpCar(), ck = car ? WSCR.car : 1;
   for (let i = WRINGS.length - 1; i >= 0; i--) { const R = WRINGS[i]; R.t += dt / WARP.airLife; if (R.t >= R.life) WRINGS.splice(i, 1); }
   for (let i = WRINGS.length - 1; i >= 0 && n < 4; i--) { const R = WRINGS[i]; if (!warpScr(R.p, _wA)) continue; const dist = Math.max(1, camera.position.distanceTo(R.p)), sc = 1 / (2 * dist * tanH), k = 1 - R.t / R.life;
-    const ks = k * k * .035 * WARP.air * WSCR.k; W.a[n].set((_wA.x + 1) / 2, (_wA.y + 1) / 2, (R.chs != null ? R.chs : R.str) * ks, 0);   /* a ring: A.z = its colour-split strength (absolute) */ W.b[n].set(Math.max(.012, R.w * sc), R.str * ks, 1, R.t * R.v * sc); n++; }
+    const ks = k * k * .035 * WARP.air * WSCR.k * ck; const cp = R.sl ? 0 : WSCR.cap, lim = (v, m) => cp ? v / (1 + v / m) : v; W.a[n].set((_wA.x + 1) / 2, (_wA.y + 1) / 2, lim((R.chs != null ? R.chs : R.str) * ks, cp * .4), 0);   /* a ring: A.z = its colour-split strength (absolute) */ W.b[n].set(Math.max(.012, R.w * sc), lim(R.str * ks, cp), 1, R.t * R.v * sc); n++; }
   if (WARP.tracers && warpOn('LOCAL')) for (let i = bullets.length - 1; i >= 0 && n < 8; i--) { const U = bullets[i]; if (!U.m) continue; const sp = U.v.length(); if (sp < 5) continue;
     _wB.copy(U.m.position); _wC.copy(U.v).multiplyScalar(-Math.min(U.age, .07)).add(_wB); if (!warpScr(_wB, _wA) || !warpScr(_wC, _wC)) continue;
     const dist = Math.max(1.5, camera.position.distanceTo(U.m.position)); W.a[n].set((_wC.x + 1) / 2, (_wC.y + 1) / 2, (_wA.x + 1) / 2, (_wA.y + 1) / 2);
-    W.b[n].set(Math.min(.05, .5 / (2 * dist * tanH) + .006), .022 * warpPow(U) * Math.min(1, U.age * 20) * WSCR.k, 0, 0); n++; }
+    W.b[n].set(Math.min(.05, .5 / (2 * dist * tanH) + .006), .022 * warpPow(U) * Math.min(1, U.age * 20) * WSCR.k * ck, 0, 0); n++; }
   W.n = n;
-  { const sl = player.slideT > 0; SLFX.fade = sl ? 1 : Math.max(0, SLFX.fade - dt * 2.5); const c = W.c || (W.c = new THREE.Vector3()); if (SLFX.fade > 0 && warpScr(_wB.copy(player.pos).setY(player.pos.y + .9), _wA)) c.set((_wA.x + 1) / 2, (_wA.y + 1) / 2, SLFX.fade); else c.z = 0; } }   /* her silhouette: the chroma clears round her while she slides */
+  { const sl = player.slideT > 0 || car; SLFX.fade = sl ? 1 : Math.max(0, SLFX.fade - dt * 2.5); const c = W.c || (W.c = new THREE.Vector3()); if (SLFX.fade > 0 && warpScr(_wB.copy(player.pos).setY(player.pos.y + .9), _wA)) c.set((_wA.x + 1) / 2, (_wA.y + 1) / 2, SLFX.fade); else c.z = 0; } }   /* her silhouette: the chroma clears round her while she slides */
 // ---- GRID WARP: SHEET (build 270, his on 265-269: "nothing is deforming the grid anywhere near what ROBITS did... it may have pulled the wrong code").
 // It had: ROBITS has two grids and the good one is NOT the legacy Grid3D (above) but `class GridSheet` (robits index.html ~48895: the cube faces, the cage,
 // the platform floors -- "grid-sheet-grade deform"). Ported here line for line, IN ROBITS' OWN UNITS: a sheet's group is scaled 1/16, so one cell = 16 units
@@ -435,7 +446,7 @@ function slK(k) { return SLFX.master * (k === 'master' ? 1 : SLFX[k]); }
 function warpBlast(p, R = 2.3, power = 1, fx = null, snd = 'boom', launch = 1) { const power0 = power, sl = !!WARP.slide; if (!sl && typeof arnRip === 'function') arnRip(p.x, p.y, p.z, Math.min(2, .8 + R * .25 * power));   /* (05y) a blast near the arena walls */ if (sl) power *= slK('warp'); if (NET.noWarp) return; netKick(['b', p.x, p.y, p.z, R, power, fx || '', snd || '', launch]); /* ONLINE (11_net) */ if (WARP.mode === 'OFF') return; const pw = Math.min(2, sl ? power : Math.max(.5, power)) * warpPow(null) * WARP.gain;   /* (build 597) a slide's power has no floor: SLIDE WARP 0 = no grid */
   /* the AIR ring (build 597, his: "turned all the way DOWN it made it way MORE exaggerated"): its refraction and its colour split are now SEPARATE absolute
      strengths (was a ratio chroma / ring -- ring near 0 blew the split up x20). A blast's ring at WSCR.blast (.6 of 596 = BLAST WARP 1) */
-  if (wAir()) { const b = 2.4 * Math.min(1.6, Math.min(2, Math.max(.5, power0)) * warpPow(null) * WARP.gain) * (sl ? 1 : WSCR.blast), st = b * (sl ? slK('ring') : 1); WRINGS.push({ p: p.clone(), t: 0, life: .7, str: st, v: 14, w: .9, chs: sl ? b * slK('chroma') : st }); if (WRINGS.length > 16) WRINGS.shift(); }   /* (the slide's power already carries x warp: undone for the ring) */
+  if (wAir()) { const b = 2.4 * Math.min(1.6, Math.min(2, Math.max(.5, power0)) * warpPow(null) * WARP.gain) * (sl ? 1 : WSCR.blast), st = b * (sl ? slK('ring') : 1); WRINGS.push({ p: p.clone(), t: 0, life: .7, str: st, v: 14, w: .9, chs: sl ? b * slK('chroma') : st, sl: sl ? 1 : 0 }); if (WRINGS.length > 16) WRINGS.shift(); }   /* (the slide's power already carries x warp: undone for the ring) */
   const kind0 = fx === 'vortex' ? 'vortex' : fx === 'robot' ? 'robot' : (fx === 'pop' || snd === 'pop') ? 'pop' : (fx === 'plasma' || snd === 'plasma') ? 'plasma' : launch > 1.3 || R >= 2.9 ? 'crater' : 'rocket';
   if (wSheet()) { WARP.last = kind0; const c = hexRGB(facWarp(WKCOL[kind0] || WKCOL.rocket, kind0)), reach = (R * 2 + 1.5) * 16;   /* ROBITS sheet powers: rocket 12, bomb / barrel ~9, arrow 7, nuke 16, grenade 3.5 */
     const P = { rocket: 12, crater: 9, plasma: 7, vortex: 5, robot: 16, pop: 3 }[kind0] * pw; const ek = Math.min(1.3, Math.max(.7, pw)); wsBlast(p, P, reach, c, { rv: { rocket: 4, crater: 3.5, plasma: 3, vortex: 3, robot: 4.5, pop: 2 }[kind0] * ek, carry: { rocket: 12, crater: 10, plasma: 9, vortex: 8, robot: 14, pop: 4 }[kind0] * ek });

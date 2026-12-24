@@ -2528,10 +2528,10 @@ function titleRes() { if (selecting && TQ.res === 'FULL') { const now = performa
 function tqStudio() { if (TQ.studio) return TQ.studio;
   const e = new THREE.Scene(), room = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshBasicMaterial({ color: 0x3c3c3e, side: THREE.BackSide })); e.add(room);
   for (const [x, y, z, k] of [[-3, 3, 3, 3], [3, 1, 2, 1.2], [0, 2, -4, 1.5]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k) })); p.position.set(x, y, z); p.lookAt(0, 1, 0); e.add(p); }
-  const pm = new THREE.PMREMGenerator(renderer), env = pm.fromScene(e, .04, .1, 100, { size: hpmEnv() }).texture; pm.dispose();
+  /* (SPEED 14) its light picture (6 MB) is made when the title first shows it: a sandbox that starts straight in play never does */ let env = null; const mkEnv = () => { if (!env) { const pm = new THREE.PMREMGenerator(renderer); env = pm.fromScene(e, .04, .1, 100, { size: hpmEnv() }).texture; pm.dispose(); } return env; };
   const key = new THREE.DirectionalLight(0xfff6ee, 0), fill = new THREE.DirectionalLight(0xdfe8ff, 0), rim = new THREE.DirectionalLight(0xffffff, 0), hemi = new THREE.HemisphereLight(0xffffff, 0x4a4a4a, 0);
   key.position.set(-2, 3.2, 3.5); fill.position.set(3, 1.2, 2.5); rim.position.set(1.2, 2.6, -3.5); stage.add(key, fill, rim, hemi);
-  return TQ.studio = { env, L: [[key, 1.25], [fill, .45], [rim, .85], [hemi, .3]], gameEnv: stage.environment, gameEnvK: stage.environmentIntensity }; }
+  return TQ.studio = { get env() { return mkEnv(); }, L: [[key, 1.25], [fill, .45], [rim, .85], [hemi, .3]], gameEnv: stage.environment, gameEnvK: stage.environmentIntensity }; }
 function tqGrad() { if (TQ.grad) return TQ.grad; const c = document.createElement('canvas'); c.width = 512; c.height = 1024; const x = c.getContext('2d');
   const g = x.createRadialGradient(256, 440, 0, 256, 440, 640); g.addColorStop(0, '#4b4c50'); g.addColorStop(.55, '#2c2d30'); g.addColorStop(1, '#18191b'); x.fillStyle = g; x.fillRect(0, 0, 512, 1024);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return TQ.grad = t; }
@@ -2570,7 +2570,9 @@ function titleRender(dt) {
   const S = tqStudio(); TQ.k = damp(TQ.k, TQ.light === 'STUDIO' ? 1 : 0, 8, dt);
   for (const [L, k] of S.L) L.intensity = k * TQ.k; for (const [L, k] of STAGEL.game) L.intensity = k * (1 - TQ.k);
   if (STAGEL.key) STAGEL.key.castShadow = TQ.k < .5;
-  if (TQ.k >= .5) { stage.environment = S.env; stage.environmentIntensity = 1; } else { stage.environment = S.gameEnv; stage.environmentIntensity = S.gameEnvK; }
+  if (TQ.direct === undefined) TQ.direct = SMS.on && MEMSAFE.low && /[?&]go=1(&|$)/.test(location.search); if (TQ.direct && PLOAD.fade) TQ.direct = false;   /* (back on the title after play: made then) */
+  if (TQ.direct && scene.environment) S.gameEnv = scene.environment;
+  if (TQ.k >= .5 && !TQ.direct) { stage.environment = S.env; stage.environmentIntensity = 1; } else { stage.environment = S.gameEnv; stage.environmentIntensity = S.gameEnvK; }
   // BG: the stage dressing hidden behind a plain gradient
   if (TQ.bg === 'OFF' || TQ.bg === 'MOON' || TQ.bg === 'BAY') { if (!TQ.hid) { TQ.hid = []; for (const c of stage.children) if (c !== selRoot && !c.isLight && c.visible && !c.userData.tkeep) { c.visible = false; TQ.hid.push(c); } } stage.background = TQ.bg === 'MOON' ? tqMoon() || tqGrad() : TQ.bg === 'BAY' ? (tqMoon(), TBAY.bg) : tqGrad(); }
   else if (TQ.hid) { for (const c of TQ.hid) c.visible = true; TQ.hid = null; stage.background = STAGEBG.on && STAGEBG.tex ? STAGEBG.tex : null; }

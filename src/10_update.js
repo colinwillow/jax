@@ -1646,6 +1646,7 @@ lookSet(LOOK.mode);
 /* (792, his: "any test stuff -- a SANDBOX button on the start screen, all our sandboxes / test levels / new dynamics in there, so we can always find it")
    SANDBOXES: one row per test level. A new sandbox = one row here (id = its ?sb= / query, name, one line of what it is). */
 const SANDBOXES = [
+  { q: 'sb=sky', name: 'THE SKY ROOM', d: 'one small roof, six painted skies, all four times, a tint on top; the new squid and the floating things' },
   { q: 'sb=drop', name: 'THE DROP', d: 'open a crate: four crates from common to rare, seven kinds of things inside. Tap = skip, hold = faster; OPEN 5 / 10, SLOW, the ODDS' },
   { q: 'sb=showroom', name: 'SHOWROOM', d: 'every new piece alone on a lift: arrows = the next one, buttons = its moves, drag = turn, pinch = zoom, all four times of day, TURNTABLE, CLEAN (no buttons)' },
   { q: 'sb=neon01', name: 'NEON DISTRICT', d: 'World 1 remix · Clear the crossing, jump the pink rooftops and power the gravity launchers.' },
@@ -1699,6 +1700,7 @@ const SANDBOXES = [
   { q: 'sb=orbit', name: 'GRAVITY ORBIT', d: 'the flat world + floating cubes with their own gravity' },
   { q: 'sb=planet', name: 'PLANET CITY', d: 'Planet City step 1: OUR city (the seeded city grid: its streets, block buildings, breakables, look) drawn bent onto a 255 m ball -- streets curve over the horizon; the other faces are a painted stand-in; FLY OUT (perf MISC: PLANET) to see the whole ball' },
   { q: 'sb=w1cube', name: 'W1 GRAVITY CUBE', d: 'World 1 piece 2: the 48 m gravity cube world over a stand-in slab + tower; the stand-in pad flies her onto it; walk all 6 faces to the power node on the hidden face (05zo)' },
+  { q: 'sb=skyhive', name: 'THE SKY HIVE', d: 'a round machine in the sky with its own gravity. Get shot up to it, take its three machines apart, and it throws you home (docs/SKY_HIVE.md)' },
   { q: 'sb=w1sphere', name: 'W1 SPHERE', direct: true, d: 'World 1 piece 3: the little round block PLANET (6 m) over the city -- its COLOUR LOCK: 8 sections cycle colours; slam / land on / hit each one while it shows the same colour, all 8 before the clock runs out, and it opens to the core; perf DEBUG: W1 SPHERE rows (puzzle COLOUR / BANDS / NONE, put her on the landing / socket) (12s)' },
   { q: 'sb=w1tiers', name: 'W1 TIERS', direct: true, d: 'World 1 piece 3: the SPINNING TIERS -- a floating block of three turning tiers, a colour on each side; every hit stops the next tier; line the colours up (or match the socket) and it drops into its socket; perf DEBUG: W1 TIERS rows (MATCH / SOCKET, reset) (12s)' },
   { q: 'sb=beacon', name: 'SECTOR BEACON', d: 'clear the bases, take the crystal: the beacon lights up, READY to arm' },
@@ -1709,6 +1711,7 @@ const SANDBOXES = [
   { q: 'sb=voxel', name: 'VOXEL MESHER', d: 'the voxel mesher test' },
   { q: 'sb=supers', name: 'SUPER GROUND', d: 'every hero\'s SUPER: pick a HERO, slam the canister on her hip (the button; pad L3 + R3 together; keys U); STRAY = the flying machine that carries one, CRATE, ENDLESS, dummies that stand, move or fight back' },
   { q: 'sb=mother', name: 'MOTHER', d: 'two big machines that make little robots, one on each side: guard yours, break theirs; the same ground as the robot battleground' },
+  { q: 'sb=roads&two=1&mom=1', name: 'MOTHER MATCH, BIG ARENA', d: 'the Mother match in the two-sided arena: the plate by your Mother throws you on to the court; first there has the power' },
   { q: 'sb=cameras', name: 'SECURITY CAMERAS', d: 'three cameras on one cable: sneak past their light, or shoot the lens, knock the head off, send an EMP (X), cut the box; spotted = the tower sends wasps; the start plate puts it all back' },
   { q: 'sb=homeportal', name: 'HOME PORTAL', d: 'throw a puck: it unfolds into a doorway, you see the other yard through it, walk in and you are there; it folds up behind you' },
   { q: 'sb=swarm', name: 'ROBOT BATTLEGROUND', d: 'your little walkers, flyers and wasps against an enemy base 64 m away: watch them attack, retreat, get patched up and go back; buttons RESET, DUMMIES (stand / move / fight back), HOW MANY, AUTO RESET; every throwable is unlimited' },
@@ -1759,11 +1762,13 @@ const SBFOLDERS = [['WORLD 1', 'the World 1 sector and its pieces + kits'], ['CI
   ['CHARACTERS', 'dress a hero, look at a hero, shoot the armour off one'], ['ENEMIES', 'one enemy or base, alone'], ['VEHICLES', 'ride + fly'], ['NATURE & LOOK', 'nature, water, the start-screen set'], ['MECHANICS', 'one move or mechanic on a clean pad, tools'],
   ['ARCHIVE', 'old prototypes and tests']];
 const SBF = {
+  'sb=sky': ['NATURE & LOOK', 'six painted skies and what floats in them'],
   'sb=drop': ['CHARACTERS', 'open a crate: scrap box, tool case, vault drum, Big Bite'],
   'sb=showroom': ['MECHANICS', 'every new piece alone on a lift, its moves, all four times of day'],
   'sb=world1': ['WORLD 1', 'the whole Sector 01 blockout: drop in, first street, first spider fight'],
   'sb=w1core': ['WORLD 1', 'piece 1: the 60 m core tower -- climb it, light its beams'],
   'sb=w1cube': ['WORLD 1', 'piece 2: the 48 m gravity cube -- walk all 6 faces to its node'],
+  'sb=skyhive': ['WORLD 1', 'a small round machine in the sky, its own gravity, three beats'],
   'sb=w1sphere': ['WORLD 1', 'piece 3: the little round block planet + its colour lock'], 'sb=w1tiers': ['WORLD 1', 'piece 3: the spinning tiers puzzle'],
   'sb=w1pads': ['WORLD 1', 'piece 4: start pad, launcher cannon, exit pad'],
   'sb=w1bld': ['WORLD 1', 'kit: every building part on a shelf'],
@@ -1844,6 +1849,7 @@ const SBF = {
   'sb=sigilpad': ['MECHANICS', 'the turning sigil platform: land, it dips + expands'],
   'sb=supers': ['MECHANICS', 'every hero\'s super attack, the stray that carries one, dummies'],
   'sb=mother': ['MODES', 'two Mothers, one a side: guard yours, break theirs'],
+  'sb=roads&two=1&mom=1': ['MODES', 'MOTHER MATCH, BIG ARENA: race for the court, guard yours, break theirs'],
   'sb=cameras': ['ENEMIES', 'three security cameras, their cable box, a wasp tower, a prize'],
   'sb=homeportal': ['MECHANICS', 'throw a doorway, walk through it to another place'],
   'sb=swarm': ['MECHANICS', 'your thrown robots against an enemy base: attack, defend, follow'],

@@ -11,7 +11,7 @@ The look never changes damage, reach or timing: this part only draws; the moves 
 | Dash, old look | sheet cards | dodge_streak, dodge_swirl, 1024 | ~3 m | 1 draw, 2 textures | `dash` |
 | Slide | built in code (09 SLT: spikes, a trail strip, sparks) | none | 1-5 m long | 2-3 draws + sparks | `slide` |
 | Melee swipe and hit | sheet cards (09b) | smash_swipe3 1024x384, smash_hit3 1024x1024 | 2.6 m, 2.2 m | 1 draw a card, 2 textures | `melee` |
-| Slam, hard landing | code (puffs, sparks, debris) | none | 2-6 m | shared puff + spark pools | `land` (new) |
+| Slam, hard landing (before; now chapter 8) | code (puffs, sparks, debris) | none | 2-6 m | shared puff + spark pools | `land` (new) |
 | Double jump | jet feet kick + the flip card | thruster_loop, 1024 | 1 m | in the jet pool | `jetfeet`, `dash` |
 | Jetpack | sheet cards (05g JFB) | thruster_loop, 1024 | 1.35 m | 1-2 draws | `jetpack` |
 | Jet feet | same pool | thruster_loop, 1024 | .75 m | 1-2 draws | `jetfeet` |
@@ -19,7 +19,7 @@ The look never changes damage, reach or timing: this part only draws; the moves 
 | Car boost flame | flame meshes on the car (CARFL) + fire puffs | none | 1-2 m | 1 draw a nozzle | `boost` (new) |
 | Drift smoke | code (puffs) | none | 1-2.6 m | shared puff pool | `drift` (new) |
 | Grenade trail | code (puffs) | none | .3 m | shared puff pool | `blast` (new) |
-| Grenade blast | code (03g STYFX) + light + debris | none | 3 m | 1-2 draws | `blast` (new) |
+| Grenade blast (before; now chapter 8) | code (03g STYFX) + light + debris | none | 3 m | 1-2 draws | `blast` (new) |
 | Muzzle flash | sheet on small crossed cards (09 FLASH) | flash sheet | .3-.6 m | 1 draw a gun | `muzzle` (new) |
 | Rail grind | nothing drawn yet | - | - | - | - |
 
@@ -75,3 +75,25 @@ These are not in COS.items and not in the loadout the server knows: that needs a
 - Weak drawings: the glitch blast's middle is a plain white block; the paper blast thins out early.
 - All sheets are drawn by code; one generated picture was tried and not used.
 - Next: rail grind has no sparks yet; single pieces as drops need the server to know them.
+
+## 8. THE BLAST: LAYERED BALLS (`src/12zzzj_ballfx.js`)
+Colin, on the flat drawn card: "it's kinda lame... since the effect is made from essentially spheres, we can texture the spheres and layer stuff". The blast is 3-D again: 03g's idea (a hard noise mask that tears a ball open, dark violet inside, a twist) with many painted balls.
+Pictures: `images/feedback/bigpush/blast/` (grenade before / after; slam: old card, new, on a round planet, then rocket, barrel, dream, evening).
+
+**What one blast is** (`blsBoom`): a hot core, first in and first torn | 5 lumpy outer balls thrown out, each at its own moment | 4 small late ones | 4 burnt lumps that rise and stay till 1.6 s | a ball made of nothing but twisted strokes (`K` 3) | in the second mesh 9 spikes and 9 stones that fall and bounce. The lumps are in the ball's own shape (12 overlapping balls worked out once at load; the folds get ink).
+**The skin**: `images/fxsty/balls.ktx2`, 1024 x 512, 8 cells = the 8 styles. Red = value, green = second colour, blue = the burnt twin, alpha = its glowing edge. Painted sheets: `images/reference/fx_stylized/balls_a/b.webp`; pack: `python3 tools/fxsty/balls.py && node tools/fxpack.mjs balls` (PICK chooses a or b per style). A new hero style needs a cell there and a row in `BLS.cell`.
+**Who gets it**
+| Blast | Look | Size |
+|---|---|---|
+| her plain / sticky grenade, the garage button, the goal | her style, her colours | whole (`k` 1) |
+| her rockets and seekers | her style | small (`k` .7) |
+| barrels, enemies' and other players' plain blasts: any `explode` with the plain 'boom' and no `fx` | orange fire on the cracked skin (`BLSFIRE`): not her pink, not the enemies' cyan | small under 2.9 m, whole above |
+| slam, hard landing | her style; nothing in the middle, small towards the camera (`eye`), so she stays in sight | grows with the fall |
+| plasma, cluster, vortex, plant, EMP, the big robot | their own, untouched | - |
+
+**Numbers**: 2 draws for all blasts together, one shader, compiled behind the loader (0 compiles of it in play); 1,620 triangles a ball, about 25k for a whole blast; at most 6 live, 72 balls, 72 splinters; the third blast at once is a smaller one; the blast budget of 03 (BLB, BFX) still rules. Everything is cut out, not see-through, so overlapping balls hide each other.
+**Switches**: debug panel LOOK, BLAST: LAYERED BALLS / THE ONE BALL (`jax.blastfx`). `FXS.drawnBlast` true = the drawn card wins. Hit, reach, shake, sound and the light's strength are never touched; only the light's colour.
+**Looking**: `node tools/ballshot.mjs out.png ink,saw DAY ground|wall|air|slam` (bare stage, 2 s); `node tools/ballgame.mjs [sandbox] &` boots the game once and then takes a picture per `curl` (see its first lines).
+**Tried and dropped**: evenly spread lumps (looked like grapes), a wide band of light (hid the balls), a mostly white spray skin (washed out under the game's bloom), slam balls of full size on the camera's side (hid her).
+**Open**: never seen on a real iPhone (time for overdraw); the locker's preview still plays the flat card; the smoke is dark against a night sky; other players' grenades show as plain fire, not in their own style.
+**Careful**: after `npm i` in tools/, `bump.sh` runs texfit, which rewrites other people's textures in your folder. Move `tools/node_modules` away before you ship.

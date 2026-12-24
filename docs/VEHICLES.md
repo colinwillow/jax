@@ -9,6 +9,8 @@ The hero cars are in `docs/HERO_CARS.md`. These stand in the drive lot (`?sb=dri
 | **THE EGG** (flyer) | `?sb=drive`, left of the row, past the hovercraft; `?sb=showroom&piece=egg` | `src/12zzr_egg.js`; flies in `src/12zzzzz_eggfly.js` | `tools/vehicles/paint_egg.py` | right half of `images/reference/bigpush/vehicles/hover_and_egg.webp` |
 | **THE CHOPPER** | `?sb=drive`, in front of the row; `?sb=showroom&piece=chopper` | `src/12zzr_chopper.js`; rides in `src/12zzzzz_motorbikes.js` | `tools/vehicles/paint_chopper.py` | `images/reference/bigpush/vehicles/bikes.webp`; docs/MOTORBIKES.md |
 | **FAT WHEELS** (twin nose guns) | `?sb=drive`, beside the chopper; `?sb=showroom&piece=fatwheels` | `src/12zzr_fatwheels.js`; rides in `src/12zzzzz_motorbikes.js` | `tools/vehicles/paint_fatwheels.py` | the same sheet, top middle |
+| **THE RING** (she sits in the wheel) | `?sb=drive`, past FAT WHEELS; `?sb=showroom&piece=ring` | `src/12zzr_ring.js`; rides in `src/12zzzzz_motorbikes.js` | `tools/vehicles/paint_ring.py` | the same sheet |
+| **THE BATTERING GUN** (skid, one huge gun, pushes through) | `?sb=drive`, past THE RING; `?sb=showroom&piece=battergun` | `src/12zzr_battergun.js`; rides in `src/12zzzzz_motorbikes.js` | `tools/vehicles/paint_battergun.py` | the same sheet |
 
 ## How one is made
 1. A design sheet (one picture) in `images/reference/bigpush/vehicles/`.
