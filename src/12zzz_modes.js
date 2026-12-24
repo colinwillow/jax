@@ -10,7 +10,7 @@
 //   12 botMatch seats the bots (1v1: one enemy; 2v2: an ally + two enemies; FREE FOR ALL: three, everyone for themselves). STOCK = pooled team lives (FFA:
 //   your own; out bots stay down), TIME = most KOs. A chip shows it; the end card has REMATCH + BACK TO MENU. SMASHBALL gets the same chip + end card (ARNM).
 // Perf TITLE: PLAY MENU CARDS (jax.modemenu: CARDS / OLD = the old three-tile QUICK PLAY).
-var MODES = { on: (() => { try { return localStorage.getItem('jax.modemenu') !== 'OLD'; } catch (e) { return true; } })(), log: [],
+var MODES = { on: (() => { try { return localStorage.getItem('jax.modemenu') !== 'OLD'; } catch (e) { return true; } })(), one: (() => { try { return localStorage.getItem('jax.onemenu') !== 'OLD'; } catch (e) { return true; } })() /* 17a_onemenu */, log: [],
   CATS: [['new', 'JUST ADDED', 'fresh out of the workshop'], ['explore', 'EXPLORE', 'walk, run, wall-run, find things'], ['drive', 'DRIVE', 'cars and bikes'], ['fight', 'FIGHT', 'you against bots and waves'], ['sport', 'SPORT', 'teams, goals, territory']],
   LIST: [
     { id: 'hub2', cat: 'new', t: 'THE NEW HUB', s: 'choose her on the stage, then the stage opens and she walks in', url: 'sb=hub2' },

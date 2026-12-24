@@ -416,7 +416,7 @@ function update(dt) {
     P.leanF = damp(P.leanF || 0, on * (clamp((ax * fxl + az * fzl) * LEAN.acc + spd * LEAN.run, -LEAN.max, LEAN.max) + (typeof FSPR !== 'undefined' && FSPR.feel.LEAN ? FSPR.lean * fsprK() : 0)), LEAN.rate, dt); /* (07b SPRINT LEAN) */
     P.bank = damp(P.bank || 0, on * clamp(-yr * spd * LEAN.bank, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.dip = damp(P.dip || 0, 0, 9, dt); P.dipS = damp(P.dipS || 0, P.dip, 28, dt); /* (614) the landing dip EASES in (it used to drop the body in one frame) */
-    model.rotation.set(P.leanF, 0, P.bank); model.position.set(0, (P.danceY || 0) - P.dipS, 0); /* danceY: 14e, an upside-down dance */   /* (05zt LAND ROLL) the rise out of the roll's tuck */
+    model.rotation.set(P.leanF + (MGC.lean || 0) * on /* 12qi: leaning against the super beam */, 0, P.bank); model.position.set(0, (P.danceY || 0) - P.dipS, 0); /* danceY: 14e, an upside-down dance */   /* (05zt LAND ROLL) the rise out of the roll's tuck */
     if (P.kd && P.kd.ph === 'fly') { // tipped about his HIPS so the arc is traced head-first (forward on his stomach, backward on his back)
       const th = (P.kd.back ? -1 : 1) * Math.min(P.kd.tilt, KD.tiltMax), h = KD.hip;
       model.rotation.set(th, 0, 0); model.position.set(0, h - h * Math.cos(th), -h * Math.sin(th));
@@ -1043,13 +1043,13 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       /* the street pieces' LAYING variant (02 layMat: every new chunk's streets lay themselves in) compiled once per street material the first time a
          chunk laid it -- in play, right after entering and as new areas streamed in. Each street material's lay variant gets a tiny proxy here. */
       { const U = { value: new THREE.Vector4(0, 0, 1e5, 1e5) }, seen = new Set();
-        scene.traverse(o => { if (!o.isMesh || !o.userData.street) return; const m0 = o.userData.mat0 || o.material; if (!m0 || Array.isArray(m0) || seen.has(m0)) return; seen.add(m0);
+        scene.traverse(o => { if (!(o.isMesh || o.userData.rweld) || !o.userData.street) return; const m0 = o.userData.mat0 || o.material; if (!m0 || Array.isArray(m0) || seen.has(m0)) return; seen.add(m0);
           try { const lm = layMat(m0, U); lm.userData.zooOwn = 1; const p = new THREE.Mesh(o.geometry, lm); p.scale.setScalar(.02); zoo.add(p); } catch (e) {} }); PLOAD.lay = seen.size;
         /* ...and the EARLY lay variant: the first chunks lay before the shared street materials are patched, so their lay clone is built from the RAW
            material (key raw|lay|look|gi, not raw|look|gi|lay): fresh raw street materials per road width (the cache put back after), each with its lay
            variant, patched below like any new object */
         if (typeof STREETM !== 'undefined') for (const w of Object.keys(STREETM)) { const keep = STREETM[w]; delete STREETM[w]; let fresh = null; try { fresh = streetMats(+w); } catch (e) {} STREETM[w] = keep;
-          if (fresh) for (const k in fresh) { const m = fresh[k]; if (!m || !m.isMaterial) continue; let geo = null; scene.traverse(o => { if (!geo && o.isMesh && o.userData.street && (o.userData.mat0 || o.material) === keep[k]) geo = o.geometry; });
+          if (fresh) for (const k in fresh) { const m = fresh[k]; if (!m || !m.isMaterial) continue; let geo = null; scene.traverse(o => { if (!geo && (o.isMesh || o.userData.rweld) && o.userData.street && (o.userData.mat0 || o.material) === keep[k]) geo = o.geometry; });
             try { m.userData.zooOwn = 1; const lm = layMat(m, U); lm.userData.zooOwn = 1; const bg = geo || new THREE.BoxGeometry(1, 1, 1); if (!geo) bg.userData.zooOwn = 1; const p = new THREE.Mesh(bg, lm); p.scale.setScalar(.02); zoo.add(p); PLOAD.lay++; } catch (e) {} } } }
       /* the GOLEM's shared stone + glow (every golem / robot-kind body wears them) and every shared HIVE / BASE material (bunker, generator line,
          drum, pipes, the flyer base, the field) -- compiled the first time one came into view in play */
@@ -1692,6 +1692,7 @@ const SANDBOXES = [
   { q: 'sb=wreck', name: 'WRECK YARD', d: 'a line of mechs + little walkers (the spiders): shoot off a leg, an arm or the head, it staggers on for a few seconds, then finish it (shot, kick, run it over); plates: NEW LINE, LET THEM LOOSE; perf ENEMIES: WRECKS' },
   { q: 'sb=cubetrack', name: 'CUBE TRACK', d: 'a driving test: one road right round a see-through cube, over its big round edges; off the road = into the black hole in the middle, then back at the last checkpoint; perf VEHICLES/ROADS: CUBE TRACK' },
   { q: 'sb=cuberace', name: 'CUBE RACE', d: 'one lap over all six faces of a see-through cube, each face twice: a low road + a high one over it; every edge throws you into the air, faster = longer; off the road = the black hole, then the drone; perf VEHICLES/ROADS: CUBE RACE' },
+  { q: 'sb=longwave', name: 'LONGWAVE', d: 'THE BIG BATTLE MAP, GREY: 640 m across, a race road 2.8 km round, four homes as big as a block, a mountain to drive up, four long jumps, open fields, walls to drive through; no match yet' },
   { q: 'sb=roads&bat=1&mom=1', name: 'BATTLEGROUND MATCH', d: 'FOUR MOTHERS, you + three machine heroes on the battleground: the last Mother standing wins (also ?sb=battle)' },
   { q: 'sb=roads&bat=1', name: 'BATTLEGROUND, EMPTY', d: 'THE FOUR-PLAYER MAP, GREY: city, quarry, woods, swamp; one road that crosses itself under the Old Mother; throwers, lifts, rails, the jump, no match' },
   { q: 'sb=roads&two=1', name: 'TWO SIDES', d: 'THE TWO-SIDED ARENA, piece by piece: a river, a dead freight machine for a bridge, a court on an island, a jump, a ford (also ?sb=twoside)' },
@@ -1720,9 +1721,11 @@ const SANDBOXES = [
   { q: 'sb=voxel', name: 'VOXEL MESHER', d: 'the voxel mesher test' },
   { q: 'sb=supers', name: 'SUPER GROUND', d: 'every hero\'s SUPER: pick a HERO, slam the canister on her hip (the button; pad L3 + R3 together; keys U); STRAY = the flying machine that carries one, CRATE, ENDLESS, dummies that stand, move or fight back' },
   { q: 'sb=mother', name: 'MOTHER', d: 'two big machines that make little robots, one on each side: guard yours, break theirs; the same ground as the robot battleground' },
+  { q: 'sb=moving', name: 'MOVING PARTS', d: 'the big moving map parts on a grey test place: a bridge that folds, a floor that rises to a hill or sinks to a pit, a wall out of the ground; RUN buttons in the test menu' },
   { q: 'sb=roads&two=1&mom=1', name: 'MOTHER MATCH, BIG ARENA', d: 'the Mother match in the two-sided arena: the plate by your Mother throws you on to the court; first there has the power' },
   { q: 'sb=cameras', name: 'SECURITY CAMERAS', d: 'three cameras on one cable: sneak past their light, or shoot the lens, knock the head off, send an EMP (X), cut the box; spotted = the tower sends wasps; the start plate puts it all back' },
   { q: 'sb=homeportal', name: 'HOME PORTAL', d: 'throw a puck: it unfolds into a doorway, you see the other yard through it, walk in and you are there; it folds up behind you' },
+  { q: 'sb=pit', name: 'THE PIT', d: 'stand at the rim and throw robot balls into the pit; they fight by themselves, you buy more; first generator down loses' },
   { q: 'sb=swarm', name: 'ROBOT BATTLEGROUND', d: 'your little walkers, flyers and wasps against an enemy base 64 m away: watch them attack, retreat, get patched up and go back; buttons RESET, DUMMIES (stand / move / fight back), HOW MANY, AUTO RESET; every throwable is unlimited' },
   { q: 'sb=mech', name: 'BIG LUG, THE WALKER', d: 'a clean pad in the sky: a crate that unfolds into a 4.7 m walker she rides. Walls to go through, cars + robots to grab and throw, stairs, rubble (STYLE, FROM THE SKY, HURT IT, +ROBOT, TIME at the top)' },
   { q: 'sb=hiveball', name: 'HIVE BALL', d: 'a clean pad in the sky: throw a ball, it unfolds into your own small hive with 3 flyers, or into the WASP TOWER with 4 wasps (KIND; STYLE = the player styles, SLOW, BREAK, +ENEMY, TIME at the top; a wall and a step to try it against)' },
@@ -1824,6 +1827,7 @@ const SBF = {
   'sb=breakaway': ['VEHICLES', 'a hero car to shoot, bomb + ram to pieces; RESET puts it back together'],
   'sb=cubetrack': ['VEHICLES', 'a road right round a see-through cube, over its edges; a black hole in the middle'],
   'sb=cuberace': ['VEHICLES', 'one lap over all six faces of a cube, on two layers; the edges throw you'],
+  'sb=longwave': ['MODES', 'LONGWAVE, grey: the big battle map; race road, mountain, four big jumps'],
   'sb=roads&bat=1&mom=1': ['MODES', 'BATTLEGROUND MATCH: four Mothers, three bots, last one standing wins'],
   'sb=roads&bat=1': ['MODES', 'BATTLEGROUND: four homes, one crossing, the Old Mother; drive, ride, fly, swim to the middle'],
   'sb=roads&two=1': ['VEHICLES', 'THE TWO-SIDED ARENA: river, bridge, court, jump, ford'],
@@ -1863,9 +1867,11 @@ const SBF = {
   'sb=sigilpad': ['MECHANICS', 'the turning sigil platform: land, it dips + expands'],
   'sb=supers': ['MECHANICS', 'every hero\'s super attack, the stray that carries one, dummies'],
   'sb=mother': ['MODES', 'two Mothers, one a side: guard yours, break theirs'],
+  'sb=moving': ['MECHANICS', 'big moving map parts: folding bridge, rising floor, wall'],
   'sb=roads&two=1&mom=1': ['MODES', 'MOTHER MATCH, BIG ARENA: race for the court, guard yours, break theirs'],
   'sb=cameras': ['ENEMIES', 'three security cameras, their cable box, a wasp tower, a prize'],
   'sb=homeportal': ['MECHANICS', 'throw a doorway, walk through it to another place'],
+  'sb=pit': ['MODES', 'throw robot balls into a pit, they fight by themselves'],
   'sb=swarm': ['MECHANICS', 'your thrown robots against an enemy base: attack, defend, follow'],
   'sb=mech': ['VEHICLES', 'the big walker: ride, smash, grab, throw'],
   'sb=hiveball': ['MECHANICS', 'throw a ball: it unfolds into your own small hive'],

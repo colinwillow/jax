@@ -1075,7 +1075,7 @@ function thrInit() { THR.inited = true; if (typeof bombBtn === 'undefined') retu
   rg.addEventListener('pointerup', end); rg.addEventListener('pointercancel', () => { sw = null; });
   for (const ev of ['pointermove', 'touchstart', 'touchmove']) rg.addEventListener(ev, e => { if (sw) e.stopPropagation(); });
   const ic = document.createElement('div'); ic.style.cssText = 'position:absolute;inset:0;display:none;align-items:center;justify-content:center;font:800 22px/1 system-ui,sans-serif;pointer-events:none;border-radius:25px'; bombBtn.appendChild(ic); THR.ico = ic;
-  const bd = document.createElement('div'); bd.style.cssText = 'position:absolute;left:-5px;top:-5px;min-width:15px;height:15px;padding:0 3px;box-sizing:border-box;border-radius:8px;font:800 9px/15px system-ui;color:#101018;text-align:center;pointer-events:none;display:none'; bombBtn.appendChild(bd); THR.badge = bd;
+  const bd = document.createElement('div'); bd.className = 'bn'; bd.style.cssText = 'position:absolute;left:-5px;top:-5px;min-width:15px;height:15px;padding:0 3px;box-sizing:border-box;border-radius:8px;font:800 9px/15px system-ui;color:#101018;text-align:center;pointer-events:none;display:none'; bombBtn.appendChild(bd); THR.badge = bd;
   // the cube in her hand (while a cube is loaded, in place of the grenade)
   const px = new THREE.Group(), pm = new THREE.Mesh(new THREE.BoxGeometry(.16, .16, .16), new THREE.MeshStandardMaterial({ color: 0x2c2733, roughness: .5, metalness: .5 })), pe = new THREE.LineSegments(new THREE.EdgesGeometry(pm.geometry), new THREE.LineBasicMaterial({ color: 0xff2fc4 }));
   px.add(pm, pe); px.visible = false; scene.add(px); THR.proxy = px; THR.pe = pe; }
@@ -1141,7 +1141,7 @@ function wpairTick() { const ws = document.getElementById('wswap'); if (!ws) ret
   if (w !== WPAIR.cur) { if (WPAIR.cur && WPAIR.cur !== w && !WPAIR.anim) WPAIR.sub = WPAIR.cur; WPAIR.cur = w; }
   const C = wpairCarried().filter(x => x !== w); if (!C.includes(WPAIR.sub)) WPAIR.sub = C[0] || null;
   const am = ws.querySelector('[data-w="' + w + '"] .ammo'); WPAIR.ammo = am && am.style.display !== 'none' ? am.textContent : '';
-  const q = ws.getBoundingClientRect(); if (!q.width) return; const M = [q.left + q.width / 2, q.top + q.height / 2]; WPAIR.M = M; WPAIR.svg.style.display = ''; wpairDraw(M);
+  const q = ws.getBoundingClientRect(); if (!q.width) return; const M = [Math.min(q.left + q.width / 2, innerWidth - (SAFE.r || 0) - WPAIR.R - 9), q.top + q.height / 2]; /* (two pistols: the hidden button under it gets narrower, and the ring ran off the edge) */ WPAIR.M = M; WPAIR.svg.style.display = ''; wpairDraw(M);
   /* the bomb steps clear of the pair: portrait under the cluster, landscape left of it */
   if (typeof bombBtn !== 'undefined' && !(typeof gb !== 'undefined' && gb)) { const L = wpairLayout(), lo = M[1] + Math.max(WPAIR.R, L.sub[1] + WPAIR.r, L.land ? L.rl[1] + WPAIR.rr : 0), lf = M[0] + Math.min(-WPAIR.R, L.sub[0] - WPAIR.r);
     if (!L.land) { const t = Math.round(lo + 8) + 'px'; if (bombBtn.style.top !== t) bombBtn.style.top = t; }
@@ -1322,7 +1322,7 @@ setTimeout(() => {
   if (typeof WSheet === 'function' && !WSheet.prototype._capW) { const st = WSheet.prototype.step; WSheet.prototype._capW = true;
     WSheet.prototype.step = function () { const r = st.apply(this, arguments); if (!WCAP.on || !r) return r; /* (perf) only a sheet that stepped: an at-rest one was clamped already */ const m = 16 * this.uk, Y = WCAP.y * m, X = WCAP.xz * m, V = WCAP.v * m;
       for (let i = 0; i < this.n; i++) { let dy = this.y[i] - this.ry[i]; if (dy > Y) { this.y[i] = this.ry[i] + Y; if (this.vy[i] > 0) this.vy[i] = 0; } else if (dy < -Y) { this.y[i] = this.ry[i] - Y; if (this.vy[i] < 0) this.vy[i] = 0; }
-        const du = this.u[i] - this.ru[i], dv = this.v[i] - this.rv[i], d = Math.hypot(du, dv); if (d > X) { const k = X / d; this.u[i] = this.ru[i] + du * k; this.v[i] = this.rv[i] + dv * k; this.vu[i] *= .5; this.vv[i] *= .5; }
+        const du = this.u[i] - this.ru[i], dv = this.v[i] - this.rv[i], d = hyp2(du, dv); if (d > X) { const k = X / d; this.u[i] = this.ru[i] + du * k; this.v[i] = this.rv[i] + dv * k; this.vu[i] *= .5; this.vv[i] *= .5; }
         if (this.vy[i] > V) this.vy[i] = V; else if (this.vy[i] < -V) this.vy[i] = -V; if (this.vu[i] > V) this.vu[i] = V; else if (this.vu[i] < -V) this.vu[i] = -V; if (this.vv[i] > V) this.vv[i] = V; else if (this.vv[i] < -V) this.vv[i] = -V; }
       return r; }; }
   if (typeof wsBlast === 'function') wsBlast = (wb => function (p, power) { if (WCAP.on) { const n = ++WCAP.n; if (n > WCAP.kicks * 3) { WCAP.drop++; return; } if (n > WCAP.kicks) { const a = [...arguments]; a[1] = power * WCAP.kicks / n; return wb.apply(this, a); } } return wb.apply(this, arguments); })(wsBlast);

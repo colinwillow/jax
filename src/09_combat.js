@@ -2514,9 +2514,9 @@ function tpsPitch(dt) { const P = player, rc = RECS[charId]; if (AIMUP.force != 
   const touch = !on && P.shotT != null && clock - P.shotT < AIMUP.hold && isGun() && rc && rc.spine && !P.kd;
   let want = 0; if (touch) { want = clamp(P.shotPitch || 0, -1.0, AIMUP.max); P.aimWant = want; } else if (on) { const cy = P.pos.y + 1.35, h = Math.hypot(TPS.tgt.x - P.pos.x, TPS.tgt.z - P.pos.z); want = clamp(Math.atan2(TPS.tgt.y - cy, Math.max(h, .5)), -1.0, AIMUP.max); P.aimWant = want; /* (build 509) the full aim: the launcher's arms take what the spine doesn't */ if (isTube() && AIMLIM.on) want = Math.max(want, -AIMLIM.tube); /* (build 503) the launcher: the spine bends only so far down */ }
   if (!on && !touch) P.aimWant = null; if (AIMLIM.on) want = Math.min(want, AIMUP.spine); /* (612) up: the spine's share */
-  P.tpsPitch = damp(P.tpsPitch || 0, want, touch ? AIMUP.rate : 14, dt); if (Math.abs(P.tpsPitch) < .005 || !rc || !rc.spine) return;
+  P.tpsPitch = damp(P.tpsPitch || 0, want, touch ? AIMUP.rate : 14, dt); const pt = P.tpsPitch + (MGC.lean || 0) * .9; /* 12qi: she leans against the super beam from the hips, her chest keeps the gun on the line */ if (Math.abs(pt) < .005 || !rc || !rc.spine) return;
   const ax = _a.set(-Math.cos(P.yaw), 0, Math.sin(P.yaw)); /* her right: leaning BACK about it raises the aim */
-  for (const [b, k] of [[rc.spine, .3], [rc.spine1, .35], [spine2, .35]]) { if (!b) continue; _dq.setFromAxisAngle(ax, P.tpsPitch * k); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq); b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); } }
+  for (const [b, k] of [[rc.spine, .3], [rc.spine1, .35], [spine2, .35]]) { if (!b) continue; _dq.setFromAxisAngle(ax, pt * k); b.getWorldQuaternion(_wq); b.parent.getWorldQuaternion(_pq); b.quaternion.copy(_pq.invert().multiply(_dq.multiply(_wq))); b.updateMatrixWorld(true); } }
 // BULLET SPEED (build 465, his: "Make bullets faster; they seem kind of slow."): every bullet gun's speed x BSPD.mult (perf panel BULLET SPEED x1 / x1.5 / x2;
 // default x1.8). The life shrinks to match, so the reach grows only a little (x1.2 at most) -- the hits stay reliable: the .2 m substeps scale with speed.
 const BSPD = { mult: 1.8, opts: [1, 1.5, 1.8, 2] };

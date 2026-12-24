@@ -112,7 +112,7 @@ function rdRoadAt(x, z, y, out = _rdHit) { if (!RD.hash) return null; const L = 
     const px = x - r.X[i], pz = z - r.Z[i], dtx = r.TX[b] - r.TX[i], dtz = r.TZ[b] - r.TZ[i], qa = -(sx * dtx + sz * dtz), qb = px * dtx + pz * dtz - (sx * r.TX[i] + sz * r.TZ[i]), qc = px * r.TX[i] + pz * r.TZ[i];
     let t; if (Math.abs(qa) < 1e-9) t = -qc / qb; else { const D = qb * qb - 4 * qa * qc; if (D < 0) continue; const sq = Math.sqrt(D), t1 = (-qb + sq) / (2 * qa), t2 = (-qb - sq) / (2 * qa); t = t1 >= -1e-3 && t1 <= 1.001 ? t1 : t2; }
     if (!(t >= -1e-3 && t <= 1.001)) continue; void l2;
-    const nx = -(r.TZ[i] + dtz * t), nz = r.TX[i] + dtx * t, nl = Math.hypot(nx, nz) || 1, cx = r.X[i] + sx * t, cz = r.Z[i] + sz * t, u = ((x - cx) * nx + (z - cz) * nz) / nl;
+    const nx = -(r.TZ[i] + dtz * t), nz = r.TX[i] + dtx * t, nl = hyp2(nx, nz) || 1, cx = r.X[i] + sx * t, cz = r.Z[i] + sz * t, u = ((x - cx) * nx + (z - cz) * nz) / nl;
     const w = r.W[i] + (r.W[b] - r.W[i]) * t, au = Math.abs(u); if (au > w + RDK.kw + RDK.apron) continue;
     const h = r.Y[i] + (r.Y[b] - r.Y[i]) * t + u * (r.G[i] + (r.G[b] - r.G[i]) * t) + rdProf(au, w, rdNK(r, i, u)); let bank = false; if (h > lim) { if ((got && !bk) || !RD.meet || h > lim + 3.8 || (r.BR[i] && r.BR[b]) || rdTerrAt(x, z) < h - 4) continue; bank = true; }   /* under a road that lies on its bank there is no way through: the road itself is the ground, unless a real one is found below (a deck's underside stays open) */ else if (bk) { bk = false; best = -1e9; } if (h <= best) continue; bk = bank;
     best = h; got = true; out.h = h; out.u = u; out.w = w; out.ri = L[q]; out.i = i; out.t = t; }
@@ -582,7 +582,7 @@ function* rdSquaresG(g, cell) { const P = g.attributes.position.array, by = new 
 function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1; RDM.U = { tMir: { value: null }, mirMat: { value: RDM.mat }, uSky: { value: new THREE.Vector3(.6, .6, .66) }, mirOn: { value: 0 }, mirLift: { value: .06 } };
   rdTable(); mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, RDM.U, RDLK.U, RDT.U, RD.city ? { ...STW.U, ...STT.U } : {});
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aWet; attribute vec4 aRd; attribute vec2 aEx; varying vec2 vEx; varying float vWet; varying vec4 vMirUv, vRd; varying vec2 vWp; uniform mat4 mirMat;')
-      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvWet = aWet; vRd = aRd; vEx = aEx; vec4 wp4 = modelMatrix * vec4(transformed, 1.0); vWp = wp4.xz; vMirUv = mirMat * wp4;');
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvWet = aWet; vRd = aRd; vEx = aEx; vec4 wp4 = modelMatrix * vec4(transformed, 1.0); vWp = wp4.xz; vMirUv = mirMat * wp4;' + (RD.paintV || ''));
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       ${SRF.glsl} uniform sampler2D tMir; uniform vec3 uSky; uniform float mirOn, mirLift, uReal, uSt; ${RD.city ? 'uniform float uNt;' : ''} varying vec2 vEx; varying float vWet; varying vec4 vMirUv, vRd; varying vec2 vWp;
       vec4 rdDice(vec2 id) { return texelFetch(srfTN, ivec2(mod(id * vec2(17., 59.) + vec2(5., 11.), 256.)), 0); }${RD.city ? ST_WET : ''}`)
@@ -614,6 +614,7 @@ function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1;
               float dst = smoothstep(.9, 0., ed + (mid - .5) * 3.) * (1. - ba); c = mix(c, vec3(.30, .255, .20) * (.7 + .6 * agg), dst * .22);
             } else if (krb > .5) { c = mix(c, vec3(dot(c, vec3(.33))) + .12, .3 * wF); }   /* the kerb under the sheet: its red washed out */
             else { float trk = exp(-pow((abs(v) - .95) / .5, 2.)), cl = texture2D(srfTN, vWp / 6.).g; c *= (.7 + .6 * cl) * (.75 + .5 * mid) * (1. - .38 * trk * (.6 + .8 * nr)); bmp = cl * .03 - trk * .03; }   /* the MUD: clods + two worn ruts */
+            ${RD.paintX || '' /* (12zzz_peakroad: what a track paints on its tarmac; c = the colour) */}
             c = mix(c, c * .66, damp);   /* wet = darker */
             diffuseColor.rgb = c; }
           else { wF *= asp; diffuseColor.rgb *= 1. - .3 * asp * (1. - wF); } }${RD.mudX || '' /* (12zzzzz_bgwild: grass eats a worn track's edge) */}`)
