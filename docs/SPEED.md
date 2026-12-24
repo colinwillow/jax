@@ -314,3 +314,16 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 48. **The sky squids** were the largest single thing in a sideways street frame: 12.4k triangles, because the ink mask (look.js `inkMask`: no ink lines over see-through things) draws every see-through thing a second time in every second frame. The phone's own file (`enemy_squid_01.low.glb`) now holds two shorter lists over the same corners, made offline by `tools/lowthin.mjs`: 4,759 > 2,932 triangles to look at, 1,442 for the mask, which is half size and needs only the outline. Nothing at boot, 2 KB less to download. Pictures: `squids.jpg`.
    - Her x-ray twin was also lit for one frame every half second by a sweep in `10_update.js`, although the smart camera had just switched it off (12k triangles, and a ghost behind things that blinked). Now the sweep leaves it alone while the smart camera runs.
    - The switch HERO SHADOW + X-RAY SHAPE now says what its question to the graphics chip costs on this phone: how often it is asked, after how many frames the answer is there, how long reading takes (last 5 s in which it was asked; only while the twin is on: indoors, LONGWAVE).
+49. **Shaders built in the middle of a fight: 11 to 22 a match > 0 to 3.** Each one is a long frame. `node tools/links.mjs mother,battle,longwave,pit,race` plays a match in which she throws every grenade, flies, fires every gun and gets in and out of the car, and names every shader built meanwhile, with what tells it from its nearest relative (`--idle`: which held shaders are never drawn; `--busy`: the longest script stretches).
+   - **Made by the loader and thrown away again**: the blasts of the plasma and vortex grenades, landing mark, laser dot, lightning, arm cables and sparks, squad marks, river splash, skid marks, jetpack, the drone, the truck's arms. `12zzzzzz_firstuse.js` (`JAX.FUSE`, FIRST USE, `jax.firstuse`) makes one of each as the last thing under the cover and holds the shader.
+   - **The mirror saw no lights** (three leaves lights out that aren't on the camera's layers), so kerbs, ground, rock and trees each built a second shader when the first reflection came. The lights are on its layers now: the same shaders as the picture itself (MIRROR LIGHTS, `jax.mirlit`). Pictures: `mirrorlights.jpg`; only reeds, leaves and waves moved.
+   - **The jetpack** was drawn half a second before its patches came: two shaders, now one. **Each hero who joins** was also built for a drawing path LOW never uses.
+   - **The vortex blast's 26 shards** were 26 objects drawn back and front = 52 draws; now one draw.
+
+   | built during play | Mother Match | Battleground | LONGWAVE | THE PIT | four-car race |
+   |---|---|---|---|---|---|
+   | before | 11 to 22 | 22 | 20 | 9 | 7 |
+   | after | 0 to 3 | 3 | 2 | 1 | 2 |
+
+   Left over: a hero who joins during the match (their own look), a dropped gun's rim light, block debris' shadow. Shaders held at the end on LOW: 246 to 255 (before 248 to 254; the line is 250). 152 of them are never drawn in a Mother Match: the next cut.
+   Script time sideways, both switches off / on, one run each: street 22.9 / 21.6, track 13.2 / 14.8, Mother Match 29.2 / 34.8 ms. The match looked slower, so MIRROR LIGHTS was flipped 16 times inside one fight: 27.9 off, 27.7 on (mean of 328 frames each). No difference; the fights differ.
