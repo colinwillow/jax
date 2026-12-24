@@ -25,8 +25,9 @@ if (MODES.on && !ONE.on && SETUP.race) { /* OLD: racing first on the ONLINE page
   if (!MN.on) MMS.quick.draw = B => modesDraw(B); modesDraw = (f => function (B) { const r = f.apply(this, arguments); for (const b of B.querySelectorAll('.mcard')) if (ONE.badge.has(b.dataset.mode)) oneBadge(b, 'ONLINE'); return r; })(modesDraw); }
 
 // ---- THE CARDS: [group, name, line, { k: its page, on: 'o' online 'f' friends, tag }]
-const ONEG = [['race', 'RACE', 'your ride, five rivals, crates to win'], ['battle', 'BATTLE', 'armies, bases, Mothers'], ['fight', 'FIGHT', 'guns and fists'], ['ball', 'BALL + PARTY', 'teams, goals, paint'], ['explore', 'EXPLORE', 'walk, drive, find things'], ['stuff', 'YOUR STUFF', 'and things to try']];
+const ONEG = [['learn', 'NEW HERE?', 'she shows you, you do it'], ['race', 'RACE', 'your ride, five rivals, crates to win'], ['battle', 'BATTLE', 'armies, bases, Mothers'], ['fight', 'FIGHT', 'guns and fists'], ['ball', 'BALL + PARTY', 'teams, goals, paint'], ['explore', 'EXPLORE', 'walk, drive, find things'], ['stuff', 'YOUR STUFF', 'and things to try']];
 const ONEC = {
+  howto: ['learn', 'HOW TO PLAY', 'walk, jump, roll, hit: one thing at a time', { url: 'sb=howto' }],
   fun: ['race', 'FUN TRACK', 'jumps, a loop, stompers, the lake', { k: 'race', on: 'of' }], peak: ['race', 'THE PEAK', 'up a mountain, one huge launch', { k: 'race', on: 'of' }], cuberace: ['race', 'CUBE RACE', 'all six sides of a cube', { k: 'race', on: 'of' }], city: ['race', 'CITY LAP', 'our streets, flat out', { k: 'race', on: 'of' }],
   mother: ['battle', 'MOTHER MATCH', 'your robots against theirs: break their Mother first', { on: 'f', key: 'M', page: ['break their Mother first', 'against the bots'] }],
   battle: ['battle', 'BATTLEGROUND', 'four Mothers, four corners: the last one standing wins', { on: 'f', page: ['the last one standing wins', 'three bots'], maps: [['homes', 'FOUR HOMES', 'close together', 'sb=roads&bat=1&mom=1', 'B'], ['longwave', 'LONGWAVE', 'far apart, take your car', 'sb=longwave', 'W']] }],

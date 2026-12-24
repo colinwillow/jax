@@ -1,0 +1,65 @@
+# HOW TO PLAY
+
+`?sb=howto`, PLAY menu > NEW HERE? > HOW TO PLAY. The lesson system is `src/18a_lessons.js`, the place is `src/12zzzz_ophowto.js` (THE MOVEMENT CENTER). It does not start by itself for new players: Colin decides that later.
+
+## Colin's words
+> One thing I really think we need to start building for this game is a how to play... interactive things that teach you how to play progressively... I think we should design a new environment just so that we can get all the mechanics down... you don't have a gun yet, you move, maybe some basic melee, jump, double jump, dodge... break it up too, so the first stuff shows the joystick, shows the thumb: left side press to move, then right side press left or right to rotate the camera... swipe up to melee, swipe down to slide tackle... then the next thing highlights, it's a crate, an arrow points to you walk over to it, when you get within range it kinda glows, outline, and the thing pops up that says press and hold here to interact, or maybe it already says it on the button, then you do it, she kicks the crate open. A gun comes out and it says press and hold to equip. Then a target, an arrow over it, it highlights, you walk over and it says press up on the right stick and hold to shoot, you shoot the target, then maybe three more pop up somewhere else, shoot the targets. Then go over somewhere else, a new crate, open it, there's grenades, go through the same process: tap a quick throw, press and hold, pull back like Angry Birds... interacting with doors... In the actual story progression you probably won't get guns or grenades right away. We'll do a little bit of a puzzle without them where you're grabbing stuff, putting things places, finding a key, picking up a sack or a slackjaw and putting it on [something]... We should definitely spend a lot of time making this feel very, very, very good and can teach even a FOUR-YEAR-OLD how to play this game, at least at a rudimentary level. As the game progresses, the first time you see a vehicle, the first time you see rollerblades, the first time you see a hover board, there will be a quick little interactive part of the story progression that shows you how to do it. It's not all at the beginning.
+
+## The rules
+- **Show, don't tell.** A painted ghost thumb does the real gesture where the player's own thumb goes; she does the move with it. One or two big words. A pad sees its stick or button, a keyboard its key: whatever was used last.
+- The ghost goes the moment the player does it right, and comes back after 3.2 idle seconds.
+- **One thing at a time.** The next lesson starts when this one is done. The answer comes from the world: a tile sinks and rings, a gate flies up, a TV drops.
+- No failing, no timer, no text box, no popup. SKIP is always there (pad: hold SELECT; keys: Backspace) and gives the reward too.
+- One arrow means "go here". Off the screen it stands small at the edge. The thing in reach gets a breathing outline of its own shape.
+- Racing ahead counts: a lesson whose `past` is true is done silently. Outside the walls she is put back on the last floor she stood on.
+
+## The lesson table
+| Lesson | Where | Shows | Done when | The world answers |
+|---|---|---|---|---|
+| `move` | hall | left thumb up and down, WALK | she stands on each of 3 tiles | the tile sinks, lights, rings one note higher |
+| `look` | hall | right thumb left and right, LOOK | she looks at each of 2 sleeping eyes | the lids spring open, the eye follows her; the shutter flies up |
+| `jump` | yard | right tap, JUMP | 2 jumps | bells swing, the padded bar bounces |
+| `djump` | yard | two right taps, JUMP JUMP | 2 double jumps | the gong; the wall sinks into the floor |
+| `dodge` | gym | left flick, one side then the other, ROLL | 2 rolls | a paper day tears |
+| `slide` | gym | right swipe down, SLIDE | 2 slides | the shutter jolts up, pins fly |
+| `melee` | gym | right swipe up, HIT | 5 hits | the lowest TV flies out, the rest drop |
+| `out` | gym | arrow, GO | she is at the round door | the door rolls apart |
+
+## Add a lesson
+One row, anywhere after `18a_lessons` has loaded:
+
+```js
+lesDef('jump', { g: 'jump', t: 'JUMP', n: 2,       // the gesture (LESG), the word, how often
+  to: () => [x, y, z], r: 5,                       // the arrow (world); in reach at r metres, before that the arrow leads
+  glow: () => [mesh],                              // meshes that get the outline (kit geometry: they need the aN attribute)
+  ok: s => s.ev.jump,                              // worked once. s.ev: jump djump roll slide melee
+  win: k => {}, done: skipped => {},               // the world answers: each time, at the end
+  past: () => false });                            // she is already beyond it
+lesPlay(['jump'], { replay: true, end: () => {} });
+```
+- `when: () => true` instead of `lesPlay`: the lesson starts by itself the first time that is true, once per player (`jax.lessons`).
+- `lesPop([x, y, z], strength, note)` = the shared happy answer.
+- A new gesture = one row in `LESG`: thumb, path, press, her own demonstration, pad button, keys.
+- Debug panel, PLAYER & MOVES: LESSONS forgets the seen ones. `JAX.les.st()` = what runs now.
+
+## Later: how these rows will look
+Not built. Each needs its own gesture row in `LESG` first, with the real control read from the code.
+
+| First time she sees | `when` | `ok` | The world answers |
+|---|---|---|---|
+| a car | a car is in reach | she has driven 15 m | it honks |
+| rollerblades | she wears them | one push, then one jump | sparks, a bell |
+| the hover board | she stands on it | one turn each way | the board purrs |
+| the jetpack | she has one | 1 s in the air on it | a flock flies up |
+
+## The place
+- One chain along +z, x -6..6: hall z -14..5, yard 5..18, gym 18..40. All its words stand in `HTN`.
+- Gates: `A.gate[i]` with `E.w[i]` = where it should go; `htoOpen(A, i)`.
+- Her hands stay empty here (`HOL.on`), and `body.howto` hides the buttons that have not been taught.
+- Guns and grenades (rooms 3 and 4) must stay separable: in the story she gets them much later.
+
+## The painted sheet
+`images/ui/lessons/sheet.webp`, made by `tools/lessons/sheet.py`: the fills are real paint cut from the carved icons, the outlines are laid by the script. The image service had no credit left, so no fully painted sheet could be made. Replace it with a painted one of the same 4 x 4 cells when that is possible.
+
+## Tests
+`SHOTS=1 node tools/lessons/play.mjs <outdir> touch` (also `pad`, `keys`, `idle`, `wrong`, `ahead`, `turn`): real touch events, a pretend pad, real keys. `live` = boot once, then jobs on port 9556.
