@@ -1,0 +1,6 @@
+/* LONGWAVE, THE MATCH'S GROUND (docs/LONGWAVE.md), in a live.mjs with SB='sb=roads&bat=1&lw=1&mom=1'.
+   lwNet() = the robots' net: metres from home to home, the edges nobody can walk, homes that stand on no ground of the grid */
+window.lwNet = () => { const O = RD.O, N = BGM.N, rel = p => [p.x - O.x, p.y - O.y, p.z - O.z].map(v => Math.round(v)).join(), g = [0, 1, 2, 3].map(s => bgmNear(bgmIn(s, 0, 10))), out = { nodes: N.length, navMs: BGM.navMs, m: g.map(a => { const D = bgmDist(a); return g.map(b => Math.round(D[b])).join(' '); }) };
+  let n = 0; const bad = []; N.forEach((A, a) => { for (const [b] of A.e) if (b > a) { n++; if (!navLine(A, N[b]) && !navLine(N[b], A)) bad.push([A, N[b]]); } }); out.edges = n; out.noWalk = bad.length; out.where = bad.slice(0, 200).map(([a, b]) => rel(a) + ' > ' + rel(b));
+  out.home = [0, 1, 2, 3].map(s => { let c = 0, t = 0; for (let x = -40; x <= 40; x += 8) for (let z = -40; z <= 40; z += 8) { t++; const h = BGP.homes[s], X = O.x + h.x + x, Z = O.z + h.z + z, y = hvbFloor(X, Z, O.y + h.y + 4), i = Math.floor((X - NAV.ox) / NAV.c), k = Math.floor((Z - NAV.oz) / NAV.c); if (navTo(i, k, y, 1) >= 0) c++; } return c + '/' + t; }); return out; };
+0
