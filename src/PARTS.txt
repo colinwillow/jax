@@ -378,6 +378,7 @@
 12zzx_camcity
 12zzx_motherplay
 12zzx_mothergame
+12zzx_motherarena
 12zzx_swarmcmd
 12zzx_rb0_robots
 12zzx_rb1_gunner
@@ -429,6 +430,8 @@
 12zzz_suproh
 12zzz_supmous
 12zzz_suprelic
+12zzz_suphoney
+12zzz_supbug
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
@@ -493,6 +496,7 @@
 12zzx_rides
 12zzx_homekit
 12zzx_homeportal
+12zzx_homehub
 12zzx_piecekit
 12zzx_piecelook
 12zzx_pieces
