@@ -127,6 +127,11 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    This is Chrome's way of storing numbers; Safari does it differently, so **an iPhone most likely gains nothing here**. Desktop does.
    - The route now looks for it in every place: `ERR BOXED NUMBERS: somebody gave a Vector3 something that is no number`; the street gate fails on it. Who: `--js-flags=--trace-generalization` names the line.
 
+17. **One far DOWNTOWN** (`src/12zzzz_farweld.js`). DOWNTOWN's 22 houses share one material and one origin, and from 17 m on each draws its fixed far shape. From 40 m on those same shapes are now ONE mesh.
+   Start of the street **177 > 157 draws** (average of 48 frames, limit 160). The picture is the same: 0 of 50,000 pixels differ, also with all 87 breakable things broken (copied over in place).
+   Cost: 1.65 MB of geometry, 18 ms once at the first far look. It goes up to about 14k triangles over when only a corner of DOWNTOWN is in view. Next to do the same way: street furniture (52 meshes), plants, tram track: same material.
+   Perf PERFORMANCE: ONE FAR DOWNTOWN (`jax.farweld`). Pair: `images/feedback/bigpush/speed/r13_farweld.jpg`.
+
 ## Tried and left out
 
 - **Skipping the matrices of things that stand still.** Exact (0 of 4200 matrices differed) and 4200 > 1362 were worked out, but a walk over the scene only went

@@ -308,6 +308,7 @@
 12zzr_fatwheels
 12zzr_ring
 12zzr_battergun
+12zzr_rat
 12zzr_vehshow
 12zzr_gunpaint
 12zzs_ultrasuit
@@ -412,6 +413,7 @@
 12zzzzz_motorbikes
 12zzz_nightroad
 12zzz_peelout
+12zzzzz_tidy
 12zzzzz_twoside
 12zzzzz_tsriver
 12zzzzz_tsbridge
@@ -492,6 +494,7 @@
 12zzzz_cityplaces
 12zzzz_downtown
 12zzzz_sidestreet
+12zzzz_farweld
 12zzzzz_showpieces
 12zzzzz_showroom
 12zzzz_drop
@@ -507,6 +510,7 @@
 12zzx_homekit
 12zzx_homeportal
 12zzx_homehub
+12zzx_homemem
 12zzx_piecekit
 12zzx_piecelook
 12zzx_pieces
@@ -518,6 +522,7 @@
 14c_arenalook
 14d_goalmore
 14e_goalpick
+15z_onebutton
 15a_skyhive
 15b_skyhplay
 15c_skyhbeats

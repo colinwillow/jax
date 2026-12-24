@@ -502,7 +502,7 @@ function bkPrompt() { bkDbBtn(); const B = BIKE, show = (BIKE.on || BIKE.city) &
 function bikeHold(P, dt) { const B = BIKE, R = pads.R, keyH = !!(keys.KeyG || LOAD.padHold); if (B.keyLock && !keyH) B.keyLock = false; if (B.city) bkTwinSwap(P);
   const thumb = !B.ride && rideBtnHeld() /* (12zzd) only the RIDE button, never a thumb on the pad */, held = thumb || (keyH && !B.keyLock);
   if (bkSlideIn(P)) return;   /* (Colin, Dec 10) SLIDE INTO IT = the mount jump, out of the slide */
-  B.near = !B.ride && !carBusy(B) && !B.crash && !P.kd && !GF.local && !LOAD.near && P.grounded && Math.hypot(B.pos.x - P.pos.x, B.pos.z - P.pos.z) < 2.4 && Math.abs(B.pos.y - P.pos.y) < 1.2 && Math.abs(B.speed) < 4;
+  B.near = !B.ride && !carBusy(B) && !B.crash && !P.kd && !GF.local && !ixOne(LOAD.near) && P.grounded && Math.hypot(B.pos.x - P.pos.x, B.pos.z - P.pos.z) < 2.4 && Math.abs(B.pos.y - P.pos.y) < 1.2 && Math.abs(B.speed) < 4;
   if ((B.near || B.ride) && held) { B.hold += thumb ? 9 : dt; if (B.hold >= BK.holdT) { B.hold = 0; B.armT = R.id !== null ? R.t0 : performance.now(); B.keyLock = keyH; if (B.ride) bikeOff(true); else bkMount(P); } }
   else B.hold = Math.max(0, B.hold - dt * 4); }
 // (Colin, Dec 10: "if you slide tackle into a vehicle, similar to how if you slide tackle into a gun you pick it up ... it'll initiate the jump to start

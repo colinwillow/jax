@@ -1,12 +1,12 @@
 # THE MOTORCYCLES
 
-Design sheet: `images/reference/bigpush/vehicles/bikes.webp` (six of them). Built: **THE CHOPPER**, **FAT WHEELS**, **THE RING**, **THE BATTERING GUN**. Next: the rat, the stub. The old motorcycle (05m) is a different thing, untouched, on its own switch.
+Design sheet: `images/reference/bigpush/vehicles/bikes.webp` (six of them). Built: **THE CHOPPER**, **FAT WHEELS**, **THE RING**, **THE BATTERING GUN**, **THE RAT**. Next: the stub. The old motorcycle (05m) is a different thing, untouched, on its own switch.
 
-They belong to nobody, so they are fleet vehicles (`docs/VEHICLES.md`): in the drive lot (`?sb=drive`, in front of the row of cars), in the showroom (`?sb=showroom&piece=chopper`, `&piece=fatwheels`, `&piece=ring`, `&piece=battergun`), in the paint shop.
+They belong to nobody, so they are fleet vehicles (`docs/VEHICLES.md`): in the drive lot (`?sb=drive`, in front of the row of cars), in the showroom (`?sb=showroom&piece=chopper`, `&piece=fatwheels`, `&piece=ring`, `&piece=battergun`, `&piece=rat`), in the paint shop.
 
 | what | where |
 |---|---|
-| shape, folding, the kit both share (`mbk..`) | `src/12zzr_chopper.js`; `src/12zzr_fatwheels.js`; `src/12zzr_ring.js`; `src/12zzr_battergun.js` |
+| shape, folding, the kit both share (`mbk..`) | `src/12zzr_chopper.js`; `src/12zzr_fatwheels.js`; `src/12zzr_ring.js`; `src/12zzr_battergun.js`; `src/12zzr_rat.js` |
 | life: lean, wheelie, slide, stand, hands, hover, paint shop + showroom rows | `src/12zzzzz_motorbikes.js` |
 | paint | `tools/vehicles/paint_chopper.py`, then `tools/herocar_crate.py chopper`, then `tools/vehicles/ink.py chopper` |
 
@@ -49,6 +49,14 @@ Two wide wheels behind each other between two long arms, a skid between two shie
 - Hover: the arms move out (`splay`), the wheels lie flat between them.
 - Paint: `paint_battergun.py` (bone, orange, dark slate, brass; yellow and black shells).
 - Cost: 15.1k triangles near, 8.7k far.
+
+## THE RAT
+A scrap bike on long legs with all she owns behind her and a plough on the fork (`RATG`). Same moving parts as the chopper: `chpAt(state, G)` poses any bike with a fork, a back arm and two springs from its own `G` (`H F B A dir s0 s1 st`).
+- **The plough** (`RATS`): `battRam` with other numbers. Hits what it catches from 4 m/s on, and throws it up over her if it has a `vel` and is not big (`r` > 1.05) or a mech. It turns with the fork.
+- **The load** (`RATS.load`): a loss of speed of more than `crash` m/s in one frame costs one piece, a hard one two, at most every 1.6 s (`ratLose`). `back` seconds after the last loss they fly home one after the other (`brkHome`), if the rack is still on.
+- Parts that never move alone are one piece when it breaks: the lower fork goes with the fork, the upper box with the lower one. `fleetOn` says "gone" for a name that is not a piece of its own: look at `F.C.L`.
+- Hover: the plough tips up, the front wheel comes down under it and lies flat (`ratAt`).
+- Paint: `paint_rat.py`. Cost: 14.5k triangles near, 8.4k far.
 
 ## Another one
 A row in `FLTD` with `at`, `spin`, `bar`, `moto`, `drive`, `box3`; a `FLEET.park` place + `FLEET.q.push`; `HVFOLD`, `FPSHOP`, `SHOWPIECES` rows. Wheels of other sizes or places: `moto.sk`, `.wz` (the line it lifts about), `.jl`, `.scp` (where metal scrapes). All at the foot of the two files.
