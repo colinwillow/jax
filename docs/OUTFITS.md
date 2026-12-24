@@ -142,6 +142,8 @@ Arrows beside her at the height of each piece; the panel changes the piece last 
 **Not looked at:** a real phone or its frame rate; crouch (only the landing pose); racer and mechanic in a car; racer, mascot and mechanic on skates; bike and jet; the new pieces on any body but Cyan's in the game.
 **Weak:** skin crosses a hem or an armhole for a moment in the run (scientist, mascot, brawler, bee: 46 to 65 triangles). All nine looks are under 6,000 triangles net, but the courier (5,994) and the scientist (5,992) have nothing left and the brawler, hero and bee about 100. The hero's bag slot is the belt, so no bag with it.
 **Traps:** a sandbox locks the time of day. In a slow headless page the time fades over frames: set `JAX.TIME.mode`, `.e` and `.f` together. So look at the light in `?go=1`. New files under `models/outfits` and `textures/outfits` must be added by hand to the commit.
+**A copy of her without legs or a head (fixed Dec 24):** on phones PLAYER HI-RES (`10_update.js` HIRES) puts her on layer 5 and draws that layer only inside her own box on the screen. A clone keeps the layer, so its body showed only where it crossed that box, while its clothes (made fresh, layer 0) were whole. `cloneVis` (11_net: bots, players, targets, dummies) and `ofShow` now set a copy to layer 0. **Any new `skClone(rec.scene)` must do the same.** It never shows at desktop quality: look with an emulated phone (`tools/showroom.mjs`).
+**Asked for, for the next round:** the scientist's coat long and straight to the calf, not flared like a dress; the racer's back is plain black: carry the orange and white round; the mascot nearer to the sheet: fatter bun, puffy striped jacket, striped socks; the cape: a badge or mud splashes, and a hood; own shoes for the courier (still in the high-tops) and the cape (rubber boots shared with two others). The suit's small hip plate is a lone pad on the shorts now: keep it or drop it.
 **Next, if wanted:** the design sheets are in `images/reference/bigpush/clothes/`; every sheet so far is built, so a new look starts with a new sheet.
 
 ## HANDOVER (after build 3, for the next worker)
@@ -169,6 +171,9 @@ Arrows beside her at the height of each piece; the panel changes the piece last 
 - **Layers in order:** a jacket is drawn as if 1.5 cm nearer, a top .5 cm (`aSway` below 0, uniform `ofLay`), so two flat triangles that cross at a hem never show. Off while the armour is on, or a jacket looks through a plate.
 - Skirts are evened out over 7 cm of height (`roll`) and widen only below the hip (`flare`), or there is a corner at her hip. Pockets on an open jacket start past the opening's angle at the WAIST (46 deg), not at the chest, or they stick out over the edge.
 - The clothes of the OLD feet (`cyanbase_old*`) still have the old barrel cut.
+
+## THE SHORTS AND THE ARMOUR (Dec 24)
+CUT-OFF SHORTS and BIKE SHORTS end at 36% of the thigh (`yy(.36)`, a little higher outside): 13 to 16 cm below the hip joint, seat covered in every move looked at. Over them the fitted suit leaves a band of bare thigh: docs/ULTRA_SUIT.md THE BAND, checked by `node tools/outfits/thighgap.mjs`. After clothes change shape also run `node tools/armour/cloth.mjs cyanbase slots`, and with `runner`, `bruiser`, `street` in its place.
 
 ## What failed
 - **Tops with a radius of their own** (`prof`: jackets 17.4 to 22.6 cm all round, tees 15.5 to 20.5, from the chest to the hem) and a drape that never came back in: her waist is 7.5 cm to the side, so 10 to 14 cm of air = the belly. There is no cloth simulation; the shape was asked for.
