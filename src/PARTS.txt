@@ -564,6 +564,8 @@
 15l_netrace
 15m_citycannon
 15r_cityfind
+15s_xray
+15t_evilscreens
 15m_carram
 15n_prizes
 15j_racemode
@@ -578,5 +580,7 @@
 15m_herolook
 15o_raceonline
 12zzzzzz_carbalance
+12zzzzzz_roadweld
 15r_sidedoor
+15s_racefriends
 16a_sideview
