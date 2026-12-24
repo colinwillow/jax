@@ -92,3 +92,10 @@ How the weight went: the wall is cut into eight slices so what is behind the cam
 - Her backpack and skates appear at once at the end of the walk-off (as in the old hub's swap). From the side the open leaves' backs are dark panels with small lights.
 - The switch HUB: OLD / NEW; CUSTOMIZE without a page change; the home portal itself in its bay.
 - Not checked: real phone, real gamepad, sound, a real longest frame, texture memory (143 to 150 textures).
+
+## Finding it, and her gear (Dec 24)
+
+- **PLAY > JUST ADDED > THE NEW HUB** (`images/modes/hub2.webp`, a frame of the walk). Perf TITLE: **HUB: OLD / NEW** (`jax.hub`, OLD by default): NEW sends JACK IN, THE HUB card and every BACK TO HUB to `?sb=hub2&go=1` (`HUBSEL.url`, 05za). The ride step stays on the title; the ride picked there will come along through `cyrStand(p, yaw)` (the ride worker's, not on main yet).
+- **Nothing pops onto her.** Walking off, the pack comes down out of the rig and lands on her back, the folded skates roll after her from the back of the stage, reach her heels and fold out (`h2GearTick`, `h2GearPose`, the `jbPose` wrap; clock `H2.gk`). Stepping back on runs it the other way.
+- The "reading '0'" error blamed on the old hub was **not in the game**: it came from a camera line in a private test script (`JAX.camHook` called before the page had a camera list).
+- `tools/hub2walk.mjs` no longer waits for the whole play kit; `ALL=1` does.
