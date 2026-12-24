@@ -1,7 +1,7 @@
 00_core
 00m_pshare
 00n_weld
-00q_offcard 00s_lightver
+00q_offcard 00s_lightver 00ta_sheetlist 00t_smallsheets
 00c_backdrop
 00d_skylife
 00b_gravity
