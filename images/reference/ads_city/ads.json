@@ -1,0 +1,609 @@
+{
+ "outside": {
+  "px": [
+   1024,
+   416
+  ],
+  "words": [
+   "OUTSIDE",
+   "NOW AVAILABLE INDOORS",
+   "SKY SOLD SEPARATELY"
+  ],
+  "colours": "bright sky cyan and grass green, cream lettering with one line in lemon yellow, black ink; almost no pink",
+  "what": "On the left 45 percent, a huge slackjaw man sits indoors on a square of plastic lawn, face pushed right up to a small desk fan, eyes half shut in bliss, hair and drool blown sideways by the wind, a tiny plastic palm tree hugged under one arm. Behind him wallpaper printed with clouds is peeling off a dirty concrete wall. The lettering stands on the right on the flat cyan of the wallpaper.",
+  "at": [
+   "playground:0"
+  ]
+ },
+ "park": {
+  "px": [
+   480,
+   576
+  ],
+  "words": [
+   "WHY WALK",
+   "WHEN YOU CAN PARK"
+  ],
+  "colours": "mustard yellow background, orange and deep violet, cream lettering with black ink",
+  "what": "Tall poster. A slackjaw woman seen from low in front, big as a mountain, lies back in a car seat with a steering wheel in her fists and a proud lazy smirk, mouth open. The rest of the car is gone. Her legs have shrunk to two tiny useless baby legs in enormous, spotless white trainers, right at the front of the picture where everyone sees them. Lettering above her, the second line below her feet.",
+  "at": [
+   "parkdeck:1"
+  ]
+ },
+ "nosoap": {
+  "px": [
+   768,
+   384
+  ],
+  "who": [
+   "jaws"
+  ],
+  "words": [
+   "NOW WITHOUT SOAP",
+   "YOU WERE CLEAN ALL ALONG*",
+   "*no you were not"
+  ],
+  "colours": "deep violet background, bone white lettering, sickly lime green stink, her in cool blues; no pink background",
+  "what": "On the right, an extreme close-up of a glamorous, slim young woman posing like in a perfume advert, chin up, eyes closed, terribly pleased with herself, holding a completely EMPTY clear soap bottle by her cheek. Her face and hair are filthy: black grease smears, a noodle and a fish bone in her glossy hair, three fat flies resting on her, one fly fainted on its back on her shoulder; curls of lime green stink rise off her. She wears a dark jumper. Lettering on the left.",
+  "at": [
+   "rooflaundry:2"
+  ]
+ },
+ "swim": {
+  "px": [
+   512,
+   288
+  ],
+  "who": [
+   "jaw",
+   "jaws",
+   "robots"
+  ],
+  "words": [
+   "SWIM SCHOOL",
+   "LESSON 1: GET OUT",
+   "LESSON 2: SEE LESSON 1"
+  ],
+  "colours": "toxic acid green water filling the lower half, near-black sky, yellow lettering, one pink robot as the accent",
+  "what": "A slackjaw man floats in glowing toxic sludge up to his chin, far too small armbands squeezed on his fat arms held up in the air, a rubber ring shaped like a sad fish round his neck, completely calm, mouth open just above the waterline with some sludge running in. On the edge beside him the crouching pink robot dog screams at him through a megaphone, a whistle hanging from its neck.",
+  "at": [
+   "canal:2"
+  ]
+ },
+ "testdrive": {
+  "px": [
+   512,
+   320
+  ],
+  "at": [
+   "scrapyard:0"
+  ],
+  "who": [
+   "jaw",
+   "jaws"
+  ],
+  "words": [
+   "TEST DRIVE",
+   "NO MOVING"
+  ],
+  "colours": "warm sunset orange and deep teal, cream lettering",
+  "what": "Seen from the back seat: a slackjaw man grips an enormous steering wheel with both fists, leaning hard into a bend, cheeks wobbling, thrilled. Through the windscreen a glorious painted mountain road at sunset; but the edge of the picture shows the road is a flat cardboard scene, its corner curled, held up by the arm of a bored second slackjaw who eats noodles."
+ },
+ "carsad": {
+  "px": [
+   384,
+   256
+  ],
+  "at": [
+   "carwash:2"
+  ],
+  "who": [
+   "robots"
+  ],
+  "words": [
+   "YOUR CAR IS SAD",
+   "WE CAN SMELL IT"
+  ],
+  "colours": "mustard yellow background, a grey-blue car, black lettering",
+  "what": "Extreme close-up of the front of a filthy little round car with a real, tired, weeping face: headlights as wet puffy eyes with bags under them, the bumper as a trembling lower lip, mud running down like tears, a snail on the bonnet. The flying one-eyed pink robot dabs one eye with a tiny tissue, looking away in disgust."
+ },
+ "washes": {
+  "px": [
+   384,
+   480
+  ],
+  "at": [
+   "carwash:1"
+  ],
+  "who": [
+   "robots"
+  ],
+  "words": [
+   "WASHES",
+   "1 WET",
+   "2 WETTER",
+   "3 SORRY",
+   "4 AGAIN"
+  ],
+  "colours": "near-black background, orange, white and cyan lettering, pink robot",
+  "what": "A tall price board. Top: WASHES very big. The four lines stand below each other on the right in big lettering, with no prices. On the left the pink walker robot stands upright as an attendant with car-wash brushes where its guns were, soaked, dripping, a cap of foam on its head, staring at us with deep regret."
+ },
+ "arms": {
+  "px": [
+   384,
+   256
+  ],
+  "at": [
+   "carwash:3"
+  ],
+  "who": [
+   "robots"
+  ],
+  "words": [
+   "KEEP ARMS",
+   "INSIDE YOUR",
+   "OTHER ARMS"
+  ],
+  "colours": "deep teal background, pink robot, white lettering",
+  "what": "Safety poster. A nervous pink robot with far too many arms, eight or more, hugging itself with all of them, each arm holding another arm tight, one last little arm left over that waves for help. Every line of lettering the same big size, on the right."
+ },
+ "dreams": {
+  "px": [
+   256,
+   256
+  ],
+  "at": [
+   "napyard:4"
+  ],
+  "who": [
+   "jaw",
+   "jaws"
+  ],
+  "words": [
+   "DREAMS",
+   "NOW WITH MORE ADS"
+  ],
+  "colours": "midnight violet and moonlit blue, one hot screen glow in lemon yellow, white lettering",
+  "what": "A slackjaw woman asleep on her back, seen from above her head, mouth open; the top of her skull is lifted open like the lid of a bin and a small television on a robot arm is being lowered into it, its yellow light on her happy face."
+ },
+ "late": {
+  "px": [
+   256,
+   256
+  ],
+  "at": [
+   "napyard:1"
+  ],
+  "who": [
+   "jaw",
+   "jaws"
+  ],
+  "words": [
+   "BE LATE",
+   "FOR LIFE"
+  ],
+  "colours": "bone cream background, brick red and black, cream and black lettering",
+  "what": "Clean old-fashioned health poster. A slackjaw man in his vest marches proudly forward, chest out, one arm pointing ahead like a statue, still tied to his mattress that he wears on his back like a cape, pillow stuck to his face, eyes closed."
+ },
+ "napfee": {
+  "px": [
+   256,
+   256
+  ],
+  "at": [
+   "napyard:2"
+  ],
+  "who": [
+   "robots"
+  ],
+  "words": [
+   "NAP FEE",
+   "9 BLINKS A MINUTE"
+  ],
+  "colours": "near-black and cyan, one yellow eye, white lettering",
+  "what": "The flying one-eyed pink robot, huge, right in our face, its big yellow eye wide open and counting, a long paper bill curling out of a slot under the eye and out of the picture."
+ },
+ "shhh": {
+  "px": [
+   384,
+   224
+  ],
+  "at": [
+   "napyard:3"
+  ],
+  "who": [
+   "jaw",
+   "jaws"
+  ],
+  "words": [
+   "SHHHHH",
+   "DO NOT WAKE HIM",
+   "HE CHARGES EXTRA"
+  ],
+  "colours": "mustard background, black and dark red lettering",
+  "what": "A slackjaw woman with one fat finger pressed on her lips, eyes bulging with fear, sweating, glancing sideways at a gigantic sleeping belly that rises like a hill behind her and fills the right side."
+ },
+ "rent": {
+  "px": [
+   384,
+   224
+  ],
+  "at": [
+   "napyard:5"
+  ],
+  "who": [
+   "jaw",
+   "jaws"
+  ],
+  "words": [
+   "RENT IS DUE",
+   "IN YOUR SLEEP"
+  ],
+  "colours": "dark wine red, hot orange light, cream lettering",
+  "what": "A slackjaw man sleeps blissfully in a cramped sleeping pod; a long thin mechanical arm has reached in through the hatch and is delicately pulling a banknote out from under his cheek, stretching the cheek like dough."
+ },
+ "look": {
+  "px": [
+   384,
+   256
+  ],
+  "at": [
+   "noodlelane:2"
+  ],
+  "who": [
+   "jaw",
+   "jaws"
+  ],
+  "words": [
+   "ALL YOU CAN LOOK",
+   "100 A LOOK"
+  ],
+  "colours": "glowing amber and dark brown, black, cream lettering",
+  "what": "Seen from inside a noodle shop window: the face of a slackjaw man squashed flat against the glass, nose and cheeks and tongue spread wide, breath fog, eyes locked on a magnificent steaming bowl of noodles standing in front of us, just out of reach."
+ },
+ "soup": {
+  "px": [
+   256,
+   320
+  ],
+  "at": [
+   "noodlelane:3"
+  ],
+  "who": [],
+  "words": [
+   "SOUP OF YESTERDAY",
+   "AVAILABLE TOMORROW"
+  ],
+  "colours": "faded paper cream, tomato red, bruise violet, black lettering",
+  "what": "A big chipped bowl of ancient grey-violet soup looks back at us: two boiled eggs afloat as weary eyes, a noodle as a drooping mouth, a cobweb from the spoon to the rim, one tiny mushroom growing on its edge."
+ },
+ "eatlive": {
+  "px": [
+   256,
+   192
+  ],
+  "at": [
+   "noodlelane:5"
+  ],
+  "who": [
+   "jaw",
+   "jaws"
+  ],
+  "words": [
+   "LIVE: SOMEBODY ELSE EATING"
+  ],
+  "colours": "electric blue background, orange noodles, white lettering in one or two lines along the bottom",
+  "what": "A television picture. Tight close-up of a slackjaw woman pushing a whole forkful of noodles into her huge open mouth, eyes shut in joy, sauce flying, like a sports broadcast at its best moment."
+ },
+ "mywill": {
+  "px": [
+   256,
+   320
+  ],
+  "at": [
+   "stairalley:0"
+  ],
+  "who": [
+   "jaw",
+   "jaws"
+  ],
+  "words": [
+   "LOST: MY WILL",
+   "IF FOUND KEEP IT"
+  ],
+  "colours": "old paper cream, washed blue, black lettering",
+  "what": "A home-made missing-person poster, painted portrait in the middle: a slackjaw man seen from the front, shoulders sunk, completely empty stare, his face slowly sliding downwards like warm wax."
+ },
+ "sees": {
+  "px": [
+   256,
+   256
+  ],
+  "at": [
+   "stairalley:2"
+  ],
+  "who": [
+   "robots"
+  ],
+  "words": [
+   "IT SEES YOU",
+   "BE CUTE"
+  ],
+  "colours": "deep violet and black, one yellow eye, white lettering",
+  "what": "Darkness. The single giant yellow eye of the pink flying robot stares out, and small in its glossy pupil we see the reflection of a slackjaw man caught posing sweetly, chin on both hands, one foot in the air."
+ },
+ "edge": {
+  "px": [
+   384,
+   224
+  ],
+  "at": [
+   "parkdeck:5"
+  ],
+  "who": [
+   "jaw",
+   "jaws"
+  ],
+  "words": [
+   "HALF PRICE",
+   "HALF PARKED"
+  ],
+  "colours": "sky orange, bone white, dark blue, black lettering",
+  "what": "A small round car balances half over the broken edge of a high parking deck, back wheels in the air over a tiny city far below. The slackjaw woman at the wheel gives us a relaxed thumbs up; a pigeon lands on the bonnet and that is one too many."
+ },
+ "meter": {
+  "px": [
+   320,
+   200
+  ],
+  "at": [
+   "parkdeck:2"
+  ],
+  "who": [
+   "robots"
+  ],
+  "words": [
+   "1 HOUR: FREE",
+   "2 HOURS: YOUR CAR"
+  ],
+  "colours": "black and acid green, pink robot, green lettering",
+  "what": "The crouching pink robot dog sits like a good dog with a whole car bumper in its jaws, number plate dangling, tail up, waiting for praise."
+ },
+ "rocket": {
+  "px": [
+   256,
+   256
+  ],
+  "at": [
+   "playground:1"
+  ],
+  "who": [
+   "jaw",
+   "jaws"
+  ],
+  "words": [
+   "ROCKET",
+   "1 COIN",
+   "UP ONLY"
+  ],
+  "colours": "mustard yellow, black, tomato red",
+  "what": "A slackjaw man much too big for it sits astride a child's coin-operated rocket ride, helmet far too small, smoke already pouring out below, his smile just turning into doubt."
+ },
+ "nokids": {
+  "px": [
+   384,
+   256
+  ],
+  "at": [
+   "playground:2"
+  ],
+  "who": [
+   "jaw",
+   "jaws"
+  ],
+  "words": [
+   "NO RUNNING",
+   "NO SHOUTING",
+   "NO CHILDREN"
+  ],
+  "colours": "dark bottle green, cream, lemon yellow lettering",
+  "what": "A slackjaw woman as a playground guard lies stretched along the whole of a tiny see-saw like a sofa, keeping it down on one side, whistle in her mouth, glaring at us. An abandoned duck on a spring looks worried."
+ },
+ "backsoon": {
+  "px": [
+   256,
+   160
+  ],
+  "at": [
+   "playground:3"
+  ],
+  "who": [
+   "jaw",
+   "jaws"
+  ],
+  "words": [
+   "BACK SOON",
+   "(TUESDAY)"
+  ],
+  "colours": "paper cream, violet, dark red",
+  "what": "Two giant trainer soles right in front of us: someone is lying flat on the back behind the counter, only soles, belly and a rising snore bubble to be seen."
+ },
+ "taken": {
+  "px": [
+   512,
+   256
+  ],
+  "at": [
+   "scrapyard:1"
+  ],
+  "who": [
+   "robots"
+  ],
+  "words": [
+   "CARS TAKEN",
+   "AS THEY WERE",
+   "FEELINGS EXTRA"
+  ],
+  "colours": "mustard yellow, black, tomato red, pink robot",
+  "what": "The pink walker robot tenderly carries a crushed car, folded into a cube, in its arms like a bride; one headlight still gazes up at it."
+ },
+ "crane": {
+  "px": [
+   320,
+   224
+  ],
+  "at": [
+   "scrapyard:2"
+  ],
+  "who": [],
+  "words": [
+   "DO NOT WAKE THE CRANE",
+   "IT IS HUNGRY"
+  ],
+  "colours": "dark red, sulphur yellow, black",
+  "what": "A monstrous rusty crane claw hangs asleep above us like a bat, teeth of steel, a half-chewed car door between them, one eyelid of riveted plate just starting to open."
+ },
+ "deepend": {
+  "px": [
+   384,
+   192
+  ],
+  "at": [
+   "canal:3"
+  ],
+  "who": [
+   "jaw",
+   "jaws"
+  ],
+  "words": [
+   "DEEP END",
+   "(ALL OF IT)"
+  ],
+  "colours": "yellow background, black and violet, acid green water",
+  "what": "Only a slackjaw's cap, goggles and fingertips stick out of the acid green water, plus one arm that still holds a cocktail perfectly level."
+ },
+ "noturn": {
+  "px": [
+   320,
+   224
+  ],
+  "at": [
+   "canal:1"
+  ],
+  "who": [
+   "robots"
+  ],
+  "words": [
+   "DO NOT TURN",
+   "(YOU CAN SEE IT TURNS)"
+  ],
+  "colours": "signal red, cream, black",
+  "what": "A big red valve wheel spins like mad with the pink crouching robot dog holding on to it by its teeth, its body stretched out flat by the speed."
+ },
+ "fair": {
+  "px": [
+   256,
+   256
+  ],
+  "at": [
+   "rooflaundry:1"
+  ],
+  "who": [
+   "jaw",
+   "jaws"
+  ],
+  "words": [
+   "WASHES 100",
+   "DRIES 80",
+   "FAIR"
+  ],
+  "colours": "yellow, black, dark red",
+  "what": "A slackjaw man peeps out of the round door of a washing machine, dressed in clothes shrunk to doll size, everything pulled tight, giving us a sorry shrug."
+ },
+ "soapwater": {
+  "px": [
+   192,
+   256
+  ],
+  "at": [
+   "rooflaundry:3"
+  ],
+  "who": [],
+  "words": [
+   "SOAP",
+   "FLAVOUR",
+   "WATER"
+  ],
+  "colours": "pale peach, dark red, cyan",
+  "what": "A pretty bottle lit like expensive perfume; inside swims one single sulking soap bubble with nothing else."
+ },
+ "ring": {
+  "px": [
+   256,
+   192
+  ],
+  "at": [
+   "noodlelane:1"
+  ],
+  "who": [
+   "jaw",
+   "jaws"
+  ],
+  "words": [
+   "RING FOR NOODLES",
+   "(CATCH)"
+  ],
+  "colours": "dark red, amber, cream",
+  "what": "A steaming bowl of noodles flies straight at us, noodles streaming behind it; far behind, a tiny cook stands in the pose of a pitcher who has just thrown."
+ },
+ "pay": {
+  "px": [
+   256,
+   256
+  ],
+  "at": [
+   "carwash:4"
+  ],
+  "who": [
+   "robots"
+  ],
+  "words": [
+   "PAY LATER.",
+   "PAY NOW"
+  ],
+  "colours": "black and acid green",
+  "what": "The pink robot walker holds out one open hand for money right up to our face, hugely foreshortened, its yellow slit eye narrow."
+ },
+ "pinksoap": {
+  "px": [
+   256,
+   160
+  ],
+  "at": [
+   "carwash:6"
+  ],
+  "who": [],
+  "words": [
+   "SOAP",
+   "(PINK KIND)"
+  ],
+  "colours": "hot pink, white, black",
+  "what": "A lump of pink soap with one bite taken out of it, foaming at the bite."
+ },
+ "sleepharder": {
+  "px": [
+   512,
+   256
+  ],
+  "at": [],
+  "who": [
+   "jaw",
+   "jaws"
+  ],
+  "words": [
+   "SLEEP HARDER"
+  ],
+  "colours": "ice blue and black, one orange accent, white lettering",
+  "what": "Like a heroic sports-shoe advert, low camera, hard side light, sweat drops: a slackjaw man in a sweatband SLEEPING with all his might, teeth clenched, veins standing out, fists crushing his pillow."
+ }
+}
