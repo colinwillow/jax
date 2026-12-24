@@ -23,9 +23,12 @@ function svinTick(A, dt) { const S = SVIN, me = charId === 'peaches', near = pla
 function svinPlace(c) { const S = SVIN; if (!S.bub || !(S.v > 0) || !S.N) return; c.updateMatrixWorld(true); const p = _svinP.set(0, 1.62, 0).applyMatrix4(S.N.H.G.matrixWorld).project(c); hubSayPos(S.bub, (p.x * .5 + .5) * innerWidth, (-p.y * .5 + .5) * innerHeight); }
 SVK.eyeOn = svinPlace;
 /* what the hack tells her: won (the look out is over), back, miss */
-SVK.tell = k => { const S = SVIN; if (k === 'miss') { if (Math.random() < .5) { svinSay('miss', true); S.force = 4; } return false; } const gift = k === 'won' && !S.gift, up = () => { const A = SVD.A; return !!(A && !A.dead && A.her && Math.abs(A.her[1]) < 3); };
-  /* the crate: written down once; opened on the spot, or kept if she has already jumped */ if (gift) { S.giftT = S.N ? 3.6 : .6; S.give = () => { S.gift = 1; try { localStorage.setItem('jax.sevencrate', '1'); } catch (e) {} dropWon('FROM SEVEN', { min: 1, open: up() }).catch(() => {}); }; }
+const svinUp = () => { const A = SVD.A; return !!(A && !A.dead && A.her && player && !player.ride && Math.abs(A.her[1]) < 1.5 && Math.abs(A.her[0]) < 6 && A.her[2] > -6.5 && A.her[2] < 5.5); };
+/* she jumped before the crate came: it waits here and opens on her next visit (once a visit, so a failed load does not ask again and again) */
+function svinKept(dt) { const S = SVIN; if (!svinUp()) { S.upT = 0; S.asked = 0; return; } S.upT = (S.upT || 0) + dt; if (S.asked || S.upT < 2.5 || S.giftT > 0 || SVK.st !== 'idle' || DROP.on || !DROP.own.crates.some(c => c[1] === 'FROM SEVEN')) return; S.asked = 1; dropOpen({ why: 'FROM SEVEN' }).catch(() => {}); }
+SVK.tell = k => { const S = SVIN; if (k === 'miss') { if (Math.random() < .5) { svinSay('miss', true); S.force = 4; } return false; } const gift = k === 'won' && !S.gift;
+  /* the crate: written down once; opened on the spot, or kept if she has already jumped */ if (gift) { S.giftT = S.N ? 3.6 : .6; S.give = () => { S.gift = 1; try { localStorage.setItem('jax.sevencrate', '1'); } catch (e) {} dropWon('FROM SEVEN', { min: 1, open: svinUp() }).catch(() => {}); }; }
   if (!S.N) return false; S.turnT = 6.5; S.force = 7; svinSay(gift ? 'gift' : k, true); return true; };
 SVD.tick2 = (A, dt) => { if (SVIN.dead) return; try { svinTick(A, dt); } catch (e) { SVIN.err = String(e && e.stack || e); SVIN.dead = 1; console.warn('city place seven at home', SVIN.err); svinFree(); } };
-CPL.in7 = dt => { if (SVIN.giftT > 0 && (SVIN.giftT -= dt) <= 0 && !SVIN.gift) SVIN.give(); if (SVIN.N && (SVIN.N.A.dead || SVD.A !== SVIN.N.A || !CPL.table.some(p => p.id === 'sevenden' && p.A))) svinFree(); };
+CPL.in7 = dt => { svinKept(dt); if (SVIN.giftT > 0 && (SVIN.giftT -= dt) <= 0 && !SVIN.gift) SVIN.give(); if (SVIN.N && (SVIN.N.A.dead || SVD.A !== SVIN.N.A || !CPL.table.some(p => p.id === 'sevenden' && p.A))) svinFree(); };
 setTimeout(() => { if (window.JAX) window.JAX.sevenin = SVIN; }, 0);
