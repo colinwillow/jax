@@ -395,4 +395,4 @@ Colin: "if you bent it you'd see a little more of [her feet]". Debug panel, TITL
 - The bots' level is chosen on this screen (EASY / MEDIUM / HARD) in MOTHER MATCH, BATTLEGROUND and LONGWAVE, alone only.
 - A new mode with an end: build the table, call `esShow`. A new online mode: add it to `esRoom` (who sits there, match number, who owns it) and READY works.
 - The PLAY menu itself: `src/17a_onemenu.js`. Tests: `tools/endscreen.mjs`, `tools/endscreen_net.js`, `tools/onemenu_net.mjs`.
-- Open: online the hero names of bots are only known on the phone that owns the match, the others see the bot's home. An online SHOOTOUT shows a round card, no READY: its rounds start by themselves.
+- Open: during the match a bot's tag overhead still says VEX, NOVA, ... (`BOTX.names`), the end screen its hero. An online SHOOTOUT shows a round card, no READY: its rounds start by themselves.
