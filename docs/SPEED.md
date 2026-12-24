@@ -210,6 +210,9 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 
 ## Tried and left out
 
+- **The ~157 MB outside the JS heap** in a city fight (`node tools/route.mjs x fight --snap=f.heapsnapshot`, then `node --max-old-space-size=8000 tools/heapwho.mjs f.heapsnapshot 9`): 138 MB in 36,000 buffers, no hoard. The biggest: the block faces' places 10 MB,
+  picture copies that were just read 6 (they go after 20 s), animation tracks, the unpackers' memory 3.5, physics 2.7; the rest are shapes under 2 MB each. The guns' shapes take 152 bytes a corner (~1 MB each, eight held ready): 3 - 4 MB to be had with half floats.
+
 - **Leaving objects alone that stand still** (a fight calls `updateMatrix` 11,700 times a frame, 95 % for things that did not move; the heroine's 195 bones are worked out ~14 times over). A version of `Object3D.updateMatrixWorld` that remembers
   its inputs and skips gave the same matrices to the last bit (240 frames, four places), but the pass took as long as before (0.9 - 1.3 ms against 0.9 - 1.0 for 4,272 objects): walking the tree costs, not the sums. Only fewer objects help.
 - UASTC sheets with the coder's zip-friendly mode (RDO 1): 325 > 287 KB for 2 dB less. Not worth a second look at 48 sheets.
