@@ -102,3 +102,11 @@ To join a third place: a snapshot with its own `RD` ... (`wldFresh`), its page's
 - **Light:** moon + the 8 nearest lamps are worked out in the materials the land already has (`wrlPatch`): no draw, no light in the scene. By day it is off. Perf: MOONLIGHT x.
 - **The night hauler** flies along the road every 38 to 70 s, its lamp on the ground. Perf: PASSING SHIP.
 - Whatever is to be seen past the city's fog (60 m) must be let off the far cull: `wrsFar`.
+
+## 6. The fun track's gate, and the way back
+![the gate from the road, Mammoth's lamp, the way home](../images/feedback/world/fun_gate_night.jpg)
+
+- **The gate** (`wldgate` in 15y) hangs over the road 24 m before Mammoth: FUN TRACK in thick green and pink letters, two hooded lamps, a tyre that has seen every race; its back says THE CITY. Mammoth stands under a lamp of his own with RACE and an arrow.
+- **The car she came in** waits where she left it: noted at RACE HERE? (`wplCarSave`, sessionStorage `jax.worldcar`: which, where, which way), put down again under the arrival's still picture (`wplCarBack`). Only when it stands within 90 m of Mammoth.
+- The chain was played through by script on real pages with real buttons: TALK, RACE HERE?, garage, one whole race (4th, 3:52), the card, BACK TO THE WORLD, the car there and driving.
+
