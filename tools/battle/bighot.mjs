@@ -1,0 +1,4 @@
+// a changed big*.js into the running game without a reload: hot(ev, root, 'bigtower'). Function declarations are replaced, bigKind(...) only updates its row; new consts are added, old ones keep their value.
+import fs from 'fs';
+export async function hot(ev, root, n) { let s = fs.readFileSync(`${root}/src/12zzzzz_${n}.js`, 'utf8'); if (n !== 'big0') s = s.replace(/^function (bigTowerGeo|bigHiveGeo).*?^(?=function)/gms, '').replace(/^const (BTB|BTI|BTG|BHB|BHI|BHG)\b.*$/gm, ''); else s = s.slice(s.indexOf('// ---- ITS CLOCK'), s.indexOf('// ---- BOUGHT'));
+  s = s.replace(/^(hvbBreak|hvbSpawn|hvbTick|swmLand|swmWalk) = \(f =>.*$/gm, '').replace(/^function (\w+)\(/gm, (m, f) => `;window.__hot = '${f}'; ${f} = function ${f}(`).replace(/^bigKind\(/gm, ';((k, o) => Object.assign(BIGK[k], o))(').replace(/^const (\w+) = \{/gm, ';var $1 = {').replace(/^const /gm, ';var '); return ev(`(() => { ${s}\n ; return 'hot ${n}'; })()`); }

@@ -5,7 +5,7 @@
 Design sheet: `images/reference/bigpush/boards/boards.webp`. See each alone: `?sb=showroom&piece=board-hover`, `?sb=showroom&piece=board-skate`.
 
 ## Choosing
-- Touch: the blades button works as before. HELD (.4 s) it opens BLADES / HOVER / SKATE.
+- Touch: a tap on the blades button puts the ride on, and the three rides spring out beside it as pictures for 3.6 s (`rideFan`, `src/12zzzzzz_hoverjets.js`), the worn one lit. A tap on one swaps; it stays on the button for next time. A hold opens the same three.
 - Gamepad: on the quick bar's blades tile, UP as before; UP HELD opens the same three, LEFT / RIGHT picks and puts it on.
 - Debug panel, PLAYER & MOVES: RIDE, BOARD WORN FOLDED ON HER BACK, BOARD: LEAN IN A TURN, HOVERBOARD: PULL.
 - Kept in `jax.ride` (`skates` by default, so nothing changes for anyone who never picks a board).
@@ -102,11 +102,18 @@ Skateboard = the car on wheels, hoverboard = the hover car. She changes form whi
 | keys | V | V |
 
 - **The fold**: the wheel arms turn flat into the deck's underside; shut, the other board's mesh takes its place; the pods come down and light. The ride height moves with it (.19 to .33 m). A press during a trick waits for its end (up to .9 s). The other board is built and painted .4 s after she gets on; pressed sooner, the fold waits shut for the paint (at most 1.5 s).
-- **Hover blades**: the same press on the skates. Each wheel tips flat on its own fork and glows. Their own numbers (`BFM.par`): grip 2.6 (wheels 7), a steady pull instead of strides, 11.5 cm higher. She stands in them and glides. No skid marks, no rolling sound.
+- **Hover blades**: the same press on the skates. Each wheel tips flat on its own fork and glows. Their own numbers (`BFM.par`): grip 2.6 (wheels 7), a steady pull instead of strides, 38 cm higher (`BFM.up`; the hoverboard's deck rides at .52 m). She stands in them and glides. No skid marks, no rolling sound.
 - **How they differ**: in a carve a hover form's nose leads and the slide follows. Most speed the slide costs comes back (`BFM.keep`), so a chain of carves gains speed; on wheels it holds it. The slide's cost comes back while the stick is held and not pulled back, also as it swings across: the hoverboard gets all of it back (`BFM.keepB`) and holds 13.5 m/s through a deep chain (it fell to 9).
 - **Deep water** (road worlds and their lakes; `?sb=roads`): she folds to hover by herself just before the shore and rides on the surface, with a wake and spray. Wheels again .3 s after the shore, only if the water had switched her. Asking for wheels out there = wheels at the shore.
 - Perf panel, PLAYER & MOVES: `BOARDS + BLADES CHANGE FORM` on / off, fold seconds, hover blades' slide and pull.
 - Tests: `tools/boards.mjs --only=forms` and `--sb=roads --only=water`.
+
+## The hover, seen (`src/12zzzzzz_hoverjets.js`)
+Colin: "It doesn't look like there's any jet hover going on, it looks like I'm sliding around."
+- **Jets**: two under each skate, two under each pod of the board. One shell made in the vertex shader: down to the ground, then out along it, raked back by her speed; in the air a tongue that ends by itself. Pink; over water the spread turns white. One draw. Dust, leaves (off the road) and spray fly outward from where they land.
+- **What wheels can't**: off an edge she floats 1.15 s (`HOJ.float`): at 17 m/s she comes down 19 m on, wheels after 9. Hardly any rolling loss. Small bumps never reach her, a slow bob does.
+- **The HOVER button** shows what she rides on now: a skate (or board) on wheels, or over jets.
+- Debug `JAX.hoverJets`, perf: heights, how long she floats.
 
 ## The code
 - `src/05zv_boardkit.js`: the things. One skinned mesh a board (1 draw, 4.2k / 4.5k triangles, one picture), a bone per moving part, each built round its own hinge. `brdPose(S, M, q)` sets all of it from one matrix and `q.k` (0 folded, 1 open). True size all the way: no part is scaled or faded. Her paint, print and stickers are laid under the ink of `textures/boards/plates.webp` (`styMine()` if she has a style, else `BDLOOK` by hero).
