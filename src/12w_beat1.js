@@ -343,7 +343,7 @@ function b1Kit() { const top = B1.top, [rx, rz] = B1.ring.at, s = B1.ring.pad, p
   for (const q of L) q.setAttribute('aSh', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count).fill(95), 1));
   if (B1.shellG) { for (const k of Object.keys(B1.shellG.attributes)) if (!L[0].attributes[k]) B1.shellG.deleteAttribute(k); L.unshift(B1.shellG); B1.shellG = null; }
   const g = mergeGeometries(L); for (const q of L) q.dispose(); g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, b1KitMat()); m.receiveShadow = true; m.userData.noLook = true; b1Add(m); B1.n.kitTris = g.attributes.position.count / 3 | 0;
+  const m = new THREE.Mesh(g, b1KitMat()); m.receiveShadow = true; m.userData.noLook = true; b1Add(m); B1.n.kitTris = g.attributes.position.count / 3 | 0; geoWeld(g); /* 00n */
   /* the pad's floor (her walk onto it): its deck .36 up (under her .55 step) -- a cross + a square inside the round */
   if (0) for (const [hx, hz] of []) b1Solid([rx - hx, top - CELL, rz - hz, rx + hx, top + .6 * s - .02, rz + hz], 'metal');
   /* RED BARRELS (the city's, burning at night: fire light + flames; she can blow them) */
@@ -373,7 +373,7 @@ function b1Vines(m, rIn, rOut, dep) { m.updateMatrixWorld(true); const L = [], k
     b1Tube(L, pts.slice(0, 8), .032 + b1H(i, 6, 62) * .02, 0x5ab88a, .6); b1Tube(L, pts.slice(6), .022, 0x7affd8, .9);   /* (2440 fix: 'black sticks') painted green-teal stem, thinner; a glowing tip */
     for (let q = 1; q < 7; q += 2) { const P = pts[q]; b1Blk(L, { x: P.x, y: P.y, z: P.z, ry: b1H(i, q, 63) * 6.28 }, .22, .02, .13, .07, 0, 0, q % 4 === 1 ? 0x6cc08a : 0x58aa80, { rz: .5, ch: .004, glow: .3 }); } }
   for (const q of L) { const n = q.attributes.position.count; q.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(n * 2).fill(1e4), 2)); q.setAttribute('aSh', new THREE.BufferAttribute(new Float32Array(n).fill(95), 1)); }
-  const g = mergeGeometries(L); for (const q of L) q.dispose(); const vm = new THREE.Mesh(g, b1KitMat()); vm.userData.noLook = true; b1Add(vm); B1.n.vineTris = g.attributes.position.count / 3 | 0; }
+  const g = mergeGeometries(L); for (const q of L) q.dispose(); const vm = new THREE.Mesh(g, b1KitMat()); vm.userData.noLook = true; b1Add(vm); B1.n.vineTris = g.attributes.position.count / 3 | 0; geoWeld(g); }
 function b1Build() { B1.built = true; b1VortexMat(); B1.gen = b1CellsG();
   try { b1Sky(); } catch (e) { B1.err = 'sky: ' + e.message; }
   try { b1Shells(); } catch (e) { B1.err = 'shells: ' + e.message; console.warn('beat1 shells', e); }

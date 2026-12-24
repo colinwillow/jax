@@ -22,9 +22,9 @@ One InstancedMesh a side and distance, one material. The poses are baked once in
 40 of them: 2 draws, about 17 to 22k triangles on LOW, about .1 ms of JS a frame in the test browser (no phone measured).
 
 ## Aim
-`lwAim` / `lwHold` / `lwHeld` in 09_combat (ground and air assist) and 05m_bike (bike and cars): in a cloud the one nearest her line counts, and the one she is on keeps a lead of a few metres.
+`lwAim` / `lwHold` / `lwHeld` in 09_combat (ground and air assist) and 05m_bike (bike and cars): in a cloud the one nearest her line counts, and the one she is on keeps a lead of a few metres. Measured under 12 of them, 10 s, standing still: from the bike 37 changes of target without the hold, 5 with it; on foot 32 and 18 (on foot the side aim is hers, so a wasp that leaves her line is let go).
 
 ## Switch and tests
 - DEBUG > WASP SIZE: LITTLE / BIG (off by default, `jax.bigwasps`). LITTLE does not load the big one's model.
 - Showroom `?sb=showroom&piece=littlewasp`. Sandbox `?sb=hiveball`: +WASPS = a swarm of 12.
-- `node tools/wasps.mjs <out> unfold,swarm,kill,melee,cost,tower,spawn,aim` (one boot); `node tools/hive/wasp.mjs shots.json out.png` draws the model alone in seconds.
+- `node tools/wasps.mjs <out> unfold,swarm,kill,melee,cost,tower,bay,spawn,count,aim,ride` (one boot); `node tools/hive/wasp.mjs shots.json out.png` draws the model alone in seconds.
