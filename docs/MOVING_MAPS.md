@@ -49,3 +49,15 @@ A warning of 3 to 5 s. Nobody is hurt or pushed down by a part. A car left on so
 The Mother Match's land, bases and rules with a new middle; the Mother Match itself is not touched. Test menu: PHASE 1 / 2 / 3 NOW.
 0:00 the bridge is out. 2:00 it folds up, two hills rise in the court, the crane swings. 4:00 (or when somebody shoots one down) both towers fall and meet over the river, the hills sink to trenches.
 Times: `CHMAP.at`. The parts: `chgPlan`. The robots' two ways in each phase: `chgLanes`; they and the arrows on the ground change with it.
+
+### Is it fair? (Dec 24, matches played by the machine, both heroes at medium, 20 a series)
+
+| map | side 1 won | what was changed before it |
+|---|---|---|
+| changing | 10 | first cut: two of three squads over the court in every phase |
+| changing | 16 | two of three squads over the best way of the phase |
+| changing | 13 | the crane swings there and back, stones on both banks |
+| changing | 16 | the land an exact mirror (0 of 6660 points differ) |
+| **Mother Match, not touched** | **16** | the control |
+
+So it does NOT pass "no side over 60 %", and neither does the Mother Match itself. The lean goes with the side's NUMBER, not with the bank: side 1's robots do about 14 % more to the other Mother (159 against 140 a match) with equal chips, pods and K.O.s. Not found: why. Places that treat own and foe differently: `12zzx_hiveball.js:54` (a pod of ours settles after .3 s, theirs .5), the gun crowns' aim (`12zzx_mothergame.js`, `HBKIND.gun.live`), `swmPlan` in `12zzx_swarm.js` (who has no target). A fix belongs there and changes the Mother Match too. Until then a win count cannot prove a map fair here: compare it with the control.
