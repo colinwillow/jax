@@ -413,6 +413,7 @@
 12zzzzz_motorbikes
 12zzz_nightroad
 12zzz_peelout
+12zzzzz_tidy
 12zzzzz_twoside
 12zzzzz_tsriver
 12zzzzz_tsbridge
@@ -508,6 +509,7 @@
 12zzx_homekit
 12zzx_homeportal
 12zzx_homehub
+12zzx_homemem
 12zzx_piecekit
 12zzx_piecelook
 12zzx_pieces
@@ -530,3 +532,4 @@
 15e_skythings3
 15f_skythings4
 15g_squidfar
+15g_ridepick

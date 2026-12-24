@@ -602,7 +602,7 @@ function update(dt) {
   P.pos.y -= _stDy;
   selLights(selecting, dt);
   if (selecting) { // the select stage: a close, slightly low view; he stands turned 3/4 (SEL.yaw) so the shouldered RPG reads side-on
-    const portraitS = innerHeight >= innerWidth, back = (portraitS ? SELW.pBack : SELW.back) / (SELW.zoom || 1) * (typeof selWideBack === 'function' ? selWideBack() : 1) /* (1611) SELECT WIDE CENTRED: a step back, head-room under the logo */ /* (build 767) TITLE HERO SIZE */ / (!portraitS && typeof CHB !== 'undefined' && CHB.live && CHB.view === 'TITLE' ? CHB.wZoom : 1) /* (08e, his: 'the hero BIGGER in landscape, filling the tube') */, t = clock * .15;
+    const portraitS = innerHeight >= innerWidth, back = (portraitS ? SELW.pBack : SELW.back) / (SELW.zoom || 1) * (typeof selWideBack === 'function' ? selWideBack() : 1) * (FLOW.rdp ? cyrBack(portraitS) : 1) /* (15g) a step back for the ride */ /* (1611) SELECT WIDE CENTRED: a step back, head-room under the logo */ /* (build 767) TITLE HERO SIZE */ / (!portraitS && typeof CHB !== 'undefined' && CHB.live && CHB.view === 'TITLE' ? CHB.wZoom : 1) /* (08e, his: 'the hero BIGGER in landscape, filling the tube') */, t = clock * .15;
     const sy = selRoot.position.y, cx = .35 + Math.sin(t) * .25;
     // (build 411, his: "turn them to FACE THE CAMERA more ... they can face the camera straight for now"): every hero faces the camera, SEL.turn off it for shape
     P.yaw = taimYaw(Math.atan2(cx, back), dt); selRoot.rotation.y = P.yaw + (typeof LOCK !== 'undefined' && LOCK.open ? LOCK.spin : 0); /* (965) the LOCKER turntable (08b) */ selGround(); // (build 436) + her aim at the cursor
@@ -864,7 +864,7 @@ setTimeout(() => { if (window.JAX) window.JAX.PLACEW = PLACEW; if (typeof perfRo
 async function wuTextures() { const ex = placeDetach(); let pr; try { pr = wuTextures0(); } finally { placeAttach(ex); } return pr; }
 async function wuTextures0() { const T = new Set(); for (const root of [scene, stage]) root.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { for (const k in m) { const t = m[k]; if (t && t.isTexture) T.add(t); }
     if (m.uniforms) for (const u in m.uniforms) { const v = m.uniforms[u] && m.uniforms[u].value; if (v && v.isTexture) T.add(v); } } });
-  const P = renderer.properties, todo = [...T].filter(t => { try { return !P.get(t).__webglTexture && !t.isRenderTargetTexture && (t.image || t.isDataTexture); } catch (e) { return false; } });
+  const P = renderer.properties, todo = hpmLater([...T].filter(t => { try { return !P.get(t).__webglTexture && !t.isRenderTargetTexture && (t.image || t.isDataTexture); } catch (e) { return false; } }));
   WARMUP.tex = todo.length; if (!LDSTG.last) { await wuEach(todo, t => renderer.initTexture(t)); return; }
   let b = 0, t0 = performance.now(); for (const t of todo) { try { renderer.initTexture(t); } catch (e) {} const i = t.image; b += i && i.width ? i.width * i.height * 4 * (t.generateMipmaps ? 1.33 : 1) : 262144; if (b >= LDSTG.tMB * 1e6) { await stgYield(t0); b = 0; t0 = performance.now(); } } }
 /* every SFX / voice still raw, decoded a couple a frame (decodeAudioData is async, but each call copies + parses on the main thread first) */
@@ -1061,7 +1061,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       { const box = new THREE.BoxGeometry(.1, .1, .1); box.userData.zooOwn = 1; const _zb = box, seenM = new Set(); for (const c of [...zoo.children]) if (c.userData.zooEnemy) c.traverse(o => { if (o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m && !seenM.has(m)) { seenM.add(m); const p = new THREE.Mesh(box, m); zoo.add(p); enemyP.push(p); } }); }
       scene.add(zoo); PLOAD.zoo = zoo; { const zt = new Set(); zoo.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (t && t.isTexture) zt.add(t); } });
         /* (1853, his 1852 loader death: +21 MB in one go here) STAGED: the enemy zoo's textures <= LDSTG.tMB a slice too (was one loop, every model's maps at once) */
-        if (STG) { let zb = 0, z0 = performance.now(); for (const t of zt) { try { renderer.initTexture(t); } catch (e) {} const i = t.image; zb += i && i.width ? i.width * i.height * 5.3 : 262144; if (zb >= LDSTG.tMB * 1e6) { await stgYield(z0); zb = 0; z0 = performance.now(); } } }
+        if (STG) { let zb = 0, z0 = performance.now(); for (const t of hpmLater([...zt])) { try { renderer.initTexture(t); } catch (e) {} const i = t.image; zb += i && i.width ? i.width * i.height * 5.3 : 262144; if (zb >= LDSTG.tMB * 1e6) { await stgYield(z0); zb = 0; z0 = performance.now(); } } }
         else for (const t of zt) try { renderer.initTexture(t); } catch (e) {} }
       newObjPatch(scene); try { kSweep(zoo); giSweep(zoo); for (const o of enemyP) o.traverse(q => { if (q.isMesh) for (const m of [].concat(q.material)) ehitPatch(m); }); } catch (e) { console.warn('[pload] ehit', e); }   /* enemies wear the hit flash too: same patch order as in play (look, gi, hit) */
       setP(.25); if (typeof sbIsoPlace === 'function') sbIsoPlace(); /* (12zz) a floating sandbox is built + she stands in it HERE, under the cover: its materials warm too, and the first picture is the sandbox */ bbStep('pools');

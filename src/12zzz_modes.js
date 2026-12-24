@@ -15,6 +15,7 @@ var MODES = { on: (() => { try { return localStorage.getItem('jax.modemenu') !==
   LIST: [
     { id: 'garage', cat: 'new', t: 'YOUR GARAGE', s: 'clothes, armour, guns, car and robots: change it all', url: 'sb=garage', tag: 'YOUR STUFF' },
     { id: 'showroom', cat: 'new', t: 'SHOWROOM', s: 'every car, bike, gun and robot we made, one by one', url: 'sb=showroom', tag: 'SEE IT ALL' },
+    { id: 'skyhive', cat: 'new', t: 'THE SKY HIVE', s: 'blast up to a flying hive and break its three machines', url: 'sb=skyhive' },
     { id: 'fun', cat: 'new', t: 'FUN TRACK', s: 'jumps, a loop, stompers, the lake, short cuts', url: 'sb=roads&fun=1' },
     { id: 'peak', cat: 'new', t: 'THE PEAK', s: 'climb a mountain, one huge launch, a mad way down', url: 'sb=roads&fun=1&peak=1' },
     { id: 'cuberace', cat: 'new', t: 'CUBE RACE', s: 'one lap over all six sides of a cube', url: 'sb=cuberace' },
