@@ -327,3 +327,12 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 
    Left over: a hero who joins during the match (their own look), a dropped gun's rim light, block debris' shadow. Shaders held at the end on LOW: 246 to 255 (before 248 to 254; the line is 250). 152 of them are never drawn in a Mother Match: the next cut.
    Script time sideways, both switches off / on, one run each: street 22.9 / 21.6, track 13.2 / 14.8, Mother Match 29.2 / 34.8 ms. The match looked slower, so MIRROR LIGHTS was flipped 16 times inside one fight: 27.9 off, 27.7 on (mean of 328 frames each). No difference; the fights differ.
+   The one ~600 ms frame a match on the test machine is not the game's: `links.mjs --trace` names it now. It is the test browser reading the canvas back for its own page picture (`LayerTreeHost::DoUpdateLayers` > `ReadPixels`, 494 of 519 ms, waiting for the software graphics chip); the game's own script in that frame took 20 ms and sent 11 small texture updates and no shader. A phone puts the canvas on the glass without that step. Not checked on a phone.
+50. **The street's far road, a third of the triangles** (`src/12zzzzzz_roadweld.js`, `RWE.farOn`; LOW, city; switch PERFORMANCE > FAR ROADS, `jax.rwefar`, live). Held sideways and looking down the street, 27k of ~312k triangles were road more than 200 m away, in full detail for a few dots. Beyond 170 m each stretch now uses a second list over the same corners, in which corners of one colour and one side within 1.5 m of each other are one: 44,160 > 14,625 for the whole road, no new corners, ~175 KB more index numbers. Flipped inside one run (the switch off / on, middle of 6 frames):
+
+   | looking | 1.4 | 1.8 | 2.1 | 2.5 | 2.8 |
+   |---|---|---|---|---|---|
+   | full | 303k | 315k | 304k | 291k | 226k |
+   | rougher far away | 276k | 285k | 299k | 259 to 274k | 206k |
+
+   Pictures: `images/feedback/bigpush/speed/farroads.jpg` (street, 9 m up, 30 m up). Tried for the kerbs and blocks beside it too (another 27k): they are plain boxes already, 47k > 45k, left out. The street sideways is still over the line of 220k.

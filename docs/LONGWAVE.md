@@ -118,7 +118,7 @@ The shared Mother match (docs/BATTLEGROUND.md), four sides, nothing of its own i
 | the robots' net: roads + points on open land and in the yards, joined only where a robot can walk both ways | before that no home hung together with any other |
 | throwers: noticed from 48 m, 6 s in the air, 45 m high | the shared arc is made for a third of the way |
 | the rivals' car net reaches into every yard | HARBOUR and THE SINK hung on nothing |
-| a lever raises the bridges in all four gaps, both nets know them | |
+| a lever raises the bridges, both nets know them. Since build 5: in three gaps; the east one has the turning bridge | |
 
 For online: `lwvWall(home, wall, dir)` breaks a wall, `lwvAirTake(i, side)` takes a chip in the air: the only two places that decide something. `LWVA.L`, `LWVS.C[home].brk`, `LWVS.split` are fixed lists.
 
@@ -251,3 +251,65 @@ Weak: the west road is the quietest and its sight the plainest. From the start g
 Not checked: a real phone; the cost in a match and under siege with the sights; the jumps, buggy and throwers again; flying things against the ring road; texture memory (no new pictures were added).
 
 Tools: `tools/battle/longwave_eyes.js` (`lwLook('a1')`, `lwCosts()`), `tools/battle/longwave_cost.js` (what draws what).
+
+## BUILD 5: the turning bridge (east gap)
+
+Before / after from the driver's seat: `b5_before_after.jpg`.
+
+`src/12zzzzzz_lwswing.js`, table `LWSW`. The gap as it was: `&lwswing=0`, or LONGWAVE TURNING BRIDGE in the debug panel (after a reload).
+
+One bridge, 88 m long, on a drum in the lake at (140, 3). Two roads cross there, and it can serve only one of them:
+
+| it lies | the open road | what the other road is |
+|---|---|---|
+| west to east (first) | from the middle's ring over THE ISLE to the race road | the north to south jump, as before |
+| north to south | HARBOUR to THE SINK, straight over the gap | a jump from quay to quay |
+
+* It turns first at 0:45, then lies north to south for 100 s and west to east for 50 s (`LWSW.first`, `stay`); a turn takes 12 s of that. Lamps and a horn warn for 5 s; a sign at each of the four roads shows a green arrow (road) or orange peaks (jump).
+* Its place follows from the match clock alone, so every phone has it in the same place. Nothing is sent.
+* The launch pads of the road that is open sleep (`P.off`). The lever by the Old Mother raises the other three bridges and leaves this one alone.
+* Robots and cars have it in their nets only while a crossing can still be finished: 16 s before a turn nobody plans a way over it any more (`last`).
+* The lever's bridges were tried with it: they come up, the nets know them, they sink again; the turning one stays as it lies.
+* On the deck robots go along its middle to the end nearer to their goal; who can't make it before a turn waits, is carried round and walks off at the other road (`lwsWalk`, `lwsOnto`).
+* Whoever stands on it is carried round. A car half on the deck, half on the road is rolled to the nearer side in the last 1.8 s (`lwsSeam`).
+* New roads: `quayW` and `quayE` in `lwplan`. The two leaning cranes of the east jump are gone, the bridge needs their room.
+
+| measured (empty map) | |
+|---|---|
+| the truck drives over it | 8.0 to 9.3 s, all four ways, no wall touched |
+| truck jumps that took off, at rest and during a turn | 10 of 10 landed |
+| standing on it while it turns: her, truck, buggy | carried round, or left on firm road when they stood at the very tip. None in the water |
+| HARBOUR to THE SINK for robots | 690 m, 593 m while it lies north to south. No other way changes |
+| upright, LOW, DREAM | at most 97 draws, 108k triangles (view `b6`); the bridge near by is 2 draws, 5.7k triangles |
+| sideways, LOW, 55 views, against the map without it | at most 109 draws, 129k triangles (without: 111 / 135k). From the yards of HARBOUR and THE SINK about 1 draw and 1 to 2k triangles more: farther than 170 m only its biggest faces are drawn (`lean`, `keep`), and the small things by the roads go at 100 m, not 110. Single views jump by 15 draws with or without it |
+| HARBOUR with 11 robots at it, upright | 107 draws, 219 to 220k triangles; with the bridge hidden 107 / 218k. That was before the far version was cut from 1,700 to 1,000 triangles |
+
+**Robots, a test with five of HARBOUR's set down at the north lip, sent to THE SINK (build 3412 + bridge):** with time left all five went over and on to THE SINK's gate; 24 s before a turn two or three waited on the deck, rode it and walked off on the ring's side, the others took the road. None in the lake.
+
+What was wrong before that: with 60 s each way nobody ever crossed in five matches (from a home to the bridge a robot walks 40 s); on the deck they steered straight for the far Mother, along the rail; one walked off the side during a turn and stayed in the lake for 85 s.
+
+**12 matches on build 3412 + bridge**, sides turned 0, 1 and 2 homes on, machines at medium. They lasted 336 to 437 s, no errors:
+
+| home | place | wins of 12 | (29 matches before 3412) |
+|---|---|---|---|
+| HIGHROCK | 2.67 | 2 | 2.66 |
+| HARBOUR | 2.08 | 5 | 2.14 |
+| THE SINK | 2.58 | 2 | 2.52 |
+| THE BANK | 2.67 | 3 | 2.69 |
+
+No sign that the bridge moves the homes. Chance alone moves a place from 12 matches by about 0.3, and the rules changed in 3412, so this is no proof. By side number: 2.08, 2.42, 3.00, 2.50. By type: walkers 2.17, cars 2.33, wasps 2.58, towers 2.92.
+
+In those matches robots crossed it 14 times (all north to south or back) and machine cars were on it for 18 s. None stood stuck on it. Twice a hero and three times a robot was in the lake near it; the first log lines fell at 1 and 6 s, when a hero stood on the bridge at the start of the next match and it jumped back under them. Since then a new match takes along whoever stands on it (`lwsBack`, tested with three heroes); the matches were not run again after that.
+
+### Weak
+
+* Robots use it about once a match: only waves between HARBOUR and THE SINK gain by it, and those are chosen at random.
+* West to east nobody but a player has a use for it: no robot's way gets shorter.
+* A car that comes just as it leaves ends in the lake. In tests with the first version of the pads and signs three of 13 truck runs did; the signs and horn are the only warning.
+* Not of the bridge: ten times in the 12 matches a robot stood 12 s or longer near the west jump (-140, -100), four times at (-140, -60). Not looked into.
+
+### Not checked
+
+A real phone; online with friends; how the horn sounds; hovering under it; a siege held sideways.
+
+Tools: `tools/battle/longwave_bridge.js` (`lwbAt`, `lwbDrive`, `lwbRide`, `lwbJump`, `lwbCome`, `lwbWatch`), views `b1` to `b6` in `longwave_eyes.js`.
