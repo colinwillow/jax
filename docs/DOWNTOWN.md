@@ -46,3 +46,15 @@ Sheets: `images/reference/bigpush/downtown/`: `buildings` (8 styles), `street` (
 - BREAKS: awnings, signs, balcony rails, lamps, air conditioners, stalls (`K.tag(kind, key)` .. `K.tag()` round a piece; `dtnBreak`): shots, blasts, punches, cars. The piece falls as itself (12zi's falling things). Walls do not break; the light a broken lamp gave stays baked in.
 - COST (phone, upright, LOW): street views 70 to 109 draws, 128k to 180k triangles; looking back west 124 to 140 draws, 186k to 210k. The block itself: 14 to 18 draws, 23k to 37k. Built in 0.4 to 0.5 s under the loading cover, longest step about 24 ms. Driving in at 20 m/s: slowest frame 31 ms over the middle one (software picture, not a phone).
 - CLIMB, tested with `tools/downtown/climb.js`: awning > fire escape > five flights > walk-up roof; noodle awning > low roof > steps > footbridge > its door; into the lobby.
+
+## BUILD 2 (Dec 24): three new styles + the shape pass, on the same street
+
+They stand on the south side of the first block (not on the street at x 91 as planned), because the tram already runs there: `T('flats' ...)`, `T('mush' ...)`, `T('concrete' ...)` in `DTN.list`.
+
+- **Concrete block** (`dtConcrete`, x 102): a brute on a leg; its head hangs over the parking lane and the tram goes through a torn, warm-lit hole. `tram: 1` reads the track's height from `TRM.Y` at build time (`B.y0`, `B.y1`), so the hole follows the track. The green eye hangs on an apron below the head, low enough for the upright phone.
+- **Container flats** (`dtFlats`, x 50): eight boxes, each turned and tilted a little; the skull is on the pink one.
+- **Mushroom tower** (`dtMush`, x 81): thin stem with rooms, cap of pink and cream panels, a ring of lit windows. `cap` = height of the stem.
+- **Shape pass** (docs/SHAPE_PASS.md): `top: 1..4` on a plain front picks its roof (shed roof, askew top storey, broken parapet, bitten gable); all get heavy corner stones. `warp: [degrees, narrowing per metre]` leans a building from 3 m up; its solids are cut in 3 m slices and follow. Kerbs are single stones, some sunk; loose slabs lie on the pavement. The bridge now ends in a crooked hut on the roof opposite.
+- Paintings: 4 of 8 used (slurp, cat, skull, eye). All in the same 2048 sheet, no new texture. Free: x 1366..2048, y 1024..2048 and x 1536..2048, y 0..1024.
+- After repacking the sheet, restart the page: a hot reload keeps the old sheet and a new mural shows as a dark panel.
+- Cost at phone size upright: 71 to 137 draws, 104k to 219k (the most: from the gate looking west).

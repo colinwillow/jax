@@ -420,6 +420,7 @@
 12zzz_supkuro
 12zzz_suprodeo
 12zzz_suproh
+12zzz_supmous
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
@@ -427,6 +428,8 @@
 12zzz_funrace
 12zzz_peakline
 12zzz_peak
+12zzz_derbyline
+12zzz_derby
 12zzz_fxstyle
 12zzz_selfdestruct
 12zzz_maproads
