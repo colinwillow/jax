@@ -1150,6 +1150,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
     try { patchPrune(); } catch (e) { console.warn('[pprune]', e); }   /* (2447) */
     try { if (typeof stMerge === 'function' && !STM.hub) { STM.hub = true; const inCh = new Set(); for (const ch of chunks.values()) for (const b of ch.statics) inCh.add(b); stMerge(STATIC.filter(b => !inCh.has(b))); } } catch (e) { console.warn('[stmerge hub]', e); }   /* (2490) the hub's static boxes (no chunk) merged once */
     try { stageRelease(); } catch (e) { console.warn('[stgrel]', e); }   /* (2444) before PROGRAM KEEP starts holding (from the fade) */
+    try { await lastCall(); } catch (e) {}   /* (12zzzz_lastcall) what stands round her and came after the compile */
     const p1 = renderer.info.programs.length; console.log('[pload] programs', p0, '->', p1, Math.round(performance.now() - t0) + ' ms'); PLOAD.fade = p1; PLOAD.ms = Math.round(performance.now() - t0);
     setTimeout(() => { PLOAD.after20 = renderer.info.programs.length; console.log('[pload] programs 20 s after the fade', PLOAD.after20, '(+' + (PLOAD.after20 - p1) + ')'); }, 20000);
     WARMUP.ms = Math.round(performance.now() - t0);
@@ -1672,6 +1673,7 @@ const SANDBOXES = [
   { q: 'sb=cuberace', name: 'CUBE RACE', d: 'one lap over all six faces of a see-through cube, each face twice: a low road + a high one over it; every edge throws you into the air, faster = longer; off the road = the black hole, then the drone; perf VEHICLES/ROADS: CUBE RACE' },
   { q: 'sb=roads&two=1', name: 'TWO SIDES', d: 'THE TWO-SIDED ARENA, piece by piece: a river, a dead freight machine for a bridge, a court on an island, a jump, a ford (also ?sb=twoside)' },
   { q: 'sb=roads&pc=1', name: 'TRACK PIECES', d: 'one showpiece after another on a short strip, water under each: a corkscrew, a half pipe, a tube, a hover pad; a drone brings you back (also ?sb=pieces, &p=cork puts one first)' },
+  { q: 'sb=roads&skatetown=1', name: 'SKATE DISTRICT (GREY)', d: 'a skate park with a street round it, only its shape: canal, pool, pipes, roofs, rails, stairs, dirt. Skate where you like; the RACE button is by the start line (also ?sb=skatetown)' },
   { q: 'sb=roads&derby=1', name: 'BLADE DERBY (GREY)', d: 'a rollerblade race lap, only its shape: three rounds plaited into one ring, a safe floor all the way, and rails, kickers and curved walls that are faster if you hit them (also ?sb=derby)' },
   { q: 'sb=roads&fun=1&peak=1', name: 'THE PEAK (GREY)', d: 'a new track, only its shape: 5.6 km up a mountain in hairpins, once round the tip, a 255 m launch down over the climb, a fast descent; two shortcuts (also ?sb=peak)' },
   { q: 'sb=roads&fun=1', name: 'FUN TRACK', d: 'THE FUN TRACK: one long lap -- three big jumps, a real loop, stompers, a stretch over the lake, two risky shortcuts; a drone puts you back when you fall (also ?sb=funtrack)' },
@@ -1795,6 +1797,7 @@ const SBF = {
   'sb=cuberace': ['VEHICLES', 'one lap over all six faces of a cube, on two layers; the edges throw you'],
   'sb=roads&two=1': ['VEHICLES', 'THE TWO-SIDED ARENA: river, bridge, court, jump, ford'],
   'sb=roads&pc=1': ['VEHICLES', 'track showpieces, one after another: corkscrew, half pipe, tube, hover pad'],
+  'sb=roads&skatetown=1': ['VEHICLES', 'THE SKATE DISTRICT, grey: skate, grind and jump where you like, or race round the block'],
   'sb=roads&derby=1': ['VEHICLES', 'THE BLADE DERBY, grey: a skate race on a plaited ring, rails and kickers are the short cuts'],
   'sb=roads&fun=1&peak=1': ['VEHICLES', 'THE PEAK, grey: a mountain climb, a huge launch, a mad descent'],
   'sb=roads&fun=1': ['VEHICLES', 'THE FUN TRACK: jumps, a loop, stompers, the lake, shortcuts, a rescue drone'],
