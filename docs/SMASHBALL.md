@@ -50,4 +50,6 @@ Counted (container, LOW, first goals after a boot): at most 108 draws, 199k tria
 - **THE BIG LICK**: 30 slabs on a curve (1 draw) + the tip; `path` = where the tip is, second by second. **THE FIST**: one prop, finger bones; the hand turns a quarter about its own fingers to make the thumb.
 - **Dances** load only when they come next. `gpkFloor` puts whatever hangs lowest (head, hands, skates) on the floor, through `player.danceY` (read where 10_update places her, so the skates follow); the camera follows her hips.
 - **No cars**: the vehicle system and the bike are off in the arena, so nothing there can be thrown yet. `gshThrow` has the lines for it, never run.
-- On LOW the ads and the crowd drop their largest picture (131-134 MB of textures in a match, limit 135; about 139 in the GOAL room, which is over it).
+- Memory on LOW: the ads and the crowd drop their largest picture (`arlLoad`), and the city's three painted rings are hidden and freed (`arlTrim`, 15 MB, under a quarter percent of the picture from inside; the mech stays). About 124 MB after five goals, target 130.
+- Upright she stands left of centre in a celebration (`S.cl` in `gshStart`), because the buttons are on the right.
+- At night the pitch gets lighter with distance (`uN` in the pitch's shader), so the far half reads.
