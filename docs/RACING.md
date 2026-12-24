@@ -101,13 +101,13 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 
 ### Night and light, all hill tracks
 - The moon lies on FUN TRACK's tarmac and grass too (end of `12zzz_funart.js`); the road was nearly black between its lines. ![night](../images/feedback/racing_night.jpg)
-- No sun shafts in a race (`RAYS.k`, 15j): those light cards stand 9 m over the world's floor round the player, so on a mountain or the freeway one looked like a pillar of light.
 
 ### Still open
 - Nobody has driven these races on a phone yet: only an autopilot, without a screen. Touch, gamepad, the other rides and the truck on the city, cube and peak: not tried.
 - Rivals do not use power-ups. They can be shot on all tracks now (city and cube: `src/15p_rivalhit.js`: a bullet takes 3.5 % of their speed, about 1.5 s of steady fire or one blast close by spins them round and they drop to walking pace; 4 s safe after that; never in the air).
 - Balance is set for an autopilot (THE LEVELS above). A person has to say whether it feels right.
 - Over budget (160 draws / 220k, LOW, upright): the city's shop street, 3,730 to 3,800 m (237k alone; five rivals placed close ahead: 253k at night, 276k in the evening; a whole medium race at night peaked at 230k, driven with the change named next still in). Tried and taken out: full detail for only one rival there, no gain, the cube's start line (246k), the intro films.
+- **A pale green-white PILLAR OF LIGHT, cause not found.** Seen on THE PEAK by day and night, left of the road near 990 m (`look.sh 330`, sideways), for some ten seconds, not every time; probably the one in the city's film. Ruled out: the sun shafts (switched off, it still stood there), gun beacons (none on the page), every ShaderMaterial mesh. Hiding all MeshBasicMaterial meshes took it away once.
 - Online each phone has its own snowmen, pins, boxes and ducks.
 - Colours: evening and dream looked at on FUN TRACK and THE PEAK; the city in all four ([evening](../images/feedback/racing_city_evening.jpg)); the cube has its own six lights.
 

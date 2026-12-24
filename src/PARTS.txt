@@ -608,6 +608,7 @@
 12zzzzz_bpt1_crowd
 12zzzzz_bpt2_place
 12zzzzz_bpt3_play
+12zzzzz_bpt4_team
 12zzzzzz_carbalance
 12zzzzzz_roadweld
 12zzzzzz_herjumps

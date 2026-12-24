@@ -28,7 +28,7 @@ function hjFoot(P, F) { const L = { id: 'her:' + (F.name || F.k), p: P.pos.clone
 // ---- WHAT THROWS HER, asked before her move
 function hjFree(P) { return HJ.on && P === player && !HJ.F && !LCH.F && !selecting && !P.kd && !P.grind && !P.slam && !drvRiding() && !skVeh() && !(typeof ASH !== 'undefined' && ASH.A) && !P.hidden; }
 function hjIn(P, dt) { if (!hjFree(P)) return; const v = hjVel(P), hs = Math.hypot(v.x, v.z); if (typeof CBR !== 'undefined' && CBR.on) { if (CBR.built) hjCube(P, v, hs); return; } if (!hjRoads()) return;
-  if (LPAD.P.length) { const h = lpdHit(LPAD.P, P, v, 0); if (h) return hjPad(P, h, hs); } if (FLY.P.length && hjGate(P, v, hs)) return;
+  if (LPAD.P.length && !(typeof BGSW !== 'undefined' && BGSW.up) /* the bridge is up: the jump's pads sleep, for her as for the cars */) { const h = lpdHit(LPAD.P, P, v, 0); if (h) return hjPad(P, h, hs); } if (FLY.P.length && hjGate(P, v, hs)) return;
   if (!HJ.gaps) { if ((HJ.gT += dt) < 1) return; try { HJ.gaps = hjGaps(); } catch (e) { HJ.gaps = []; hjErr(e, 'gaps'); } } if (HJ.gaps.length) { const h = lpdHit(HJ.gaps, P, v, 0, 4); if (h) { const Q = h.P, vv = clamp(hs, 17, 27), T = clamp(Q.D / vv, .75, 2.6); hjGo(P, { k: 'gap', name: 'gap', T, u: h.u, w: Q.LP.w - .8, at: hjHump(Q, .5 * 13 * (T / 2) ** 2 + .3) }); } } }
 /* a gap: a plain jump's curve over it */
 const hjHump = (Q, h) => (s, u, out, T) => { lpdAt(Q, s, u, 0, out, T); out.y = Q.A.y + (Q.B.y - Q.A.y) * s + 4 * h * s * (1 - s); return out; };
