@@ -219,6 +219,10 @@ Colin: "I've seen so many cool things we created, but I can't find any of them..
 - The crate: every ride comes out of its box when it lands on the stage. Buggy, rambler and 4x4 use the cut and the moves of `src/12zzs_cratecars.js` (`crfCut`, `crfPose`), without its knocks. Picture: `images/feedback/menuflow/crate_rides.webp`.
 - Rambler + 4x4 have ONE model per page, and the story starts on the title's own page: `cyrGive` makes the stage let go of it before the game puts its own out. Keep that when a new vehicle loads its body from a file.
 - Test it: `tools/menushot.mjs` with a step file that calls `JAX.ride.pick('<id>')`, then `JAX.ride.stat()`; in a mode, `--ls='{"jax.ride":"egg","jax.carry":"shotgun"}'`.
+- How each ride stands (`CYFIT` in `src/15g_ridepick.js`): half width, height, tail, nose, best angle. Nose out to the right, away from the hero; as big as fits before the screen's right edge; it swings slowly round its best side instead of turning all the way. A new ride needs a row, measured unfolded.
+- Light (`CYL.on`): the vehicles' own self-light, stronger while the step is open. No light added, no new shader.
+- `cyrStand(p, yaw)` (also `JAX.ride.stand`) puts the picked ride at a place, any kind, for a room like the hub. Call it at run time: the part loads last.
+- Picture: `images/feedback/menuflow/rides_lit.webp`.
 
 ## WHERE A PLAYER FINDS EVERYTHING
 

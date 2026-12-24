@@ -53,17 +53,28 @@ function cyrSave(id) { CYR.sav = id === cyrOwn() ? 'own' : id; try { localStorag
 function cyrCard(on) { const im = NCARD.img; if (!im) return; if (on) { const id = CYR.id; cyrPlate(id, c => { if (FLOW.step !== 'ride' || CYR.id !== id) return; im.onerror = null; im.src = c.toDataURL('image/webp', .9); im.alt = CYRN[id].slice(0, 2).join(' '); NCARD.cur = null; document.body.classList.add('namecard'); }); } else { NCARD.cur = null; try { ncardSync(); } catch (e) {} } }
 function cyrTitle(ride) { const im = FLOW.el && FLOW.el.querySelector('img.stl'); if (!im) return; if (ride) { im.src = './images/ui/select_title_ride.webp?v=' + BUILD; im.alt = 'CHOOSE YOUR RIDE'; FLOW.el.querySelector('b').textContent = 'CHOOSE YOUR RIDE'; } else { im.alt = 'CHOOSE YOUR BADDIE'; FLOW.el.querySelector('b').innerHTML = 'WHO&rsquo;S YOUR DADDY?'; selTitleSet(selTitleMode()); } }
 
+// ---- HOW EACH ONE STANDS: [half its width, height that counts (no antenna), its tail z, its nose z, the angle off the nose that shows it best] in metres, measured unfolded.
+/* the nose points out to the right, away from her; as big as fits between the screen's right edge and a little left of her (its tail may go behind her), the nose at the same depth for all, so a low one comes close */
+const CYFIT = { cyan: [1.49, 1.9, -2.6, 2.55, .62], kuro: [1.47, 2.1, -2.52, 2.83, .62], mammoth: [1.38, 2.6, -2.09, 2.57, .55], rodeo: [1.46, 2.7, -2.97, 3.05, .55], stretch: [1.13, 2.2, -5.39, 4.54, .42], robot: [1.34, 2.9, -2.34, 2.46, .6], roach: [1.23, 1.9, -2.44, 2.42, .65], peaches: [.89, 1.7, -2.93, 2.96, .6], pink: [.7, 1.7, -1.21, 1.45, .8], _: [1.38, 2.6, -2.09, 2.06, .6],
+  chopper: [.47, 1.4, -1.81, 1.68, .9], fatwheels: [.47, 1.33, -1.51, 1.51, .9], ring: [.47, 2.16, -2.05, 1.64, .9], battergun: [.55, 1.4, -1.92, 1.89, .85], rat: [.44, 1.57, -1.51, 1.88, .85], gunbuggy: [1.46, 2.9, -3.16, 2.57, .6], hovercraft: [1.38, 2.8, -2.72, 2.52, .6], egg: [2.0, 3.2, -2.2, 1.35, .45], buggy: [1.27, 2.0, -1.7, 1.76, .65], rambler: [1.31, 2.8, -1.98, 1.98, .6], truck: [2.14, 3.9, -3.87, 3.67, .6], lug: [1.9, 3.7, -1.3, 1.4, .35] };
+const CYL = { on: 1.6 /* + this share of the vehicles' own light on the stage */, sw: .4, sp: .55, z: .3, top: 1.62, max: .86 }, _cyA = new THREE.Vector3(), _cyB = new THREE.Vector3();
+/* its own light: the self-light every vehicle's paint already has (01 glowPatch 'veh'), stronger while the step is on; one uniform, no other shader */
+{ const o = VESLU.uELum, g = Object.getOwnPropertyDescriptor(o, 'value').get; Object.defineProperty(o, 'value', { configurable: true, enumerable: true, get: () => g.call(o) * (selecting && CYR.e ? 1 + CYL.on * CYR.e : 1) }); }
+function cyrStage(c, G, dt, por) { const [w, h, z0, z1, a] = CYFIT[c.id] || CYFIT._; CYR.sw = (CYR.sw || 0) + dt * CYL.sp; const yaw = CYR.yaw = a + CYL.sw * Math.sin(CYR.sw), S = Math.sin(a), C = Math.cos(a);
+  /* the screen's right edge at its depth, in metres from the middle */ _cyA.set(0, .8, -.5); _cyB.set(1, .8, -.5); stage.localToWorld(_cyA).project(camera); stage.localToWorld(_cyB).project(camera); const R = Math.min(por ? 1.75 : 1.4, (.95 - _cyA.x) / Math.max(.05, _cyB.x - _cyA.x)), L = por ? -1.05 : -1.12, s = Math.min(CYL.max, CYL.top / h, (R - L) / ((z1 - z0) * S + 2 * w * C));
+  G.position.set(R - (z1 * S + w * C) * s * 1.04, 0, CYL.z - (z1 * C + w * S) * s); G.rotation.y = yaw; return s; }
+
 // ---- THE STEP: in, out, every frame
 function cyrBack(p) { return 1 + ((p ? CYR.cam[0] : CYR.cam[1]) - 1) * CYR.e; }
 CYR.e = 0;
 function cyrTick(dt) { dt = Math.min(dt || .016, .05); const on = selecting && FLOW.steps && FLOW.step === 'ride';
-  if (on !== !!CYR.live) { CYR.live = on; if (selecting) cyrTitle(on); if (on) { CYR.yaw = -.75; cyrShow(cyrPick(), true); } else { CYR.want = null; if (selecting) cyrCard(false); } }
+  if (on !== !!CYR.live) { CYR.live = on; if (selecting) cyrTitle(on); if (on) { CYR.sw = 0; cyrShow(cyrPick(), true); } else { CYR.want = null; if (selecting) cyrCard(false); } }
   if (!selecting) { if (CYR.c) cyrFree(); if (CYR.k) { CYR.k = CYR.e = 0; cyrArms(0); if (CYR.aside) { CYR.aside.position.x -= CYR.ax; CYR.aside.position.z -= CYR.az; CYR.aside = null; } } return; }
   if (on && CYR.want && (CYR.wt -= dt) <= 0) { const id = CYR.want; CYR.want = null; if (!CYR.c || CYR.c.id !== id) cyrPut(id); }
   if (!on && CYR.k <= 0) { if (CYR.c) cyrFree(); return; }
   CYR.k = clamp(CYR.k + (on ? dt / .55 : -dt / .4), 0, 1); const e = CYR.e = CYR.k * CYR.k * (3 - 2 * CYR.k), por = innerHeight >= innerWidth ? 0 : 1, foot = CYR.id === 'none';
   CYR.f = (CYR.f || 0) + ((foot ? 0 : 1) - (CYR.f || 0)) * (1 - Math.exp(-6 * dt)); cyrAside(CYR.heroX[por] * e * CYR.f); cyrArms(e);
-  const c = CYR.c, G = CYR.g; if (!c || !G) return; CYR.yaw += dt * .38; G.position.set(CYR.x[por], 0, CYR.z); G.rotation.y = CYR.yaw; c.t += dt; const u = Math.min(1, c.t / .3), s = c.s * e * (1 - Math.pow(1 - u, 3)); c.g.scale.setScalar(Math.max(.001, s)); c.g.visible = s > .01; c.tick(dt * 1.5); }
+  const c = CYR.c, G = CYR.g; if (!c || !G) return; c.t += dt; c.s = cyrStage(c, G, dt, por); const u = Math.min(1, c.t / .3), s = c.s * e * (1 - Math.pow(1 - u, 3)); c.g.scale.setScalar(Math.max(.001, s)); c.g.visible = s > .01; c.tick(dt * 1.5); }
 /* she steps to the side: her model inside the select's root (the chamber follows the root itself) */
 function cyrAside(x) { const m = model; if (CYR.aside && CYR.aside !== m) { CYR.aside.position.x -= CYR.ax; CYR.aside.position.z -= CYR.az; CYR.aside = null; } if (!m || m.parent !== selRoot) return; if (!CYR.aside) { CYR.aside = m; CYR.ax = CYR.az = 0; } const r = selRoot.rotation.y, ax = x * Math.cos(r), az = x * Math.sin(r); m.position.x += ax - CYR.ax; m.position.z += az - CYR.az; CYR.ax = ax; CYR.az = az; }
 /* the chamber's arms go up into the ring, out of the ride's way */
@@ -95,6 +106,9 @@ function cyrPark() { const id = CYR.sav, A = CYR.at, V = cyrCar(), kind = cyrKin
   else { const F = FLEET.L.find(q => q.id === id); if (F) { F.C.home = () => ({ p: A.p.clone(), yaw: A.yaw }); vehPlace(F.V, p, A.yaw); } else fleetAdd(id, A); if (FLEET.q) FLEET.q = FLEET.q.filter(q => q !== id); } CYR.n.parked = (CYR.n.parked || 0) + 1; const T = cyrCar(); if (cube && T) { T._cb = { new: 1 }; if (CT.built) CT.car = T; if (CBR.built) CBR.car = T; } /* the cube's race follows it */ }
 update = (f => function (dt) { const r = f.apply(this, arguments); if (CYR.due && CYR.at && !selecting && model && (CYR.due -= Math.min(dt || .016, .05)) <= 0) { CYR.due = 0; if (typeof FRY !== 'undefined' && FRY.hook && FRY.on && !FRY.up && (CYR.tries = (CYR.tries || 0) + 1) < 60) CYR.due = .25; /* the cars that break are not set up yet */ else try { cyrPark(); } catch (e) { cyrErr('park ' + CYR.sav, e); } } return r; })(update);
 
+/* for a room that wants the picked ride beside her (the hub): p on its floor. Any kind; none = nothing. A ride that is no hero's car appears a moment later */
+const cyrStand = cyrLend((p, yaw) => { if (CYR.on && cyrKind(CYR.sav) === 'none') return; hcSpawn(p.clone(), yaw || 0); });
+
 // ================ WHAT THE GARAGE PICKS: the gun she carries (jax.carry), the ride she takes. One button under the name, on GUNS and on CAR
 const CYG = { shop: /^(paintshop|garage|showroom|dressup)$/.test(SBISO.sb), /* modes with their own guns */ skip: /^(cubepaint|territory|arena|breakaway|dummy|mech|supers|sounds|bike)$/, gun: (() => { try { return localStorage.getItem('jax.carry') || ''; } catch (e) { return ''; } })(), done: false };
 if (!(CYG.gun in GNP.N)) CYG.gun = '';
@@ -111,5 +125,5 @@ PS.onRef = (btn, snd) => { try { cygRef(btn, snd); } catch (e) { cyrErr('carry',
 /* the garage opens with the picked ride on its floor and the carried gun on the stand */
 PS.onReady = () => { if (!PS.garage) return null; const id = CYR.sav === 'own' ? cyrOwn() : CYR.sav, car = 'car:' + (id === '_' ? 'plain' : id), gun = 'gun:' + (CYG.gun || 'pistol'), K = PS.lastK = PS.lastK || {}, a = PS.subs.find(s => s.id === car), b = PS.subs.find(s => s.id === gun); if (a) K.car = a; if (b) K.gun = b; return /[?&]kind=gun/.test(location.search) ? gun : a ? car : null; };
 
-setTimeout(() => { if (window.JAX) JAX.ride = { CYR, N: CYRN, list: cyrList, own: cyrOwn, pick: id => { cyrSave(id); if (FLOW.step === 'ride') cyrShow(id, true); }, stat: () => ({ sav: CYR.sav, id: CYR.id, own: cyrOwn(), body: HC.body, on: CYR.c && CYR.c.id, n: CYR.n, err: CYR.err, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries }) };
+setTimeout(() => { if (window.JAX) JAX.ride = { CYR, N: CYRN, list: cyrList, own: cyrOwn, stand: cyrStand, L: CYL, F: CYFIT, pick: id => { cyrSave(id); if (FLOW.step === 'ride') cyrShow(id, true); }, stat: () => ({ sav: CYR.sav, id: CYR.id, own: cyrOwn(), body: HC.body, on: CYR.c && CYR.c.id, n: CYR.n, err: CYR.err, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries }) };
   if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CHOOSE YOUR RIDE: ' + (CYR.on ? 'ON (a step of its own)' : 'OFF (hero, then PLAY)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CYR.on = FLOW.ride = !CYR.on; try { localStorage.setItem('jax.ridestep', CYR.on ? 'ON' : 'OFF'); } catch (er) {} cyrWear(); l(); }); perfRow('TITLE', b); }, 0);
