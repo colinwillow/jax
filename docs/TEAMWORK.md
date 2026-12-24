@@ -35,6 +35,15 @@ Not built, in this order: wasp tower ARROW, hive SNAP, mine dog PLAY DEAD, build
 Building blocks: `rtFly` (a flyer with a weight), `rtHold` + `rtHang` (a load on a cable), `rtClaw` (cable and claw), `rtFall` (let a walker go in the air), `rtBomb`, `rtBoom`.
 **For other modes:** `rtBomb(point)` lays a bomb in the field (6 at most). `rtEv(name, team)` is called at call, latch, act, drop, end, broken: wrap it. `RTW.top` = free height in metres. `rtDo(key, side)` = now.
 
+## Who wins (build 3326)
+Mother Match, playing itself, medium, team-ups + special moves for ONE side only: that side won 6 of 10 (length 271 to 367 s). In a match one side starts about 26 pounces, 6 snatches (1 to 3 break their walker), 5 gunners, 2 bombs, 1 rider.
+
+## The Pit
+Its own robots, its own rules file: `src/12zzzzz_bpt4_team.js` (SNATCH, BOMB DROP, BASH, RIDER, POUNCE; `BTM.on`). `node tools/pit/team.mjs 12` plays them without a picture.
+
+## Hidden hives
+The arenas do not draw a hive that is far away or behind the camera (`bgmTick`, `marTick`), and its flyers are part of its mesh. They ask `rtAt(B)`: where a flyer of that hive carries something.
+
 ## Cost
-All cables and claws: one draw, the bolts' own program. A bomb: one mesh with the hive's own paint. The robots are the ones that are there anyway. Measured in the sandbox, same picture with and without a team: 0 to 1 draw more, no new programs.
+All cables and claws: one draw, the bolts' own program. A bomb: one mesh with the hive's own paint. The robots are the ones that are there anyway. Measured in the sandbox, same picture with and without a team: 0 to 1 draw more, no new programs. Battleground on LOW (headless), a team-up in the middle of the picture: 62 to 71 draws, 77 to 110k triangles.
 A hive's flyers are part of the hive's mesh, so the far cull (12f_prof) used to hide them when only their hive was past the fog. Its box now follows the flyers.
