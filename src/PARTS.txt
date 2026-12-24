@@ -446,8 +446,10 @@
 12zzzzz_biglug
 12zzzzzz_teamwork
 12zzzzzz_teamspecial
+12zzzzzz_teamideas
 12zzzzz_bgswitch
 12zzzzz_bgwild
+12zzzzz_bgram
 12zzzzz_longwave
 12zzz_supers
 12zzz_superorb
@@ -606,8 +608,10 @@
 15o_rgonline
 12zzzzz_bpt0_sim
 12zzzzz_bpt1_crowd
+12zzzzz_bpt1b_flyer
 12zzzzz_bpt2_place
 12zzzzz_bpt3_play
+12zzzzz_bpt4_look
 12zzzzz_bpt4_team
 12zzzzzz_carbalance
 12zzzzzz_roadweld
@@ -637,3 +641,7 @@
 15x_worldplace
 15y_worldroad
 15z_worldscenes
+16m_netpose
+16n_netbattle
+16o_battlefriends
+16p_netteams

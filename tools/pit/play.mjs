@@ -1,5 +1,5 @@
 // THE PIT plays itself, no picture (a few seconds): node tools/pit/play.mjs [matches 40] [skill of side 0, .7] [skill of side 1, .7] [log 0]
-import fs from 'fs'; import path from 'path'; const R = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..'), src = fs.readFileSync(R + '/src/12zzzzz_bpt0_sim.js', 'utf8');
+import fs from 'fs'; import path from 'path'; const R = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..'), src = ['bpt0_sim', 'bpt4_team'].map(n => fs.readFileSync(R + `/src/12zzzzz_${n}.js`, 'utf8').split('//@GAME')[0]).join('\n');
 const G = new Function(src + '\nreturn { BPS, BPKD, BPF, BPU, bptNew, bptStep, bptAct, bptY, bptIn, bptBehind };')(), [,, n = 40, a = .7, b = .7, log = 0] = process.argv.map((v, i) => i > 1 ? +v : v), L = [], t0 = Date.now(), pct = (A, p) => A.slice().sort((x, y) => x - y)[Math.min(A.length - 1, Math.floor(A.length * p))];
 if (process.env.NUM) { const q = JSON.parse(process.env.NUM); Object.assign(G.BPS, q); }
 const o = process.env.OPT ? JSON.parse(process.env.OPT) : {};
