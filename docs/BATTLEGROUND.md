@@ -19,6 +19,7 @@ All in `src/12zzzzz_bgplan.js` unless it says otherwise. Change a number, reload
 | **Which toys exist, and what they cost** | `BGTOY` in `src/12zzzzz_bgtoys.js` | one row a toy: `on` 0 = gone for everybody (also one button each in the debug panel, DEPLOY: TOY ...), `c` = chips, `ai` 1 = the rivals buy it too, `drop` = chips that fall out when it breaks |
 | **What each rival loves to build** | `BGFAV` in `src/12zzzzz_bgyards.js` | `plans` = four lists (wasps, walkers, towers, cars), built in that order; `first` = how much stands at the start, `grow` = seconds until one more; `mix: 0` = always the same rival the same list; `size` = how big hives and towers stand |
 | **How strong a shield wall is** | `BGSH` in the same file | `hp`, `back` = seconds until a fallen one returns, `cost` |
+| **Switches that change the map** | `BGSW` in `src/12zzzzz_bgswitch.js` | `bridge.time` = seconds it stays up, `fuse.time` = seconds without shields and turrets, `rest` = seconds before it works again, `bots` = how often a rival throws one. Off: debug panel, MAP SWITCHES, or `&switches=0` |
 | **Do the rivals drive, and what** | `BGDV` in `src/12zzzzz_bgdrive.js` | `cars` = one name a home (any car of the fun track, `null` = on foot); `trip` = how many metres to go before a car is worth it; `top` = its fastest, `lat` = how hard it takes a bend; `hurt`, `ram`. Off: debug panel, VEHICLES: RIVALS DRIVE, or `&drive=0` |
 | **What a home is made of** | `BGHS` in `src/12zzzzz_bghomes.js` | one row a home: floor slabs, wall pieces, gate posts, shed |
 | **The picture on a home's banners** | `BGEM`, same file | a name from the decal kit (docs/PAINTED_STYLE.md) |
@@ -78,6 +79,12 @@ Floors: a yard's ground is lifted to its home's height (`yards` in bgland, after
 - Two pylons within 14 m. It stops everybody's shots but its own side's: robots', heroes' and yours. You can walk and drive through it.
 - 45 damage: cells crack and glow, drop out, it flickers and falls. 14 s later it is back. Not hit for 5 s = it mends.
 - Rivals plant one across their gate, in their colour. Your own two pylons follow the same rules.
+
+## Switches (`src/12zzzzz_bgswitch.js`)
+Levers on striped stands with a mast and a lamp. Stand by one and use it, or kick it. Rivals use them too, and what they do holds for everybody.
+- **THE LAKE BRIDGE** (yellow lamp, one lever on each shore by the high street): seven decks come up out of the water. For 45 s CITY to QUARRY is 251 m by car instead of 490. It shakes, then sinks; who is on it goes into the lake. The jump works only while the bridge is down.
+- **THE MAIN FUSE** (pink lamp, by the Old Mother): for 20 s every shield wall and every heavy turret sleeps, everybody's, yours too, and the lamps go dark. Then it needs 40 s.
+- Debug panel, DEPLOY: BRIDGE UP NOW, FUSE OUT NOW.
 
 ## Rivals who drive (`src/12zzzzz_bgdrive.js`)
 - A car for each rival, in its yard: QUARRY the mammoth, WOODS the buggy, SWAMP the scout. They are the fun track's rival cars: they break, burn and blow up, and are whole again at home 4 s later.
