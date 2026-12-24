@@ -1,5 +1,7 @@
 # The city grows (PLAN, nothing built; waiting for Colin)
 
+**IN THE LIVE CITY NOW** (`?sb=street`, how + where: `docs/CITY_PLACES.md`): the car wash under the flyover, with a lane in and a lane out.
+
 Map, to scale: `images/feedback/city_grows/map.png`.
 
 Colin: "I was picturing making more city first, by designing more 'race tracks' and weaving them together, but my first priority is making spaces around the current part of the city that are interesting."

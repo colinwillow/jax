@@ -40,3 +40,11 @@ Whole arena, LOW upright, all pieces, nine eye-height spots: 64 to 135 draws, 14
 
 ## Test it
 `node tools/twoside.mjs <dir>` keeps one browser open; drop `<dir>/x.js` bodies in, answers land in `x.txt` (`WIDE=1` landscape, `SB=sb=showroom` the lift). Only one at a time on a folder.
+
+## What is left (handover, build 2994)
+1. Colin's yes or no on the layout (`images/feedback/bigpush/arena/layout.jpg`).
+2. The pump house: closer to its drawing (sloped upper walls, brighter pumps, pipes on the corner); broken parts should come back. The car crate should open.
+3. The land outside the ring road is empty hills.
+4. Triangles are full (219,767 of 220k at the worst spot): save before the MOTHER mode moves in.
+5. `navArena` (12zzx_swarmnav) has not been tried here: the decks are the arena's own floors (`tsFloorAt`), not boxes in STATIC.
+6. Try on a phone, with a gamepad, with two players, with every weapon; the stepping stones on foot; memory.
