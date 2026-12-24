@@ -24,7 +24,11 @@ Colin, Dec 24: "You should design a jetpack, more like a cyberpunk retro one, ag
 ## Room for her arms
 - The wings give way: `jpDodge` looks where each arm is and sweeps that wing back just far enough.
 - The arms give way: `jpElbow` turns an arm out at the shoulder just enough to miss the pod and the bell (0 to 6 cm, only in the backswings, never while both hands hold a gun).
-- Measure it: `node tools/jetpack_view.mjs out.png clips=/_clips.json evalf=tools/jetpack_clear.js` lists the nearest distance (cm) for every clip, at 8 moments each, against arms, legs, hair, tubes and arm plates. `_clips.json` = the clips of a running game as `AnimationClip.toJSON` by name; do not commit it.
+- On the hero of a running game (their clips are fitted to them only there): run `tools/jetpack_clear_hero.js` in the page; it lists how deep arms, legs and head go into the pods and bells. Wait until all clips are loaded (`Object.keys(rec.full).length` about 60). MAMMOTH: 1 cm in `sweep`, .4 and .3 in the two floats, the rest clear.
+  KURO: up_back 2.2, jog 1.4, legs_b 1.1, roll .6 (without the arms giving way 18 clips, up to 5.1).
+- Two-handed guns and the rocket launcher are 37 cm or more in front of the pack in the standing holds.
+- **A cape goes under the pack** (`jpCapeOn`, the `capeBody` hook): the rows of cloth that lie under the housing are held flat to the back; the part below hangs free but stays in front of the flames.
+- Cyan's numbers: `node tools/jetpack_view.mjs out.png clips=/_clips.json evalf=tools/jetpack_clear.js` lists the nearest distance (cm) for every clip, at 8 moments each, against arms, legs, hair, tubes and arm plates. `_clips.json` = the clips of a running game as `AnimationClip.toJSON` by name; do not commit it.
 
 ## Look at it without the game (3 s; every hero 10 s)
 `node tools/jetpack_view.mjs out.png w=500 h=500 [lo] [bare] [clips=/_clips.json] k@clip@u@yaw@pitch@size@up ...`, e.g. `.4@-@0@200@10@.3` = 40 % open in the bind pose, seen from behind and a little to the side.
