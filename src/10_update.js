@@ -709,7 +709,9 @@ async function warmPaced(root) { const L = []; root.traverse(o => { if ((o.isMes
     if (n >= TWARM.step || performance.now() - t > 10) { TWARM.peak = Math.max(TWARM.peak, n); await nextFrame(); TWARM.frames++; p0 = renderer.info.programs.length; t = performance.now(); } }
   TWARM.peak = Math.max(TWARM.peak, renderer.info.programs.length - p0); }
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
-async function warmTitleAsync() { bbStep('title warm'); setTimeout(() => { if (BBSTEP.s === 'title warm' || BBSTEP.s === 'title first frames') bbStep(''); }, 30000); const t0 = performance.now(), ph = TWARM.ph = [['start', Math.round(t0)]]; warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene); ph.push(['sweeps', Math.round(performance.now())]); await nextFrame();
+/* the new hub started by its address never shows the old title: warming its stage was a third of the wait (docs/HUB2.md) */
+const NOTITLE = /[?&]sb=hub2(&|$)/.test(location.search) && /[?&]go=1(&|$)/.test(location.search);
+async function warmTitleAsync() { if (NOTITLE) return; bbStep('title warm'); setTimeout(() => { if (BBSTEP.s === 'title warm' || BBSTEP.s === 'title first frames') bbStep(''); }, 30000); const t0 = performance.now(), ph = TWARM.ph = [['start', Math.round(t0)]]; warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene); ph.push(['sweeps', Math.round(performance.now())]); await nextFrame();
   const culled = []; stage.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
   ph.push(['compile0', Math.round(performance.now())]); try { if (TWARM.paced && (SAFEBOOT.on || MEMSAFE.low)) await warmPaced(stage); else if (renderer.compileAsync) await renderer.compileAsync(stage, camera); } catch (e) { console.warn('warm title async', e); } ph.push(['compiled', Math.round(performance.now())]); await nextFrame();
   /* (1530, the stress run: a 1.4 s frame right after STORY, +10 programs: the stage's chamber pieces, her, the pistol and her arm drawn through the LOOK's
@@ -1089,7 +1091,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
          ONE real wasp + ONE real flyer spawn 7 m ahead, a small real blast goes off above them, a warm render, then both die (death pieces, power burst,
          drops) and another warm render. */
       bbStep('room heroes'); if (WU) { try { await wuRoomHeroes(); } catch (e) { console.warn('[warmup] room heroes', e); } } /* (1077) online: every hero in the room, loaded + warmed for play */
-      { const M = (typeof AC !== 'undefined' && AC) ? OUT() : null; PLOAD.mute = M ? [M, M.gain.value] : null; if (M) M.gain.value = 0;
+      if (!NOTITLE) /* no fight in the hub: the places behind its gate are pages of their own and rehearse it themselves */ { const M = (typeof AC !== 'undefined' && AC) ? OUT() : null; PLOAD.mute = M ? [M, M.gain.value] : null; if (M) M.gain.value = 0;
         /* (his, 737: "the wasp always explodes in the very beginning... and then the arch also explodes") the warm-up must leave NO trace: it runs 600 m
            away, outside the loaded chunks (no blocks / props / arch there to carve -- warmAll draws it un-culled, so the compiles still happen); the kills'
            power motes are dropped and the COMBO restored */
@@ -1156,7 +1158,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
     el.classList.add('out'); try { ldlog('PLAY LOADER #' + PLOAD.n + ' out ' + Math.round(performance.now() - t0) + ' ms'); } catch (e) {} setTimeout(() => { el.remove(); PLOAD.on = false; }, SKY ? 1500 : 500);
     WARMUP.hold = false; if (LDSTG.last) WARMUP.noDraw = false; clearInterval(wuIv); wuWatch(); bbStep(''); if (LOWWARM.act()) try { rstbStart(); } catch (e) { console.warn('[lowwarm]', e); } /* (1609) the black box's step: the loader is over (the chip said '[room heroes]' in play) */
     /* READY... GO! as the cover lifts (her sticks held until GO, 12b), the music back */
-    if (WU && !selecting && !/[?&]sb=(dressup|paintshop|showroom|sounds)(&|$)/.test(location.search) /* a menu room, not a fight (Colin: "it said ready, fight, which was hilarious") */) { try { if (typeof pfbRespawn === 'function') pfbRespawn(player); else { player.readyT = HURTSND.goAt; sfxReadyGo(); } } catch (e) {} /* 12b: the sting, READY... -> GO! on its hit, the sticks held till then */
+    if (WU && !selecting && !/[?&]sb=(dressup|paintshop|showroom|sounds|hub2)(&|$)/.test(location.search) /* a menu room, not a fight (Colin: "it said ready, fight, which was hilarious") */) { try { if (typeof pfbRespawn === 'function') pfbRespawn(player); else { player.readyT = HURTSND.goAt; sfxReadyGo(); } } catch (e) {} /* 12b: the sting, READY... -> GO! on its hit, the sticks held till then */
       setTimeout(() => wuMusic(true), HURTSND.goAt * 1000 + 250); } /* (1060: her catchphrase is said at the hero pick, not here) */
     else wuMusic(true);
   })(); }
@@ -1653,6 +1655,7 @@ const SANDBOXES = [
   { q: 'sb=diner', name: 'BAD EGG', d: 'a building you can go inside: a diner in a tram. It stands still outside and rolls inside. ORDER an egg from the giant cook; break too much and he throws plates' },
   { q: 'sb=clinic', name: 'SPARE PARTS', d: 'a building you can go inside: a clinic for robots in a giant bandaged head. OPERATE: the surgeon on the ceiling puts a heart into the patient' },
   { q: 'sb=club', name: 'DROOL', d: 'a building you can go inside: a club. The floor shows the music, one column per instrument. Step on the white tile, eight times: the drop. An octopus at the decks' },
+  { q: 'sb=hub2', name: 'THE NEW HUB', d: 'choose her on the stage, then walk off that same stage into the hall: no loading, no second copy (docs/HUB2.md). The old hub is untouched' },
   { q: 'sb=noodles', name: 'SLURP', d: 'a building you can go inside: a noodle kitchen with one giant pot. BOIL, stand on the egg in the middle: it throws you out through the roof into the bowl' },
   { q: 'sb=cinema', name: 'YAWN', d: 'a building you can go inside: a cinema. NEXT FILM turns the screen, walk into it: it opens, the film set is behind it. LAUNCH the paper rocket: it goes up through the roof' },
   { q: 'sb=mart', name: 'THE MART', d: 'the shop behind the alley door: a walk-through blockout with its light in (fridge wall, counter, wet checker floor, the street behind the glass); perf MISC: MART BEHIND THE ALLEY DOOR' },
@@ -1669,6 +1672,7 @@ const SANDBOXES = [
   { q: 'sb=cuberace', name: 'CUBE RACE', d: 'one lap over all six faces of a see-through cube, each face twice: a low road + a high one over it; every edge throws you into the air, faster = longer; off the road = the black hole, then the drone; perf VEHICLES/ROADS: CUBE RACE' },
   { q: 'sb=roads&two=1', name: 'TWO SIDES', d: 'THE TWO-SIDED ARENA, piece by piece: a river, a dead freight machine for a bridge, a court on an island, a jump, a ford (also ?sb=twoside)' },
   { q: 'sb=roads&pc=1', name: 'TRACK PIECES', d: 'one showpiece after another on a short strip, water under each: a corkscrew, a half pipe, a tube, a hover pad; a drone brings you back (also ?sb=pieces, &p=cork puts one first)' },
+  { q: 'sb=roads&derby=1', name: 'BLADE DERBY (GREY)', d: 'a rollerblade race lap, only its shape: three rounds plaited into one ring, a safe floor all the way, and rails, kickers and curved walls that are faster if you hit them (also ?sb=derby)' },
   { q: 'sb=roads&fun=1&peak=1', name: 'THE PEAK (GREY)', d: 'a new track, only its shape: 5.6 km up a mountain in hairpins, once round the tip, a 255 m launch down over the climb, a fast descent; two shortcuts (also ?sb=peak)' },
   { q: 'sb=roads&fun=1', name: 'FUN TRACK', d: 'THE FUN TRACK: one long lap -- three big jumps, a real loop, stompers, a stretch over the lake, two risky shortcuts; a drone puts you back when you fall (also ?sb=funtrack)' },
   { q: 'sb=roads', name: 'ROAD KIT', d: 'THE ROAD KIT piece 1: a spline road high over the city at night -- lanes, painted lines, pink / white kerbs, banking (camber) + elevation, its edges blended into rolling ground; the truck + the bike at the start; perf VEHICLES/ROADS' },
@@ -1791,6 +1795,7 @@ const SBF = {
   'sb=cuberace': ['VEHICLES', 'one lap over all six faces of a cube, on two layers; the edges throw you'],
   'sb=roads&two=1': ['VEHICLES', 'THE TWO-SIDED ARENA: river, bridge, court, jump, ford'],
   'sb=roads&pc=1': ['VEHICLES', 'track showpieces, one after another: corkscrew, half pipe, tube, hover pad'],
+  'sb=roads&derby=1': ['VEHICLES', 'THE BLADE DERBY, grey: a skate race on a plaited ring, rails and kickers are the short cuts'],
   'sb=roads&fun=1&peak=1': ['VEHICLES', 'THE PEAK, grey: a mountain climb, a huge launch, a mad descent'],
   'sb=roads&fun=1': ['VEHICLES', 'THE FUN TRACK: jumps, a loop, stompers, the lake, shortcuts, a rescue drone'],
   'sb=roads': ['VEHICLES', 'the road kit: a banked spline loop to drive + skate'],
@@ -1803,6 +1808,7 @@ const SBF = {
   'sb=diner': ['CITY', 'a building you can go inside: the diner'],
   'sb=clinic': ['CITY', 'a building you can go inside: the clinic for robots'],
   'sb=club': ['CITY', 'a building you can go inside: the club'],
+  'sb=hub2': ['MODES', 'the new hub: the stage, the hall, the gate, one place'],
   'sb=noodles': ['CITY', 'a building you can go inside: the noodle kitchen'],
   'sb=cinema': ['CITY', 'a building you can go inside: the cinema'],
   'sb=mart': ['NATURE & LOOK', 'the shop behind the alley door (blockout)'],

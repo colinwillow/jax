@@ -18,6 +18,9 @@ SHEETS = { 'arcade': [
  'club': [(CL, 4, 15), (CL, 4, 11), (CL, 4, 3), (CL, 4, 1), (CL, 4, 10), (CL, 4, 9), (MU, 3, 5), (CL, 4, 6),
   (A2, 4, 14), (A2, 4, 13), (A2, 4, 12), (TU, 4, 15), (B + 'chop_sheet.webp', 4, 15), (CL, 4, 5), (CL, 4, 7), (CL, 4, 4),
   (B + 'club_tile.webp', 1, 0), (AP, 4, 8), (AP, 4, 15), (B + 'chop_sheet.webp', 4, 9), (ST, 4, 8), (ST, 4, 14), (M + 'surfaces_painted.webp', 4, 11)],
+ 'hub2': [(MU, 3, 8, 'big'), None, (ST, 4, 12, 'big'), None, (M + 'carved_critters.webp', 4, 0, 'big'), None, (MU, 3, 3, 'big'), None, *[None] * 8,
+  *[(R + '/images/modes/' + m + '.webp', 1, 0, .22, 0, .78, .5625) for m in ('story', 'alley', 'arena', 'roads', 'cube', 'territory')], (B + 'chop_sheet.webp', 4, 10), (ST, 4, 14),
+  (B + 'chop_sheet.webp', 4, 11), (B + 'chop_sheet.webp', 4, 7), (ST, 4, 13), (ST, 4, 8), (ST, 4, 11), (ST, 4, 15), (B + 'chop_sheet.webp', 4, 12), (B + 'chop_sheet.webp', 4, 6)],
  'clinic': [*[(B + 'clinic_sheet.webp', 4, i) if i != 10 else (B + 'clinic_floor.webp', 1, 0) for i in range(16)], (ST, 4, 12), (ST, 4, 13), (ST, 4, 8)],
  'diner': [*[(B + 'diner_sheet.webp', 4, i) for i in range(4)], (B + 'diner_city.webp', 0, 0, 'wide'), None, *[(B + 'diner_sheet.webp', 4, i) for i in range(6, 16)], (ST, 4, 11), (ST, 4, 14), (ST, 4, 12), (MU, 3, 6), (ST, 4, 8), (ST, 4, 5)],
  'tubes': [*[(TU, 4, i) for i in range(16)], (ST, 4, 8), (ST, 4, 14), (ST, 4, 11), (MU, 3, 5), (MU, 3, 6), (ST, 4, 12), (ST, 4, 1), (ST, 4, 13), (ST, 4, 6), (ST, 4, 5)] }
