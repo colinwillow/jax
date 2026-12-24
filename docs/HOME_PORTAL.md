@@ -67,3 +67,33 @@ The view alone: the arena seen from the hub 40 draws / 122k triangles, the hub s
 - The far skyline follows the camera, so it can shift behind a door seen from the side as she crosses.
 - A second door seen THROUGH a door shows dark plum, not a view in a view.
 - Frame time, heat + memory on a real phone, sound, and a real gamepad: not tested.
+
+
+## BUILD 2b: SAFE FOR A PHONE
+
+**Memory** (textures, 390 x 700, LOW; `node tools/homehub.mjs <out> inv "&portal=1"` lists every picture on the card, who made it, who holds it, and whether the last seconds drew it):
+
+| | before | now |
+|---|---|---|
+| hub | 160 MB | 111 MB |
+| hub, the door open | 178 | 137 |
+| arena | 176 | 135 |
+| back home | 183 | 142 |
+
+With the small sheets of SPEED.md merged in (build 3168 on): hub 80, door open 101, arena 99, back home 101 MB. The old warp with the switches off: 88 / 100 MB.
+
+What it was (`src/12zzx_homemem.js`, only with a portal switch on, only on phones; perf PERFORMANCE: PORTAL MEMORY):
+1. Three light maps of 8 MB each (title studio, dead once the game runs; city sky; hub). All made at half the side: 2 MB each. ALL of them or none: three keys every lit program by this size, so hub2 / a new place must use `hpmEnv()` or `conEnvSize()` too.
+2. The sky: three made a cube of 506 px a side from a painting with 256 px for that side. Made at 256, the flat painting leaves the card: 8.5 -> 2 MB.
+3. The loader sent every picture of the game to the card, also the city's and those of moves she has not made yet. With a portal switch on they wait (`HPM.wait`) and go up with the first frame that draws them, or one every third frame once she is on her way to the city. So the numbers grow by up to ~20 MB as she uses everything.
+The list counts light maps a third too big (no mips there), so the true totals are a little lower.
+
+**The step through** (every frame at 60 a second: mode `cross`, `SL=0,1,-1` = straight / at a slant). Hub alone: up to 195 draws / 515k triangles; arena alone 115 / 135k.
+| | before | now |
+|---|---|---|
+| into the arena, worst frame while she is through | ~400 / 720k | 117 / 205k |
+| into the hub, worst frame while she is through | 337 / 666k (first measured ~400 / 720k) | 243 / 361k |
+How: what lies wholly behind the pane is not drawn in the old place (`hphMask`, a line test on each box: 0 % of the picture changes), the place she has entered is cut to the opening like any other view (`hphOwn`), its heavy loose things (people, traffic) join when the camera is through, and pieces with > 1500 triangles on < 10 % of the picture's height are left out of a door's picture (`hphFine`).
+Still over 300k into the hub: the hub's floor + walls are few, big, merged pieces. It is less than the hub costs on its own a moment later.
+
+**The post at a slant**: the nearer the camera is to the frame, the nearer it is held to its middle (.85 -> .28 m), it turns to keep her in the picture (`hmpAim`), and eases back to its own line afterwards (`HPT.sx`). Picture 12.

@@ -145,7 +145,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 3170; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 3175; // (build 179) the game is CYANIDE (his working title + her name)
 /* (2010, Colin for footage: "every page needs a new tap before audio plays ... if he does tap, the tap makes his hero JUMP") FIRST TAP UNLOCK ONLY: while
    this page's audio has never run, the FIRST gesture (touch / pointer / mouse / key) ONLY unlocks audio: it resumes the AudioContext inside the gesture and
    is swallowed whole (down, moves, up and the synthesised mouse / click, until 400 ms after the last finger lifts) before any game handler sees it -- no jump,
@@ -315,7 +315,7 @@ const fill = new THREE.DirectionalLight(0x9fc0ff, .55); scene.add(fill, fill.tar
       gl_FragColor = vec4(c, 1.); }` });
   envScene.add(new THREE.Mesh(skyGeo, skyMat));
   const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(envScene, .02).texture; scene.environmentIntensity = .75;
+  scene.environment = pm.fromScene(envScene, .02, .1, 100, { size: hpmEnv() }).texture; scene.environmentIntensity = .75;
   pm.dispose();
 }
 const ENV0 = scene.environment;   /* 00q: let go when the painted sky's light is in */
@@ -651,12 +651,12 @@ function skyLoad(file, turn) { const my = ++SKYLD.n; new THREE.TextureLoader().l
   t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
   if (SMS.on && MEMSAFE.low && t.image && t.image.width) t.$cube = Math.min(t.image.height, Math.ceil(t.image.width / 3.2 / 16) * 16);   /* (SPEED 14) three draws the flat sky into a cube as wide as the picture is HIGH: 1.6 x finer than the picture itself, 7.8 MB; this is the picture's own fineness, 3.1 */
   if (turn != null) SKY.turn = turn; if (!oldT || scene.background === oldT) scene.background = t; scene.backgroundRotation.y = SKY.turn; scene.environmentRotation.y = SKY.turn; // (build 75: the start stage keeps its own night-cyber sky -- the painted sky only lights it, below)
-  const pmSrc = () => { const lw = CTXL.lost > 0 && MEMSAFE.low; /* (1993) after a GPU loss on LOW: a 256 x 128 source (a ~0.4 MB cube target, was 8.4 MB) -- softer reflections, the lighting itself is low-frequency */ if (!lw && (!(MEMSAFE.cap && PHLOW.pm) || !t.image || !(t.image.width > 512))) return t; if (!t.image) return t; try { const c = document.createElement('canvas'); c.width = lw ? 256 : 512; c.height = lw ? 128 : 256; c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height);
+  const pmSrc = () => { const lw = CTXL.lost > 0 && MEMSAFE.low; /* (1993) after a GPU loss on LOW: a 256 x 128 source (a ~0.4 MB cube target, was 8.4 MB) -- softer reflections, the lighting itself is low-frequency */ if (!lw && (!(MEMSAFE.cap && (PHLOW.pm || hpmOn())) || !t.image || !(t.image.width > 512))) return t; if (!t.image) return t; try { const c = document.createElement('canvas'); c.width = lw ? 256 : 512; c.height = lw ? 128 : 256; c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height);
       const s = new THREE.CanvasTexture(c); s.mapping = THREE.EquirectangularReflectionMapping; s.colorSpace = THREE.SRGBColorSpace; return s; } catch (e) { return t; } };   /* PMREM SMALL: its size follows the source width */
   const pm = new THREE.PMREMGenerator(renderer); const ps = pmSrc(), env = pm.fromEquirectangular(ps).texture; pmKeep(pm); pm.dispose(); if (ps !== t) ps.dispose();
   try { SKY.envH = env.image && env.image.height || 0; } catch (e) {}   /* (1994) the city env's cube-UV height: the day sky's env is made at it (dskyBuild) */
   SKYLD.env = env; const wasE = scene.environment; if (!oldE || wasE === oldE) { scene.environment = env; scene.environmentIntensity = SKY.env; } if (!oldE || stage.environment === oldE) { stage.environment = env; stage.environmentIntensity = SKY.env; }
-  try { if (typeof DSKY !== 'undefined' && DSKY.neb === oldE) DSKY.neb = env; } catch (e) {} if (oldT) { try { oldT.dispose(); } catch (e) {} } if (oldE) { try { oldE.dispose(); } catch (e) {} } try { envStandIn(ENV0, env); } catch (e) { console.warn('[stand-in light]', e); }
+  try { if (typeof DSKY !== 'undefined' && DSKY.neb === oldE) DSKY.neb = env; } catch (e) {} if (oldT) { try { oldT.dispose(); } catch (e) {} } if (oldE) { try { oldE.dispose(); } catch (e) {} } hpmSky(t); try { envStandIn(ENV0, env); } catch (e) { console.warn('[stand-in light]', e); }
   let envRT = null; CTXL.envRebuild.push(() => { const pm2 = new THREE.PMREMGenerator(renderer), ps2 = pmSrc(), rt2 = pm2.fromEquirectangular(ps2), e2 = rt2.texture; pm2.dispose(); if (ps2 !== t) ps2.dispose(); const old = scene.environment; if (envRT) try { envRT.dispose(); } catch (e) {} envRT = rt2;
     if (scene.environment === old) scene.environment = e2; if (stage.environment === old || stage.environment === env) stage.environment = e2; }); /* CONTEXT RESTORE: the PMREM is a render target -- lost */
 }); }
