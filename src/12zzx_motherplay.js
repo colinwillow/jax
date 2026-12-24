@@ -62,7 +62,7 @@ function momMake(M, dt) { const S = M.R.S; if (MOM.hold && !M.show) return; if (
 function momKid(M, kind = 'walker') { if (M.show) return null; const at = momAt(M, 0, .86, .25).clone(), v = new THREE.Vector3(); let B; if (M.foe) { B = hvbSpawn(at, v, M.yaw, { kind, net: 'foe', id: ++SWM.id, foe: true, sty: M.sty }); B.sand = true; B.sd = M.sd; } else B = hvbSpawn(at, v, M.yaw, { kind, born: 1 }); B.mom = M; B.st = 'ride'; MOM.n.made++; if (MOM.kidFn) MOM.kidFn(M, B); return B; }
 
 // ---- HER PODS: a hive ball and a wasp tower on each side to begin with
-function momPods() { if (SWG.four) return bgmPods(); for (const foe of [false, true]) for (const [k, x] of [['ball', SWG.two ? -9.6 : -7], ['tower', SWG.two ? 9.6 : 7]]) if (!HBL.list.some(B => B.own === !foe && (B.own || B.sand) && B.K.k === k && B.st !== 'broke')) { const s = foe ? 1 : -1, B = swgThrow(k, x, s * (SWG.two ? 26.6 : 29.5), foe); if (foe) { B.hp = HBL.hp; B.yaw = SWG.yaw + Math.PI; } } }
+function momPods() { if (SWG.four) return bgmPods(); for (const foe of [false, true]) for (const [k, x] of [['ball', SWG.two ? -9.6 : -7], ['tower', SWG.two ? 9.6 : 7]]) if (!HBL.list.some(B => B.own === !foe && (B.own || B.sand) && B.K.k === k && B.st !== 'broke')) { const s = foe ? 1 : -1, B = swgThrow(k, x, s * (SWG.two ? 26.6 : 29.5), foe); if (foe) { B.yaw = SWG.yaw + Math.PI; } } }
 
 // ---- EVERY FRAME
 function momLive(M, dt) { const R = M.R, S = R.S, D = momD(M), near = D < MOMK.far, bad = M.stage; M.hurtT += dt; M.mad = Math.max(0, M.mad - dt * .22); S.br = 1 + bad * .35; const w = 1 + bad * .28 + M.mad * .6; S.t += dt * w;
