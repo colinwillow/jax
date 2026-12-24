@@ -2,8 +2,8 @@
 //   FTT.at = the samples of the gates, the start line first; none lies inside a shortcut's stretch, so all three shortcuts count. A gate counts in its order only: reach a later one (or the line) with one missing and the
 //   teleporter takes her back to it. Changing the car voids the lap. FT.lap = { t, last, best, cp, cps } for anyone who wants the numbers. The gates: the launch pad's arms (12zzx_launch) hold a chain of the flight ring's blocks over the road, three draws, only near ones.
 //   Switch: VEHICLES > LAP TIMER. Debug: JAX.lapTimer
-const FTT = { on: 1, at: [34, 150, 590, 740, 950, 1240, 1380, 1535, 1700], G: [], T: null, run: false, t: 0, next: 0, sp: [], sub: 0, el: null, I: null, best: {}, txt: '', stats: { laps: 0, back: 0 } };
-try { if (localStorage.getItem('jax.laptimer') === '0') FTT.on = 0; FTT.best = JSON.parse(localStorage.getItem('jax.funlaps') || '{}') || {}; } catch (e) {}
+const FTT = { on: 1, key: 'jax.funlaps' /* (12zzz_peak has its own) */, at: [34, 150, 590, 740, 950, 1240, 1380, 1535, 1700], G: [], T: null, run: false, t: 0, next: 0, sp: [], sub: 0, el: null, I: null, best: {}, txt: '', stats: { laps: 0, back: 0 } };
+try { if (localStorage.getItem('jax.laptimer') === '0') FTT.on = 0; FTT.best = JSON.parse(localStorage.getItem(FTT.key) || '{}') || {}; } catch (e) {}
 FT.lap = { t: 0, last: 0, best: 0, cp: 0, cps: FTT.at.length };
 const _fttF = new THREE.Vector3();
 const fttFmt = t => { const d = Math.floor(t * 10 + 1e-6); return Math.floor(d / 600) + ':' + String(Math.floor(d / 10) % 60).padStart(2, '0') + '.' + d % 10; };
@@ -19,7 +19,7 @@ function fttStep(dt) { const T = fttRide(); if (T && T !== FTT.T) { if (FTT.T) f
 function fttPass(T, G, id) { const n = FTT.G.length; if (!FTT.run) { if (G.k === 0) { FTT.run = true; FTT.t = 0; FTT.next = 1; FTT.sp.length = 0; fttSnap(G); } return; }
   if (G.k !== FTT.next) { /* the line again right after the start (she turned round), or a gate she has: nothing. One further on: back for the one she missed */ if (G.k === 0 ? FTT.next < 3 : G.k < FTT.next) { if (G.k === 0) { FTT.t = 0; FTT.sp.length = 0; FTT.next = 1; } return; } if (SD.on && !sxdRace(T)) { /* driving about: the lap is off, nobody is fetched */ fttVoid(); return; } fttBack(T); return; }
   fttSnap(G); const B = FTT.best[id]; if (G.k) { FTT.sp.push(FTT.t); const b = B && B.sp && B.sp[G.k - 1]; if (b) fttSay((FTT.t < b ? '-' : '+') + Math.abs(FTT.t - b).toFixed(1), FTT.t < b); FTT.next = (G.k + 1) % n; return; }
-  const t = FTT.t, first = !B, top = first || t < B.t; FTT.stats.laps++; FT.lap.last = t; if (top) { FTT.best[id] = { t: +t.toFixed(3), sp: FTT.sp.map(v => +v.toFixed(2)) }; try { localStorage.setItem('jax.funlaps', JSON.stringify(FTT.best)); } catch (e) {} } fttSay(first ? 'FIRST LAP' : top ? 'BEST, -' + (B.t - t).toFixed(1) : '+' + (t - B.t).toFixed(1), top);
+  const t = FTT.t, first = !B, top = first || t < B.t; FTT.stats.laps++; FT.lap.last = t; if (top) { FTT.best[id] = { t: +t.toFixed(3), sp: FTT.sp.map(v => +v.toFixed(2)) }; try { localStorage.setItem(FTT.key, JSON.stringify(FTT.best)); } catch (e) {} } fttSay(first ? 'FIRST LAP' : top ? 'BEST, -' + (B.t - t).toFixed(1) : '+' + (t - B.t).toFixed(1), top);
   try { hiveToast(fttFmt(t), top ? 'BEST LAP' : 'BEST ' + fttFmt(B.t)); sfxSet(top ? 'pu_bell' : 'pu_chime', .6, .95, 1); } catch (e) {} FTT.t = 0; FTT.sp.length = 0; FTT.next = 1; }
 function fttSnap(G) { G.open = 1; try { sfxSet('pu_chime', .35, .8, .82); sfxSet('pad_latch', .5, .8, .9, G.p); } catch (e) {} }
 function fttBack(T) { const G = FTT.G[FTT.next], r = RD.roads[0], i = (G.i - 7 + r.n) % r.n; FTT.stats.back++; FT.off = FT.stuck = 0; if (T._jet) { T._jet = null; FLY.land = null; } ftCarry(T, _ftD.set(r.X[i], r.Y[i] + (r.GP[i] ? .75 : 0), r.Z[i]), Math.atan2(r.TX[i], r.TZ[i])); FT.ok.i = i; try { hiveToast('CHECKPOINT MISSED', 'BACK TO IT'); } catch (e) {} }

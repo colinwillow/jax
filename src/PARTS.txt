@@ -1,6 +1,7 @@
 00_core
 00m_pshare
 00n_weld
+00q_offcard
 00c_backdrop
 00d_skylife
 00b_gravity
@@ -65,6 +66,7 @@
 05zu_airstand
 05zv_boardkit
 05zw_boards
+05zx_jetblades
 05za_construct
 05zc_clam
 05zk_deploy
@@ -404,6 +406,8 @@
 12zzz_supersbox
 12zzz_teleport
 12zzz_funrace
+12zzz_peakline
+12zzz_peak
 12zzz_fxstyle
 12zzz_selfdestruct
 12zzz_maproads
@@ -422,6 +426,7 @@
 12zzzh_garageloads
 12zzzi_garagefx
 12zzzi_garagepieces
+12zzzz_cityads
 12zzzz_opkit
 12zzzz_opshapes
 12zzzz_oppeople
