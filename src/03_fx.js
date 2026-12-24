@@ -142,7 +142,7 @@ function updateDebris(dt) {
   debrisPush();
   for (const f in FAMDEB) FAMDEB[f].userData.n = FAMDEB[f].userData.rn || 0; // (the rain already filled the front of each family mesh this frame)
   for (let idx = 0; idx < debris.length; idx++) {
-    const d = debris[idx]; if (!d) continue;
+    const d = debris[idx]; if (!d) continue; if (!(Math.abs(d.p.y) < 1e5)) d.age = d.life; /* nowhere (a place that is no number): the way down to its floor would take minutes */
     d.age += dt;
     if (d.age > d.life) { if (d.piled) pileAdd(d, -1); debris[idx] = null; continue; }
     if (d.vg && !d.rest) voxDeb(d, dt); /* (build 250) a voxel chip falls to the cube (02b) */

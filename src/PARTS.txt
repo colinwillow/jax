@@ -668,5 +668,6 @@
 16x_nades
 16y_nadekinds
 16z_battleline
+16z_nettower
 16z_nadebots
 17b_endscreen

@@ -171,6 +171,12 @@ Measured on this machine, local relay, phones that draw nothing (seconds until s
 
 With 75 ms, jitter 15, 3 % loss: guest 2 s = 3.0, host 10 s without a word = 14, both 6 s = 9.
 
+## THE BIG GUN (`src/16z_nettower.js`, `GUNN`)
+The owner's phone picks its target. It says so when the target changes, when the barrel draws back, when it fires, and every 2.5 s (act `gun`: `g` target in `NBT.code`'s numbers, `a` `p` yaw and pitch, `t` its clock, `w` draws back, `f` fires at). The others turn it with the same code and never pick or fire by themselves. Off: `localStorage jax.netgun = OFF`.
+Measured, two phones, 75 ms and 3 % loss: the barrels differ by about 1 degree typically (was 5 to 14), 2 to 15 at the worst tenth (was 18 to 34; it turns 72 degrees a second), every shot on both phones (8 of 8, 12 of 12; before, some or none).
+
+**Two packets of one millisecond** (somebody comes in: `bw` and `bs` together) made `NBT.at` divide 0 by 0: a guest's flyers got no place, then the robots and the gun that aimed at them, then debris there froze the page for minutes. Fixed in `NBT.at`; `updateDebris` (03_fx) drops a piece that is nowhere.
+
 ## THINGS OF A MAP (`src/16r_netthings.js`), every battle map
 Works by itself for a new map: parts that give way (`C.breaks`, 12zzzzz_twoside: `kb` [part, from where] fell, `km` [part] stands again, decided by the owner), moving parts (`mvAdd`, docs/MOVING_MAPS.md: `mv` [event], a guest's shots on one `bq` `md`).
 LONGWAVE (code letter W) needs nothing else than the battleground's part and this: its bridges are the battleground's lever. Its chips over the jumps: `la` [which, seat]. A car counts on the phone that drives it, so any phone may say `kb` first.
