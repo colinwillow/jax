@@ -15,10 +15,12 @@ All in `src/12zzzzz_bgplan.js` unless it says otherwise. Change a number, reload
 | **Hollows** | `LAND.dips` | where, how wide, how deep |
 | **How bumpy it all is** | `LAND.rough` | 0 = a lawn |
 | **The mountains round the edge** | `LAND.rim` | where they begin, where they are full, how high |
+| **What a home is made of** | `BGHS` in `src/12zzzzz_bghomes.js` | one row a home: floor slabs, wall pieces, gate posts, shed |
+| **The picture on a home's banners** | `BGEM`, same file | a name from the decal kit (docs/PAINTED_STYLE.md) |
 
 How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the top of `src/12zzzzz_bgland.js`. See the land from above without starting the game: `node tools/battle/land.mjs out.ppm`.
 
-**Where it stands (Dec 24):** the plan, the map, the match, and pass 1 of the look: THE LAND.
+**Where it stands (Dec 24):** the plan, the map, the match, passes 1 and 2 of the look: THE LAND, THE FOUR HOMES.
 
 ## The land (`src/12zzzzz_bgland.js`)
 - Everything on it is the race track's: its ground, turf, painted cliffs, boulders, water, far mountains. New is only where they stand and where earth and rock show through the grass.
@@ -28,6 +30,17 @@ How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the
 - Checked: a whole match played by itself (5:21, CITY won, no errors), throwers, lifts, footbridge, breaches, side gates, the jump both ways, truck from every home to the middle and to the next home; day, evening, night, dream, upright and sideways. LOW upright, no fight in view: 76 to 118 draws, 109k to 207k triangles. Sideways it is up to 163 draws and 223k.
 - Weak: the worn tracks are very dark at night; a view straight at two hatcheries and a fight can reach 226k to 266k for a moment.
 - Pictures: `images/feedback/bigpush/battle/land_upright.jpg` (day, night), `land_wide.jpg`, `land_evening_dream.jpg`.
+
+## The four homes (`src/12zzzzz_bghomes.js`)
+- The same yard, walls, gates, pads and colliders for everybody, so it stays fair. Only the skin differs, and the landmark behind the back wall that you see from the whole map:
+  - **CITY**: shop shutters and vending machines; a stack of flats with lit windows, a blade sign, a water tank.
+  - **QUARRY**: boulders and rust sheets; a pit head with two wheels, a belt, a heap.
+  - **WOODS**: a palisade, planks; a giant stump with a lookout, a hut and lanterns.
+  - **SWAMP**: hull plates and a pipe; a ship standing on its nose, its screw in the air.
+- All in the arena's paint (`textures/arena/kit.webp`): no new textures of their own; the pictures on banners and yard floors are the shared decal sheet. A home is 1 draw, a landmark 1, all lamps in the four side colours together 1 (`BG.lamps`).
+- LOW, upright, in a match, at each home: 122 to 134 draws, 176k to 210k triangles.
+- Weak: the banner pictures are pale by day; the high street beside the city is still plainer than the home; the landmarks cannot be climbed.
+- Pictures: `homes_upright.jpg` (day, night), `homes_inside_her_view.jpg`, `homes_wide.jpg`, `homes_from_the_middle.jpg` in `images/feedback/bigpush/battle/`.
 
 ## The match (`src/12zzzzz_bgmatch.js`, on top of 12zzx_mothergame)
 - `?sb=battle` = `?sb=roads&bat=1&mom=1`; `?sb=roads&bat=1` alone = the empty map with three fighters. Card: play menu, BATTLEGROUND, VS BOTS.
