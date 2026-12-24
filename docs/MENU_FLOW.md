@@ -260,5 +260,6 @@ Done: the ride step, the pick in every mode with vehicles, the carried gun, the 
 
 Not done or not checked:
 - A real iPhone, for all of it.
-- BIG LUG in the city streets: one frame at 172 draws / 332k triangles, over the LOW budget (160 / 220k). Cause not looked for; the street gate runs without a picked ride.
+- The city street sideways is over the LOW budget (160 / 220k) by itself: 182 draws / 291k triangles at the start with the hero's own car, 185 / 320k while riding BIG LUG further along. BIG LUG is 1 to 2 of those draws and 20k triangles. The biggest shares: city blocks 30 draws / 48k, the road 16 / 41k. The street gate measures upright.
+- A ride for other players: docs/RIDE_RECORD.md.
 - The garage by gamepad; firing each carried gun; MOTHER MATCH with a pick; the two ends of the slow swing on the stage.

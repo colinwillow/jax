@@ -59,5 +59,24 @@ To scale. Made by `node tools/citymap/map.mjs out.png` (tables at its top; `city
 - **Trouble:** wasp tower 272, -95 (outside the flyover's corner); guarded corners 222, -50 and 53, -72; robots -36, 37 and 104, -187.
 - **Growing:** fill today's city first, then Trinity, the Lowline, the Highline.
 
-## 3 to 5: to do
-A hero at their spot; trouble; one sky spot.
+## 3. HEROES AT THEIR SPOTS (`src/15j_cityheroes.js`)
+
+Five small open places, each with its hero in it, doing what they do. She turns up within 9 m: the hero looks at her.
+
+| Place | Hero | What they do | City metres | Looks to |
+|---|---|---|---|---|
+| THE CORRAL | RODEO | rides a neon bull on a spring | 57, 75.4 | -z |
+| THE HOOK YARD | GRIM | sits on a crate by his anchor, a hook swings | -5, 86 | -x |
+| HONEY DRIP | HONEY | stands at her pot under a dripping hive | 126.5, -90.5 | +z |
+| THE COLD STORE | MAMMOTH | arms folded before his ice house | 187, -141.5 | -x |
+| HEART REPAIRS | PEACHES (`pink`) | boarded up. Open: she mends a scooter | -106.05, -88.6 | +x |
+
+- **Move one**: `at` + `q` of its row in `CTYH.table`. The ground, the far picture, waking and solids are the city places' (docs/CITY_PLACES.md).
+- **Switches** (Perf, VEHICLES/ROADS): CITY HEROES on/off; CITY SHOPS: BOARDED UP / OPEN (rows with `shut: 1`). Both reload.
+- **A hero costs** 1 draw, 6000 triangles within 19 m, 1800 to 105 m, still past 48 m; 0.35 MB picture; far, one flat colour a triangle (their paint is thousands of tiny patches: from far it ran together to brown). Not the playable hero: one mesh with a baked round loop, so nothing of the 13 to 33 s load.
+- **Whoever she plays as** is not at their own spot.
+- **Bake again / a new hero**: a pose in `tools/cityheroes/pose.js`, then `tools/cityheroes/bake.mjs` (its head says how), a def and a row.
+- STRETCH was meant to be here too (THE LONG BAR): its spot on the map is behind houses, nobody would see it from the road.
+
+## 4 to 5: to do
+Trouble; one sky spot.

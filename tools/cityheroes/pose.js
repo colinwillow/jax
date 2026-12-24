@@ -1,0 +1,28 @@
+/* THE HEROES AT THEIR SPOTS, their poses: runs in the page (tools/cityheroes/bake.mjs): the hero stands in its idle, its limbs are aimed on top of that */
+window.__H = window.__H || {}; HEROMEM.pre = 'all';
+window.HLOAD = async id => { if (__H[id]) return __H[id]; const rec = await loadChar(CHARS_ALL.find(c => c.id === id)); const m = botClone(rec), g = new THREE.Group(); g.add(m); scene.add(g); const B = {}; m.traverse(o => { if (o.isBone) B[o.name.replace(/^mixamorig_?:?/, '')] = o; }); return __H[id] = { id, rec, m, g, B }; };
+/* aim: { bone: [child, dx, dy, dz] } the way a limb points, in the hero's own space (x = her left, y up, z ahead); turn: { bone: [x, y, z] } degrees about the hero's own axes */
+window.HPV = { q: new THREE.Quaternion(), p: new THREE.Quaternion(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), e: new THREE.Euler() };
+window.hpTurn = (H, b, Q) => { const { p } = HPV; b.parent.getWorldQuaternion(p); const g = H.g.getWorldQuaternion(new THREE.Quaternion()), R = g.clone().multiply(Q).multiply(g.clone().invert()); b.quaternion.premultiply(p.clone().invert().multiply(R).multiply(p)); b.updateMatrixWorld(true); };
+window.hpAim = (H, n, c, d) => { const B = H.B[n], C = H.B[c], gi = H.g.getWorldQuaternion(new THREE.Quaternion()).invert(), v = C.getWorldPosition(new THREE.Vector3()).sub(B.getWorldPosition(new THREE.Vector3())).applyQuaternion(gi).normalize(); hpTurn(H, B, new THREE.Quaternion().setFromUnitVectors(v, new THREE.Vector3(...d).normalize())); };
+window.HPOSE = (H, D, t) => { if (!H.mix || H.clipN !== D.clip) { if (H.mix) H.mix.stopAllAction(); H.mix = new THREE.AnimationMixer(H.m); H.clipN = D.clip; const P = H.rec.act[D.clip]; H.dur = P.lo.getClip().duration; H.A = [P.lo, P.up].filter(Boolean).map(a => { const x = H.mix.clipAction(a.getClip()); x.play(); return x; }); }
+  D.len = D.n * H.dur; H.mix.setTime(0); H.mix.setTime(((D.t0 || 0) + t) % H.dur); H.g.updateMatrixWorld(true); const w = Math.sin(t / D.len * 6.2832);
+  const V = o => typeof o === 'function' ? o(t, w, t / D.len) : o, e = Math.PI / 180;
+  if (D.hips) { const h = V(D.hips); H.B.Hips.position.add(H.B.Hips.parent.worldToLocal(H.g.localToWorld(new THREE.Vector3(...h))).sub(H.B.Hips.parent.worldToLocal(H.g.localToWorld(new THREE.Vector3())))); H.g.updateMatrixWorld(true); }
+  for (const [k, n, v] of D.do) { const x = V(v); if (k === 'aim') hpAim(H, n[0], n[1], x); else if (H.B[n]) hpTurn(H, H.B[n], new THREE.Quaternion().setFromEuler(new THREE.Euler(x[0] * e, x[1] * e, x[2] * e, 'YXZ'))); }
+  };
+window.hpLeg = (L, up, lo, ft = [0, -.35, 1]) => [['aim', [L + 'UpLeg', L + 'Leg'], up], ['aim', [L + 'Leg', L + 'Foot'], lo], ['aim', [L + 'Foot', L + 'ToeBase'], ft]];
+window.hpArm = (L, up, lo, hd) => [['aim', [L + 'Arm', L + 'ForeArm'], up], ['aim', [L + 'ForeArm', L + 'Hand'], lo], ...(hd ? [['aim', [L + 'Hand', L + 'HandMiddle1'], hd]] : [])];
+window.HPDEF = {   /* clip; n = how many times it goes round in one loop of the track; then aims and turns, w = one slow wave over the loop, k = 0..1 through it */
+  /* RODEO on the neon bull: one hand on the rope, the other up in the air */
+  rodeo: { clip: 'idle', n: 3, do: [['turn', 'Hips', (t, w) => [-8 + w * 7, 0, w * 3]], ...hpLeg('Left', [.85, -.45, .55], [.15, -1, -.35], [.35, -.25, 1]), ...hpLeg('Right', [-.85, -.45, .55], [-.15, -1, -.35], [-.35, -.25, 1]), ['turn', 'Spine', (t, w) => [8 - w * 9, 0, 0]], ...hpArm('Left', [.35, -.75, .55], [-.35, -.35, .85]), ...hpArm('Right', [-.75, .55, -.1], (t, w) => [-.25 + w * .2, 1, .1 + w * .15]), ['turn', 'Head', (t, w) => [-6 + w * 5, 0, 0]]] },
+  /* GRIM sits, elbows on his knees, looks along the street */
+  hero_new: { clip: 'idle', n: 6, do: [...hpLeg('Left', [.42, -.12, .9], [.05, -1, .05], [.25, -.3, 1]), ...hpLeg('Right', [-.42, -.12, .9], [-.05, -1, .12], [-.25, -.3, 1]), ['turn', 'Spine', (t, w) => [4 + w, 0, 0]], ['turn', 'Spine1', [2, 0, 0]], ...hpArm('Left', [.35, -.75, .6], [-.45, -.25, .8]), ...hpArm('Right', [-.35, -.75, .6], [.45, -.25, .8]), ['turn', 'Head', (t, w) => [-20 + w * 1.5, w * 12, 0]]] },
+  /* HONEY behind her counter: one hand on her hip, the other stirs the pot */
+  cyber4: { clip: 'idle', n: 3, do: [['turn', 'Spine', (t, w) => [5, w * 3, 0]], ...hpArm('Left', [.8, -.75, -.25], [-.75, -.45, .35]), ...hpArm('Right', (t, w, k) => [-.38 + Math.cos(k * 12.566) * .10, -.75, .55 + Math.sin(k * 12.566) * .10], (t, w, k) => [.12 + Math.cos(k * 12.566) * .10, -.10, .95]), ['turn', 'Head', (t, w) => [9, w * 10, w * 3]]] },
+  /* MAMMOTH, arms folded, legs apart, breathes slowly */
+  mammoth: { clip: 'idle', n: 5, do: [['turn', 'Spine', (t, w) => [-3 + w * 1.5, 0, 0]], ...hpArm('Left', [.42, -.82, .42], [-.80, .16, .52]), ...hpArm('Right', [-.42, -.82, .42], [.80, .30, .42]), ['turn', 'Head', (t, w) => [2 + w * 2, w * 14, 0]]] },
+  /* PEACHES on a low box before a scooter: turns a nut */
+  pink: { clip: 'idle', n: 3, do: [...hpLeg('Left', [.38, .10, .9], [.10, -1, .18], [.2, -.3, 1]), ...hpLeg('Right', [-.38, .10, .9], [-.10, -1, .02], [-.2, -.3, 1]), ['turn', 'Spine', (t, w) => [20, w * 3, 0]], ...hpArm('Left', [.20, -.65, .75], [-.20, .05, .95]), ...hpArm('Right', [-.22, -.62, .78], (t, w) => [.22, .02 + w * .30, .95]), ['turn', 'Head', (t, w) => [-4 + w * 4, 0, w * 5]]] } };
+/* the row on the road, for looking */
+window.HROW = (ids, x0 = 60, z0 = 120) => { const O = RD.O; for (const k in __H) __H[k].g.visible = false; ids.forEach((id, i) => { const H = __H[id], x = O.x + x0 + i * 1.9, z = O.z + z0; H.g.visible = true; H.g.position.set(x, stHW(x, z) + .02, z); H.g.updateMatrixWorld(true); }); };
