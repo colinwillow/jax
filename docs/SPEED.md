@@ -83,7 +83,7 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 11. **Copies travel light; guns are cut once, not number by number** (`src/00_core.js` UDL, `src/12qc_unfold.js`). three copies a thing's `userData` through JSON, and a mesh, material
    or texture kept there was written out whole, pictures as PNGs in letters. A copy of the hero you are playing: **about 0.65 s and 53 MB of text > 1 ms and 6 KB**, every other value
    the same (340 compared). On the way into play that was **1.74 > 0.02 s** (her mirrored clips); it also hit whenever a bot or player wearing her hero appeared. The copy now gets
-   `{ lite: 1 }` in place of such a thing. Perf PERFORMANCE: LIGHT CLONES (`jax.udlite`), live. **Never read a mesh or texture from a copy's userData**: it never was one.
+   `{ lite: 1 }` in place of such a thing. In a real match (`?sb=territory`, one bot, switch off / on): the bot appearing **572 > 1 ms**, memory held after it **135 > 106 MB**. Perf PERFORMANCE: LIGHT CLONES (`jax.udlite`), live. **Never read a mesh or texture from a copy's userData**: it never was one.
    The guns' unfolding cuts: 1.52 > 0.28 s at every start, 0 of 8.05 million numbers differ. `node tools/bootwho.mjs "go=1"` (new) says what a start spends its script on.
 
 ## Tried and left out
