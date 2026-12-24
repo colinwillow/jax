@@ -395,6 +395,7 @@
 12zzx_rb3_shielder
 12zzx_rb4_manylegs
 12zzx_rb5_minedog
+12zzx_rb7_helper
 12zzy_cbrpath
 12zzy_cuberace
 12zzz_cbrlook
