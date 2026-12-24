@@ -451,6 +451,8 @@
 12zzzzz_bgwild
 12zzzzz_bgram
 12zzzzz_longwave
+12zzzzz_lwlook
+12zzzzz_lwwave
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
@@ -623,6 +625,7 @@
 12zzzzzz_carshadows
 12zzzzzz_rigweld
 12zzzzzz_outside
+12zzzzzz_crowdfar
 12zzzzzz_moving
 12zzzzzz_moving2
 12zzzzzz_movingtest
