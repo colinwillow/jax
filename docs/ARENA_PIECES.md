@@ -32,7 +32,7 @@ It stands on the ROAD KIT (12z_roads): its ground, lake water, trees, grass, car
 Whole arena, LOW upright, eight spots (roof, house, base at night, woods, court, bridge in the evening, ford, pipe): 78 to 103 draws, 111k to 136k triangles (woods, while the night sky still fades out: 143k). Before: up to 134 draws, 212k. Her see-through outline (12.3k) is in the 136k; it comes and goes with what stands in front of her. Leave the rest for the fight.
 
 ## For the rules (the MOTHER mode)
-`TS.bases()` gives both sides in world metres: `{ side, C, mother, pods[3], crate, gate, back, spawn[4], yaw, out[3] }`. Side 0 = +z. `out` = goals in steps from the gate to the bridge. The crate is only a model: opening it is for the rules. Nothing repairs what is broken in the house yet.
+`TS.bases()` gives both sides in world metres: `{ side, C, mother, pods[3], crate, gate, back, spawn[4], yaw, out[3] }`. Side 0 = +z. `out` = goals in steps from the gate to the bridge. The crate is only a model: opening it is for the rules.
 
 - **`TS.nav()`** (`12zzzzz_tsmatch.js`): lays the robots' walking grid (`navArena`) over the whole arena, about a second of work (headless), so call it behind the match's start screen. Both gates count as open. Deep water is no ground; the shallows (court arms, ford) cost double, so the bridge wins where it is near. `navOff()` ends it. Ways found in 0.2 to 15 ms.
 - **`TS.ways`**, `TS.way(i, side)`: the three crossings (bridge, pipe, ford) as points from that side's end to the other, to send squads different ways. Without them everybody takes the shortest: the bridge from the bases, the pipe from the right.

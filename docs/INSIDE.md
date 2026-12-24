@@ -89,4 +89,14 @@ Outside the house is one loudspeaker (16.7 m wide, 11.7 m high, the sign to 16 m
 - Checked headless: eight white tiles walked by key presses in 20 s, the drop; NEXT SONG by a tap; both doors on foot; up to the roof by jumps; 30 camera spots clean; all 18 things break; day + night. Not checked: how the music SOUNDS (nobody has listened to it), a real iPhone, gamepad, dream.
 - Cost: 48 to 73 draws, 94k to 122k triangles.
 
+### SLURP, the noodle kitchen (`?sb=noodles`)
+A dark wooden house that wears a 12 m bowl of noodles as its roof. Inside: one pot, 7.4 m wide, and a cook who stirs it with an oar.
+- **BOIL** (the yellow lever by the steps): five seconds, then the pot throws whoever is within 2.3 m of the egg in the middle out through the roof hatch. Above the bowl she is pushed the way she looks, so she lands beside the hatch. Four volts wait there. Timing: `T0`. The geyser is not drawn while the camera is within 2.9 m of its middle.
+- The soup is hot: she hops out of it, no damage. Rafts to stand on: three eggs, a fishcake, a steel nut. The oar pushes her.
+- The noodle machine stands to the side (`MX`), so its noodles do not hide the cook. Flat soup is drawn with `flat()`: triangles without an ink line, or it looks like a spider web.
+- Breaks: steam baskets, stools, bowls, bottles, drying noodles, the tank with the eye.
+- `R.g` belongs to the kit (the wall grid). A room must not use that name; the geyser's clock is `R.gy`.
+- Its sheet: `images/reference/bigpush/inside/noodles_sheet.webp`.
+- Weak: the painted floor cell is not used, its perspective is too strong. The eggs by the sticks are hard to see.
+
 `K.shot(R, seconds, from, look)`: a short camera shot when something big happens out of her view (hotel, workshop).
