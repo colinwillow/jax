@@ -1,4 +1,4 @@
-/* LONGWAVE, REAL DRIVES (docs/LONGWAVE.md): in a running live.mjs (SB=sb=longwave): ev(fs drive.js), ev(fs longwave_drive.js), then
+/* LONGWAVE, REAL DRIVES (docs/LONGWAVE.md): in a running live.mjs (SB=sb=longwave&empty=1): ev(fs drive.js), ev(fs longwave_drive.js), then
    lwLap('truck', 13) = one lap of the race road with the car's own physics · lwJump('truck', 0..7) = one of the eight jumps through the game's own frames · lwGo('truck', way) = a way between two homes, way = a row of LWWAY · lwRun(way, speed) its length for a body on foot or on blades */
 { const at = (r, i) => ({ x: r.X[i], y: r.Y[i], z: r.Z[i], w: r.W[i] }), road = n => RD.roads.filter(r => r.lw === n);
 /* points every 1.5 m from a rough list */
