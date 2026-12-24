@@ -1,7 +1,7 @@
 00_core
 00m_pshare
 00n_weld
-00q_offcard
+00q_offcard 00s_lightver
 00c_backdrop
 00d_skylife
 00b_gravity
@@ -375,6 +375,7 @@
 12zzx_cams
 12zzx_camyard
 12zzx_camyard2
+12zzx_camcity
 12zzx_motherplay
 12zzx_mothergame
 12zzx_swarmcmd
@@ -492,6 +493,7 @@
 12zzx_rides
 12zzx_homekit
 12zzx_homeportal
+12zzx_homehub
 12zzx_piecekit
 12zzx_piecelook
 12zzx_pieces
