@@ -17,3 +17,30 @@ THE RULE, for everything that stands in the world:
 6. SQUARE IS FINE. It is still a city. The silhouette against the sky is what counts first, then the corners at street level.
 7. The solid shape follows what is seen where she can stand or touch; small trim never catches her or a wheel.
 8. Same or nearly the same triangles: spend them on the outline, not on surface detail.
+
+---
+
+## BUILT A: THE OUTLINE (Dec 24) `src/12za_shapes.js` (object HSH, functions hsh*), picture images/feedback/bigpush/shapes/a_outline.webp
+
+- `hshHouse()` draws one ordinary house in place of the stack of boxes; `put` in 12z_street.js calls it, then runs its old lines muted, so the dice, lots, doors and shop
+  fronts stay where they were. Each house has ONE big idea (HSHK): lean, taper, cut (corner), bite (missing top corner), head (overhanging top), jut (overhanging floors),
+  shed (slanted roof), plain; never the same as the nearest house. Then a crown with a shadow lip, a crooked hut / tank / chimneys, foot stones at the corners.
+- What hangs on the front (pillars, ledges, awnings, units, neon, screens, ladders) goes through `ST.wp`, which bends its points with the wall. New things for walls: draw them between
+  hshHouse and `hshDone()`, through stQ or stWallBox.
+- Solids: leaning walls are sliced (`hshSolid`), cut corners are really open. The camera uses the same boxes.
+- Who pays for the triangles: faces at the city's edge that nobody sees, and straight even pavement drawn in 6 and 12 m pieces instead of 3 m (`hshRun`).
+- City triangles drawn, off / on: (-4,-8) 43.5k / 43.1k; (164,-78) 17.8k / 17.4k; canal 11.9 / 11.6; rabbit 25.6 / 26.1; start 27.0 / 28.3; high view 27.5 / 29.5.
+- Switch: debug panel, VEHICLES/ROADS > CITY SHAPES (jax.cityshapes, reloads). Off = as before.
+- Not touched: finished fronts, the downtown block, canal and alley places, the rows in 12zzzz_cityplaces.js. So the start straight changes little.
+
+Boards: four new ads (round, taken, sleepharder, testdrive in images/reference/ads_city); the disc has its own round picture. All 6 paintings are used. The soft dark under street things
+now lies on the slope of the ground (it was flat, and its far end was cut off by the pavement).
+
+## BUILT B: THE GROUND (Dec 24) same file, picture images/feedback/bigpush/shapes/b_ground.webp
+
+- `HSHG` replaces the floor part of the city's shader when its material is made (one program as before, no texture): slabs of many sizes, crooked joints, tones and tilts, sunk slabs,
+  cracks, missing corners, weeds in some joints, tar patches, grates, worn hatches; kerb stones of many lengths, chipped (`hgKerb`). Detail fades with distance.
+- `hshStones`: 124 heaved slabs and knocked kerb stones, 4 to 7 cm, drawn only close by, never a solid.
+- Pavement and yard now share one colour (the straight light line along every pavement is gone). Straight kerbs are drawn in long pieces too: fewer triangles than after A in every view.
+- Same switch. Not touched: the canal's own yard, the downtown block, the finished fronts, the alleys, the mart.
+NEXT: C flyover piers, parapets, walls, platforms.

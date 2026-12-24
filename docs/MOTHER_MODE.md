@@ -38,28 +38,39 @@ Everything about a match is in `MMG` (`JAX.mothergame.MMG`; in the file `MGM`), 
 - **The wheel**: stand at the Mother or a pod, hold interact (right thumb still / G / the pad's Y), slide to one and let go, or tap it, or 1 to 4. `mtgBuy(side, thing, 'guns' | 'armour' | 'oven' | 'arm')`; on the Mother it unfolds in 2.6 s and works only then: guns shoot by themselves, armour takes 40 % off, a second oven makes robots faster, the arm mends her slowly (until 3:30 into the match). On a pod it is `podUp` (docs/HIVE_BALL.md): GUN CROWN, ARMOUR SKIRT, SECOND BAY (two wasps more), REPAIR ARM; the enemy's gun crown is given our side as targets here. A broken one can be bought again.
 - **Two equal sides**: in this mode both sides' bolts can be dodged and cost a hero 1; robots flee home only from their own half, and mend slowly there unless their Mother has the arm; wasps guard their own pod; walkers go for hives before wasps.
 - **The rival** is a 12_bots hero with `mtgBrain`: it builds up, then PUSHES with its robots (`MTGLV.push`), or at once when the other hero is down; it walks to what it buys and holds as long as she does. It knows and gets nothing extra. Easy / medium / hard change aim, dawdling and how often it pushes.
-- **The match**: 8 chips, a Mother and two pods each. Theirs broken = won. After 6:00 both OVERHEAT (`MTGR.burn`), only so that a match always ends.
+- **The match**: 8 chips, a Mother and two pods each. Theirs broken = won. After 5:00 both OVERHEAT (`MTGR.burn`), only so that a match always ends.
 - **THE PUSH** (what makes a Mother fall):
   - Her robots come faster for each pod that stands, and more may be out at once (`MOM.rateFn`, `MOM.capFn`): losing pods means smaller waves.
   - Every third walker goes for her Mother whatever happens; after a hero's K.O. the other side SURGES: for 13 s all its walkers do, running (`MOM.siege`, `MOM.haste`).
   - A STAGE (three quarters, half, a quarter of her health) opens her oven for 12 s: a hero's hits count three times then, a robot's one and a half (`M.weak`). She answers with two quick robots, then shuts tight for 10 s (hits count .6, `M.shut`), so a Mother does not fall in one go.
-  - Every hit on a Mother grows from 1 to 2.9 times between 1:00 and 5:30 (`MTGR.ramp`).
+  - Every hit on a Mother grows from 1 to 3.3 times between 0:45 and 5:00 (`MTGR.ramp`).
   - The rival spends: when it has chips over it throws a walker from where it stands, also in a push (`MTGLV.save`, `every`).
 - **Measured by itself**: `JAX.mothergame.MMG.auto = 'medium'; JAX.mothergame.start('medium')` puts a second bot on her side; `JAX.mothergame.step(1/60)` runs it; `MMG.log` has one line per match.
 - **Online later**: all that changes a match goes through mtgThrow, mtgBuy, mtgTake, momHurt, momKid. Those five go to the owner of the match.
+
+### Fair packs (Dec 24)
+- Robots together take at most `MTGR.pack` = 3.8 health a second from a Mother (after a first 30): a pack that came in at once had one from 99 % to 0 in 20 s. A hero's hits are not limited.
+- Their robots go home only for attackers within 15 m of their Mother, one for one, the nearest first, and only from their own half (`mtgCall`). Before, half of them went home for every hit and stood there with nothing to shoot at (about 40 % of their time): the rival lost every match on every level. In a machine-only match our side does the same.
+- The arena has its own ramp (`ramp2`): a longer way, fewer hits.
 
 ### In the two-sided arena: `?sb=twoside&mom=1`
 The same match, other places. The whole mode counts in the battleground's metres (ours z -32, theirs +32, middle 0); `swgAt` turns those into the world, and in the arena `swgAt2` (12zzx_swarmground) lays them out over `TS.bases()`: from 19 on = round that side's Mother, under 7.5 = the court, between = the way to the bridge. `SWG.two` = we are there, `SWG.yaw` = the way our side looks. `swgBuild2` builds no ground, only what the match needs, and asks for `TS.nav()` (about a second, at the start). Robots walk `MTGR.far` times as fast (113 m from base to base, not 64). The press stands on the court, beside the hand. A third place needs only its own `swgAt2`.
 
 The fall through the land (builds 3071 to 3085): a jump from inside a slope took the ground's underside for a ceiling. Fixed at the root in `moveAxis` (07_player.js, build 3090).
 
-### Measured (medium against medium, both sides played by the machine, builds 2980 to 2988)
-| | ended | who | Mothers' health at the end | chips earned | K.O.s | robots broken | idle |
-|---|---|---|---|---|---|---|---|
-| old overheat | 9:49 | hers | 97 / 0 | 467 / 423 | 14 / 22 | 33 / 45 | 18 % |
-| overheat now | 8:08 | theirs | 0 / 1 | 230 / 230 | 6 / 10 | 26 / 36 | 16 % |
+### Measured (Dec 24, build 3106; a medium machine plays our side; overheating still from 6:00)
+| place | rival | length | who won | Mothers' health at the end, ours / theirs | robots idle |
+|---|---|---|---|---|---|
+| battleground | hard | 6:05 | rival | 0 / 24 | 17 % |
+| battleground | hard | 4:36 | ours | 273 / 0 | 16 % |
+| battleground | medium | 7:02 | ours | 80 / 0 | 19 % |
+| battleground | medium | 8:04 | ours | 86 / 0 | 20 % |
+| battleground | easy | 5:06 | ours | 288 / 0 | 19 % |
+| battleground | easy | 7:01 | ours | 100 / 0 | 18 % |
+| arena | medium | 7:05 | rival | 0 / 143 | 13 % |
+| arena | hard | 6:35 | rival | 0 / 211 | 12 % |
 
-Two finished matches only. What they show: two equal machines hardly reach each other's Mother (4 to 100 of 420 health by fighting), so the overheat decides; the second bot hoards chips (177 left over once). Easy and hard have not been measured, nor has a person played.
+All eight ended with a Mother broken. After these the overheating was moved from 6:00 to 5:00, to cut the long ones. Two or three matches a level is few: the order (hard > medium > easy) is likely, the exact odds are not known. No person has played it.
 
 ## Carrying her (OFF until Colin has tried it: debug panel DEPLOY, CARRY THE MOTHER; or `?sb=mother&carry=1`)
 CARRY stands under the four upgrades in her wheel (tap it; keys / pad: keep holding without choosing). She folds in 3 s, goes up on the player with the heavy lift of 12z_gawkcarry (guns away, a slow trudge), makes no robots, can be hit, and throws sparks every 3.5 s so anyone sees where she is. Hold interact or fire = down; a K.O. drops her there. She unfolds in 4.5 s wherever she stands. Only the player can do it: the rival never does. Code: `mtgCarry`, `mtgCarryDown(fall)`, `MTGC`.
