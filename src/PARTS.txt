@@ -648,3 +648,4 @@
 16p_netteams
 16q_netground
 16r_netthings
+16s_quickbattle
