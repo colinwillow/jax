@@ -127,11 +127,11 @@ function rdMeet(H, T) { const P = [], O = RD.O; const tri = (x, z) => { const fx
   const n = P.length / 9; for (let it = 0; it < 60; it++) { const last = it >= 42; for (let q = 0; q < n; q++) { const o = q * 9, up = P[o + 7]; if (last && up) continue; const h = H[P[o]] * P[o + 3] + H[P[o + 1]] * P[o + 4] + H[P[o + 2]] * P[o + 5], e = P[o + 6] - h; if (up ? e <= 0 : e >= 0) continue; const k = e * P[o + 8]; H[P[o]] += k * P[o + 3]; H[P[o + 1]] += k * P[o + 4]; H[P[o + 2]] += k * P[o + 5]; } } void O; }
 const _rdMt = { h: 0, u: 0, w: 0, ri: 0, i: 0, t: 0 };
 // ---- THE GROUND: a heightfield over the roads' box + a margin; every node takes the nearest road's pull (rasterised per segment)
-function rdTerrain() { const M = 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+function rdTerrain() { const M = RD.marg ?? 46, gs = RDK.gs, O = RD.O; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const r of RD.roads) for (let i = 0; i < r.n; i++) { x0 = Math.min(x0, r.X[i]); x1 = Math.max(x1, r.X[i]); z0 = Math.min(z0, r.Z[i]); z1 = Math.max(z1, r.Z[i]); }
   x0 -= M; x1 += M; z0 -= M; z1 += M; if (RD.flushW != null) x0 = RD.flushW - 4;   /* at the drive lot: the ground starts 4 m under the lot's floor */
   const nx = Math.ceil((x1 - x0) / gs) + 1, nz = Math.ceil((z1 - z0) / gs) + 1, N = nx * nz;
-  const nat = (x, z) => Math.max(O.y - .75, O.y + 1.3 * Math.sin((x - O.x) * .031 + 1.3) * Math.cos((z - O.z) * .027) + .6 * Math.sin((x - O.x) * .07 + (z - O.z) * .05) - .4);   /* (held above the water: no stray puddle-lakes inland) */
+  const nat = RD.nat /* (12zzz_peak) a page's own hills */ || ((x, z) => Math.max(O.y - .75, O.y + 1.3 * Math.sin((x - O.x) * .031 + 1.3) * Math.cos((z - O.z) * .027) + .6 * Math.sin((x - O.x) * .07 + (z - O.z) * .05) - .4));   /* (held above the water: no stray puddle-lakes inland) */
   const Hh = new Float32Array(N), D = new Float32Array(N).fill(1e9), EH = new Float32Array(N), US = new Float32Array(N);
   for (const r of RD.roads) for (let i = 0; i < r.segs; i++) { const b = (i + 1) % r.n; if ((r.BR[i] && r.BR[b]) || r.GP[i]) continue;   /* a deck / a gap: the ground runs on under it */
     const E = r.E(i), rad = E + RDK.verge + RDK.blendMax + 2, sx = r.X[b] - r.X[i], sz = r.Z[b] - r.Z[i], l2 = sx * sx + sz * sz || 1;
