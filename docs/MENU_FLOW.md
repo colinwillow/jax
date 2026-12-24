@@ -159,7 +159,7 @@ Before = what was there on build 2857, looked at 1600x900 and 390x844. "Plain" =
 | Character select | SELECT (graffiti art), arrows (art) | the same |
 | Main ring | a MIX: graffiti plates, panel art, OUTFITS as painted text | panel art on every block (switch: MENU LABELS) |
 | DEV list, folders | plain | one style |
-| Wardrobe | plain, arrows scattered round her | one style, one panel |
+| Wardrobe | plain, arrows scattered round her | one style, one low panel with pictures (docs/OUTFITS.md) |
 | Paint shop | plain | one style, the same foot row |
 | PLAY cards, SETUP pages | plain (cards are pictures) | one style; PLAY opens with the highlight on the first world |
 | ONLINE, CO-OP, PRIVATE, HOST, JOIN, ROBUGS, YOUR ROOM | plain tiles | one style |
@@ -186,7 +186,7 @@ Next worker: a new box of buttons = one `NBSKIN` row (the look) + one `MNSCR` ro
 **Now it opens the garage** (`?sb=garage&kind=…`): one room, six stations, `docs/GARAGE_ROOM.md`. Pad: left / right stay in the foot row, a new room lights the same button (`czLit`). Walked with touch and a pretend pad (`tools/menushot.mjs --serve`): button, all six, DONE.
 
 - The button is a panel right above PLAY, on the screen AFTER the character is picked (Colin, Dec 23: beside SELECT it pushed SELECT off centre and didn't match). Y on a gamepad, or up then A. SELECT stands alone in the centre. The OUTFITS tile is gone (the same room). It opens the dressing room for the hero on show. A hero without clothes shows it grey, SOON. A hero gets it by having a body in `OF.heroes`.
-- The foot of the wardrobe and of the paint shop is the same row: CLOTHES, PAINT ARMOUR, PAINT CAR, PAINT GUNS, DONE. DONE comes back to the character select with that hero picked, wearing it.
+- The foot of the wardrobe and of the paint shop is the same row (`czRow`): ROOMS (a card with every room and PLAY), what the room adds, UNDO, DONE. DONE comes back to the character select with that hero picked, wearing it.
 - `body.czroom` hides everything on the page except the room, the cards and the loading picture, so no game HUD can show up in there, also one added later. No pad or key input reaches the game in a room.
 
 ## Screens and the gamepad (`MNSCR` in `src/08_select.js`)
