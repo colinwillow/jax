@@ -169,6 +169,7 @@
 12qd_newguns
 12qe_gunshow
 12qf_hammer
+12qh_whip
 12r_flame
 12r_water
 12r_court

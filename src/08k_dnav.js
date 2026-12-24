@@ -17,7 +17,7 @@ const DNAV = {
     ['HUD', 'buttons, layout, top bars, combo', ['BUTTONS & LAYOUT', 'TOP HUD', 'COMBO & SCORE']],
     ['PERF', 'res, shadows, culling, warm-up, memory', ['RES & FRAME', 'SHADOWS', 'CULL & BUDGET', 'WARM & COMPILE', 'MEMORY & TEXTURES', 'OTHER']],
     ['HERO', 'moves, skates, pose, camera, controls', ['MOVES & SPRINT', 'JUMP & HOVER', 'SKATES', 'GRIND & WALLS', 'POSE & ANIM', 'CAMERA', 'CONTROLS & GAMEPAD', 'COSMETICS', 'OTHER']],
-    ['COMBAT', 'aim, guns, melee, throws, shield', ['AIM', 'AIR AIM', 'GUNS & POWER-UPS', 'RELOAD', 'SCOPE & ROCKETS', 'THROW & GRENADES', 'MELEE', 'DRONES & HELPER', 'SHIELD, SPAWN & VS', 'EMP']],
+    ['COMBAT', 'aim, guns, melee, throws, shield', ['WEAPONS', 'AIM', 'AIR AIM', 'GUNS & POWER-UPS', 'RELOAD', 'SCOPE & ROCKETS', 'THROW & GRENADES', 'MELEE', 'DRONES & HELPER', 'SHIELD, SPAWN & VS', 'EMP']],
     ['ENEMIES', 'bots, hives, octo, clam, bosses', ['GENERAL', 'BOTS', 'HIVES & WASPS', 'OCTO', 'CLAM', 'BOSS & MECHS']],
     ['VEHICLES', 'bike, jet, truck, mounting', ['MOUNT & RIDE', 'BIKE', 'JET', 'TRUCK']],
     ['WORLD 1', 'cube, beacons, territory, city, props', ['CUBE', 'BEACONS', 'TERRITORY', 'ARENA', 'CITY & STREETS', 'PROPS & LOOT', 'HUB']],
