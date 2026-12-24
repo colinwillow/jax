@@ -669,4 +669,5 @@
 16y_nadekinds
 16z_battleline
 16z_nadebots
+16zz_bank
 17b_endscreen
