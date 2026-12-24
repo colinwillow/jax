@@ -117,7 +117,7 @@ update = (up => function (dt) { const r = up.apply(this, arguments); try { const
     if (D.panel.userData.x0 == null) { D.panel.userData.x0 = D.panel.position.x; D.panel.userData.y0 = D.panel.position.y; }
     if (DOOR.pad) { const Q = DOOR.pad; Q.hold -= dt; if ((Q.hold > 0 && P.pos.y < Q.Y - 1.5) || P.pos.y < Q.Y - 20) { P.pos.copy(Q.home); P.vel.set(0, 0, 0); P.safe = Q.home.clone(); P.grounded = true; } }
     if (P.dr) drStep(dt);
-    else { const near = drNear(), Rp = pads.R, thumb = Rp.id !== null && !Rp.pend && Rp.trav < .35 && Rp.t0 > DOOR.armT, held = near && (thumb || keys.KeyG || LOAD.padHold);
+    else { const near = drNear(), Rp = pads.R, thumb = ixThumb(Rp) && Rp.t0 > DOOR.armT, held = near && (thumb || keys.KeyG || LOAD.padHold);
       if (held) { DOOR.hold += dt; if (DOOR.hold >= DOOR.holdT) { DOOR.hold = 0; DOOR.armT = Rp.id !== null ? Rp.t0 : DOOR.armT; drGo(); } } else DOOR.hold = Math.max(0, DOOR.hold - dt * 4);
       if (near && !LOAD.near) { LOAD.hold = DOOR.hold / DOOR.holdT * LOAD.holdT; try { eqPromptTick({ sub: 'door' }); } catch (e) {} }
       D.pGlassM.emissiveIntensity = D.open ? D.pGlassM.emissiveIntensity : near ? .6 + .35 * Math.sin(clock * 5) : .6; }
