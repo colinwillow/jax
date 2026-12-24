@@ -51,6 +51,13 @@ A new road: answer those two, never write a collider of its own; prove it with `
 Every piece starts and ends on a cell edge, heading N / E / S / W, at the same half-width, so they snap together like toy track and a closed
 layout closes exactly.
 
+## She takes the cars' jumps (`src/12zzzzzz_herjumps.js`)
+
+One rule: what throws a car throws HER, on blades, on a board or on foot, along the same arc onto the same landing. A new `launchAdd` / `flyAdd` / road gap behind a rising lip needs nothing more.
+- Covered: the launch pads (one shared test, `lpdHit`), the ring gate, road gaps (`hjGaps`), the cube race's edges + shortcut, the throwers, the Mother's plate, plain ramps (the cars' `CTR.ramp` lift).
+- Too slow: the throw brings its own speed. The stick moves her across, flips and shots go on, the jetpack lifts her off the arc; she always comes down on the road, never a hard fall.
+- Debug `JAX.herJumps`, perf PLAYER & MOVES "SHE TAKES THE CARS' JUMPS".
+
 ## The layout: Colin's LAP STUDY 02 (build 2522)
 
 `images/reference/roads/lap_study_02_colin.webp` is THE layout. `RDLAP` in `src/12z_roads.js` traces it in the plan's own pixels (70 px = the 8 m road, so
