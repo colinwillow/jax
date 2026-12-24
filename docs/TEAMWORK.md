@@ -39,6 +39,9 @@ Building blocks: `rtFly` (a flyer with a weight), `rtHold` + `rtHang` (a load on
 | move | who | what you see | how it is countered |
 |---|---|---|---|
 | TOTEM | three little walkers | they climb on each other's backs and fire one after the other, walking slowly, up to 16 s | 9 damage to the bottom one: all tumble, the bottom one staggers. Any of them scrapped: the same |
+| LIVE SHELL | a little walker + the BIG GUN | the gun bows down, the walker dives into the barrel (legs kick out in front), the gun rises, winds up and shoots it 11 to 38 m into the rivals; it knocks aside who stands there (7 damage, 1.5 m), shakes itself, fights on | 5 damage in the air: it drops like a stone (about 25 of its 30 health gone). Break the gun: it falls out |
+
+Numbers: `RTT` (totem), `RTSH` (shell). While the shell team has the gun its own brain is silent (a wrap of `BIGK.bigtower.live` at the end of the file); it does not fire its own shells for those 5 s, a cost by itself. A row may say whom rivals should shoot with `weak(T)`.
 
 ## Who wins (build 3326)
 Mother Match, playing itself, medium, team-ups + special moves for ONE side only: that side won 6 of 10 (length 271 to 367 s). In a match one side starts about 26 pounces, 6 snatches (1 to 3 break their walker), 5 gunners, 2 bombs, 1 rider.
