@@ -74,10 +74,12 @@ To join a third place: a snapshot with its own `RD` ... (`wldFresh`), its page's
 ### Measured (headless, LOW, 390 x 844; one server run, not a phone)
 | | |
 |---|---|
-| textures: city alone / both lands / after each of 5 round trips | 101 / 111 / 111.4 MB, 182 textures, 958 to 962 shapes: the same after every trip. Shaders 302 to 304 |
+| textures: city alone / both lands | about 101 / 111 to 116 MB, by what the city had loaded before |
+| five round trips in one page (before the last merge of main) | 111.4 MB and 182 textures after every one, shapes 958 to 962, shaders 302 to 304 |
+| the merged build | one round trip: 114.2 to 115.5 MB |
 | draws, triangles at ten views from the lane to the lap | 69 to 98, 78 to 125 k |
-| the swap frame | 5 to 9 ms of script |
-| longest building step | 47 to 70 ms on this server (a car model, the pickups), most under 8 |
+| the swap frame | 5 to 12 ms of script |
+| longest building step | up to 65 ms on this server (a car model), most under 8; first draws of new shaders up to 380 |
 | the drive | 1.77 km, 46 s in the buggy at 34 m/s |
 
 **Not known until a phone has it:** the real frame times, and shader starts (the test browser cannot compile them in the background, an iPhone can).
