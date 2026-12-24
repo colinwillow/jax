@@ -450,6 +450,7 @@
 12zzzi_garagepieces
 12zzzi_garagerail
 12zzzj_carnet
+12zzzk_hub2
 12zzzz_cityads
 12zzzz_opkit
 12zzzz_opshapes
