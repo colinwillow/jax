@@ -435,6 +435,7 @@
 12zzzzz_bgtoys
 12zzzzz_bgdrive
 12zzzzz_bgyards
+12zzzzz_bgswitch
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
@@ -590,6 +591,7 @@
 15o_rgonline
 12zzzzzz_carbalance
 12zzzzzz_roadweld
+12zzzzzz_behind
 15r_sidedoor
 15s_racefriends
 15t_racetwo

@@ -1,47 +1,47 @@
 {
- "build": "3236",
- "tex0": 91.8,
- "tex1": 96.4,
+ "build": "3259",
+ "tex0": 92.3,
+ "tex1": 96.1,
  "v": {
   "start": [
-   159.6,
-   286
+   122.7,
+   235
   ],
   "start, back": [
-   95.4,
-   132
+   92.4,
+   119
   ],
   "downtown, side street mouth": [
-   103.7,
-   191
+   89.4,
+   161
   ],
   "downtown, in the side street": [
-   94.5,
-   165
-  ],
-  "downtown, looking west": [
-   157.2,
-   251
-  ],
-  "downtown, looking east": [
-   120,
-   184
-  ],
-  "car wash": [
-   87.8,
+   82.5,
    130
   ],
+  "downtown, looking west": [
+   124.4,
+   189
+  ],
+  "downtown, looking east": [
+   102,
+   148
+  ],
+  "car wash": [
+   73.5,
+   115
+  ],
   "rabbit": [
-   93.1,
-   137
+   78.2,
+   106
   ],
   "canal": [
-   90.6,
-   160
+   88.7,
+   157
   ],
   "arcade": [
-   88,
-   148
+   74.4,
+   121
   ]
  },
  "log": [
@@ -68,6 +68,12 @@
    "3237: graffiti sheet now counted (it was one channel, which the counter skipped); no new pictures",
    91.8,
    96.4
+  ],
+  [
+   "3259",
+   "blocks + road in two draws, nothing drawn behind the houses",
+   92.3,
+   96.1
   ]
  ]
 }
