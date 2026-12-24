@@ -75,6 +75,11 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 - The big moment = the summit launch, the choice = the shortcuts, both as before. The laugh = 25 snowmen in crash helmets standing on the snow road: a car, a shot or a grenade bursts them, they cost no speed, back after half a minute. Tables: `pkaMen`.
 - Dec 24, autopilot: easy won by 2.4 s (30 m/s), medium 3rd, 1 s behind the winner (32 m/s). Her car alone, upright, about 25 looks by day and night: at most 157 draws / 215k triangles. With the five rivals close by it was not measured.
 
+### THE FUN TRACK is tidied (`src/12zzz_funart.js`; perf VEHICLES/ROADS, FUN TRACK: TIDIED / AS IT WAS, next load)
+- The road is nearly dry (by day the puddles were flat purple sheets), 162 arrow boards round the bends (lit at night), a row of red trees close to the road.
+- The laugh = ten bowling pins, 3.5 m tall, on the long straight (sample 1160). A car, a shot or a blast knocks them over and they take each other down. In the middle, or 1 m beside it = all ten = STRIKE and her boost is full; 2.5 m beside it six, 4 m seven. They stand again when she has gone. Not on the battle, derby and skate pages.
+- Dec 24, autopilot: easy (30 m/s) won by 25 s, with and without this; medium (32 m/s) by 2 s. Her car alone, upright: by day at most 102 draws / 164k, at night 119 / 190k.
+
 ### Still open
 Rivals do not use power-ups. The race may be too easy or too hard for a person: only an autopilot has driven it.
 
