@@ -127,6 +127,15 @@ Menu: ONLINE asks the list; it finds one (any map: the code's letter is the map)
 Works by itself for a new map: parts that give way (`C.breaks`, 12zzzzz_twoside: `kb` [part, from where] fell, `km` [part] stands again, decided by the owner), moving parts (`mvAdd`, docs/MOVING_MAPS.md: `mv` [event], a guest's shots on one `bq` `md`).
 LONGWAVE (code letter W) needs nothing else than the battleground's part and this: its bridges are the battleground's lever. Its chips over the jumps: `la` [which, seat]. A car counts on the phone that drives it, so any phone may say `kb` first.
 
+## THE PIT (`src/16u_netpit.js`)
+Codes with T (`?sb=pit&match=TXXX`, the creator adds `&host=1`), two people. Not over 16n: the pit's whole match is one object without a picture (`BPT.S`), so one phone owns it and the other shows it.
+- **pw**, 8 times a second from the owner: both sides' row, the robots that moved (7 bytes each, 9 in the air), the ones whose state changed (`r`), shots (3 bytes), what happened (`v`), team moves with a cable. `f` = all of it, for whoever comes in.
+- **pq** from the guest: where she is, and wishes (throw, bomb, buy, reserve, shot, blast, again), checked by the owner's own `bptAct`. A throw shows a ghost cube at once; the owner's cube takes its place (`tid`).
+- The guest shows everything `NPT.lag` late (0.15 s, more on a bad line) and glides between two messages; `bptStep` does nothing there. States start at their true moment (`tl`), not at the message.
+- Sides are the same on both phones. The guest stands at side 1; `NPT.dress` swaps paint and turns the floor, so ours is pink on both.
+- Gone: a robot plays on; whoever comes in takes its place. The owner gone or silent for 6 s: `NPT.heir`.
+- New in the pit's sim? A new array in `S` that is drawn has to be sent (`NPT.flush`, `NPT.row`); a new event travels by itself unless it is in `quiet`.
+
 ## COLOURS
 Ours is pink on our own phone, always. A rival wears its HOME's colour on every phone (robots, bars, pads, drivers, end card): `NBG.dress` (16q) swaps the picture of the three rival paints when the seats turn; CITY as a rival is cyan, because pink is ours.
 
