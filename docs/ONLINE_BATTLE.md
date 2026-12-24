@@ -44,7 +44,7 @@ Lost packets never lose a message, they hold up everything behind them (0.2 s an
 
 | Mode | Code | People | Owner | Compared to the end, bad line |
 |---|---|---|---|---|
-| MOTHER MATCH | M | 2 | 16n | yes, also the changing map (`&chg=1`) |
+| MOTHER MATCH | M, C = THE SHIFTYARD (`&chg=1`) | 2 | 16n | yes, both maps |
 | BATTLEGROUND, four homes | B | 2 to 4, bots fill up | 16n + 16q | 2 and 3 people |
 | LONGWAVE | W | 2 to 4, bots fill up | 16n + 16q | 2, 3 and 4 people |
 | THE PIT | T | 2 | 16u | yes |
@@ -69,7 +69,6 @@ Nothing dropped, biggest message 1.9 kB. The worst case for a phone is four frie
 
 **Open:**
 - Never seen on a real phone or over the real relay. First thing to do.
-- The changing map has no letter and no row in the menu.
 - A dropped line: see THE LINE BREAKS. Open there: a real phone; four people; a real stranger (the test faked the hello); what somebody does while alone is thrown away; a page that takes over 20 s to load may find its place given to a stranger.
 - A big machine's lost plates, arms and leg follow the owner's health number in the guest's tick; somebody who comes in late finds them gone (`NBT.worn`, no bang). A hive's storeys come with the 'b' message.
 - The rivals of the empty homes (`src/16w_netrivals.js`): the owner sends each like a player, 8 poses a second within 40 m of a friend, 4 within 90 m, about 1.4 beyond; in a car they are hidden (the car draws its driver). Names in the home's colour. A guest with a rival beside gets 11 (BATTLEGROUND) to 12 kB/s (LONGWAVE). MOTHER MATCH by two has no rivals.
