@@ -16,6 +16,12 @@ Sheets: `images/reference/bigpush/downtown/`: `buildings` (8 styles), `street` (
 2. Buildings: brick walk-up, cinema tower, flatiron first, on ONE downtown block of the real city.
 3. The rest of the styles, then more blocks.
 
+## BUILT: the street things
+- Kit: `src/street/dkit.js` (painted panels with chipped edges from one sheet, `images/street/downtown.ktx2`, made by `tools/street/dtsheet.py`). Families: `src/street/trash.js`, ... Showroom rows: ROBOT TRASH CANS, ...
+- In the city: `src/12zzz_streetthings.js`. The furniture (12zi, 12zb) asks `dtsTake` for every plain piece; the table `DTS.swap` says what may stand for it. At most `DTS.most` kinds in a square of 74 m, never two alike within 27 m, wide ones only on wide pavements. Solid through the furniture's lent boxes; a car goes through them and loses 5 to 22 % of its speed; broken ones stand again after 45 s when she is 48 m away. Switch: CITY/LOOK > DOWNTOWN THINGS. `JAX.things`.
+- Look at them: `node tools/street/shots.mjs trash <out> each,far,hit,break,times,life`; triangles: `node tools/street/partcost.mjs trash`; beside the sheet: `python3 tools/street/compare.py`. In the city: `node tools/placelive.mjs`.
+- Build 1, trash cans: `images/feedback/bigpush/downtown/trash_built.webp`. 26 stand in the city.
+
 ## BUILT: the block before the spire (Dec 24)
 `src/12zzzz_downtown.js` (`DTN`, `JAX.downtown`), `?sb=street`, plan metres x 5..131, z 81..152 (x - RD.O.x). Perf VEHICLES/ROADS: DOWNTOWN (`jax.downtown` OFF = the city as it was; reloads).
 - A STYLE is a function `(K, far, L, S, B)`; `DTN.list` places them. Build 1: `dtWalkup` (brick, fire escape, water tank, the CAT mural on its west wall), `dtCinema` (YAWN; open lobby; its 7 m opening in the middle of the front is where the walk-in cinema can dock), `dtFlat` (flatiron, the SLURP mural runs round its prow). Low row, seven fillers on the south side, footbridge, lot with a tin fence, cables, flags.
