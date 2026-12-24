@@ -58,8 +58,21 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 - The clock starts at GO for everybody. Medium and hard give the winner a new rival each race (`rccDeal`).
 - Check: `tools/race/cubelap.sh [m/s] [level]` drives a whole race in about 30 s and says times, falls, hits and the cost every 160 m. Dec 24: easy won by 8 s at 34 m/s, medium 6th by 3 s, hard 6th by 5 s at 38 m/s; mean 72 draws / 134k triangles, only the start line is over budget (up to 259k).
 
+### CITY LAP under the same rules (`src/15q_racecity.js`, `?sb=street&race=1&lvl=...`)
+- One lap of the city's own road (3.8 km). The line is on the long straight at 2,600 m: there the view costs half of what it does where she normally starts. `cityRace(true)` (15n) keeps the robots off.
+- What both this and CUBE RACE share is in 15p (cars, drivers, grid, count, finish, podium); a track gives it `RCC.k` (its line, its rivals, a spot on its road, back to the start). A new track = one such table.
+- Off the road by 9 m or more for 1.6 s, 5 m under it, or stuck with the gas down for 3 s: back where she left the road, rolling.
+- Dec 24, one lap by the autopilot (`tools/race/cubelap.sh` works here too): easy won by 9 s at 34 m/s, medium 6th by 6 s at 32, hard 6th by 12 s at 38. Night upright: mean 109 to 113 draws, 167 to 178k; 5 or 6 of 38 places over budget, worst 171 / 288k at the corner after the first kilometre (3790 m). Sideways by day: 134 / 200k, 11 of 38 over, worst 185 / 305k.
+- A new race starts with a whole car: what broke off flies back on (`rcmMend`, all tracks).
+
+### THE PEAK is painted (`src/12zzz_peakart.js`; perf VEHICLES/ROADS, PEAK: PAINTED / GREY, next load)
+- What grows and what colour the ground is follows how high it is: green with red woods, then heather and rust, then snow; steep faces are banded violet rock at any height. 444 trees, 181 of them in a row 8 to 20 m from the road, where the driver sees them.
+- Beside the road: 67 arrow boards on the outside of the bends (they shine at night), banners over the road at 60 m, 120 m and at the top, striped poles and snowbanks above the snow line. The road is nearly dry (1 % puddles): by day they were flat purple sheets.
+- The big moment = the summit launch, the choice = the shortcuts, both as before. The laugh = 25 snowmen in crash helmets standing on the snow road: a car, a shot or a grenade bursts them, they cost no speed, back after half a minute. Tables: `pkaMen`.
+- Dec 24, autopilot: easy won by 2.4 s (30 m/s), medium 3rd, 1 s behind the winner (32 m/s). Her car alone, upright, about 25 looks by day and night: at most 157 draws / 215k triangles. With the five rivals close by it was not measured.
+
 ### Still open
-CITY LAP has no race. Rivals do not use power-ups. The race may be too easy or too hard for a person: only an autopilot has driven it.
+Rivals do not use power-ups. The race may be too easy or too hard for a person: only an autopilot has driven it.
 
 ## 4. PRIZES (`src/15n_prizes.js`)
 ![won, bought, worn](../images/feedback/racing_prizes.jpg)

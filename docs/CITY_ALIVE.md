@@ -137,3 +137,10 @@ Open:
 1. WAITING FOR COLIN: the map (section 2), a bigger layout, and what gets locked or boarded up.
 2. Over the LOW budget (160 draws, 220k triangles) in some views, with or without these places: guarded corner 1 from the road, and most sideways views.
 3. Never tried on a real iPhone, or with two players: robots are each player's own.
+
+## FINDING THINGS, and the alley's city is this city (src/15r_cityfind.js, 12zn_out.js)
+- **Why Colin's city was empty:** places, downtown, rides, heroes, trouble, the cannon and the sky shop were each switched on by the address `sb=street`. Through the alley's mart the address is `sb=nightalley`, so he got the bare road. They now follow ONE constant, `CITYX` (12z_roads). A new thing of the city: gate it on `CITYX`, never on the address. Perf MISC: THE ALLEY'S CITY FULL / BARE.
+- **How it loads there:** `wkoMake` runs the street, then the far copies, one place or ride a step, a few ms a frame, once the puzzle's door opens. Whatever stands directly in the scene (not under `RD.G`) is found by `WKOTH` and hidden while she is in the alley: a new one needs its name in that pattern or it is drawn over the alley.
+- **Marks on both maps** (`CFD`): made from the tables (`CPL`, `CRD`, `CTRB`), so a new row shows up by itself. House = place, heart = hero, wheel = ride, arrow = the way up, cyan = robots. The nearest one she has not been to sits on the mini map's edge; been to = dim (`jax.cityseen`, `JAX.cityFind.forget()`).
+- **The mast** (`CFDM`): neon planks 35 m from the mart's door, their arrows are hand set for a reader who comes OUT of that door. One mark a place: it hangs on the cannon's row.
+- **Parked cars far off** go without coils, cabins and small faces (`tsFarCars`, from the base game): about 7 draws + 16k triangles less at the door.

@@ -15,6 +15,8 @@ All in `src/12zzzzz_bgplan.js` unless it says otherwise. Change a number, reload
 | **Hollows** | `LAND.dips` | where, how wide, how deep |
 | **How bumpy it all is** | `LAND.rough` | 0 = a lawn |
 | **The mountains round the edge** | `LAND.rim` | where they begin, where they are full, how high |
+| **The pads you can hold** | `BGPAD` in `src/12zzzzz_bgmid.js` | `on` 0 = none (also debug panel, DEPLOY: BATTLEGROUND PADS, or `&pads=0`); `at` = one row a pad: name, x, z; `hold` = seconds alone on it; `every` = seconds between two chips; `bonus` = chips for taking it; `robots` 0 = only heroes can hold; `will` = how often a rival goes for one |
+| **Which toys exist, and what they cost** | `BGTOY` in `src/12zzzzz_bgtoys.js` | one row a toy: `on` 0 = gone for everybody (also one button each in the debug panel, DEPLOY: TOY ...), `c` = chips, `ai` 1 = the rivals buy it too, `drop` = chips that fall out when it breaks |
 | **What a home is made of** | `BGHS` in `src/12zzzzz_bghomes.js` | one row a home: floor slabs, wall pieces, gate posts, shed |
 | **The picture on a home's banners** | `BGEM`, same file | a name from the decal kit (docs/PAINTED_STYLE.md) |
 
@@ -41,6 +43,25 @@ How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the
 - LOW, upright, in a match, at each home: 122 to 134 draws, 176k to 210k triangles.
 - Weak: the banner pictures are pale by day; the high street beside the city is still plainer than the home; the landmarks cannot be climbed.
 - Pictures: `homes_upright.jpg` (day, night), `homes_inside_her_view.jpg`, `homes_wide.jpg`, `homes_from_the_middle.jpg` in `images/feedback/bigpush/battle/`.
+
+## The middle and the pads (`src/12zzzzz_bgmid.js`)
+- **Four pads**: THE LAKE (on the footbridge), THE SHOULDER, THE BANK, THE HOLLOW. Alone on one for 3.5 s and it is yours: 2 chips, then 1 every 7 s. Two sides on it: nothing moves. A side that is out loses its pads.
+- **It is read from the lamps**: ring, claws and head = whose it is, the mast fills from below in the colour of whoever is taking it. In the match bar: four small bars under the Mothers. Nobody's = grey.
+- **THE OLD MOTHER** (`TS.P.crown`): three stacks, shoulder plates, a crane, a furnace, and lamps (eyes, corners, masts, knees). Blue while nobody leads; the colour of the side that alone holds the most pads.
+- **Paths**: every pad and both ends of the footbridge are tied into the net of ways (`link` in `bgmNet`: up to three straight, dry, walkable paths each). `BGM.ways` says how many each has; 0 = nobody will ever get there. A new pad needs dry ground (or its own `y`) and gets its paths by itself. Before this no robot used the footbridge.
+- **A rival far off** (past `BGL.thin` 14 m) wears a third of her triangles: the same vertices, bones and paint, a thinner index made once at run time. Four heroes in the middle: 254-271k before, 191-201k after.
+- All lamps of the pads are one draw, hers one more; a change of colour rewrites a few vertices. No light sources, no rings, no glow discs.
+
+## The toy box (`src/12zzzzz_bgtoys.js`)
+- Nothing in it is new: every row is something the game already had, bought with chips from the same picker she throws from. In a match the picker shows only the table's rows (and grenades), each with its price; what she can't pay is dark.
+- **Thrown**: little walker, hive, wasp tower, walker garage, egg cluster, beacon, builder, gunner, scout, shield robot, mine dog, heavy turret, folding wall, power gate.
+- **Planted**: SHIELD PYLON (docs/DEPLOY_MOTION.md's workshop). Two within 14 m close a wall between them. In the workshop that wall was only a look; here a rival's bolts and bullets end in it, from both sides. Bodies and cars go through.
+- **YOUR SHIP**: the jet of `?sb=jet`, put down 5 m in front of her; buying it again brings it back to her.
+- The rivals buy rows with `ai: 1`. Their heavy turret got a list of its own to aim at; before, only hers could shoot.
+- **Missing in the game** (not invented here): WORKER BEES do not exist in any form. The HEALTH STATION and the old workshop TURRET are models that unfold and do nothing. The shield has no health: nothing brings it down but its pylons' number (8, the oldest goes). Rivals do not use shields, walls, gates or the ship.
+- What it costs: a full yard (9 thrown things + pylons) looked at upright is 126-146 draws and 188-218k triangles, day and night; sideways up to 176 / 256k. `BGTOY.far` (11 m): further off a robot is its plain far self; a robot's shadow is always the far self's; a pylon that stands is drawn as 4 meshes, not 31.
+- The ship HOVERS (about 1.6 m up, a held jump leaps to about 10 m): that is the game's own jet mode; perf BIKE / JET > JET MODE: FLY = free flight, up to 90 m over the battleground (`JETV.ceil`).
+
 
 ## The match (`src/12zzzzz_bgmatch.js`, on top of 12zzx_mothergame)
 - `?sb=battle` = `?sb=roads&bat=1&mom=1`; `?sb=roads&bat=1` alone = the empty map with three fighters. Card: play menu, BATTLEGROUND, VS BOTS.

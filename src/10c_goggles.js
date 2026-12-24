@@ -20,7 +20,7 @@ const GOG = { on: false, k: 0, t: 0, ease: .3, range: 120, max: 200, btn: true, 
 try { const r = parseFloat(localStorage.getItem('jax.gogR')); if (r >= 40 && r <= 240) GOG.range = r; GOG.btn = localStorage.getItem('jax.gogBtn') !== '0';
   const p = parseFloat(localStorage.getItem('jax.gogP')); if (p >= .8 && p <= 4) GOG.rate = p; const s = localStorage.getItem('jax.gogS'); if (GOG.styles.includes(s)) GOG.style = s; } catch (e) {}
 const GOGU = { uK: { value: 0 }, uT: { value: 0 }, uScan: { value: -1 }, uRange: { value: GOG.range }, uCam: { value: new THREE.Vector3() },
-  uO: { value: new THREE.Vector3() }, uR: { value: -1e4 }, uFade: { value: 40 }, uStyle: { value: 0 } };
+  uO: { value: new THREE.Vector3() }, uR: { value: -1e4 }, uFade: { value: 40 }, uStyle: { value: 0 }, uPz: { value: 0 } };   /* uPz: in a puzzle's place (15s_xray) the rest sinks deeper */
 const GOGE = { mats: new Map(), hid: new Map(), sweepT: 0, last: -9, mat: new THREE.ShaderMaterial({ uniforms: GOGU, fog: false, toneMapped: false,
   vertexShader: `#include <common>
     #include <skinning_pars_vertex>
@@ -67,8 +67,8 @@ function gogPing() { try { if (!AC) return; const t = AC.currentTime, o = AC.cre
 const gogTint = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: GOGU, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, fog: false,
   blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.ZeroFactor,
   vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0., 1.); }',
-  fragmentShader: `uniform float uK; varying vec2 vU;
-    void main() { vec3 tint = vec3(.2, .34, .62); float vig = 1. - .35 * length(vU - .5);   /* cool dark blue, a soft vignette */
+  fragmentShader: `uniform float uK, uPz; varying vec2 vU;
+    void main() { vec3 tint = mix(vec3(.2, .34, .62), vec3(.10, .15, .30), uPz); float vig = 1. - .35 * length(vU - .5);   /* cool dark blue, a soft vignette */
       gl_FragColor = vec4(mix(vec3(1.), tint * vig, uK), 1.); }` }));
 const gogScan = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: GOGU, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, fog: false, blending: THREE.AdditiveBlending,
   vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0., 1.); }',

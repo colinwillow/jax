@@ -83,7 +83,7 @@ rmenuTick = (f => function (dt) { const r = f.apply(this, arguments); try { cyrT
 /* a swipe over the stage: the next ride */
 { let S = null; addEventListener('pointerdown', e => { S = null; if (FLOW.step === 'ride' && selecting && FLOW.steps && !(typeof MM !== 'undefined' && MM.at) && !menuOpen() && e.target && e.target.tagName === 'CANVAS') S = { id: e.pointerId, x: e.clientX, y: e.clientY }; }, true);
   addEventListener('pointerup', e => { if (!S || e.pointerId !== S.id) return; const dx = e.clientX - S.x, dy = e.clientY - S.y; S = null; if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy) * 1.2) selStep(dx < 0 ? 1 : -1); }, true); }
-FLOW.ride = CYR.on; FLOW.rdp = CYR;
+FLOW.ride = CYR.on && (() => { try { return localStorage.getItem('jax.rideline') === 'OLD'; } catch (e) { return false; } })(); FLOW.rdp = CYR; /* (Colin, Dec 24) not in the main line any more: src/15r_sidedoor.js */
 
 // ================ THE PICK IS REAL
 /* a hero's car (hers or somebody else's): 12zzm puts out the one HC.body names, wherever a mode has the hero car */
@@ -126,4 +126,4 @@ PS.onRef = (btn, snd) => { try { cygRef(btn, snd); } catch (e) { cyrErr('carry',
 PS.onReady = () => { if (!PS.garage) return null; const id = CYR.sav === 'own' ? cyrOwn() : CYR.sav, car = 'car:' + (id === '_' ? 'plain' : id), gun = 'gun:' + (CYG.gun || 'pistol'), K = PS.lastK = PS.lastK || {}, a = PS.subs.find(s => s.id === car), b = PS.subs.find(s => s.id === gun); if (a) K.car = a; if (b) K.gun = b; return /[?&]kind=gun/.test(location.search) ? gun : a ? car : null; };
 
 setTimeout(() => { if (window.JAX) JAX.ride = { CYR, N: CYRN, list: cyrList, own: cyrOwn, stand: cyrStand, L: CYL, F: CYFIT, pick: id => { cyrSave(id); if (FLOW.step === 'ride') cyrShow(id, true); }, stat: () => ({ sav: CYR.sav, id: CYR.id, own: cyrOwn(), body: HC.body, on: CYR.c && CYR.c.id, n: CYR.n, err: CYR.err, tex: renderer.info.memory.textures, geo: renderer.info.memory.geometries }) };
-  if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'CHOOSE YOUR RIDE: ' + (CYR.on ? 'ON (a step of its own)' : 'OFF (hero, then PLAY)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CYR.on = FLOW.ride = !CYR.on; try { localStorage.setItem('jax.ridestep', CYR.on ? 'ON' : 'OFF'); } catch (er) {} cyrWear(); l(); }); perfRow('TITLE', b); }, 0);
+  if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'THE PICKED RIDE: ' + (CYR.on ? 'ON (it waits in the modes with cars)' : 'OFF (every hero drives their own)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CYR.on = !CYR.on; if (!CYR.on) FLOW.ride = false; try { localStorage.setItem('jax.ridestep', CYR.on ? 'ON' : 'OFF'); } catch (er) {} cyrWear(); l(); }); perfRow('TITLE', b); }, 0);

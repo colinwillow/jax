@@ -16,6 +16,7 @@ One kit for everything on a player's screen: cards, titles, lists, buttons, coun
 | Button | `uiBtn('RACE AGAIN', f, { hot: 1 })`, the tall one: `{ big: 1, small: 'three laps' }`, not yet: `{ off: 1 }` |
 | Close | `uiX(f)` (a card with `close` has one already) |
 | Counter | `const p = uiPlate('LAP', '1/3'); p.set('2/3'); p.pop();` a clock: `uiPlate('', '0:00.0', { text: 1, h: 20 })` |
+| Bars, 0 to 10 | `const b = uiBars([['SPEED', 7], ['TURNING', 4]], { c: [light, dark] })`, `b.set(rows, c)` | 
 | Prompt | `uiTag('A', 'GET IN')`, without the pointer: `{ point: false }` |
 | Map rim | `uiMapRim(el)`; call it again when the map moves or hides |
 | Lettering | `uiWord('GO!', { h: 120, c: [UKC.green, UKC.cyan] })`, `.set(text, colour)` |

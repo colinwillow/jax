@@ -63,7 +63,7 @@ Measured (headless, software drawing): hall built in 180-350 ms, a ring car 100-
 - PLAY > RACE on the fun track opens this garage first. Test menu, VEHICLES: "RACE STARTS: IN THE GARAGE / ON THE GRID" (`jax.racegarage`). THE PEAK and CUBE RACE start as before.
 - Online: seats, grid boxes and the clock come from 15l_netrace (same four boxes). Not joined yet.
 
-Triangles upright: 125-175k underground, 208-224k on the road, but up to 259k for a moment as the camera comes out of the hole (T 3.6) and 236k just before the swap (T 13.4). The budget is 220k.
+Triangles upright: 125-175k underground, 196-228k on the road (most of it under 217k), about 230k as the camera comes out of the hole (T 3.6). Sideways 226-251k. The budget is 220k.
 
 ![the show](../images/feedback/racegarage/4_upright.webp)
 
@@ -89,9 +89,46 @@ Five tabs, half see-through over the bay: at the bottom upright, at the right si
 ![sideways](../images/feedback/racegarage/5_menu_sideways.webp)
 ![the picks, to the grid](../images/feedback/racegarage/5_picks_to_go.webp)
 
+## The track builds itself (`src/12zzzzz_rgtrack.js`)
+From the start line on, 45 m of road stand on edge when you come out of the ground: 15 pairs of leaves, 3 m long, half a road wide, hinged at the road's sides like a drawbridge. From 7.9 to 10.9 s (while the cars roll and the iris shuts) they fall shut in pairs, away from you.
+- It is the road itself: every triangle of the drawn road, far road, start line and paint there is taken out of its own mesh, turned about its leaf's hinge, and put back at the swap (`rgtOff`). What is driven on never changes. A slope is no problem, a gap or a loop is.
+- `RGTK = { from, to }` = pieces of 3 m counted from the garage; `t, step, fall` = the time. It starts behind the front row: those two rivals stand there already.
+- The under sides (`rgLeafKit`) are one instanced mesh, only of the leaves still up.
+- It is a function of the arrival's clock like the rest: a tap jumps over it. `RGTK.on = 0` = without.
+- Anything of ours whose shapes move by themselves must be told to the far cull (`FARCULL.B.set`, 12f_prof), or it vanishes: it is judged by an old box.
+- The cars leave their small parts away above the ground, all four now.
+
+![upright](../images/feedback/racegarage/6_track_upright.webp)
+![sideways](../images/feedback/racegarage/6_track_sideways.webp)
+
+## The look (step 5, first part: the bay, `src/12zzzzz_rglook.js`)
+What the night alley has and the bay had not: one big light that is a thing, a warm lamp against it, a wet floor that shows both.
+- **The screen** on the back wall (`RGS`) shows what is being picked: the track with its level, the hero's card, the ride, the paint. A canvas of 768 x 323, painted again only when a pick changes.
+- **The wet floor** draws nothing twice: each point of the floor looks up along the mirrored line of sight and finds the screen, the lamp trays or the lamp; the car and the hero stand in the way as dark shapes (two boxes, `uCar`, `uHe`). Puddles are sharp, the rest draws the light out long.
+- **The light**: cyan from the screen (it also lights the hero and the car from behind, `RGLT`), warm from the lamp, pink from the left; baked into the corners for walls and things (`RGLB`), worked out per point on the floor.
+- **On the walls**: Colin's carved pictures (DECAL place `rgbay`, one draw), cleared when the race starts.
+- The bay = 25-27 draws, about 60k triangles (it had 98k).
+- Fixed: after the page's first load a car could stand in the bay without its wheels.
+
+![the bay, upright](../images/feedback/racegarage/7_bay_upright.webp)
+![the bay, sideways](../images/feedback/racegarage/7_bay_sideways.webp)
+
+## The look (step 5, second part: the hall) and BACK
+- **The hall's floor** between plate and walls is the same wet steel (`rghFloorMat`): the two furnaces with their bars and the cyan tubes beside the doors stand in it. **The light** (`RGL`) is orange from the furnaces against cyan at the doors.
+- **The shutters over the four doors** carry Colin's carved pictures, one set per crew (`rghArt`, DECAL place `rghall`, one draw), cleared when the race starts.
+- **BACK** top left with a small line saying where she is: the shared bar of the rooms (`czBar`, `12zzzc_customize.js`). In the bay it goes to the PLAY page, on the plate back to the bay. Escape and the pad's B call the same.
+
+![the hall, upright](../images/feedback/racegarage/8_hall_upright.webp)
+![the hall, sideways](../images/feedback/racegarage/8_hall_sideways.webp)
+
+## Online: what the online worker has ready (Dec 24, not joined yet)
+- Ride + hero records are in the pose already (`P.hl / P.hlk`, `P.ho`); inside a pick: `rideRec()`, `heroRec()` (plain text). A copy of somebody's ride: `rideDraw(P.hlk)`.
+- `NCR.hide = 1` hides the net cars + drivers while the ring runs; 0 at the hand-over.
+- `nrcPlate(true / false)` when you stand on the plate / reverse out; `NRC.S.plate` = 0 or the moment on the host's clock (`nrcNow()`); nobody counts as late for 20 s after it.
+- RACE ONLINE = `src/15o_raceonline.js` (`&race=1&online=1`, friends `&match=CODE&mode=race`): our ring takes the place of its waiting card (`RCM.st = 'lobby'`); to show: `RCO.pub`, `RCO.on`, `NRC.S.w`.
+
 ## Not there yet
-- The track building itself ahead of you. The look (5).
-- Speed / pick-up / turning / toughness bars per ride (the table comes from the cars-balance worker).
+- The plate itself is still matt (no reflection).
 - Your car can be the same model as a rival's (his own art, his own driver).
 - Only CYAN has clothes; colour skins of other heroes, stickers and single car pieces are only in the workshop (`?sb=garage`).
 - 8 players (a second plate); online in the ring; the garage under THE PEAK and other tracks.
