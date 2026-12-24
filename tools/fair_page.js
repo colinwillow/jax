@@ -1,7 +1,7 @@
 // runs INSIDE the game's module (tools/fair.mjs): matches played by two machine heroes at the same level, one after the other, as fast as this computer can.
 // Every second match the two sides change banks (the number stays, the place changes), so a lean of the NUMBER and a lean of the PLACE show apart. Nothing is drawn or heard; the rules run untouched.
 (() => { const F = window.__fair = { L: [], stop: 0, done: 0, err: '' }; JAX.camHook = null; JAX.hiveBall.HBL.hold = false; renderer.render = () => {}; const none = () => {};
-  /* only seen or heard: sparks, smoke, crumbs, sounds */ try { spark = none; puff = none; puffS = none; spawnDebris = none; hvbDust = none; hvbSnd = none; hvbServo = none; momSnd = none; momServo = none; momJet = none; mtgSnd = none; sfxSet = none; hbSfx = none; momSndAt = none;
+  /* only seen or heard: sparks, smoke, crumbs, sounds */ try { spark = none; puff = none; puffS = none; spawnDebris = none; hvbDust = none; momJet = none; sfxSet = none; hbSfx = none;
     /* the sky, the buttons, the shield's bubble, grass: pictures only */ rshTick = none; boomboxTick = none; pezTick = none; tpkUI = none; cybTick = none; warpTick = none; wpairTick = none; taTick = none; farTick = none; bombBtnTick = none; marTint = none; mtgHudTick = none; } catch (e) { F.err = 'quiet ' + e.message; }
   F.flip = on => { on = on ? 1 : 0; if (NBT.flip !== on) { NBT.setFlip(on); SWM.rally = swgAt(0, -24.5); } };
   F.one = async (i, o) => { F.flip(o.flip ? (i + (o.first || 0)) % 2 : 0); MGM.auto = o.lvl || 'medium'; mtgStart(o.lvl || 'medium'); const t0 = performance.now(), hp = [], S = [0, 1].map(() => ({ tg: {}, m: {}, first: 0, alive: 0 })); let n = 0;
