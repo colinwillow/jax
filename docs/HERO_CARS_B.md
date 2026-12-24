@@ -60,7 +60,7 @@ The tail is a weight on wheels with its own heading in the world (`HSLM` in `12z
 ## Handover (Dec 23): paused after STRETCH, nothing half-built
 - **Next: KILO, THE ROLLER** (6.4 x 2.8 x 3.4 m, a steel drum in front, two tyres behind; flattens robots, wrecks and block walls, flat robots stay on the drum for a turn or two). Not started. Its drawing is in `lineup2.webp`.
 - **Not ours:** BUG, THE EGG is made by the vehicles worker as its flyer. GRIM, THE CHOPPER waits for Colin's own motorcycle pictures.
-- **After that**, by the size table: BUNNY, HONEY, HAVOC, then PEACHES, R0-H4, MOUSSA, RELIC. FUSE, ROACH and SEVEN are done by the vehicles worker (one sheet: `images/reference/bigpush/vehicles/needle_van_flat.webp`).
+- **After that**, by the size table: BUNNY, HONEY, HAVOC, then R0-H4, MOUSSA, RELIC (PEACHES is done: the scooter). No code yet for these three, but each has its drawing: `images/reference/bigpush/vehicles/digger.webp`, `sailer.webp`, `raft.webp`. FUSE, ROACH and SEVEN are done by the vehicles worker (one sheet: `images/reference/bigpush/vehicles/needle_van_flat.webp`).
 - Pictures: 2 of the 4 allowed are used.
 - Testing: `tools/hs_shots.mjs` hides the page's panels; start it with `UI=1` for the paint shop, whose camera is aimed by them. `JAX.hs.mob(x, z)` puts an enemy at a place in the car's own frame. In the showroom, step a piece with `JAX.show.S.P.tick(.05)`: the software renderer is too slow to wait for a move.
 - `python3 tools/herocar_crate.py` always with a car's name: without one it writes everybody's textures again.
