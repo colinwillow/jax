@@ -35,7 +35,8 @@ Add something to the boom after `smartCam`? Nothing more to do: `wallbPitch` tak
 "I did the alley, then the city in my car; it looked very washed out." Nothing leaks from the alley: every uniform of the car's materials and every light is the same as after a fresh street start at the same hour.
 The alley sets the clock to NIGHT (a fresh street starts in DREAM). At night the streets go darker and the vehicles' own light (`VESLU`, 01_world) went UP and lifted dark paint: the car was as bright as the whole
 picture (car / picture 1.01 - 1.48, DREAM .71). Now, past DREAM, a vehicle's own light goes down, lifts dark paint less and follows its shape (`VNL`): .54 - .75. Heroes, enemies, the title and the showrooms are as before.
-Switch: perf LOOK, `CARS AT NIGHT: SIT IN THE NIGHT / OLD` + `CARS AT NIGHT: OWN LIGHT`.
+The same day, from Mother mode: her tyres were grey by DAY too. The light had only been changed past DREAM. Now at every hour in play the lift on dark paint is .3 (was .6), the light has the car's shape, and by day it is a quarter weaker.
+Switch: perf LOOK, `CARS' OWN LIGHT: SITS IN THE PICTURE / OLD` + `CARS' OWN LIGHT: HOW MUCH`.
 
 ## THE REVEAL CAMERA (Dec 24, `src/16b_reveal.js`)
 
