@@ -157,7 +157,15 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    - Files listed twice by the route are cache hits (same address) except two: `kit.js` (v=65 from 00_core, v=63 from slice_arch) and `BufferGeometryUtils.js` run as two modules each. ~20 KB zipped; joining them would make the two
      sides share materials they keep apart today, so left.
 
+23. **Hidden pictures the page kept** (all machines). Counted for the first time by catching every canvas / unpacked picture as it is made (117 canvases, 61 MB in the street; 50 loose pictures, 74 MB unpacked). An iPhone has a hard limit
+   for canvases, past which they draw nothing.
+   - The TV-look overlay (index.html CRTOV) is a canvas at the phone's full resolution: 11.3 MB, drawn for the loader, then only hidden, all through play. 4 s after hiding it is let go; it draws itself again when shown.
+   - The title's moon art (08 `tqMoon`): 4.9 MB of canvas and the same on the chip, held in play. Goes 5 s into play, painted again at the title.
+24. **The graffiti sheet, compressed at its full 2048** (a row in tools/lowsheets.mjs, LOW): a 16 MB unpacked picture gone, 5.6 > 2.7 MB on the chip, 251 > 225 KB to download, 36.5 dB, no difference to see on the truck. Under SMALL SHEETS.
+   - Still there, left alone: the hero's own 2048 picture beside its 1024 copy (16 MB unpacked). Whoever takes it: read the black-hero notes in 00_core first.
+
 ## Tried and left out
+- UASTC sheets with the coder's zip-friendly mode (RDO 1): 325 > 287 KB for 2 dB less. Not worth a second look at 48 sheets.
 
 - **Skipping the matrices of things that stand still.** Exact (0 of 4200 matrices differed) and 4200 > 1362 were worked out, but a walk over the scene only went
   from 2.4 to 2.2 ms: visiting 4200 things is the cost, not the arithmetic. Not worth the risk. What would help is fewer things in the scene.
