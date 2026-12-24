@@ -1,10 +1,10 @@
-# THE BLAST BALLS' SKIN (src/03h_ballfx.js, docs/FX_STYLES.md 8): two painted 4 x 4 sheets (images/reference/fx_stylized/balls_a/b.webp: black, magenta, lime, white) -> images/fxsty/balls.webp, 1024 x 512, 8 cells of 256, one a style.
+# THE BLAST BALLS' SKIN (src/12zzzj_ballfx.js, docs/FX_STYLES.md 8): two painted 4 x 4 sheets (images/reference/fx_stylized/balls_a/b.webp: black, magenta, lime, white) -> images/fxsty/balls.webp, 1024 x 512, 8 cells of 256, one a style.
 # R = value (0 ink, .6 the colour, 1 white), G = first / second colour, B = the burnt twin's grey, A = the burnt twin's glowing edge.   python3 tools/fxsty/balls.py && node tools/fxpack.mjs balls
 import os, numpy as np
 from PIL import Image
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'images')
 S = {k: Image.open(f'{R}/reference/fx_stylized/balls_{k}.webp').convert('RGB') for k in 'ab'}
-PICK = 'aabbabaa'   # spray ink paper glitch ember chrome junk saw: the better of the two
+PICK = 'babbabaa'   # spray ink paper glitch ember chrome junk saw: the better of the two
 def cell(im, i):
     s = im.width / 4; x, y = (i % 4) * s, (i // 4) * s; t = s * .025
     return np.asarray(im.crop((x + t, y + t, x + s - t, y + s - t)).resize((256, 256), Image.LANCZOS)).astype(float) / 255
