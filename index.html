@@ -188,7 +188,7 @@
   /* (1129) his hero NAME CARDS in place of the name text: scaled to the room between the arrows, never cropped (contain), capped in height for landscape */
   #selcard { display: none; width: min(calc(100vw - 150px), 440px, 45vh); height: auto; aspect-ratio: 3 / 1; object-fit: contain; pointer-events: none; user-select: none;
     filter: none; border-radius: 6px; box-shadow: 0 0 18px rgba(255,58,210,.45), 0 0 6px rgba(54,244,255,.5); }
-  body.namecard #selcard { display: block; }
+  body.namecard #selcard { display: block; } #selcard.bent { aspect-ratio: auto; border-radius: 0; box-shadow: none; }
   body.ncard3d #selcard { visibility: hidden; } /* (08e) the 3-D name card on the plinth stands in for it (perf NAME CARD) */
   body.namecard #selname { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); min-width: 0; }
   body.namecard #select .row { gap: 10px; }
