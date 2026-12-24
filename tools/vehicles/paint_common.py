@@ -8,9 +8,6 @@ def stripes(w, h, a, b, step=26, lean=.6, seed=0):   # hazard stripes with chipp
     A, B = rusty(w, h, a, .9, 10), rusty(w, h, b, .7, 6); m = Image.new('L', (w * 3, h * 3)); d = ImageDraw.Draw(m)
     for x in range(-h * 3, w * 3 + h * 3, step * 3): d.polygon([(x, h * 3), (x + step * 1.5, h * 3), (x + step * 1.5 + h * 3 * lean, 0), (x + h * 3 * lean, 0)], fill=255)
     A.paste(B, (0, 0), m.resize((w, h), Image.LANCZOS)); return A
-def blotch(a, base, n, r, seed):   # another colour showing through in soft-edged flakes, a dark line round them
-    w, h = a.size; q = noise(w * 2, h * 2, r, seed) * .7 + noise(w * 2, h * 2, max(3, r // 3), seed + 1) * .3; m = np.clip((q - n) / .02, 0, 1); e = np.clip((q - n + .02) / .02, 0, 1); f = lambda z: Image.fromarray((z * 255).astype(np.uint8)).resize((w, h), Image.LANCZOS)
-    a = a.copy(); a.paste(Image.new('RGB', (w, h), '#3a1c22'), (0, 0), f(e)); a.paste(rusty(w, h, base), (0, 0), f(m)); return a
 def seams(d, L, k=1, c=INK, w=2): [d.line([tuple(v * k for v in p) for p in l], fill=c, width=w * k) for l in L]
 def rivets(d, P, k=1, r=2.4, c='#8a7a80'): [(d.ellipse([(x - r - 1) * k, (y - r - 1) * k, (x + r + 1) * k, (y + r + 1) * k], fill=INK), d.ellipse([(x - r + .6) * k, (y - r + .4) * k, (x + r - .8) * k, (y + r - 1) * k], fill=c)) for x, y in P]
 def wheelart(rim, dark, light, face):   # the sheet's wheel: a dished rim in one colour, bolts, the hub's cap
