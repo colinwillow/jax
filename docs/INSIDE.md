@@ -96,6 +96,7 @@ A dark wooden house that wears a 12 m bowl of noodles as its roof. Inside: one p
 - The noodle machine stands to the side (`MX`), so its noodles do not hide the cook. Flat soup is drawn with `flat()`: triangles without an ink line, or it looks like a spider web.
 - Breaks: steam baskets, stools, bowls, bottles, drying noodles, the tank with the eye.
 - `R.g` belongs to the kit (the wall grid). A room must not use that name; the geyser's clock is `R.gy`.
-- Weak: it has no painted sheet of its own yet, the art comes from the other rooms' sheets (image credits were used up). The word SLURP is built from pipes. The eggs by the sticks are hard to see.
+- Its sheet: `images/reference/bigpush/inside/noodles_sheet.webp`.
+- Weak: the painted floor cell is not used, its perspective is too strong. The eggs by the sticks are hard to see.
 
 `K.shot(R, seconds, from, look)`: a short camera shot when something big happens out of her view (hotel, workshop).

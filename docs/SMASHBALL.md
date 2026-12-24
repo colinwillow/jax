@@ -40,3 +40,14 @@ Look only: the walls, the curves, the goals and the breaking pitch play as befor
 **The camera of a goal** stands on the pitch, just behind her, never further than 43 m from the goal (`S.cu`, `S.cl`); `S.on(u, y, off)` is a point on the line from the mouth to the lens. Celebrations are staged from there, so they fill the picture wherever she stood.
 
 Counted (container, LOW, first goals after a boot): at most 108 draws, 199k triangles, one new shader program, longest frame of game code 22 ms.
+
+## Choosing your goal (`src/14e_goalpick.js`) and the two later celebrations (`src/14d_goalmore.js`)
+
+- **Where**: the garage's foot row has a seventh stop, GOAL. It opens `?sb=arena&go=1&kind=goal`: the arena with nobody in it, the goal going off again and again with what you tap. DONE goes back to the menu. Pad and keys drive it like the other rooms.
+- **Two slots**: `COS.eq.goal` and `COS.eq.gdance` (`goal_any` = SURPRISE ME, a different one each time). Saved in `jax.cos`, owned by everybody (rarity stock), sent by `cosNetOut`. They are NOT in `COS.accSlots`: the server does not know their ids, and one unknown id fails the whole loadout save. Before they are sold or saved to an account: add the items on the server first, then the slots there.
+- **Whose goal plays**: `gshPick(W)` / `gshDancePick(W)`. W.eq (a loadout from `cosNetIn`) = that player's, W.B = a bot (always the same one for its name), else mine. The arena has no online play yet; whoever adds it passes `eq` in W.
+- **A new celebration**: `GCEL.x` (14b's header has the rules), a row in `GPCEL`, a cell in `images/ui/goalthumbs.webp` (3 x 2 cells, 360 x 172). **A new dance**: a row in `GPDANCE` + `models/characters/dance_x.json` (and its key in the line below, which adds it to DANCES).
+- **THE BIG LICK**: 30 slabs on a curve (1 draw) + the tip; `path` = where the tip is, second by second. **THE FIST**: one prop, finger bones; the hand turns a quarter about its own fingers to make the thumb.
+- **Dances** load only when they come next. `gpkFloor` puts whatever hangs lowest (head, hands, skates) on the floor, through `player.danceY` (read where 10_update places her, so the skates follow); the camera follows her hips.
+- **No cars**: the vehicle system and the bike are off in the arena, so nothing there can be thrown yet. `gshThrow` has the lines for it, never run.
+- On LOW the ads and the crowd drop their largest picture (131-134 MB of textures in a match, limit 135; about 139 in the GOAL room, which is over it).

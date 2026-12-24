@@ -66,6 +66,13 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    The files still load at boot. A menu opened for the first time sends its words then: about 2 ms a word on this server, not measured on a phone.
    Perf PERFORMANCE: UNSEEN PICTURES (`jax.offcard`), next load. A render target's `texture.dispose()` frees nothing in three: call `renderTarget.dispose()`.
 
+9. **The boxes near a point** (`src/12zzzz_boxgrid.js`). The floor under a thing, the walls around it, a raindrop's landing: about 700 times a frame each walked
+   all ~480 unbreakable boxes. `for (const b of stNear(x, z, r))` walks the few near it: the same boxes in the same order, and the test itself still reads the live
+   box. A box that has ever moved is in every list. `jax.boxgrid` = `test` compares each answer with the plain walk: **0 of about 1.5 million differ** over all nine places.
+   Script a frame, switch off / on, side by side: fight **25.8 > 24.6 ms**, city **31.7 > 30.7** (this server; the functions changed account for about 1.2 to 1.4 of it).
+   Perf PERFORMANCE: NEAR BOXES ONLY, live. For your own walk over STATIC inside `update`: `stNear(x, z, r)`, r up to 1.5 m. A box that never moved and jumps more
+   than 1 m into the way is seen one frame late.
+
 ## Tried and left out
 
 - **Skipping the matrices of things that stand still.** Exact (0 of 4200 matrices differed) and 4200 > 1362 were worked out, but a walk over the scene only went
