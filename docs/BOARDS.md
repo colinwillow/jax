@@ -66,7 +66,7 @@ The skates' ground step still moves her; this decides the steering just before i
 - **The powerslide**: thumb pulled back past 136 degrees off her nose and staying there = the board across, 11 m/s2 off, her line bends to the thumb's side; straight back = a plain stop. Thumb sideways or forward again = she comes out that way.
 - **The pump**: a hollow pressed through with the stick held = speed (8 m/s into the yard's pipe: up to 10.3 at its foot; at 12 m/s she flies 4.9 m high, 3.0 without).
 - **Pushing** fades out at 18 to 20 m/s. Faster = carve, pump, a slope, the boost.
-- **Her body** (`brdStand`): lean up to 53 degrees, hips low and inside, the rear hand down to the ground, the front one (with its gun) up and out; she rises between two edges.
+- **Her body** (`brdStand`): lean up to 53 degrees, hips low and inside, the rear hand down to the ground, the front one up and out (with a gun: low, muzzle down); she rises between two edges.
 
 | measured (thumb 60 degrees left, right, left) | before | now |
 |---|---|---|
