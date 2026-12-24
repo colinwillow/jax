@@ -54,6 +54,28 @@ The originals are in `images/reference/bigpush/menus/`. `python3 tools/uikit_pac
 
 The first call loads the art, which takes a moment. If your card must be right the first time it opens, call `uiKit()` when your sandbox is built.
 
+## The end of a match: one screen for every mode
+
+`src/17b_endscreen.js`. A mode never draws its own end card: it hands over one small table.
+
+```js
+esShow({ win: true, sub: '2:31',                       // true, false, or null for a draw
+  rows: [{ n: 'KURO', hero: 'kuro', c: '#ffa31a', v: '22 chips', bot: 1, home: 'QUARRY' }, ...],   // first place first; you: 1 = the player; id = a friend's net id
+  stats: [['CHIPS', 23]],                              // three at most, only numbers the game really counts
+  again: () => myStart(), change: 'own' })             // 'own' = this mode's page (CHANGE MAP), 'play' = the PLAY page (CHANGE MODE)
+```
+
+- Also: `changeT` (the word on CHANGE), `levels` + `lvl` (how good the bots are, alone only), `cam: (camera, t) => ...`, `next: () => seconds` (a round that starts by itself: no PLAY AGAIN).
+- The first row is the big card. The art is `images/ui/heroes/<id>.webp`; a hero without one gets the name in brush letters.
+- Names: `esHero(id)` = the word painted on the hero's card (every Cyan skin is CYAN). A machine hero goes by its hero (the same hero twice and no home, as in SHOOTOUT where all wear yours: its own name, VEX); online the match's owner says who they are (`eb`).
+- Rows too narrow: in all rows the word behind the number goes first, then the home. Stats that are all 0 are not shown.
+- Friends (MOTHER MATCH, BATTLEGROUND, LONGWAVE, THE PIT; `esRoom` says who sits there and who owns the match): who pressed PLAY AGAIN shows READY. All pressed, or `ESC.wait` (10 s) after the first: the match's owner starts. One message, `ea`, no server change.
+- Not counted by the game, so not shown: the best bomb.
+- Racing keeps its podium (15j). Debug panel, TITLE: END SCREEN NEW / OLD (`jax.endscreen`).
+- Test: `node tools/menushot.mjs --nopad=1 --vp=390x844 --out=<dir> --js=tools/endscreen.mjs` (`MODES=battle,pit`): ends each mode as a win and a loss on four screen sizes, then presses the buttons. With friends: `tools/endscreen_net.js` in `tools/netplay.mjs`.
+
+![win and loss](../images/feedback/onemenu/endscreen.webp)
+
 ## Test rooms: ONE test menu, never buttons over the game
 
 Colin has had to say this more than once. `src/15d_testmenu.js` puts one small plate beside the music and TV buttons; tapping it folds out the room's test buttons. It starts closed.

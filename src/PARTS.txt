@@ -625,6 +625,7 @@
 12zzzzzz_carshadows
 12zzzzzz_rigweld
 12zzzzzz_outside
+12zzzzzz_crowdfar
 12zzzzzz_moving
 12zzzzzz_moving2
 12zzzzzz_movingtest
@@ -655,3 +656,4 @@
 16s_quickbattle
 16t_netship
 16u_netpit
+17b_endscreen
