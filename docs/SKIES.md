@@ -53,6 +53,9 @@ Heights count from her ground: a level that floats at 260 m gets them above it, 
 
 Pictures they are built from: `images/reference/sky/things/`. New thing: a section in the newest `15*_skythings*.js` = `asDef(...)` + one `skyThing(...)` row; give the far version its own plain parts with `{ only: true }`.
 
+## SKY SECRETS (Dec 24)
+The junk station became THE LAST SHOP over `?sb=street`: `docs/SKY_SECRETS.md`, `src/15h_skysecret.js`. At most two sky things in one level. All 6 paintings of the set are used up. Open: a real phone, thumbs on the jet hops, sound by ear, a friend online in the shop (each player sees their own).
+
 ## Handover (Dec 24)
 - Done: six skies, nine things that float (two NEAR: `tornblock`, `whaler`). Nothing is switched on in any level yet: that waits for Colin (`SKYT.level.<sandbox> = [...]`). SKY SQUID stays on OLD until then.
 - Measured in `?sb=street` on LOW (software renderer): 12 far copies placed, 7 more textures and +1.3 MB against 85.8 MB, together with a painted sky. That camera was forced, which draws the full 8; with a free camera in `?sb=sky` at most 4 were in view, 13k triangles.

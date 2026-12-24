@@ -535,3 +535,4 @@
 15f_skythings4
 15g_squidfar
 15g_ridepick
+15h_skysecret
