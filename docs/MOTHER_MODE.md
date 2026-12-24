@@ -51,7 +51,7 @@ Everything about a match is in `MMG` (`JAX.mothergame.MMG`; in the file `MGM`), 
 ### In the two-sided arena: `?sb=twoside&mom=1`
 The same match, other places. The whole mode counts in the battleground's metres (ours z -32, theirs +32, middle 0); `swgAt` turns those into the world, and in the arena `swgAt2` (12zzx_swarmground) lays them out over `TS.bases()`: from 19 on = round that side's Mother, under 7.5 = the court, between = the way to the bridge. `SWG.two` = we are there, `SWG.yaw` = the way our side looks. `swgBuild2` builds no ground, only what the match needs, and asks for `TS.nav()` (about a second, at the start). Robots walk `MTGR.far` times as fast (113 m from base to base, not 64). The press stands on the court, beside the hand. A third place needs only its own `swgAt2`.
 
-The fall through the land (build 3071 had it): `rdOverlaps` (12z_roads) gives the ground as a column 60 m deep, and `moveAxis` going UP takes the underside of whatever it touches as a ceiling. Whoever jumped with the feet a hair inside a slope was set 60 m down. In a match the ground is left out while a body goes up (`SWG.two`, 12zzx_swarmground). Outside a match the road places still have it, for the player too.
+The fall through the land (builds 3071 to 3085): a jump from inside a slope took the ground's underside for a ceiling. Fixed at the root in `moveAxis` (07_player.js, build 3090).
 
 ### Measured (medium against medium, both sides played by the machine, builds 2980 to 2988)
 | | ended | who | Mothers' health at the end | chips earned | K.O.s | robots broken | idle |
