@@ -64,7 +64,7 @@ if (ONE.on) {
   modeGo = (f => function (M) { if (M) { oneSS('jax.one.from', M.id); ONE.sc = MM.at === 'quick' ? MM.body.scrollTop : 0; } return f.apply(this, arguments); })(modeGo);
   setupGo = (f => function (k) { const S = SETUP[k], c = setupCfg(k); if (k === 'race') { oneSS('jax.one.from', c.tr); try { localStorage.setItem('jax.modelast', c.tr); } catch (e) {} } if (S && S.play) { setupSave(k, c); modeLog('one ' + k + ' ' + JSON.stringify(c)); if (S.play(c)) return; } return f.apply(this, arguments); })(setupGo);
   /* mmHost and mmHostRb open the room with this visit's code */
-  { const own = f => function () { const g = netCode; netCode = () => oneCode(); try { return f.apply(this, arguments); } finally { netCode = g; } }; mmHost = own(mmHost); mmHostRb = own(mmHostRb); }
+  { const own = f => function () { const g = netCode, c = oneCode(); netCode = () => c; try { return f.apply(this, arguments); } finally { netCode = g; } }; mmHost = own(mmHost); mmHostRb = own(mmHostRb); }
 
   /* codes with a letter of their own: no other room gets one; typed, pasted or as a link they load their mode's page */
   netCode = (f => function () { let c = f.apply(this, arguments); while (oneKey(c)) c = f.apply(this, arguments); return c; })(netCode);
