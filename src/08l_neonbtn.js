@@ -21,7 +21,7 @@ function nbSmall(k) { const [l, a, , d0, d1] = NBK[k], o = 'M4 4H188L197 14V44L1
 /* [selector, kind, the frame's size (nb: its height in px where it is drawn 1:1; ns: the same)] */
 const NBSKIN = [
   ['.nb', 'nb', 0], ['.ns', 'ns', 40],
-  ['#psh .tabs button', 'ns', 34], ['#psh .act button', 'ns', 34], ['#psh .chip', 'ns', 34], ['#psh .card', 'ns', 34],
+  ['#psh .tabs button', 'ns', 34], ['#psh .act button', 'ns', 34], ['#psh .carry', 'ns', 34], ['#psh .chip', 'ns', 34], ['#psh .card', 'ns', 34],
   ['#mm .tile', 'ns', 50], ['#mm .tile.big', 'nb', 80], ['#mm .mmback', 'ns', 36], ['#mm .mmpick .arrow', 'ns', 40], ['#mm .schip', 'ns', 40], ['#mm .mcard', 'ns', 44],
   ['#pause .r button', 'ns', 44], ['#pause .hd button', 'ns', 32], ['#settings .r button', 'ns', 32], ['#setclose', 'ns', 32], ['#fightend button', 'ns', 48],
   ['#locker .lkback', 'ns', 36], ['#locker .lktabs button', 'ns', 30], ['#locker .lktile', 'ns', 40], ['#locker .lkeq', 'ns', 38], ['#locker .lkredeem button', 'ns', 36], ['#locker .lkid button', 'ns', 28], ['#locker .lkcard button', 'ns', 38], ['#locker .lkacct button:not(.link)', 'ns', 40],

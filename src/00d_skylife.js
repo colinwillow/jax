@@ -56,7 +56,10 @@ setTimeout(() => { for (const R of SKYLIFE.rows) gltfLoader.load(R.file + '?v=' 
     SKYLIFE.g.add(m); SKYLIFE.live.push(L); try { if (typeof pickWarm === 'function') pickWarm(m); else renderer.compile(m, camera, scene); } catch (e) {} /* (1059) BOTH render paths against the scene's lights (05g pickWarm): alone it compiled a lights-less canvas variant play never draws */ }, undefined, e => console.warn('skylife', R.id, e)); }, 0);
 const _slM = new THREE.Matrix4(), _slQ = new THREE.Quaternion(), _slE = new THREE.Euler(), _slP = new THREE.Vector3(), _slS = new THREE.Vector3(), _slF = new THREE.Frustum(), _slPM = new THREE.Matrix4(), _slB = new THREE.Sphere();
 function skyLifeTick(dt) { const G = SKYLIFE.g; G.visible = SKYLIFE.on && SKYLIFE.live.length > 0 && !/^(dressup|paintshop|garage|showroom|sounds)$/.test(SBISO.sb) /* (Colin: "in the customization screen one of those giant squids completely blanked out the screen") not in the menu rooms */; if (!G.visible) return; SKYLIFE.t += dt; const T = SKYLIFE.t, cp = camera.position;
-  G.position.set(cp.x, 0, cp.z); G.updateMatrixWorld(); _slPM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _slF.setFromProjectionMatrix(_slPM);
+  G.position.set(cp.x, 0, cp.z); G.updateMatrixWorld(); let vc = camera;
+  /* a tool that holds the camera (JAX.camHook) moves it after this: test against the view it will hold (all six used to be drawn then, so every measured still view read about 25k triangles too high) */
+  if (typeof DBG !== 'undefined' && DBG.camHook) try { vc = (SKYLIFE.vc || (SKYLIFE.vc = camera.clone(false))).copy(camera, false); DBG.camHook(vc, player); vc.updateMatrixWorld(true); } catch (e) { vc = camera; }
+  _slPM.multiplyMatrices(vc.projectionMatrix, vc.matrixWorldInverse); _slF.setFromProjectionMatrix(_slPM);
   /* (Colin, the race lap: one squid was "massive and level with the ground ... they should be in the sky more and probably a little smaller") OVER THE LAP: .6x, 330-500 m
      off, and each one high enough above HER eye that its lowest tentacle clears the far peaks (12zt, ~15 deg; the model's origin IS its lowest tentacle) -- the lap floats at 260 m, where the city's heights put them on the grass */
   const lap = SKYLIFE.lap = !selecting && typeof rdOverBox === 'function' && rdOverBox();
@@ -64,7 +67,7 @@ function skyLifeTick(dt) { const G = SKYLIFE.g; G.visible = SKYLIFE.on && SKYLIF
     for (let i = 0; i < n; i++) { const S = L.seeds[i], t = T + S.t0, Dd = lap ? Math.min(500, 330 + (S.d * 7 % 170)) : S.world ? S.d : S.d * SKYLIFE.dist, w = S.sp / Dd, ks = S.sz / R.size * (lap ? .6 : 1);   /* its own lazy loop (angular speed) */
       const a = S.a0 + t * w * (i % 3 === 1 ? -1 : 1), rr = Dd * (1 + .07 * Math.sin(t * .031 + i)), y = S.y * (S.world || lap ? 1 : (Dd / S.d) ** .5) + R.bob * ks * Math.sin(t * (.17 + .03 * (i % 4)) + i * 1.7) + 18 * ks * Math.sin(t * .041 + i * 2.3) + (lap ? cp.y + rr * (.4 + .02 * (i % 3)) + 14 * ks - S.y : 0);
       _slP.set(Math.sin(a) * rr, y, Math.cos(a) * rr); if (S.world && !lap) _slP.x -= G.position.x, _slP.z -= G.position.z;   /* (1262) a CITY squid circles a fixed point in the world, not her */
-      _slB.set(_slS.copy(_slP).add(G.position), L.r * ks * 1.3); if (!_slF.intersectsSphere(_slB) && !(typeof DBG !== 'undefined' && DBG.camHook)) continue;   /* out of view: not drawn (a debug camera hook moves the view after this) */
+      _slB.set(_slS.copy(_slP).add(G.position), L.r * ks * 1.3); if (!_slF.intersectsSphere(_slB)) continue;   /* out of view: not drawn */
       const head = a + (i % 3 === 1 ? -1 : 1) * Math.PI / 2 + .35 * Math.sin(t * .05 + i);                                                       /* swimming along its loop, a lazy turn */
       _slE.set(.12 * Math.sin(t * .23 + i * 1.7 + 1.2), head, .08 * Math.sin(t * .17 + i)); _slQ.setFromEuler(_slE);
       m.setMatrixAt(v++, _slM.compose(_slP, _slQ, _slS.setScalar(L.k * ks))); }

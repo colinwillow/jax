@@ -102,3 +102,7 @@ The HUD FILTER button is `FLB` in src/05s_boombox.js. It toggles between OFF and
 5. Tools:
    - `node tools/fltshot.mjs <out> DAY|NIGHT` shoots frames and benches (`MODES=` picks the modes).
    - `node tools/fltmenushot.mjs <out> ON|OFF [MODE]` shoots the loader and select screen.
+
+## The outline and the warp (Dec 24)
+- The composite bends the picture (hit rings, blasts, the combo ripple); the inks are drawn from the depth picture afterwards. `inkUv()` in look.js bends that lookup the same way, so the line stays on the car. Whoever adds another bend to the composite adds it there too. `KL.inkWarp = false` = as before.
+- `WSCR.car` (`jax.carwarp`, .3): how much of a ring is left while she drives, the red / blue split stays clear of her car. `WSCR.cap` (`jax.warpcap`, .016 of the screen): no ring bends further; the slide's rings are free of it, and on foot so are real explosions (`explode`: grenades, barrels), whose ripple Colin loves.
