@@ -96,8 +96,24 @@ Tried on 375 x 667 with real touches: a thumb rests on the look side for a secon
 | a slackjaw (`?sb=gawkers`) | LIFT | yes |
 | the hub's people (`?sb=construct`) | TALK | yes |
 | the Mother (`?sb=mother`) | USE: tap, or hold and slide to one | yes |
-| machines (`13b` to `13d`): 13 of 14 kinds | PULL, PUSH, TURN, RIDE ... | yes; not the rocket tank |
-| arcade, laundry, cinema, diner, club, clinic, workshop, noodles | PLAY, OPEN, ORDER ... | yes |
-| the beacon's ARM, the nap creature's SIT, the hotel of tubes' RING, bike, jet, truck, carrying the Mother | | not yet |
+| machines: all 14 kinds, the rocket tank too | PULL, PUSH, TURN, RIDE, OPEN THE TAP ... | yes |
+| arcade, laundry, cinema, diner, club, clinic, workshop, noodles, tubes | PLAY, OPEN, ORDER, RING ... | yes |
+| the sector beacon (`?sb=beacon`, both bases down) | ARM, then its own LOCK dial | yes |
+| the nap creature (`?sb=street`, awake) | SIT | yes |
+| bike, jet, truck (the city) | GET IN | yes; the button goes while she rides |
+| the Mother on her back (`?sb=mother&carry=1`) | PUT DOWN (hold) | yes |
+
+No walk-up prompt, so nothing to try: the paint shop and the sound shop (menus), the hero swap plate in the hub (it works by standing on it), PUT AWAY over a car (its own button).
+
+**Clear of the rest**, upright and sideways: 375 x 667 and 430 x 932, also with the reload button up (9 px or more to the nearest button). EXIT and HOVER show only while she rides, and then this button is away.
+
+### Handover (Dec 24 2026)
+
+- **Tried and dropped**: a time limit on a press (a slow frame ate the tap); one fixed place sideways (the neighbours move there, so it is placed again when they do).
+- **Two guns on the ground**: `05g_loot` keeps `LOAD.near` on the gun the button names until another is 0.4 m nearer, and never changes it under a finger. Before that, the gun she had just dropped took over in the middle of a press and the tap was lost.
+- **Weak**: no arrow for rooms; the arrow can stand in front of her when she is on top of the thing; where a crate, a walker and the jet share one pad, she has to step to the jet's free side to get GET IN for it.
+- **Open**: nobody has tried it on a real phone yet. The place (under reload) is a guess at where his thumb wants it: `ixPlace`, `px` and `py`.
+- **Test**: `tools/onebutton.mjs`. Several places of one sandbox run on the same page, so what the first leaves behind (a gun on the ground, junk in her hand) can fail the next: run that one alone. A big `SIZE` needs `J=1`. Its `crate` and `puzzles` fail because of where they put her; use the city.
 
 ![before and after](../images/feedback/bigpush/onebutton/before_after_up.jpg)
+![reload up, two phones, both ways round](../images/feedback/bigpush/onebutton/two_phones.jpg)
