@@ -57,11 +57,11 @@ function rbgTick(dt) { if (!RBG.on || selecting) return; const P = player;
   const B = RBG.B; if (!B) { rbgPill(); return; }
   // the live robugs: the dead ones counted, the ones in the ring drain the charge
   let inR = 0; for (let i = RBG.live.length - 1; i >= 0; i--) { const G = RBG.live[i]; if (!G.alive || !golems.includes(G)) { RBG.live.splice(i, 1); if (!G.rbCull) { RBG.kills++; rbgScore('robugs_kill', { kind: G.rbKind }); } continue; }
-    const p = G.c || G.pos; if (p && Math.hypot(p.x - B.c.x, p.z - B.c.z) < SECS.r + 3) inR++; }
-  if (RBG.st === 'wave' || RBG.st === 'brk') { RBG.charge = Math.max(0, RBG.charge - inR * RBG.drain * dt); RBG.inR = inR; }
+    const p = G.c || G.pos; if (p && Math.hypot(p.x - B.c.x, p.z - B.c.z) < SECS.r + 3) inR += G.little ? 1 / 3 : 1; /* (12zzx_wasps) three little ones are one wasp */ }
+  if (RBG.st === 'wave' || RBG.st === 'brk') { RBG.charge = Math.max(0, RBG.charge - inR * RBG.drain * dt); RBG.inR = Math.ceil(inR - .01); }
   if (RBG.st === 'brk') { RBG.brkT -= dt; if (RBG.brkT <= 0) rbgWave(); }
   else if (RBG.st === 'wave') { RBG.spT -= dt; const left = RBG.budget - RBG.spent;
-    if (left > 0 && RBG.spT <= 0 && RBG.live.length < RBG.alive) { RBG.spT = Math.max(.35, RBG.every - RBG.wave * .05); const src = rbgSources(); if (src.length) {
+    if (left > 0 && RBG.spT <= 0 && RBG.live.reduce((n, G) => n + (G.little ? 1 / 3 : 1), 0) < RBG.alive) { RBG.spT = Math.max(.35, RBG.every - RBG.wave * .05); const src = rbgSources(); if (src.length) {
         let kind; if (RBG.boss && !RBG.bossOut && left >= RBG.cost.robot) { kind = 'robot'; RBG.bossOut = true; } else { const K = rbgKinds(RBG.wave).filter(k => RBG.cost[k] <= left); kind = K.length ? K[Math.floor(Math.random() * K.length)] : null; }
         if (kind) { const s = kind === 'robot' ? src[src.length - 1] : src[Math.floor(Math.random() * src.length)]; if (rbgSpawnOne(kind, s)) RBG.spent += RBG.cost[kind]; else RBG.spT = .5; } else RBG.spent = RBG.budget; } else RBG.spent = RBG.budget; }
     if (RBG.spent >= RBG.budget && !RBG.live.length) { RBG.bossOut = false; hiveToast('WAVE ' + RBG.wave + ' CLEARED', 'SUPPLY DROP INBOUND'); try { annPlay('rb_clear'); } catch (e) {} rbgScore('robugs_wave_cleared', { wave: RBG.wave }); RBG.st = 'brk'; RBG.brkT = RBG.brk; try { if (!B.drop) secDropStart(B); } catch (e) {} } }

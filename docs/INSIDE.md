@@ -67,4 +67,14 @@ A tram that stopped here, 12.7 m wide, 20 m long, a cracked egg with a face on i
 - Cost: 45 to 63 draws, 92k to 114k triangles.
 - Picture kind 6.3 = 6.2 that scrolls: U is moved by the item's z.
 
+### SPARE PARTS, the clinic for robots (`?sb=clinic`)
+Outside a giant robot head with a bandage and two tired eyes that blink (12.7 m wide, 8.6 m, its sign to 12.2 m); in through its mouth, past the thermometer.
+- **OPERATE** at the table: the surgeon on the ceiling rail takes the next heart (pink, amber, cyan, green) out of its tube, puts it into the open chest, welds, shocks twice; the heart starts, the room pulses with it, the patient sits up, looks at her and coughs out what the X-ray showed (duck, key, spring; and 3 volts). After 19.5 s its battery is flat and it falls back; the heart grows again in its tube. All of it is `R.op` in seconds, in `tick`.
+- `reach(m1, m2, s, t, side)`: two parts as an arm from s to the hand t. `bodyP(R, v, o)`: a point of the patient's body in the room, lying or sitting.
+- Breaks: four jars (the head rolls out and can be kicked), four heart tubes (the heart falls out; with all four broken nobody can be operated on until the building is loaded again), drips, stools, buckets of hands, monitor, X-ray, eye chart.
+- Four small patients wait on chairs and turn their heads to the noise, or to her.
+- Ways out: front, back door (3.6, 18), roof hatch (trolley, medicine cabinet, double jump).
+- Checked headless: OPERATE by a tap, the whole operation, a second one with the next heart; both doors on foot; up to the roof by jumps; 35 camera spots clean; 20 of 20 things break; day + night. Not checked: a real iPhone, gamepad, dream.
+- Cost: 47 to 63 draws, 94k to 118k triangles.
+
 `K.shot(R, seconds, from, look)`: a short camera shot when something big happens out of her view (hotel, workshop).
