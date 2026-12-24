@@ -107,7 +107,7 @@ function mcnReach(a, d, len) { const R = MGC.R; for (let t = 1.5; t <= len; t +=
     try { if (typeof towerBlast === 'function') towerBlast(p, R + .4); } catch (e) {} try { const P = propAt(p, R * .6); if (P && P.alive) smashProp(P, d.clone().multiplyScalar(4)); } catch (e) {}
     try { const gy = groundUnder(p.x, p.z, p.y + .1); if (p.y - gy < R + 1.6 && typeof paintExplode === 'function') paintExplode(_mcnS.set(p.x, gy + .05, p.z), R + .6); } catch (e) {} } }   /* paint: only where the beam runs near the ground */
 /* (Colin: no camera shake) the cannon's own blasts leave the camera still */
-function mcnBoom(...a) { const k = shk; shk = () => {}; try { explode(...a); } finally { shk = k; } }
+/* WHIP: no fireball, no shock ring, no lens either; its end = sparks, debris and molten streaks */ function mcnBoom(...a) { const k = shk, w = warpBlast, q = STY.quiet; shk = () => {}; if (MGC.whip) { warpBlast = () => {}; STY.quiet = true; } try { explode(...a); } finally { shk = k; warpBlast = w; STY.quiet = q; if (MGC.whip) flash.intensity = Math.min(flash.intensity, 8); } }
 // how far the beam runs: the range, the ground, or a wide box (not blocks: those it carves)
 function mcnLen(a, d) { let len = MGC.range; const p = new THREE.Vector3(); for (let t = .5; t < len; t += .5) { mcnAt(a, d, t, p); const x = p.x, y = p.y, z = p.z; if (y < groundUnder(x, z, y + .05) - .05 || y < -.5) { len = t; break; }
     if ((t * 2 | 0) % 4 === 0) for (const b of stNear(x, z, 0)) { const mn = b.min, mx = b.max; if (!mn || b.jk || (mx.x - mn.x < 1.2 && mx.z - mn.z < 1.2)) continue; if (x > mn.x && x < mx.x && y > mn.y && y < mx.y && z > mn.z && z < mx.z) { len = t; break; } } }
