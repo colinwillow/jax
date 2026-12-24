@@ -446,6 +446,8 @@
 13f_junk
 13g_landmarks
 12zzx_rides
+12zzx_homekit
+12zzx_homeportal
 12zzx_piecekit
 12zzx_piecelook
 12zzx_pieces
