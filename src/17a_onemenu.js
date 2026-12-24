@@ -12,7 +12,9 @@ const oneBadge = (b, t) => { const e = document.createElement('u'); e.className 
   #mm .onewho button:last-child { flex-grow: 1.35; } #mm .mmsetup.oneset .sgo { position: sticky; bottom: 0; z-index: 4; }
   #mm .schip.coming { pointer-events: none; opacity: .75; } #mm .mcard { touch-action: pan-y; }
   #mm .oneset .schip.on i { opacity: 1; } @media (orientation: portrait) { #mm .mmcards.onecards .mcard.wide { width: 100%; } #mm .mmcards.onecards .mcard.wide .mpic { padding-top: 38%; } }
-  @media (orientation: landscape) and (max-height: 500px) { #mm .onewho button { height: 42px; } body.mm.mmwide #mm .mmst:empty { display: none; } }`; document.head.appendChild(st); }
+  @media (orientation: landscape) and (max-height: 500px) { #mm .onewho button { height: 42px; } body.mm.mmwide #mm .mmst { display: none; } }
+  @media (orientation: landscape) { #mm .oneset .rfrbox.on { grid-row: span 2; align-self: start; } html.oner:not(.mn) body.mm.mnroom #mm { left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 3vh); bottom: auto; max-height: calc(94dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); } }
+  @media (orientation: landscape) and (max-height: 500px) { html.oner:not(.mn) .rkeys button { height: 44px; } html.oner:not(.mn) .rcode.big span { height: 66px; font-size: 46px; } }`; document.head.appendChild(st); }
 
 if (MODES.on && !ONE.on && SETUP.race) { /* OLD: racing first on the ONLINE page, the badge on its card */
   MMS.online.tiles.unshift({ l: 'RACE', s: 'whoever is there', ic: 'globe', hot: 1, wide: 1, f: () => oneRace('online') }, { l: 'RACE FRIENDS', s: 'a code to share', ic: 'link', wide: 1, f: () => oneRace('friends') });

@@ -42,7 +42,7 @@ A row in `ONEC`: group, name, line, `{ k: its page, on: 'of' }` (`o` = online, `
 Not online: BATTLEGROUND, MOTHER MATCH, CUBE BASE, SMASHBALL, TERRITORY, CUBE PAINT; ROBUGS with strangers.
 
 ### Tests
-- `node tools/menushot.mjs --nopad=1 --vp=390x844 --js=tools/onemenu.mjs`: every card and every choice by touch, to its address (13 s after the boot).
+- `node tools/menushot.mjs --nopad=1 --vp=390x844 --js=tools/onemenu.mjs`: every card and every choice by touch, to its address (about half a minute; sideways and a pad: tools/menushot.mjs).
 - `node tools/onemenu_net.mjs <out> shoot|quick|robugs|story|race`: two phones from the new pages into one game.
 
 ## THE LINE NOW (Dec 24): hero, CUSTOMIZE over PLAY, the modes. The car is a side door (`src/15r_sidedoor.js`)
