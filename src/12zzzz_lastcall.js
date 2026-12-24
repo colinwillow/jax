@@ -8,8 +8,8 @@ const LASTC = { on: (() => { try { return localStorage.getItem('jax.lastcall') !
 async function lastCall() { if (!LASTC.on || selecting) return; const t0 = performance.now(), p0 = renderer.info.programs.length, P = player.pos;
   try { const deb = []; if (typeof rphMesh === 'function' && FAM.pj0) for (const f of [() => famDeb('pj0'), () => rphMesh('pj0')]) try { const m = f(); if (m) deb.push(m); } catch (e) {} /* the first block she breaks: all block styles share one shader */
     try { nfSweep(); } catch (e) {} /* (10) the see-through patch: it came 2.5 s into play and made those shaders twice */ newObjPatch(scene); for (const f of [() => warpSweep(), () => kSweep(scene), () => ehitSweep(), () => accentSweep(true), () => giSweep(scene), () => rigTick()]) try { f(); } catch (e) {}
-    scene.updateMatrixWorld(true); const seen = new Set(), L = [], B = new THREE.Sphere();
-    const walk = (o, top) => { if (!o.visible) return; if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material && o.layers.mask && !(o.isInstancedMesh && !o.count)) {
+    scene.updateMatrixWorld(true); const seen = new Set(), L = [], B = new THREE.Sphere(), later = NOTITLE ? new Set(h2Ex()) : null;
+    const walk = (o, top) => { if (!o.visible || later && later.has(o)) return; if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.material && o.layers.mask && !(o.isInstancedMesh && !o.count)) {
         const k = [].concat(o.material).map(m => m && m.uuid).join() + (o.isInstancedMesh ? 'i' + !!o.instanceColor : '') + (o.isSkinnedMesh ? 's' : '') + (o.morphTargetInfluences ? 'm' : '') + (o.receiveShadow ? 'r' : '') + o.type;
         if (!seen.has(k)) { let near = true; const g = o.geometry; if (o.frustumCulled && g) { if (o.boundingSphere) B.copy(o.boundingSphere); else { if (!g.boundingSphere) g.computeBoundingSphere(); B.copy(g.boundingSphere); } B.applyMatrix4(o.matrixWorld); near = !(B.distanceToPoint(P) > LASTC.r); } if (near) { seen.add(k); L.push(o); } } }
       for (const c of o.children) walk(c); };
