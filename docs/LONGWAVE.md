@@ -127,3 +127,48 @@ Room for a moving part: the west gap over the cut (-140, 0), the east gap over t
 Look at the ground without playing: `tools/battle/longwave_match.js` (`lwNet()`), whole matches: `tools/battle/match.js` (`bgmSeries(12)`), both in a `live.mjs` with `SB=sb=longwave`.
 
 Pictures from her eye: `images/reference/battle_layouts/longwave/eye_*.jpg`. Take them with the game's own camera and her standing there: the fog wall is centred on HER camera, so a test camera far from her shows a strip of sky that no player sees.
+
+## BUILD 3: the look, and waves of robots
+
+Before / after from the same eight spots: `b3_before_after.jpg`. A home under attack: `b3_siege.jpg` (both in `images/reference/battle_layouts/longwave/`). The old look: `&lwlook=0`.
+
+| what | where | the rule |
+|---|---|---|
+| beside the roads: crash barriers with sponsors, tyres, drums, pipes, blocks, scrap, stripped cars, rocks, tall grass | `src/12zzzzz_lwlook.js`, table `LWL` | two or three groups close together, then 60 to 130 m of nothing. Never strewn (Colin on the race track: "like a dirty room that needs to be cleaned") |
+| boards on the walls of the race road, five gantries over it | `LWL.wall`, `LWL.over` | turned to those who come. Colin's invented brands only, all in one draw |
+| each big jump: something to fly through, arrows, a striped lip | `LWLJ` | north a scaffold with a board, east two leaning cranes, south jaws, west three pipes over the cut |
+| a landmark per home | `LWLM` | HIGHROCK the tower, HARBOUR a dock crane, THE SINK a pit head with two wheels, THE BANK a stump with a dish |
+| tyre marks | in the bends | `12zzzzz_tidy` drops arrows and skid marks on every race road; this map lays a few on purpose (`TDY.keep`) |
+| **waves** | `src/12zzzzz_lwwave.js`, table `LWW` | a machine side gathers its robots at home and sends 6 at once every 60 s, or 5 after 90 s. `lwwGo(side, robots, seconds)` is the one place that decides. State: `MGM.S[side].wave` |
+
+Her own robots keep doing what she tells them. For every side: x 1.45 walking pace on the open road, until 62 m before the enemy.
+
+### Found on the way, fixed
+
+* Whole waves stood at the road's edge at three homes: the land lies half a metre lower there, one step too deep for a robot. Robots now take a step of up to 1 m.
+* Robots walked to the lip of a raised bridge and back: the gap is 88 m, they look 45 m ahead. Three points on each bridge now.
+* A robot that landed on the Old Mother's back stayed there. It jumps down now.
+* On LOW, in a crowd, only the three nearest robots should have every bolt. On every battleground another line set that back each frame. Fixed in `12zzzzz_bgtoys`, so it helps all of them.
+
+### Measured
+
+| | |
+|---|---|
+| 12 matches, waves, no errors | 388 to 451 s each; 174 waves: 81 % of 5 to 7 robots, 19 % smaller |
+| seconds with 5 or more enemies within 60 m of the Mother, all 12 matches together | HIGHROCK 218, HARBOUR 175, THE SINK 184, THE BANK 164. Before, never more than three at once in the match watched |
+| the 8 jumps with the gates in place | truck 8 of 8, buggy 8 of 8 |
+| the 15 ways, both directions, truck | 30 of 30, the same times as in build 1 |
+| empty map, LOW, upright | at most 112 draws, 173k triangles |
+| a home under siege, LOW, upright | 106 to 146 draws, 180k to 217k; one moment 138 / 245k |
+| the same sideways | **over the limit**: up to 182 draws, 290k |
+
+Fairness of those 12 matches, each type three times at each home (place 1 = best; fair = 2.5 and 3 wins). Measured BEFORE HIGHROCK's gathering place was moved:
+
+| home | average place | wins | | type | average place | wins |
+|---|---|---|---|---|---|---|
+| HIGHROCK | 3.42 | 1 | | cars | 2.33 | 4 |
+| HARBOUR | 2.08 | 4 | | towers | 2.25 | 4 |
+| THE SINK | 1.67 | 6 | | wasps | 2.75 | 2 |
+| THE BANK | 2.83 | 1 | | walkers | 2.67 | 2 |
+
+HIGHROCK's front is a cliff, so its enemies come in by the east side, past nobody: its robots gathered in front. They gather by the east gate now (`LWW.at`).

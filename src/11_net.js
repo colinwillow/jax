@@ -38,7 +38,7 @@ function netOpen() { if (!NET.on) return; let ws; try { ws = new WebSocket(netWs
 function netLeave() { if (NET.pub && NET.srv === 'cf') netMm('end', { code: NET.room.replace(/^CY-/, '') }); NET.on = 0; NET.st = 'off'; NET.pub = 0; if (!(NETQ.find)) netLobbyClose(); if (NET.ws) { const w = NET.ws; NET.ws = null; try { w.close(); } catch (e) {} } for (const id in NET.peers) netDrop(id); NET.myId = null; NET.kicks.length = 0; netUi(); }
 function netSend(o) { if (NET.ws && NET.ws.readyState === 1) { try { NET.ws.send(JSON.stringify(o)); } catch (e) {} } }
 function netEv(e, o) { if (NET.myId == null) return; netSend(Object.assign({ type: 'event', e }, o)); }
-function netName() { const r = charId && RECS[charId]; return r ? r.def.name : 'CYANIDE'; }
+function netName() { const r = charId && RECS[charId]; return r ? esHero(charId) : 'CYAN'; }
 // THE HOST: the room's creator (HOST ROOM) if they are in, else the first one in (the earliest join time); ties by id. Every phone works it out alike.
 function netHostId() { let best = { id: String(NET.myId), cr: NET.creator, jt: NET.jt };
   for (const id in NET.peers) { const P = NET.peers[id]; if (P.jt == null) continue; const cr = P.cr || 0;
@@ -139,7 +139,7 @@ function netPuppet(P) { const rec = RECS[P.c]; if (!rec) { const d = CHARS_ALL.f
   if (typeof armStrip === 'function') armStrip(m); /* (HERO ARMOR, 12b) her plates are not cloned onto it: it grows its own */
   const lights = []; m.traverse(o => { if (o.isLight) lights.push(o); if (o.isMesh) o.frustumCulled = false; }); for (const l of lights) l.removeFromParent();
   m.visible = true; m.matrixAutoUpdate = true; scene.add(m); P.model = m; P.mc = P.c; P.bones = netBones(m); P.hipI = P.bones.findIndex(b => /Hips$/.test(b.name));
-  P.head = P.bones.find(b => /Head$/.test(b.name)) || null; P.spine2 = P.bones.find(b => /Spine2$/.test(b.name)) || null; P.name = P.nm || rec.def.name; P.tagDirty = 1; P.gwDirty = 1; P.shS = null; netShellStrip(m); }
+  P.head = P.bones.find(b => /Head$/.test(b.name)) || null; P.spine2 = P.bones.find(b => /Spine2$/.test(b.name)) || null; P.name = P.nm || esHero(rec.def.id); P.tagDirty = 1; P.gwDirty = 1; P.shS = null; netShellStrip(m); }
 function netTagDraw(P) { if (!P.tag) { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; P.cv = cv;
     P.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false, transparent: true, toneMapped: false })); P.tag.scale.set(1.2, .3, 1); P.tag.renderOrder = 70; scene.add(P.tag); }
   /* (the bots' tag look, 12 botTag): a thin HP bar over the name, a white DAMAGE CHUNK trailing it (netTagTrail), red = hostile, green = my side */
