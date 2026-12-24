@@ -35,7 +35,7 @@ let jkH = null; /* (1999) the JUMP KIT's ramp surface (05m jkRampH), set when th
 function groundUnder(x, z, y) { // highest solid top at or below y (static boxes + ground)
   if (GF.local) return gravFloor(x, z, y); // (build 226) in her local frame: the top under her along her own down
   let top = ugFloor(x, z, y); /* (958) the street plane -- or, over a manhole / below the street, the tunnel floor (01b) */
-  for (const b of STATIC) if (!b.jk && x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y <= y + .3) top = Math.max(top, b.max.y);   /* (1999) a ramp's walking steps: its exact slope below instead */
+  for (const b of stNear(x, z, 0)) if (!b.jk && x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && b.max.y <= y + .3) top = Math.max(top, b.max.y);   /* (1999) a ramp's walking steps: its exact slope below instead */
   if (jkH) { const h = jkH(x, z, y); if (h !== null && h <= y + .3 && h > top) top = h; }   /* (12t) her y: a ramp stacked ABOVE her (a stair's next lap) no longer hides the one under her */
   top = Math.max(top, arrGround(x, z, y)); /* the ARRIVAL PIECE (03d) */
   top = Math.max(top, bkGroundAt(x, z, y)); /* (05m) the bike track's surface (?sb=bike) */

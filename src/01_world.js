@@ -1055,7 +1055,7 @@ const REB = { delay: 6, rate: 22, fall: .45, height: .3 }; /* (build 456, his: '
 
 function staticTopAt(x, z) { // top of an unbreakable box under (x, z), else 0
   let top = 0;
-  for (const b of STATIC) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z) top = Math.max(top, b.max.y);
+  for (const b of stNear(x, z, 0)) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z) top = Math.max(top, b.max.y);
   return top;
 }
 function addCell(i, j, k, color, sid, fam = 'base') {
