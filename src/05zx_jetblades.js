@@ -4,7 +4,7 @@
 //   in the seat's own space (05z skfSeat: x across, y up, 0 = her sole, z = the toe), and turns about its real hinge. Nothing is ever scaled or faded.
 //   HOW IT FOLDS: the rear half hangs on two arms from the ankle. Folded, it stands behind her heel with the front half and the wheels shut in it. The cuffs split, the arms swing it under
 //   the sole like a visor, the front half folds out to the toe, the wheels turn down one after another and spin up, the nozzle opens.
-var JB = { on: (() => { try { return localStorage.getItem('jax.jetblades') !== 'OLD'; } catch (e) { return true; } })(), cuff: (() => { try { return localStorage.getItem('jax.jetcuff') !== 'OFF'; } catch (e) { return true; } })(), S: null, spin: [0, 0, 0, 0, 0, 0], sv: [0, 0, 0, 0, 0, 0], jet: 0, tuck: 0, spurt: 0, hold: 0, k: 0, err: null };
+var JB = { on: (() => { try { return localStorage.getItem('jax.jetblades') !== 'OLD'; } catch (e) { return true; } })(), cuff: (() => { try { return localStorage.getItem('jax.jetcuff') === 'ON'; } catch (e) { return false; } })() /* (Dec 24, cleaning) folded they hid her boots whenever she did not skate: HIDDEN by default */, S: null, spin: [0, 0, 0, 0, 0, 0], sv: [0, 0, 0, 0, 0, 0], jet: 0, tuck: 0, spurt: 0, hold: 0, k: 0, err: null };
 const JBG = -.1225;   /* the ground, under the sole: exactly where the old wheels had it */
 const JBB = { S: 0, CL: 1, CR: 2, A: 3, B: 4, N: 5, P0: 6, P1: 7, P2: 8, P3: 9, FL: 10, FR: 11, C0: 12, W0: 18, n: 24 };   /* the bones of one foot: boot, 2 cuffs, rear half (with its arms), front half, nozzle, 4 petals, 2 fins, 6 wheel forks, 6 wheels */
 /* THE PAIRS. w = the wheels: [where along the skate -1 .. 1, radius, half thickness, half = 0 rear 1 front, x]; the rest is the chassis' shape */
