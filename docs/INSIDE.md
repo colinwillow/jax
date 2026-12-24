@@ -47,4 +47,24 @@ A shaft of 9.6 x 13 x 19.4 m, its walls a honeycomb of round sleeping tubes. Out
 - `R.dir` 1 out / -1 in, `R.rg` seconds since the bell, `R.st[k]` the steps, `show(R, S, s)` one bed's state 0 .. 1. `COL` the sixteen columns, `who()` who sleeps where (-1 = a shut steel hatch: about half of them, or the wall turns into wallpaper).
 - Checked headless: tap on RING; the whole climb by key presses, bed after bed to the roof (one fall, the test ran off a bed's end); front and back door; 40 camera spots on the floor clean, 8 on the beds looked at; day + night. Not checked: a real iPhone, gamepad, dream, the jetpack in the shaft.
 - Cost: 44 to 76 draws, 91k to 168k triangles.
-- `K.disc` caps are 'Y' (front) and 'y' (back), whatever way it looks; `K.ringPlate` with dir -1 faces backwards: turn it with `B.at(.., PI, ..)` instead.
+- `K.disc` caps are 'Y' (front) and 'y' (back), whatever way it looks.
+
+### CHOP CHOP, the workshop (`?sb=chop`), later the garage's entrance
+A hall of 18 x 18 x 8.8 m with a roller door 5.2 m wide (a car fits), a back door (6.6, 18) and a hole in the roof.
+- **PAINT** (the box beside the booth, tap or hold the key): one job of 12.4 s. The wreck on the ceiling rail rides into the paint booth and comes out new; the car on the lift goes to the crusher with the shark's mouth and comes back as a cube you can kick (with volts); the lift lowers and lifts the painted one; the crane on the roof lets the next wreck down through the hole. Four paints in turn: shark, teal with the skull bonnet, yellow cab, acid green. A shot follows it; a stick, a jump or a shot ends it.
+- `place(R, t)` puts everything at second t of the job: change the timing there and in `tick` (sounds, cube, sparks). `car(B, v)`: one shape, v -1 = the wreck, 0 .. 3 the paints; its belly at y 0, nose to +z (the parts are turned round). For the garage: `R.cars`, `VAR`.
+- Breaks: tyre stacks, two tool cabinets, four paint barrels. A robot welds, nods off, and looks up when something is crushed.
+- Checked headless: PAINT by a tap and the whole job; roller door, booth, back door on foot; up over the hanging car and out of the roof by jumps; 35 camera spots clean; 18 of 19 things break; day + night. Not checked: a real iPhone, gamepad, dream, standing on a car while it moves (it slides away under her).
+- Cost: 46 to 67 draws, 85k to 118k triangles.
+
+### BAD EGG, the diner (`?sb=diner`)
+A tram that stopped here, 12.7 m wide, 20 m long, a cracked egg with a face on its roof. Outside it stands still; inside it rolls: the city scrolls past the windows, the lamps swing, every 34 s it brakes, stands and pulls out again (`R.v`, `R.x`).
+- **ORDER** at the counter (z 6): the giant cook tosses the egg three times, slams it on a plate, the plate slides down the counter to her, **EAT** (health and volts). **PLAY** the jukebox: 9 s of music, the room pulses.
+- Every broken thing makes him angrier (`mad(R, n)`); at 4 he turns red for 6 s and throws plates and pies at her. They do no damage.
+- Breaks: stools, bottles, plates, windows, tickets, the pie cabinet, the jukebox. A guest sleeps in the soup.
+- Ways out: front, back, the hatch in the roof (crate, fridge, double jump).
+- Checked headless: ORDER, EAT and PLAY by taps; the rage; both doors on foot; up to the roof by jumps; 35 camera spots clean; 29 of 30 things break; day + night. Not checked: a real iPhone, gamepad, dream.
+- Cost: 45 to 63 draws, 92k to 114k triangles.
+- Picture kind 6.3 = 6.2 that scrolls: U is moved by the item's z.
+
+`K.shot(R, seconds, from, look)`: a short camera shot when something big happens out of her view (hotel, workshop).
