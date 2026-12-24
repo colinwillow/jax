@@ -18,10 +18,28 @@ Colin: "I can never find online race or anything ... ROBUGS has its own menu, an
 - Debug panel, TITLE: ONE MENU NEW / OLD (`jax.onemenu`).
 
 ### Handover (Dec 24)
-Everything is in `src/17a_onemenu.js` (the last part, so it wraps the finished functions); the page builder is `12zzz_modes.js`, the waiting room `12zzze_room.js`, the race's own online rows `15s`. Not checked: real phones, a real gamepad, the live server. Weak: a `?room=` link says FREE FOR ALL until the host answers; sideways on a 390 px high screen SHOOTOUT > ALONE only just fits. Next: ROBUGS with strangers needs a match list on the server.
+Everything is in `src/17a_onemenu.js` (the last part, so it wraps the finished functions); the page builder is `12zzz_modes.js`, the waiting room `12zzze_room.js`, the race's own online rows `15s`. Not checked: real phones, a real gamepad, the live server. Weak: a `?room=` link says FREE FOR ALL until the host answers; Next: ROBUGS with strangers needs a match list on the server.
 
 ### A new mode
-A row in `ONEC`: group, name, line, `{ k: its page, on: 'of' }` (`o` = online, `f` = friends, none = neither), and a picture `images/modes/<id>.webp`. Its page is a `SETUP` row with `three(...)` as the first row. `go` = the address for ALONE, `play` = what happens for the rest (returns true). Online play added to a mode later: its letters in `on` (the card and the row) and a `play`.
+**One row in `ONEC`** (`src/17a_onemenu.js`) and a picture `images/modes/<id>.webp` (640 x 360, real game picture). Cards stand in the order of the rows; an odd group's first card is the wide one.
+
+```js
+pit: ['battle', 'THE PIT', 'one line about it', { url: 'sb=pit', page: ['line under the title', 'against the bots'] }],
+```
+- `url` = its page without `go` and `menu`. Leave it out for a mode that is already in `MODES.LIST` (12zzz_modes).
+- `page` = it gets a page with ALONE / ONLINE / FRIENDS. Without `page` the card starts at once.
+
+**Switch FRIENDS on** = add `on: 'f', key: 'M'` to its row. `key` = the first letter of its room codes: one letter no other row uses, not F P Q L (the race), I or O. Then by itself: the badge, the filter, the code, SHARE, JOIN, links, the way back.
+- START loads `<url>&go=1&menu=1&match=CODE&mode=<id>&host=1`; the friend's code or link loads the same without `host`. **The mode's own page** opens the room and shows who is there.
+- ONLINE as well: `on: 'of'`; START loads `<url>&go=1&menu=1&online=1&mode=<id>`: the page looks for a match itself.
+
+**A second map** = `maps` in place of `url` and `key`; two or more give a MAP row:
+```js
+maps: [['yard', 'THE YARD', 'two homes', 'sb=roads&two=1&mom=1', 'M'], ['longwave', 'LONGWAVE', 'a big one', 'sb=longwave', 'W']]
+```
+Each map has its own letter, so a typed code opens the right map too.
+
+Test before it is switched on: `tools/onemenu_key.mjs` (MOTHER MATCH with friends and two maps, only inside the test).
 
 ### Every old entry and its new place
 
