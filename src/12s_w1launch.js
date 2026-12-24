@@ -55,10 +55,10 @@ function lchMake(o) { const M = lchMats(), L = Object.assign({ apex: 16, path: '
 function lchLive(L, on) { L.live = !!on; if (L.mLit) L.mLit.material = on ? lchMats().lit : lchMats().dead; }
 function lchDispose(L) { const i = LCH.list.indexOf(L); if (i >= 0) LCH.list.splice(i, 1); if (L.g.parent) L.g.parent.remove(L.g); if (L.mBody) { L.mBody.geometry.dispose(); L.mLit.geometry.dispose(); } }
 // ---- THE PATH
-function lchBez(F, s, out) { const u = 1 - s; return out.set(0, 0, 0).addScaledVector(F.P0, u * u * u).addScaledVector(F.P1, 3 * u * u * s).addScaledVector(F.P2, 3 * u * s * s).addScaledVector(F.P3, s * s * s); }
-function lchBezD(F, s, out) { const u = 1 - s; return out.set(0, 0, 0).addScaledVector(_lnchD.subVectors(F.P1, F.P0), 3 * u * u).addScaledVector(_lnchD.subVectors(F.P2, F.P1), 6 * u * s).addScaledVector(_lnchD.subVectors(F.P3, F.P2), 3 * s * s); }
+function lchBez(F, s, out) { if (F.at) return F.at(s, out); const u = 1 - s; return out.set(0, 0, 0).addScaledVector(F.P0, u * u * u).addScaledVector(F.P1, 3 * u * u * s).addScaledVector(F.P2, 3 * u * s * s).addScaledVector(F.P3, s * s * s); }
+function lchBezD(F, s, out) { if (F.at) { const a = Math.max(0, Math.min(.99, s - .005)); F.at(a + .01, out); return out.sub(F.at(a, _lnchD)).multiplyScalar(100); } const u = 1 - s; return out.set(0, 0, 0).addScaledVector(_lnchD.subVectors(F.P1, F.P0), 3 * u * u).addScaledVector(_lnchD.subVectors(F.P2, F.P1), 6 * u * s).addScaledVector(_lnchD.subVectors(F.P3, F.P2), 3 * s * s); }
 // her time -> the curve's parameter s and ds/dt
-function lchS(F, t) { const u = Math.min(1, t / F.T); if (F.kind === 'arc') return [u, 1 / F.T];
+function lchS(F, t) { const u = Math.min(1, t / F.T); if (F.kind === 'arc') return [u, 1 / F.T]; if (F.at) return [F.when(u), 1 / F.T];   /* (12zzzzzz_herjumps: the road pads' own arc) */
   const e = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, de = u < .5 ? 12 * u * u : 3 * Math.pow(-2 * u + 2, 2);   /* the lift: an ease-in-out (cubic) */
   const k = .35, s = (1 - k) * e + k * u; return [s, ((1 - k) * de + k) / F.T]; }   /* + a linear share: it never starts from a dead stop */
 // plan a flight from a to b (world). arc: the apex over the higher end along U (world up); the quadratic's control solved for that peak; T from LCH.g
@@ -128,7 +128,7 @@ function lchPost(P, dt) { if (typeof ulsPost === 'function') ulsPost(P, dt); con
      FLIGHT going through the capture (written in the body's frame while it turns her) and lets go only within L.skin m of its skin, or at the path's end */
   const B = L.to.orb != null && GF.orb ? GF.orb.bodies[L.to.orb] : null, own = !!B && GF.orb.own === L.to.orb; if (own && F.captT == null) F.captT = F.t;
   const capt = own && typeof orbDist === 'function' && orbDist(B, _lnchA) < (L.skin || 3), end = u >= 1, late = u > .86;
-  let hit = false; if (!capt && !end && !own && GF.kind !== 'cube' /* (2301) in a gravity body's frame solidAt also counts that body's whole bounding BOX as solid (the sphere: an 80 m cube): skipped until she is back in the world's */ && F.t > .6 && _lnchA.distanceTo(F.P0) > 10 && typeof solidAt === 'function')   /* (not off its own deck, not inside the target's frame) */ { _lnchC.copy(_lnchA).addScaledVector(_lnchB, dt * 2); _lnchD.copy(_lnchC).addScaledVector(F.U, 1);
+  let hit = false; if (!F.at /* (a road pad's arc keeps clear of the land itself; the rings it goes through count as solid) */ && !capt && !end && !own && GF.kind !== 'cube' /* (2301) in a gravity body's frame solidAt also counts that body's whole bounding BOX as solid (the sphere: an 80 m cube): skipped until she is back in the world's */ && F.t > .6 && _lnchA.distanceTo(F.P0) > 10 && typeof solidAt === 'function')   /* (not off its own deck, not inside the target's frame) */ { _lnchC.copy(_lnchA).addScaledVector(_lnchB, dt * 2); _lnchD.copy(_lnchC).addScaledVector(F.U, 1);
     /* (2301, the sphere worker's find) solidAt reads a point in HER frame while a gravity body owns her (05 solidAt: gfW, + local y <= 0 = solid): the world
        points go in through gfL then, or a launch off the cube / sphere read as 'blocked' */
     if (GF.local && typeof gfL === 'function') { gfL(_lnchC, _lnchC); gfL(_lnchD, _lnchD); }
@@ -186,7 +186,7 @@ update = (up => function (dt) { const r = up.apply(this, arguments); try { const
 // THE CAMERA: behind + above along the flight, looking ahead; late in the flight it turns to the landing; a FOV rush with speed
 function lchCam(F, dt) { const P = player, W = P.pos /* (world at render) */, v = F.ph === 'fly' ? F.vW : F.vW, cw = LCH.cw, sp = v.length();
   const d = _lnchA.copy(v); d.y *= .45; if (d.lengthSq() < 1e-4) d.set(0, 0, 1); d.normalize(); const u = F.sp, up = camera.up;
-  const back = F.kind === 'lift' ? 10 : 8.5 + Math.min(4, sp * .08), lift = F.kind === 'lift' ? -2.5 : 2.6;
+  const back = F.back ?? (F.kind === 'lift' ? 10 : 8.5 + Math.min(4, sp * .08)), lift = F.up ?? (F.kind === 'lift' ? -2.5 : 2.6);
   const cp = _lnchB.copy(W).addScaledVector(d, -back).addScaledVector(up, lift + 1.2), late = F.kind === 'lift' ? Math.min(1, u * 1.6) : Math.max(0, (u - .45) / .55);
   const cl = _lnchC.copy(W).addScaledVector(d, 7).addScaledVector(up, 1); cl.lerp(_lnchD.copy(F.P3).add(F.s), late * .7);
   cp.sub(W); cl.sub(W); if (!LCH.hasC) { LCH.cp.subVectors(camera.position, W); camera.getWorldDirection(_lnchE); LCH.cl.copy(LCH.cp).addScaledVector(_lnchE, 12); LCH.hasC = true; }   /* (offsets from her, smoothed) */
