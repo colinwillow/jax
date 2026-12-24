@@ -423,6 +423,8 @@
 12zzzzz_tsfar
 12zzzzz_tslean
 12zzzzz_tsmatch
+12zzzzz_bgplan
+12zzzzz_battle
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
@@ -492,6 +494,7 @@
 12zzzz_opplay
 12zzzz_oppark
 12zzzz_cityplaces
+12zzzz_sevenhome
 12zzzz_downtown
 12zzzz_sidestreet
 12zzzz_farweld
@@ -511,6 +514,7 @@
 12zzx_homeportal
 12zzx_homehub
 12zzx_homemem
+12zzx_homeshots
 12zzx_piecekit
 12zzx_piecelook
 12zzx_pieces
@@ -536,3 +540,4 @@
 15g_squidfar
 15g_ridepick
 15h_skysecret
+15i_cityrides

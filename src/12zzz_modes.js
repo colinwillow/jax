@@ -20,6 +20,7 @@ var MODES = { on: (() => { try { return localStorage.getItem('jax.modemenu') !==
     { id: 'fun', cat: 'new', t: 'FUN TRACK', s: 'jumps, a loop, stompers, the lake, short cuts', url: 'sb=roads&fun=1' },
     { id: 'peak', cat: 'new', t: 'THE PEAK', s: 'climb a mountain, one huge launch, a mad way down', url: 'sb=roads&fun=1&peak=1' },
     { id: 'cuberace', cat: 'new', t: 'CUBE RACE', s: 'one lap over all six sides of a cube', url: 'sb=cuberace' },
+    { id: 'battle', cat: 'new', t: 'BATTLEGROUND', s: 'a first look, still grey: four homes, four rides, one giant in the middle', url: 'sb=roads&bat=1', tag: 'LOOK AROUND' },
     { id: 'mother', cat: 'new', t: 'MOTHER MATCH', s: 'your robots against theirs: break their Mother first', url: 'sb=roads&two=1&mom=1', tag: 'VS BOTS' },
     { id: 'mech', cat: 'new', t: 'BIG LUG', s: 'open the crate, climb in, smash everything', url: 'sb=mech' },
     { id: 'supers', cat: 'new', t: 'SUPER ATTACKS', s: 'every hero has one: try them all', url: 'sb=supers' },
