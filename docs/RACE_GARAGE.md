@@ -113,6 +113,14 @@ What the night alley has and the bay had not: one big light that is a thing, a w
 ![the bay, upright](../images/feedback/racegarage/7_bay_upright.webp)
 ![the bay, sideways](../images/feedback/racegarage/7_bay_sideways.webp)
 
+## The look (step 5, second part: the hall) and BACK
+- **The hall's floor** between plate and walls is the same wet steel (`rghFloorMat`): the two furnaces with their bars and the cyan tubes beside the doors stand in it. **The light** (`RGL`) is orange from the furnaces against cyan at the doors.
+- **The shutters over the four doors** carry Colin's carved pictures, one set per crew (`rghArt`, DECAL place `rghall`, one draw), cleared when the race starts.
+- **BACK** top left with a small line saying where she is: the shared bar of the rooms (`czBar`, `12zzzc_customize.js`). In the bay it goes to the PLAY page, on the plate back to the bay. Escape and the pad's B call the same.
+
+![the hall, upright](../images/feedback/racegarage/8_hall_upright.webp)
+![the hall, sideways](../images/feedback/racegarage/8_hall_sideways.webp)
+
 ## Online: what the online worker has ready (Dec 24, not joined yet)
 - Ride + hero records are in the pose already (`P.hl / P.hlk`, `P.ho`); inside a pick: `rideRec()`, `heroRec()` (plain text). A copy of somebody's ride: `rideDraw(P.hlk)`.
 - `NCR.hide = 1` hides the net cars + drivers while the ring runs; 0 at the hand-over.
@@ -120,7 +128,7 @@ What the night alley has and the bay had not: one big light that is a thing, a w
 - RACE ONLINE = `src/15o_raceonline.js` (`&race=1&online=1`, friends `&match=CODE&mode=race`): our ring takes the place of its waiting card (`RCM.st = 'lobby'`); to show: `RCO.pub`, `RCO.on`, `NRC.S.w`.
 
 ## Not there yet
-- The look of the hall, the plate and the iris (5, second part).
+- The plate itself is still matt (no reflection).
 - Your car can be the same model as a rival's (his own art, his own driver).
 - Only CYAN has clothes; colour skins of other heroes, stickers and single car pieces are only in the workshop (`?sb=garage`).
 - 8 players (a second plate); online in the ring; the garage under THE PEAK and other tracks.

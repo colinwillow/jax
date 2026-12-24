@@ -16,6 +16,7 @@ Colin's idea: she is shut in the alley; the door beside the billboard opens only
 - **The door:** two slabs, one sinks, one rises. It will not close on her or on a slackjaw, and it stays open while she is in the passage.
 - **The plate** lies BEHIND where she starts (z -37.2, 2.8 x 2.6 m, room for 8): the opening view shows none of it. A slackjaw counts with half his belly over the edge; if a few stand on it and it is still short, the nearest one waiting beside it shuffles in.
 - **The power story:** weight wakes the generator, light runs along the cable, the sign over the door goes from red NO POWER to green POWER with a ding, then the door opens. Off the plate: all of it back.
+- **Camera (Dec 24):** the shared reveal camera (docs/CAMERA.md): the generator while the light runs off, a cut to the door as the light arrives, it opens, home. The ride below is the OLD one (perf CAMERA: REVEAL CAMERA).
 - **Camera:** only the solve rides the light along the cable to the door and back (6.8 s; a tap skips it). `alpRun(u)`: the light and the camera are one clock.
 - **The little robot** by the door (`src/12z_alleybuddy.js`) wants in for a drink and says why he can't: the hint. His lines are `ALB.say`.
 

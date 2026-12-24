@@ -6,7 +6,7 @@
 //   Start: everybody stopped in their own pink box, or 12 s after the first one. The host leaves: the next one takes the race over where it stands. Perf ONLINE: THE RACE TOGETHER. Debug: JAX.netrace.
 const NRC = { on: (() => { try { return localStorage.getItem('jax.netrace') !== 'OFF'; } catch (e) { return true; } })(), live: false, S: null, off: 0, rtt: 1e9, tP: -1e9, tM: 0, tS: 0, tB: 0, R: new Map(), host: null, memo: {}, last: {}, hv: {}, tH: 0, rem: 0, my: -1, wait: 12, close: 60, err: 0, laps0: null, n: { races: 0, out: 0 } };
 const NRB = [[21, -4], [21, 4], [26, -4], [26, 4]], NRK = ['_plain', '_buggy', '_truck', '_kuro', '_cyan', '_mammoth'], nrcErr = (w, e) => { if (NRC.err++ < 6) console.warn('net race ' + w, e); };
-const nrcOn = () => !!(NRC.on && NET.on && NET.myId != null && NCR.on && frcLive()), nrcNow = () => performance.now() + NRC.off, nrcMe = () => String(NET.myId), nrcSay = (k, o = {}) => { NRC.n.out++; netEv('rc', { k, ...o }); };
+const nrcOn = () => !!(NRC.on && NET.on && NET.myId != null && NCR.on && (NRC.alt ? NRC.alt() : frcLive())), nrcNow = () => performance.now() + NRC.off, nrcMe = () => String(NET.myId), nrcSay = (k, o = {}) => { NRC.n.out++; netEv('rc', { k, ...o }); };
 /* WHO RUNS THE RACE: 11's host to begin with, but whoever runs it keeps it until they leave (a player who reloads would take 11's role back, with no race in hand). Two who both began: the one with a race, else 11's order. A new phone listens 1.8 s first */
 function nrcHostId() { const b = NRC.boss; if (b && (b === nrcMe() || NET.peers[b])) return b; if (performance.now() < NRC.tE + 1800) return ''; return NRC.boss = netHostId(); }
 const nrcRuns = S => !!S && S.st !== 'idle' && S.st !== 'done', nrcIsHost = () => NRC.live && nrcHostId() === nrcMe();
@@ -17,7 +17,7 @@ const nrcExtra = () => FRY.L.filter(C => C.extra && FRCG[C.V.id] && !C.V.ride), 
 
 // ---- WHO STANDS WHERE
 /* the cars of this list stand on the road, the others are away */ function nrcUse(L) { for (const C of nrcExtra()) { if (C.net) continue; if (L.includes(C.V.id)) { if (C.nst) { C.nst = 0; C.t = FRY.back - .3; } } else { if (!C.gone) { fryLost(C); fryClear(C); } C.nst = 1; C.t = -1e9; } } }
-const nrcSlots = S => { const B = new Set(Object.values(S.seat).map(k => NRB[k] ? NRB[k].join() : '')); return nrcExtra().filter(C => !C.net && !B.has(FRCG[C.V.id].g.join())).map(C => C.V.id); };
+function nrcSlots(S) { const B = new Set(Object.values(S.seat).map(k => NRB[k] ? NRB[k].join() : '')); return nrcExtra().filter(C => !C.net && !B.has(FRCG[C.V.id].g.join())).map(C => C.V.id); };
 /* my own box is the pink one */ function nrcSeat(k) { if (k === NRC.my || k === undefined) return; NRC.my = k; FRCG.me = NRB[k]; if (FRC.lamp) { scene.remove(FRC.lamp); FRC.lamp = null; } if (FRC.paint) { FRC.paint.removeFromParent(); FRC.paint.geometry.dispose(); FRC.paint = null; } FRC.lit = undefined; }
 frcMake = (f => function () { if (NRC.my <= 0) return f.apply(this, arguments); const was = {}, me = FRCG.me.join(); for (const k in FRCG) if (k !== 'me' && FRCG[k].g.join() === me) { was[k] = FRCG[k]; delete FRCG[k]; } FRCG._seat0 = { g: NRB[0] }; try { return f.apply(this, arguments); } finally { delete FRCG._seat0; Object.assign(FRCG, was); } })(frcMake);
 

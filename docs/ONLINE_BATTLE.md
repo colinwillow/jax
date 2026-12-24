@@ -84,12 +84,14 @@ Checked with two browsers, the same car, the same camera, the same moment (`tool
 ## RACE ONLINE (`src/15o_raceonline.js`, Dec 24)
 PLAY > RACE > WITH: **RIVALS** (alone), **ONLINE** (whoever is there), **FRIENDS** (a room to share).
 - **Online**: START asks the match list (mode `race`) for an open race and loads that race's track; none open = a new public one. The page: `...&race=1&online=1`, or `&match=CODE&pub=1` when the list named one.
-- **The track is the room code's first letter**: F = FUN TRACK, P = THE PEAK (`RCO.key`). No other room starts with these. No server field needed. CUBE RACE has its own race and is not online yet.
+- **The track is the room code's first letter**: F = FUN TRACK, P = THE PEAK (`RCO.key`). Q = CUBE RACE, L = CITY LAP. No other room starts with these. No server field needed.
+- **CUBE RACE and CITY LAP** (`src/15t_racetwo.js`): the same lobby, list, clock and table. The rivals are numbers on the lap (`l`, `u`), run by whoever runs the race and sent 8 times a second (`rv`); other phones let them run in between and are corrected. `JAX.racetwo`: `fix` = the biggest correction in metres, `snap` = jumps over 20 m.
 - **The door**: 18 s, at least 8 more when somebody comes in, up to 28 while the list says somebody is on the way (`held`), 3 when four are ready, 50 at most. START starts at once. Then rivals fill the grid to six.
 - **A running race takes nobody in** (it tells the list 0 free). Who arrives too late gets a race of their own. In a friends' room they stand at the side and are in the next one.
 - Two who open a race at the same moment find each other: whoever is alone looks at the list every 3 s and moves to the other.
 - **The end**: who is in stands at the side of the road and sees the table fill; the podium comes for everybody at once, each phone puts its own car and hero on it. AGAIN counts 30 s down, then everybody is taken along to the next one.
-- **Friends**: four letters or a link; the host presses START. The code typed in the menu's JOIN opens the right track.
+- **Friends** (`src/15s_racefriends.js`): FRIENDS is one of three big buttons on top of the RACE page. It shows the room's code big (the same for the whole visit, so it can be sent before START), SHARE and JOIN. The race garage has the same choice in its WITH tab. Whoever is first in the room, host or friend, has START; who comes in is called out.
+- Four letters or a link; the host presses START. The code typed in the menu's JOIN opens the right track.
 - **No server** within 12 s: the same race alone.
 - Who runs the race keeps it until they leave (`nrcHostId`), even if a player with an older place comes back.
 - The same five rivals on every phone; one in the same kind of car as a player gives up its place first.
@@ -117,3 +119,7 @@ PLAY > RACE > WITH: **RIVALS** (alone), **ONLINE** (whoever is there), **FRIENDS
 **Build "RACE ONLINE" (Dec 24).** LOCAL, against our real server code: two strangers opening a race at once end up in one; race, table, podium, rematch; the host leaves in the race; friends by code; the old host comes back late; the menu's three ways; no server = alone. NOT checked: the real server, real phones, three or four people, THE PEAK online, a whole lap driven by hand (the finish was set by the test).
 
 **Build "RACE ONLINE: lighter" (Dec 24).** Only the nearest other car is drawn fine in an online race (`FRY.one`, 15l), none while they wait on the grid (`FRY.low`, 15o): one car close by is 25k triangles. The clock at the door starts when the loading screen is gone. The page's own parked buggy leaves the grid. No rival with a player's name. The waiting camera stands beside the start lamps. LOCAL: three people with 150 ms delay and 3 % loss, four people on THE PEAK: one table, one podium, 0 errors. Triangles, the highest seen: fun track 219k waiting (alone), 226k racing (three people); THE PEAK 168k.
+
+**Build "FRIENDS big" (Dec 24).** LOCAL: the friend opens the link before the host is there, both see each other in under a second, START, both race. The page upright and sideways, the garage's tab. NOT checked: JOIN typed on a real phone, SHARE's own window on a real phone.
+
+**Build "CUBE RACE + CITY LAP online" (Dec 24).** LOCAL, two people on each: waiting, count, GO, the same order and times, podium together; on the cube also a rematch and RACE ALONE while the other goes on. NOT checked: a whole lap driven (the finish was set by the test), two cars over an edge of the cube, a fall with somebody watching, three or four people there, a bad line there. Triangles: city 195k to 256k in the race (up to 313k in the waiting view), cube 212k to 274k: over the budget, and near it alone too.
