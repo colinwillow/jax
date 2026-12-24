@@ -453,6 +453,7 @@
 12zzzzz_bgram
 12zzzzz_longwave
 12zzzzz_lwlook
+12zzzzz_lwsights
 12zzzzz_lwwave
 12zzz_supers
 12zzz_superorb
@@ -628,6 +629,8 @@
 12zzzzzz_outside
 12zzzzzz_crowdfar
 12zzzzzz_outline
+12zzzzzz_arenaweld
+12zzzzzz_robotweld
 12zzzzzz_moving
 12zzzzzz_moving2
 12zzzzzz_movingtest
@@ -637,6 +640,7 @@
 15t_racetwo
 15u_raceitems
 15u_racemoves
+15u_raceline
 16a_sideview
 16b_reveal
 15wa_things

@@ -211,10 +211,43 @@ The full texture memory with the sponsor pictures (66 of the 159 textures were c
 
 Nobody has compared the two times on this map with everything else the same.
 
-**Open, nothing of it started (the orchestrator's list, Dec 24):**
+**Open (the orchestrator's list, Dec 24; 1 and 2 are done in build 4 below):**
 
 1. The long open roads still look empty from the driver's eye (pictures 1, 3 and 8 of `b3_before_after.jpg`). Not more things everywhere: one strong sight per road that pulls you on.
 2. The landmarks bigger on the horizon, so you always know which home you drive to (`LWLM` in `12zzzzz_lwlook`).
 3. Sideways under siege: agree with PERFORMANCE who cuts what; the map's own part belongs here.
 4. A match with a friend in two local browsers: are the waves and the gates the same on both? (`tools/netplay.mjs`, `tools/netbattle_match.js`)
 5. A match on a real phone. After that a moving part in the west or east gap.
+
+## BUILD 4: roads that pull you on
+
+Before / after from the driver's seat (the eight cameras of build 3, then the eight long roads): `b4_before_after.jpg`. The old state: `&lwsights=0`, or LONGWAVE BIG SIGHTS in the debug panel (after a reload; the west road's rocks stay).
+
+One strong sight per main road, each a different thing, with quiet road between them. Table `LWG` in `src/12zzzzz_lwsights.js`.
+
+| road | the sight | size |
+|---|---|---|
+| north-east | an orange freighter on the shore with a painted grin, CHEW-FREE on its side | big |
+| north-west corner | a giant leaning sign: SHOOT; its fallen half says PLEASE DON'T | big |
+| south | a striped pipe you drive through, and one broken ring standing alone before it | big, small |
+| east, over the lake | a broken ring road on four piers, a slab hanging from its end | big |
+| west | a gate of bare rock, 44 m on the outer side, 31 m on the inner (`LAND.ridges` in `lwplan`) | medium, quiet |
+
+* **The homes' landmarks** are 1.6 x wider and 1.7 x taller above 9 m, each in its home's colour. Their feet and what you can bump into are the same.
+* **The ground beside the roads**: large patches of straw, heath, moss and dust, furrows in two fields, a muted tone of its own around each home.
+* Four gantries and one board of build 3 are gone: they stood in front of the new sights.
+* The land is cut into pieces of 420 m, not 200 (`BGL.chunk`): that pays for the sights.
+
+| measured | |
+|---|---|
+| empty map, LOW, upright, 33 views | at most 101 draws, 106k triangles; mostly 1 to 21 draws fewer than before |
+| the same sideways, 49 views | at most 135 draws (before 148), 153k triangles (before 149k); on average 9 draws fewer, 1 to 2k triangles more. Name by name the map's own part moves by -2k to +1.2k; the rest is sky and barrels coming and going |
+| a lap in the truck | 94.3 s and 94.0 s back, no wall touched: as before |
+| across the water, truck | both ways, the same times |
+| `lwClear()` | the same two known places on the banked edge, nothing new |
+
+Weak: the west road is the quietest and its sight the plainest. From the start gate and up the jumps little is new. Between two sights the asphalt itself still looks the same everywhere.
+
+Not checked: a real phone; the cost in a match and under siege with the sights; the jumps, buggy and throwers again; flying things against the ring road; texture memory (no new pictures were added).
+
+Tools: `tools/battle/longwave_eyes.js` (`lwLook('a1')`, `lwCosts()`), `tools/battle/longwave_cost.js` (what draws what).
