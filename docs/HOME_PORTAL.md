@@ -97,3 +97,20 @@ How: what lies wholly behind the pane is not drawn in the old place (`hphMask`, 
 Still over 300k into the hub: the hub's floor + walls are few, big, merged pieces. It is less than the hub costs on its own a moment later.
 
 **The post at a slant**: the nearer the camera is to the frame, the nearer it is held to its middle (.85 -> .28 m), it turns to keep her in the picture (`hmpAim`), and eases back to its own line afterwards (`HPT.sx`). Picture 12.
+
+
+## BUILD 2c: SHOTS THROUGH THE DOOR (`src/12zzx_homeshots.js`)
+Bullets, rockets and grenades, hers and the bots', go in by an open doorway and out by the other, both ways. Picture 13. Test: `node tools/homehub.mjs <out> shots "&portal=1"` (`CLOSE=1`: close camera, pictures only).
+- A shot that reaches a pane in this frame is stepped in two halves by the game's own step function: up to the pane, turned and moved with `hmpMap`, then the rest. So blocks, bots, blasts and the ball over there react as always. Only shots near a pane pay for it.
+- Aim help and homing let go at the door (their target stays on the old side): from there it flies straight.
+- Hub -> arena: the arena sleeps while she is in the hub, so it is woken for the step of that shot only. The ball then flies and bounces by itself (no goals, no score while she is away) and carries on without a jump when she steps in. Its wall and floor sounds are off.
+- While shots are over there the light loose things (smoke, streaks, bits) are drawn in the door's view: hub with the door open 147 draws / 437k triangles standing still, up to 193 / 573k around a burst.
+- Not done: online (the other phones see the shot in the first place only), melee and thrown weapons, vehicles, a beam weapon.
+
+
+## OPEN POINTS (work stopped here, Dec 24; 3172 and 3188 are live)
+1. **Hub triangles with the door open**: 147 draws / 437k standing still, up to 193 / 573k around a burst, 243 / 361k worst frame stepping into the hub (aim: 160 / 220k, crossing 220 / 300k). The hub's floor and walls are a few big merged pieces: cut them into sectors, or give them a light far version. Measure: `tools/homehub.mjs` modes `cross` and `inv`.
+2. **The walk from the hub to the city with `&portal=1`**: never tested. The pictures held back (`HPM.wait`, 12zzx_homemem) go up one every third frame on the way (`HPM.n` counts them): look for hitches, missing pictures, memory.
+3. **Quick play** (switch QUICK PLAY: PORTAL / TRAPDOOR, off): not started. Belongs on the new hub's stage (`?sb=hub2`), once its gate is ready. A door unfolds before her, she walks in by herself and out the other end. hub2 must take its light map size from `hpmEnv()` / `conEnvSize()`.
+4. **The helper robot's face on LOW** (not the portal's): `hbFaceStrip` (src/05w_helperbot.js) copies a canvas into its picture, compressed since "Small sheets" (f718407e): "texSubImage2D: invalid format", so the face probably cannot change. Keep that one picture uncompressed. Not fixed.
+5. **Never checked**: a real phone (memory, hitches, heat), sound, gamepad, online, landscape at a slant, shots with the real fire buttons, the bots' shots through the door. Later: vehicles through the door.
