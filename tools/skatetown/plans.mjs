@@ -1,7 +1,7 @@
 // THE SKATE DISTRICT: three top-down plans (docs/SKATETOWN.md). Metres, y = south on the map, heights in metres.
 //   V: street corners [x, y, radius, height]   P: park pieces { k, n, p: [[x, y, h]...], w, h, d: 1 easy 2 mid 3 daring }   L: ways through the park for the race { n, a, b: [x, y] near the street, p: [[x, y]...], how }
 export const CANAL = { id: 'canal', name: 'CANAL STREET', hook: 'A drained canal cuts through the whole block: drop in anywhere, carve it, pop out where you like.', hw: 3.5, start: [-44, 42],
-  V: [[70, 42, 13, 0], [70, 12, 7.5, 0], [38, 12, 6.8, .5], [38, -6, 6.8, 1], [70, -6, 7.5, 1.5], [70, -50, 24, 3], [20, -50, 8, 3.5], [20, -26, 8, 3], [-14, -26, 8, 3], [-14, -50, 8, 4], [-64, -50, 14, 4.5], [-64, 26, 0, 5.2], [-64, 50, 0, 5], [-64, 72, 9, 3], [-96, 72, 11, .8], [-96, 42, 9, 0]],
+  V: [[70, 42, 13, 0], [70, 12, 7.5, 0], [38, 12, 6.8, .5], [38, -6, 6.8, 1], [70, -6, 7.5, 1.5], [70, -50, 24, 3], [20, -50, 8, 4], [20, -26, 8, 4.4], [-14, -26, 8, 5.4], [-14, -50, 8, 7], [-64, -50, 14, 8.5], [-64, 26, 0, 5.5], [-64, 50, 0, 5], [-64, 72, 9, 3], [-96, 72, 11, .8], [-96, 42, 9, 0]],
   country: [[-100, -64], [-44, -64], [-44, -30], [-100, -30]],
   P: [
     { k: 'canal', n: 'THE CANAL', p: [[-52, -19], [-46, -14], [-39, -7.5], [-31, -2], [-22, 1], [-12, 2.5], [-2, 5.5], [7, 11.5], [15, 19.5], [22, 28]], w: 10, h: 3, d: 1 }, { k: 'bowl', n: 'THE POOL', p: [[-38, 21], [-24, 21]], w: 11, h: 2.6, d: 2 },
