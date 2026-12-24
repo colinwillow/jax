@@ -111,7 +111,6 @@ On now: `?sb=cubetrack`, `?sb=funtrack` (end of the file: standing cars + two RI
 |---|---|
 | `cars: [{ kind, at: () => ({ p, yaw }), speed, lane, not }]` | empty cars; `kind` = `kuro cyan mammoth plain truck bike buggy`; `p` on the ground; with `speed` it drives; `not()` true = leave it out |
 | `pilot(V, speed, lane)` -> `[x, y]` | the sandbox's autopilot as a stick; needed for cars with `speed` |
-| `cannon: true` | she starts with the SUPER CANNON (it refills by itself as in her loadout) |
 | `ready()` | the ground is there |
 | `beside()` -> `{ p, yaw }` or null | where her own car comes back; default 3.6 m to her side |
 | `home(p, yaw)`, `period()`, `side(p)`, `mine(V)` | the buggy's place now; a road that repeats every so many m of z; metres left of the middle (she is thrown the other way); told when her car is back |

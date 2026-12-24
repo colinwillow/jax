@@ -185,7 +185,15 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    - 48 spots round the streets drawn with and without at the same moment: only blinking signs, swaying trees + spinning pickups differ, and those differ without it too. `r19_behind.jpg`. Costs 0.13 ms a frame here.
    - On the open road little is hidden (average of 36 spots 168k > 151k; the worst spot 293k > 280k): long straight views need far versions instead.
 
+28. **The blocks' far sides are not sent** (NEW `src/12zzzzzz_backs.js`, `BKF`; every mode; switch PERFORMANCE > BLOCKS' FAR SIDES, `jax.backs`, live). The city's blocks are single faces in one list a 32 m square. A square that lies wholly to one
+   side of the camera shows none of the faces that look away: they now stand at the end of its list and the draw stops before them. Sorted again when the camera passes a square's edge (two squares a frame) or when the list is sent anyway.
+   - A small win: sixteen views in the city + the fight, 3 - 13 % fewer triangles (399k > 349k at best; two of the fight views moved the other way because the crowd did). Pictures equal: `r20_backs.jpg`.
+   - What is left there: of 58,000 faces sent only 25,000 lay in the view (48,000 are sent now). Smaller squares would cost draws.
+
 ## Tried and left out
+
+- **Leaving objects alone that stand still** (a fight calls `updateMatrix` 11,700 times a frame, 95 % for things that did not move; the heroine's 195 bones are worked out ~14 times over). A version of `Object3D.updateMatrixWorld` that remembers
+  its inputs and skips gave the same matrices to the last bit (240 frames, four places), but the pass took as long as before (0.9 - 1.3 ms against 0.9 - 1.0 for 4,272 objects): walking the tree costs, not the sums. Only fewer objects help.
 - UASTC sheets with the coder's zip-friendly mode (RDO 1): 325 > 287 KB for 2 dB less. Not worth a second look at 48 sheets.
 
 - **Skipping the matrices of things that stand still.** Exact (0 of 4200 matrices differed) and 4200 > 1362 were worked out, but a walk over the scene only went

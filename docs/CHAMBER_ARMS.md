@@ -25,3 +25,12 @@ arms and the iris the kit mounts. Test bench: `?sb=armlab` (the SANDBOX list: AR
 ## Perf panel (MISC)
 ARMS, ARM STRIPS, ARM CABLES, ARM IDLE, ARM SOUND, ARM SPARKS, ARM SHADOWS, ARM LAB. Debug: `window.JAX.arms`.
 Frames: `node tools/armshot.mjs <outdir> <times...>` (env ARMQ, ARMCAM, ARMW / ARMH).
+
+## The arms never go through her (Dec 24, `src/05r2_armclear.js`)
+Colin: "The arms sometimes collide through the character's body. It'd be nice to make them go in front of her body."
+- **Why they did**: only the arm's target was pushed away (a .62 m cylinder + hand spheres), never its limbs; and it was taken before her gun arm, free arm and feet were posed, so it dodged a pose nobody saw.
+- **Now**: capsules measured from her own skin (one per body part, clothes included, three along each weapon) against the arm's own measured widths. `agdSolve` bends the four joints until there is air (5 cm; a working
+  tool 1.5 cm), leaning toward her front. It runs on the wanted pose, on the servo's pose, and once more after she is posed (`agdSafe`, end of the pose chain in `titleRender` / `heroTitlePose`).
+- **Switch**: debug panel, MISC: `ARMS CLEAR OF HER` (`jax.armclear`). Not covered: the ride on the CHOOSE YOUR RIDE page, the arms against each other, the hanging cables.
+- **Check**: `tools/armhero.mjs` steps 60 s per hero and counts the frames with a point of her real skin or weapon inside a real part of an arm.
+  Before: every one of the 18 heroes had some, 1 to 89 of 900 (Mammoth 89, Fuse 55). After: 0 of 900 for all 18.

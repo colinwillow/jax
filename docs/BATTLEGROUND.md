@@ -10,6 +10,8 @@ All in `src/12zzzzz_bgplan.js` unless it says otherwise. Change a number, reload
 | **How big the map is** | `BGP.K` = 1.3 | 1 = 250 m across, 1.3 = 320 m, 1.6 = 390 m. Try without touching a file: `?sb=battle&k=1.5` |
 | **How many roads** | `BGP.roads` | one row = one road. Delete a row and the road is gone; the land closes over it. `dirt: 1` = a worn track, no kerbs, no lines. The first row is the big loop and has to stay |
 | **Hills to hide behind and jump off** | `LAND.kick` | one row each: where, which way it throws you, how high |
+| **The three big forms** (the table, two bluffs) | `LAND.ridges`, the rows with `big: 1` | each point = where, and how high the top is there. `t` = how wide the flat top is, `b` = the steep side. Their cliffs are the first three rows of `LAND.rock` (`h` = a list, one height a point): move both together |
+| **Trees in groups, wrecks, the power line, posts by the tracks, grass on hilltops** | `BGW` in `src/12zzzzz_bgwild.js` | `groves`: where, how wide, trees, rocks. `wrecks`, `line`: one point each. `stake` = metres between two posts. `turf` = from which height the grass gets short, and how short. `&wild=0` = none of it |
 | **Long ridges** | `LAND.ridges` | a line of points with heights; `a` = metres of slope on the easy side, `b` on the steep one |
 | **Rock faces** | `LAND.rock` | a line and a height |
 | **Hollows** | `LAND.dips` | where, how wide, how deep |
@@ -34,8 +36,18 @@ How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the
 - Night: the land has a small light of its own (`BGL.self`), so a hill is dark green, not black.
 - The worn tracks have no painted lines.
 - Checked: a whole match played by itself (5:21, CITY won, no errors), throwers, lifts, footbridge, breaches, side gates, the jump both ways, truck from every home to the middle and to the next home; day, evening, night, dream, upright and sideways. LOW upright, no fight in view: 76 to 118 draws, 109k to 207k triangles. Sideways it is up to 163 draws and 223k.
-- Weak: the worn tracks are very dark at night; a view straight at two hatcheries and a fight can reach 226k to 266k for a moment.
+- Weak: a view straight at two hatcheries and a fight can reach 226k to 266k for a moment.
 - Pictures: `images/feedback/bigpush/battle/land_upright.jpg` (day, night), `land_wide.jpg`, `land_evening_dream.jpg`.
+
+### The big forms and the wild side (`src/12zzzzz_bgwild.js`, pass 1b)
+- **THE TABLE** (east, between quarry and woods): 18 m high, a dirt track over its back, a cliff on the crossing's side. From its top you see the whole map. A buggy going straight at the edge flies about 20 m high and lands by the crossing.
+- **TWO BLUFFS** by the river, 12 m, one on the city's shore, one on the woods': grass behind, rock and water in front. The west stays low: THE HOLLOW and calm ground, so the high side and the low side are two different fights.
+- Between them the ground is calmer (`rough` .34) and has fewer kickers.
+- **The dirt tracks**: grass eats their edge (`BGW_EDGE`, a few lines in the road's own shader, only on tracks), stones, ruts, no puddle on a slope, posts with reflectors that burn at night. The land comes up to them.
+- **A power line** of six masts across the south, one cable torn; groups of trees and rocks; four wrecks.
+- The thin hoops of light in the night sky ("night sky rings") are taken out here.
+- `node tools/battle/land.mjs out.ppm 1.3` draws the land from above in 3 seconds, without a browser. Do that first.
+- Weak: the cliffs cannot be climbed on foot (on purpose: go round, or jump); sideways the views from the city's gate and the table's top cost up to 161 draws / 232k.
 
 ## The four homes (`src/12zzzzz_bghomes.js`)
 - The same yard, walls, gates, pads and colliders for everybody, so it stays fair. Only the skin differs, and the landmark behind the back wall that you see from the whole map:
@@ -47,6 +59,8 @@ How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the
 - LOW, upright, in a match, at each home: 122 to 134 draws, 176k to 210k triangles.
 - Weak: the banner pictures are pale by day; the high street beside the city is still plainer than the home; the landmarks cannot be climbed.
 - Pictures: `homes_upright.jpg` (day, night), `homes_inside_her_view.jpg`, `homes_wide.jpg`, `homes_from_the_middle.jpg` in `images/feedback/bigpush/battle/`.
+
+Floors: a yard's ground is lifted to its home's height (`yards` in bgland, after the road beds are dug), every slab, plinth, pod pad and the launcher's plate has a floor of its own shape. Check: `node tools/battle/floor.mjs battle` (docs/MOTHER_MODE.md, "Feet and floor").
 
 ## The middle and the pads (`src/12zzzzz_bgmid.js`)
 - **Four pads**: THE LAKE (on the footbridge), THE SHOULDER, THE JETTY, THE HOLLOW. Alone on one for 3.5 s and it is yours: 2 chips, then 1 every 7 s. Two sides on it: nothing moves. A side that is out loses its pads.
