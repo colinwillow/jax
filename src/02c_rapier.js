@@ -141,7 +141,7 @@ function rphMesh(fam) { const key = fam && fam !== 'base' && famMesh(fam) ? fam 
   m = new THREE.InstancedMesh(crate ? src.geometry : RBRICK, src ? src.material : debMat, cap); m.name = 'rapier debris ' + key;
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
   m.count = 0; m.visible = false; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.userData.k = crate ? 1 / (CELL * .985) : 1; m.userData.flat = !src; m.userData.n = 0;
-  scene.add(m); RMESH.set(key, m); return m; }
+  scene.add(m); try { kSweep(m); giSweep(m); } catch (e) {} /* (docs/SPEED.md 36) the look + light patches before its first draw: it was compiled plain, drawn, then patched and compiled again */ RMESH.set(key, m); return m; }
 function rphCol(d) { const c = d.color; return (typeof c === 'number' && isFinite(c) && c > 0) ? c : (d.fam && FAMCOL[d.fam]) || 0x5b5162; }
 // write the bodies' poses into their meshes (03_fx updateDebris calls this after its own pieces; n = its flat count, passed through)
 function rphDraw(n) {
