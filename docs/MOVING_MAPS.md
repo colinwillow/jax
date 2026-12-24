@@ -54,27 +54,29 @@ Times: `CHMAP.at`. The parts: `chgPlan`. The robots' two ways in each phase: `ch
 The lean of 16 to 4 for side 1 was in the shared rules, not in the map: found and mended, see docs/MOTHER_MODE.md "Fair: one rule for every side". How to measure: `PAGES=4 node tools/fair.mjs <out.json> 48 'sb=roads&two=1&mom=1&chg=1'`.
 This map's land is an exact mirror since build 3372 (0 of 6660 points differ).
 
-## The end of a match: approved, NOT built
+## The end of a match (BUILD 3)
+| clock | what |
+|---|---|
+| 5:30 | the horn; the yards' lamps flash, both front walls strain, THE WALLS COME DOWN |
+| 5:34 | the court's two floors sink away (k -1.5: open pits, the water in them stands), the gate goes down, both front walls of both yards fold outwards |
+| 5:37.4 | open: phase 3, the robots' lanes lead straight in over the boards |
 
-Approved by the orchestrator (Dec 24) for the changing map only. At 5:30 the horn sounds, the court's two floors sink away and the front wall of both Mothers' yards folds down, so the shortest way leads straight in. Overheating from 5:00 (`MTGR.heat`) ends every match already; this makes the end something you see. In the last series 18 of 20 matches lasted to 5:30; all 80 ended between 4:23 and 7:34.
-How: a fourth time in `CHMAP.at`, a `[330, ...]` step for `hill` in `chgPlan` (deeper than k -1: a new pose in `section`), a new row or a `section` with `ramp: 0` for the yard walls (the base is `TS.P.base`, shared with the Mother Match: replace its wall in the changing map only), a fourth pair in `chgLanes`, `chgPhase`.
+`CHMAP.at[2]` = 334 (the warning is 4 s of it). The walls: `MVK.yardwall` (`12zzzzzz_moving2`), ids `yard0`, `yard1`; the base is built without its front there (`TS.P.base.front`), THE YARD's is untouched. Button THE END NOW.
+- **Nobody jumps any more:** `MVO` = the most a part may move a body: 11 to 24 m/s to the side, 13 up; it keeps the speed it got. Under the falling tower at most .49 m a frame (was 1.8), and she ends free, never inside.
+- `mvBoxes`: a fall inside a box's edge does not lift her on top of it. `TS.still`: no river pull in the pits (it took her through the wall).
+- `TS.bare`: bare earth where the walls land, or grass grows through the boards.
 
-## Known weak
+## Two phones
+`16r_netthings.js` carries it: the clock is the owner's, so the plan runs alike; levers, damage and a late one's state go too. Measured (75 ms, 3 % lost, no picture drawn): same phase, health, robots, winner and end; parts at most .08 of a move apart, the guest .1 to .2 s behind.
 
-- **The shove under the falling tower.** Who stands right under it when it lands is moved up to 1.8 m in one frame (tested at z 20, 16, 11 and on the middle; nobody ended inside it or under the ground). From `mvOut` in `src/12zzzzzz_moving.js:84`: up to .8 s it pushes 14, then 34 m/s, after that all the way at once; and near the top it lifts at once. To try: let the tower's tip push sideways already from the last third of its fall, or spread the last step over 5 or 6 frames.
-- The court still carries over half the robots in every phase (the best way: bridge 45 %, towers 32 %).
-- The groan and the horn are made by the synth. A phone has not heard them.
+## Budget
+Phone upright, LOW, six cameras in each of the four phases, up to 25 robots: at most 107 draws, 179k triangles (limit 160 / 220k).
+
+## Known weak, not checked
+- A real phone; sound (groan, horn, landing are synth) by ear; cars and rockets on the walls that fold; hero bots on a moving part, watched.
+- Who stands in a pit when the end comes has to jump out.
+- The south bank won 33 of the first 48 here though the land's own shape is a mirror. The ground as it is walked on is not quite: `rdTerrAt` lies up to .3 m apart between the banks (the ground's own grid), .6 near the towers. No cause proven; the drawn bank (`16zz_bank`) evens it out.
 - `next` of the crane (its RUN button) turns on in one direction; the plan swings there and back.
 
-## Left for BUILD 3 (not started)
-
-1. The look: junky, painted, on brand (acid green, hot pink, cyan on near-black violet, ink, rust); BUILD 1's parts too. Keep the option `flat: true` of a section (lamps flat in the corners; FUN TRACK uses it, `src/15u_racemoves.js`). It is not the row field `flat` of the tower (`P.K.flat`, its time of falling).
-2. Sound by ear: groan, horn, landing. No metal tink.
-3. Day, evening, night, dream (dream is the default): pictures of each phase. So far only DAY and DREAM were looked at.
-4. Two browsers side by side: `node tools/netplay.mjs <dir> <n> '<query>'`. `MOV.send` / `mvHear` / `mvState` are ready, but nothing calls them in an online match yet, and damage to a tower (`{ i, d }`) is sent and not yet taken in by `mvHear`.
-5. The phone budget again after the look: upright, LOW, 24 robots it was at most 111 draws / 195k triangles from five fixed cameras (limit 160 / 220k), before the land was mirrored.
-6. Not checked: a real phone; rockets and mines on the parts; walking and driving over the parts since the land was mirrored; bot heroes on a moving part, watched.
-7. The menu: OFF until the orchestrator says so. Then `src/17a_onemenu.js`, row `mother`, a `maps:` list (docs/MENU_FLOW.md "A new mode"): `[['yard', 'THE YARD', 'short line', 'sb=roads&two=1&mom=1'], ['<id>', '<NAME>', 'short line', 'sb=roads&two=1&mom=1&chg=1']]`; ONLINE BATTLES works in the same row (its letter M).
-
-Pictures: `images/feedback/moving/`: `changing_plan.jpg`, `build1_bridge.jpg`, `build1_floor.jpg`, `build2_tower.jpg`, `build2_crane.jpg`.
+Pictures: `images/feedback/moving/`: `changing_plan.jpg`, `build1_bridge.jpg`, `build1_floor.jpg`, `build2_tower.jpg`, `build2_crane.jpg`, `build3_end.jpg`, `build3_lights.jpg`, `build3_two_phones.jpg`.
 Tests of a part (stand under it, ride it, park a car on it): `?sb=moving&still=1`, then in the page `mvFire('wall', 1, 0)`, `mvtCar(x, z)`, `mvtRobots(4)`, `update(1/60)` in a loop, and look at `mvSolid(x, y, z, -.05)` for "inside a part". In the arena: `JAX.changing.go(seconds)` puts the match clock there.
