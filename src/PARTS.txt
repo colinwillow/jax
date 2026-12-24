@@ -564,5 +564,6 @@
 12zzzzz_rgkit
 12zzzzz_racegarage
 12zzzzz_rgmenu
+12zzzzz_rgtrack
 15n_cityrace
 15m_herolook
