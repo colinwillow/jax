@@ -11,8 +11,17 @@
 //   your own; out bots stay down), TIME = most KOs. A chip shows it; the end card has REMATCH + BACK TO MENU. SMASHBALL gets the same chip + end card (ARNM).
 // Perf TITLE: PLAY MENU CARDS (jax.modemenu: CARDS / OLD = the old three-tile QUICK PLAY).
 var MODES = { on: (() => { try { return localStorage.getItem('jax.modemenu') !== 'OLD'; } catch (e) { return true; } })(), log: [],
-  CATS: [['explore', 'EXPLORE', 'walk, run, wall-run, find things'], ['drive', 'DRIVE', 'cars and bikes'], ['fight', 'FIGHT', 'you against bots and waves'], ['sport', 'SPORT', 'teams, goals, territory']],
+  CATS: [['new', 'JUST ADDED', 'fresh out of the workshop'], ['explore', 'EXPLORE', 'walk, run, wall-run, find things'], ['drive', 'DRIVE', 'cars and bikes'], ['fight', 'FIGHT', 'you against bots and waves'], ['sport', 'SPORT', 'teams, goals, territory']],
   LIST: [
+    { id: 'garage', cat: 'new', t: 'YOUR GARAGE', s: 'clothes, armour, guns, car and robots: change it all', url: 'sb=garage', tag: 'YOUR STUFF' },
+    { id: 'showroom', cat: 'new', t: 'SHOWROOM', s: 'every car, bike, gun and robot we made, one by one', url: 'sb=showroom', tag: 'SEE IT ALL' },
+    { id: 'fun', cat: 'new', t: 'FUN TRACK', s: 'jumps, a loop, stompers, the lake, short cuts', url: 'sb=roads&fun=1' },
+    { id: 'peak', cat: 'new', t: 'THE PEAK', s: 'climb a mountain, one huge launch, a mad way down', url: 'sb=roads&fun=1&peak=1' },
+    { id: 'cuberace', cat: 'new', t: 'CUBE RACE', s: 'one lap over all six sides of a cube', url: 'sb=cuberace' },
+    { id: 'mother', cat: 'new', t: 'MOTHER MATCH', s: 'your robots against theirs: break their Mother first', url: 'sb=roads&two=1&mom=1', tag: 'VS BOTS' },
+    { id: 'mech', cat: 'new', t: 'BIG LUG', s: 'open the crate, climb in, smash everything', url: 'sb=mech' },
+    { id: 'supers', cat: 'new', t: 'SUPER ATTACKS', s: 'every hero has one: try them all', url: 'sb=supers' },
+    { id: 'breakaway', cat: 'new', t: 'CAR WRECKER', s: 'shoot, bomb and ram a car to pieces', url: 'sb=breakaway' },
     { id: 'alley', cat: 'explore', t: 'NIGHT ALLEY', s: 'the alley, the market, out into the city', url: 'sb=nightalley', tag: 'START HERE' },
     { id: 'street', cat: 'explore', t: 'CITY STREETS', s: 'two-lane streets, the freeway, ramps, the tower', url: 'sb=street' },
     { id: 'story', cat: 'explore', t: 'HAZARD CITY', s: 'drop in from the sky: robots, hives, the open city', f: () => qdGo('story') },
