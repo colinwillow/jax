@@ -329,7 +329,7 @@ function bbxFoldUI() { if (BBX.ui || !document.body) return; const el = document
 const BBG = { on: (() => { try { return localStorage.getItem('jax.bbxg') !== '0'; } catch (e) { return true; } })(), mp: (() => { try { return localStorage.getItem('jax.bbxmp') !== '0'; } catch (e) { return true; } })(),
   st: 'off', t: 0, a: new THREE.Vector3(), b: new THREE.Vector3(), yaw: 0, near: 3.2, far: 14, dur: 2.6, panel: null, closed: false, btn: null, inited: false };
 function bbgSave() { try { localStorage.setItem('jax.bbxg', BBG.on ? '1' : '0'); localStorage.setItem('jax.bbxmp', BBG.mp ? '1' : '0'); } catch (e) {} }
-function bbgAllowed() { if (!BBG.on || BBX.sb) return false; if (typeof selecting !== 'undefined' && selecting) return false; if (!BBG.mp && typeof NET !== 'undefined' && NET.on) return false; return true; }
+function bbgAllowed() { if (!BBG.on || BBX.sb || !havHas('box')) return false; if (typeof selecting !== 'undefined' && selecting) return false; if (!BBG.mp && typeof NET !== 'undefined' && NET.on) return false; return true; }
 // (1276) MEMORY. The kit's own cost: the wear map (512^2, ~1.4 MB with mips), its bone texture (tiny), ~1.6 MB of vertex buffers, 2 programs (body, glow).
 // LITE: when the tracked GPU textures are already past BBX.liteMB, the kit is built without the wear map (vertex colours only). WARM: in play, the kit is
 // built + drawn once, hidden far below, while the play loader is still up (it is small), so the first MUSIC tap compiles / uploads nothing. The chip gets a
@@ -444,7 +444,7 @@ function vcbGod() { return typeof GOD !== 'undefined' && GOD.on && VCB.godAll; }
 function vcbBikeEnsure() { if (typeof BIKE === 'undefined') return false; const B = BIKE; if (!B.on && !B.city) B.city = true;
   if (!B.built && typeof bkCityBuild === 'function' && player && !(typeof selecting !== 'undefined' && selecting)) { try { bkCityBuild(); VCB.bikeBuilt = (VCB.bikeBuilt || 0) + 1; } catch (e) { console.warn('vcb bike build', e); } }
   return !!B.root; }
-function vcbPress(kind) { if (!VCB.on || BBX.sb || (typeof selecting !== 'undefined' && selecting)) return; if (VCB.st === 'idle' && (VCB.charge >= 1 || vcbGod())) { VCB.cur = kind || VCB.pick; if (VCB.cur !== 'JET') vcbBikeEnsure(); vcbBuild(); VCB.st = 'hold'; VCB.g.visible = true; vcbLids(0, 0); try { sfxSet('ui', .6, .9, 1); } catch (e) {} bbxTone('latch', .8); }
+function vcbPress(kind) { if (!VCB.on || BBX.sb || !havHas('car') || (typeof selecting !== 'undefined' && selecting)) return; if (VCB.st === 'idle' && (VCB.charge >= 1 || vcbGod())) { VCB.cur = kind || VCB.pick; if (VCB.cur !== 'JET') vcbBikeEnsure(); vcbBuild(); VCB.st = 'hold'; VCB.g.visible = true; vcbLids(0, 0); try { sfxSet('ui', .6, .9, 1); } catch (e) {} bbxTone('latch', .8); }
   else if (VCB.st === 'hold') vcbThrow(); }
 VCB.godAll = (() => { try { return localStorage.getItem('jax.godveh') !== '0'; } catch (e) { return true; } })();
 function vcbThrow() { VCB.T = VCB.H = 0; VCB.v0 = null; const P = player, fx = Math.sin(player.yaw), fz = Math.cos(player.yaw); VCB.a.copy(VCB.g.position); let x = P.pos.x + fx * 3.5, z = P.pos.z + fz * 3.5, y = P.pos.y;
@@ -519,7 +519,7 @@ const THR = { sel: (() => { try { const v = localStorage.getItem('jax.thrsel2');
   K: { nade: { i: '●', c: '#ffd0ee', n: 'GRENADES' }, bike: { i: '▣', c: '#36eeff', n: 'BIKE' }, jet: { i: '✈', c: '#8fd0ff', n: 'JET' }, box: { i: '♫', c: '#ff5fd2', n: 'BOOMBOX' } } };
 function thrSwapOn() { return THR.sel === 'BOTH' || THR.sel === 'SWAP'; }
 function thrSpinOn() { return THR.sel === 'BOTH' || THR.sel === 'SPIN'; }
-function thrItems() { const L = ['nade']; if (THR.sel === 'OFF' || BBX.sb) return L; const vOK = VCB.on && VCB.st === 'idle' && (VCB.charge >= 1 || vcbGod()), jet = typeof jetSpawn === 'function';
+function thrItems() { const L = ['nade']; if (THR.sel === 'OFF' || BBX.sb) return L; const vOK = VCB.on && havHas('car') && VCB.st === 'idle' && (VCB.charge >= 1 || vcbGod()), jet = typeof jetSpawn === 'function';
   if (vOK && (vcbGod() || VCB.pick !== 'JET' || !jet)) L.push('bike'); if (vOK && jet && (vcbGod() || VCB.pick === 'JET')) L.push('jet'); if (typeof bbgAllowed === 'function' && bbgAllowed() && BBG.st === 'off') L.push('box'); return L; }
 function thrLoad(k, quiet) { if (!thrItems().includes(k)) k = 'nade'; const was = THR.cur; THR.cur = k; if (!quiet && k !== was) { try { sfxSet('ui', .5, .7, .75); } catch (e) {} bbxTone('latch', .7); try { haptic(12); } catch (e) {} } thrDraw(true); }
 function thrSpin(d) { const L = thrItems(); if (L.length < 2) { thrLoad('nade', true); return; } const i = Math.max(0, L.indexOf(THR.cur)); THR.dir = d * 360 / L.length; thrLoad(L[(i + d + L.length) % L.length]);
@@ -558,8 +558,8 @@ const PEZ = { mode: (() => { try { const v = localStorage.getItem('jax.pez2'); r
   order: [], h: 40, gap: 10, ids: ['bbxbtn', 'vcbbtn', 'vcbjet'], st: null };
 function pezWants(id) { const e = document.getElementById(id); if (!e) return false; if (typeof selecting !== 'undefined' && selecting) return false;
   if (id === 'bbxbtn') { if (typeof BBG === 'undefined' || !(bbgAllowed() || BBG.st !== 'off')) return false; return !(THR.cur === 'box'); }
-  if (id === 'vcbbtn') { if (!VCB.on || BBX.sb) return false; if (VCB.st !== 'idle' && VCB.cur !== 'JET') return VCB.st === 'hold'; const ready = VCB.charge >= 1 || vcbGod(); if (!ready) return false; return THR.cur !== 'bike' && !(THR.cur === 'jet' && !vcbGod()); }
-  if (id === 'vcbjet') { if (!VCB.on || BBX.sb || !vcbGod() || typeof jetSpawn !== 'function') return false; if (VCB.st === 'hold' && VCB.cur === 'JET') return true; return VCB.st === 'idle' && THR.cur !== 'jet'; }
+  if (id === 'vcbbtn') { if (!VCB.on || BBX.sb || !havHas('car')) return false; if (VCB.st !== 'idle' && VCB.cur !== 'JET') return VCB.st === 'hold'; const ready = VCB.charge >= 1 || vcbGod(); if (!ready) return false; return THR.cur !== 'bike' && !(THR.cur === 'jet' && !vcbGod()); }
+  if (id === 'vcbjet') { if (!VCB.on || BBX.sb || !havHas('car') || !vcbGod() || typeof jetSpawn !== 'function') return false; if (VCB.st === 'hold' && VCB.cur === 'JET') return true; return VCB.st === 'idle' && THR.cur !== 'jet'; }
   if (PEZ.extra[id]) { try { return !!PEZ.extra[id](); } catch (e) { return false; } } return false; }
 /* a future summon / power item joins the stack: PEZ.add('its-button-id', () => is it ready) */
 /* (Dec 9) the robot SUMMON button ('hbsum', 05w) sits DIRECTLY ABOVE the goggles in every layout (the stack is built bottom-up) */
@@ -654,7 +654,7 @@ function hudlStyle() { if (HUDL.st) return; HUDL.st = document.createElement('st
     + ' html.dk #bbxbtn { transform: scale(var(--dk)); transform-origin: 0 100%; } /* (1599) desktop: the MUSIC button */'
     + ' #fpschip.coremini { top: var(--fpsT) !important; right: var(--fpsR) !important; left: auto !important; } .trshide { display: none !important; }';
   document.head.appendChild(HUDL.st); }
-function coreBarIds() { const vis = e => e && getComputedStyle(e).display !== 'none'; const out = []; for (const id of HUDL.ids) { const e = document.getElementById(id); if (!e) continue;
+function coreBarIds() { const vis = e => e && getComputedStyle(e).display !== 'none'; const out = []; for (const id of HUDL.ids) { const e = document.getElementById(id); if (!e || !havBtn(id)) continue;
     if (typeof PEZ !== 'undefined' && PEZ.ids.includes(id)) { if (typeof pezWants === 'function' && !pezWants(id)) { e.classList.add('pezo'); continue; } e.classList.remove('pezo'); } else if (!vis(e)) continue;
     if ((id === 'vcbbtn' || id === 'vcbjet') && !e.querySelector('.lic')) e.insertAdjacentHTML('beforeend', PZI[id === 'vcbbtn' ? 'bike' : 'jet']); out.push(e); } return out; }
 function coreBar() { const on = HUDL.core && !(typeof selecting !== 'undefined' && selecting); document.body.classList.toggle('corebar', on); if (!on) return false; hudlStyle(); if (typeof pezMatchStyle === 'function') pezMatchStyle();
@@ -1631,7 +1631,7 @@ var VEH1 = { footB: [1.2, .5], footJ: [1.7, 1.25], minD: 0, on: (() => { try { r
 const _v1A = new THREE.Vector3(), _v1B = new THREE.Vector3();
 function veh1Kind() { const k = VCB.pick === 'JET' && typeof jetSpawn === 'function' ? 'JET' : 'BIKE'; return k; }
 function veh1Riding() { return (typeof BIKE !== 'undefined' && BIKE.ride) || (typeof JETV !== 'undefined' && JETV.ride); }
-function veh1Deploy(kind) { if (!VCB.on || BBX.sb || (typeof selecting !== 'undefined' && selecting) || VCB.st !== 'idle' || !player) return false;
+function veh1Deploy(kind) { if (!VCB.on || BBX.sb || !havHas('car') || (typeof selecting !== 'undefined' && selecting) || VCB.st !== 'idle' || !player) return false;
   if (!(VCB.charge >= 1 || vcbGod())) { const b = VCB.btn; if (b) b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(0)' }], { duration: 220 }); try { sfxSet('ui', .4, .6, .65); } catch (e) {} return false; }
   VCB.cur = kind; if (kind !== 'JET') vcbBikeEnsure(); vcbBuild(); VCB.st = 'hold'; VCB.g.visible = true; vcbLids(0, 0); VCB.t = 0; const P = player; P.throwYaw = P.yaw; P.throwT = 0; P.nadePend = null; try { sfxWhoosh(); } catch (e) {} bbxTone('latch', .8);
   VCB.st = 'v1toss'; VCB.t = 0; VEH1.n.dep++; return true; }
@@ -1657,7 +1657,7 @@ function veh1FoldTick(dt) { const t = (VCB.t += dt), E = bbxEase, g = VCB.g, P =
   const u = Math.min(1, (t - .62) / .3); bbgHand(_v1A); g.position.lerpVectors(VCB.a, _v1A, u * u); g.position.y += Math.sin(u * Math.PI) * .4; g.scale.setScalar(1 - .7 * u); g.rotation.y += dt * 9;
   if (u >= 1) { g.visible = false; g.scale.setScalar(1); VCB.st = 'idle'; VCB.f1 = VCB.f2 = 0; VEH1.out = null; VCB.charge = 1; bbxTone('latch', .7); veh1UI();
     if (VEH1.next) { const n = VEH1.next; VEH1.next = null; setTimeout(() => veh1Deploy(n), 120); } } }
-function veh1Tap() { if (!VEH1.on) return; VEH1.n.tap++; if (VEH1.out) veh1Fold(); else veh1Deploy(veh1Kind()); }
+function veh1Tap() { if (!VEH1.on || !havHas('car')) return; VEH1.n.tap++; if (VEH1.out) veh1Fold(); else veh1Deploy(veh1Kind()); }
 function veh1Pick(kind) { VCB.pick = kind; vcbSave(); veh1UI(); try { sfxSet('ui', .5, 1.15, 1.25); } catch (e) {}
   if (VEH1.out && VEH1.out !== kind) { VEH1.next = kind; veh1Fold(); } }
 function veh1UI() { document.body.classList.toggle('veh1', VEH1.on); const b = VCB.btn; if (!b) return; if (!VEH1.on) { b.classList.remove('vout'); return; }
@@ -2033,7 +2033,7 @@ const tpkFmt = n => n === Infinity ? '∞' : String(n);
    never overlap) -- and PLACED by the HUD layout solver (hlaySolve: nearest to centred above the slot, inside the safe area, above the bottom bar, clear of the
    gun / grenade / reload buttons, the maps, the panels). The loaded one: a bright border + a check. */
 TPK.cw = 46; TPK.chh = 54; TPK.gap = 6; TPK.padX = 7;
-function tpkOpen() { const b = TPK.btn, r = b.getBoundingClientRect(); if (!r.width) return; TPK.open = true; TPK.ring.style.display = 'none'; const M = TPK.menu; M.innerHTML = ''; TPK.chips = []; const K = tpkKinds(), n = K.length;
+function tpkOpen() { if (!havHas('balls')) return; const b = TPK.btn, r = b.getBoundingClientRect(); if (!r.width) return; TPK.open = true; TPK.ring.style.display = 'none'; const M = TPK.menu; M.innerHTML = ''; TPK.chips = []; const K = tpkKinds(), n = K.length;
   const S = typeof SAFE !== 'undefined' ? SAFE : { l: 0, r: 0, t: 0, b: 0 }, W = innerWidth, avail = Math.max(TPK.cw + 2 * TPK.padX, W - S.l - S.r - 16), maxC = Math.max(1, Math.min(n, Math.floor((avail - 2 * TPK.padX + TPK.gap) / (TPK.cw + TPK.gap))));
   /* every layout from one row (maxC columns) down to one column: each placed by the solver; the one whose bottom-centre lands nearest the slot wins (a narrow phone: two rows low beside the buttons beats one row mid-screen) */
   const obst = typeof hlayObst === 'function' ? hlayObst().filter(q => q[4] !== 'corebar' && q[4] !== 'thrpick') : [], top = typeof HUDL !== 'undefined' && HUDL.rect && document.body.classList.contains('corebar') ? HUDL.rect.y : r.top, sx = r.left + r.width / 2;

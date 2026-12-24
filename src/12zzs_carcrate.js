@@ -9,7 +9,7 @@ try { const v = +localStorage.getItem('jax.carstreak'); if (v) HCK.streak = v; }
 /* ---- PUT AWAY */
 const hckBurn = V => { const C = typeof BRK !== 'undefined' ? BRK.car : null; return !!V.wreck || !!(C && C.V === V && (C.fuse >= 0 || C.st.blown || C.st.core > BRKCORE * .8)); };
 /* the car she could put away now: whole, empty, standing, not burning, within reach */
-function hckCar() { const V = HC.V, P = player; if (!V || HC.away || HC.fly || HCK.folding || HC.rest !== 'car' || !HC.S || HC.sec < HC.S.end || !hcCrateOn() || !V.near || V.ride || V.board || selecting || GF.local || gioRiding() || Math.hypot(V.vel.x, V.vel.z) > 1.5 || hckBurn(V)) return null; return V; }
+function hckCar() { const V = HC.V, P = player; if (!V || !havHas('car') || HC.away || HC.fly || HCK.folding || HC.rest !== 'car' || !HC.S || HC.sec < HC.S.end || !hcCrateOn() || !V.near || V.ride || V.board || selecting || GF.local || gioRiding() || Math.hypot(V.vel.x, V.vel.z) > 1.5 || hckBurn(V)) return null; return V; }
 function hckFold() { const V = hckCar(); if (!V) return false; HCK.folding = true; HC.rest = 'crate'; HC.show = false; V.vel.set(0, 0, 0); V.near = false; HCTH.lamp = undefined; hcMotor(V, .5); try { sfxSet('ui', .4, .85, .9); haptic(12); } catch (e) {} return true; }
 /* it is in her pack (12zzm hcFlyTick 'pack'): a catch and a click, the vehicle button says so */
 function hckGot(p) { HCK.n.away++; const C = typeof BRK !== 'undefined' ? BRK.car : null; if (C && C.V === HC.V) try { brkClear(C); } catch (e) {} /* what was dented comes out whole */ hckHave(p); lootToast('CAR IN YOUR PACK', 0xff3ad2); }
