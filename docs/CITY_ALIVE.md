@@ -96,5 +96,31 @@ Five small open places, each with its hero in it, doing what they do. She turns 
 - **Switch**: Perf VEHICLES/ROADS, CITY ENEMIES (`jax.cityenemies`), reloads. Debug: `JAX.cityTrouble.stat()`.
 - Not built: online (each player has their own), a name or a voice for them.
 
-## 5: to do
-One sky spot: a launcher from the street up to THE LAST SHOP (docs/SKIES.md).
+## 5. THE WAY UP (`src/15m_citycannon.js`)
+The hero cannon we already had (`cannon`, src/13d_toys.js) stands beside the start straight at (-12, 104), on a round of planks under a sign UP. USE: she climbs in, the fuse burns, about 4 s of flight, and she lands on the deck of THE LAST SHOP (docs/SKY_SECRETS.md), facing its open door. No second sky place: the shop is finished and has the reward (her first good is free; the chest holds the bigger jet tank).
+- Tested by script: 4 flights of 4 land at (5.5, 56, 144); top of the arc 63 m; 9 m clear of the rafts; the flyover's edge is 4 m west of the arc.
+- TO MOVE IT: `SKYC.at`. Three things must hold: north of the deck; inside 90 m of it (the deck exists only while she is near and high up); the arc clear of the two rafts at (0, 32, 114) and (15, 44, 124).
+- The street gate has no view that shows it: its cost was measured by hand, see the table.
+
+| night, LOW, upright | without | with |
+|---|---|---|
+| 60 m down the road | 137 draws / 244k | 139 / 249k (over 220k either way) |
+| 25 m | 112 / 224k | 115 / 231k |
+| 12 m | 108 / 200k | 110 / 204k |
+
+- Not checked: a real iPhone, a real press of USE, sound, online, what a second player sees of the flight.
+- Pictures: `images/feedback/city_alive/cannon_*.jpg`.
+
+## HANDOVER
+All five steps are in. One file per step, one table per file, so a place moves or goes by one row:
+| what | file | table | switch / debug |
+|---|---|---|---|
+| rides | `src/15i_cityrides.js` | see 1 | see 1 |
+| heroes | `src/15j_cityheroes.js` | `CTYH` | see 3 |
+| trouble | `src/15k_citytrouble.js` | `CTRB.table` | Perf: CITY ENEMIES · `JAX.cityTrouble.stat()` |
+| the cannon | `src/15m_citycannon.js` | `SKYC` | `JAX.cityCannon.use()` |
+
+Open:
+1. WAITING FOR COLIN: the map (section 2), a bigger layout, and what gets locked or boarded up.
+2. Over the LOW budget (160 draws, 220k triangles) in some views, with or without these places: guarded corner 1 from the road, and most sideways views.
+3. Never tried on a real iPhone, or with two players: robots are each player's own.
