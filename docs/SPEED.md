@@ -170,6 +170,14 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    - `ctxReload` keeps the sky's first light picture (6 MB) beside the new one after a REAL lost context; others may still point at it, so left.
    - The gate's texture line was saved again: the graffiti sheet was one channel, which the counter never counted (0), and is counted now. This server unpacks ETC1S to a byte a pixel, twice what a phone should use.
 
+26. **The tracks in seven draws** (NEW `src/12zzzzzz_roadweld.js`, `RWE`; LOW; switch PERFORMANCE > TRACK DRAWS, `jax.rweld`; `JAX.RWE.set(0 / 1)` live). Road, far road, ground, rock, walls, roadside and lights were ~130 meshes of seven
+   materials, 30 - 45 of them drawn at once, some again in the puddles. Now one mesh a material: three draws the first stretch in view and `onAfterRender` sends the rest of the list with `WEBGL_multi_draw` (the program and the corners are still bound,
+   so no new shader). The pieces stay in `RD.G` with their own `.visible` and `.layers` (near / far road, mirror, flight), only `isMesh` is false: **code that looks for them must take `m.isMesh || m.userData.rweld`**. Cells of 48 m instead of 130 - 260 leave out
+   more that is out of view, and equal corners are stored once.
+   - Ten views round the fun track, sideways, average: 129 > 68 draws, 192k > 122k triangles; the worst 182 > 69 and 300k > 176k. The track's shapes 18.9 > 10.2 MB. The peak's worst view 138 > 72 draws, the plain track 148 > 76, the arena 120 > 111.
+     The garage's way out of the iris (upright, four players): 149 > 109 draws, 238k > 189k. Same moment drawn both ways: no more difference than two pictures of the old way. `r18_funtrack.jpg`
+   - The build takes ~0.7 s here, behind the loader. A phone's driver still walks the list piece by piece: the saving in ms there is not known from here.
+
 ## Tried and left out
 - UASTC sheets with the coder's zip-friendly mode (RDO 1): 325 > 287 KB for 2 dB less. Not worth a second look at 48 sheets.
 
