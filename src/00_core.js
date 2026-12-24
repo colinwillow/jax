@@ -50,11 +50,11 @@ if (FPO.on) try { const MP = THREE.Material.prototype, OBC0 = MP.onBeforeCompile
     return S.E.slice().sort((a, b) => { const ra = a.k ? rk(a.tag) : FPO.rank.length + 1, rb = b.k ? rk(b.tag) : FPO.rank.length + 1; if (ra !== rb) return ra - rb;
       const ta = a.k ? a.tag : '', tb = b.k ? b.tag : ''; if (ta !== tb) return ta < tb ? -1 : 1; const sa = a.f ? String(a.f) : '', sb = b.f ? String(b.f) : ''; return sa < sb ? -1 : sa > sb ? 1 : 0; }); }
   Object.defineProperty(MP, 'onBeforeCompile', { configurable: true, get() { const S = this.__fpo; return S && S.E.length ? S.O : OBC0; },
-    set(f) { const S = st(this); if (typeof f !== 'function' || f === OBC0) { S.E = S.E.filter(e => e.k && !e.f); S.pend = null; return; } if (f === S.O) return;
+    set(f) { if (globalThis.LVER) globalThis.LVER.gen++; /* 00s: a patch can change another material's key too */ const S = st(this); if (typeof f !== 'function' || f === OBC0) { S.E = S.E.filter(e => e.k && !e.f); S.pend = null; return; } if (f === S.O) return;
       if (f.__fpoC || !chO.test(String(f))) S.E = S.E.filter(e => e.k && !e.f);   /* (another material's composite, copied: a replace too) */   /* a replacing patch: the old shader parts go (their keys stay, as before) */
       if (S.pend && S.pend.k && !S.pend.f) S.pend.f = f; else { S.pend = { f, k: null, tag: '' }; S.E.push(S.pend); } } });
   Object.defineProperty(MP, 'customProgramCacheKey', { configurable: true, get() { const S = this.__fpo; return S && S.E.length ? S.K : KEY0; },
-    set(k) { const S = st(this); if (typeof k !== 'function' || k === KEY0) { for (const e of S.E) e.k = null; S.E = S.E.filter(e => e.f); S.pend = null; return; } if (k === S.K) return;
+    set(k) { if (globalThis.LVER) globalThis.LVER.gen++; const S = st(this); if (typeof k !== 'function' || k === KEY0) { for (const e of S.E) e.k = null; S.E = S.E.filter(e => e.f); S.pend = null; return; } if (k === S.K) return;
       if (k.__fpoC || !chK.test(String(k))) { for (const e of S.E) e.k = null; S.E = S.E.filter(e => e.f); }   /* a replacing key */
       if (S.pend && S.pend.f && !S.pend.k) S.pend.k = k; else { S.pend = { f: null, k, tag: '' }; S.E.push(S.pend); } } });
 } catch (e) { FPO.err = 1; console.warn('[fpo]', e); }
