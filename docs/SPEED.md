@@ -135,6 +135,16 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 18. **The squids in held views** (`00d_skylife`): whenever a tool held the camera (`JAX.camHook`: the route's stations, the street gate, placelive) all six sky squids were drawn, in view or not: every still view read up to 28k triangles
    (+ 14k in the puddle mirror) too high. In play they were always tested properly. They are now tested against the held view. Still-view triangles from before build 3180 are too high by that much.
 
+19. **The loading helpers end** (`src/00u_letgo.js`, all machines). Eight workers (4 for models, 4 for pictures, those with 17 MB of memory each) lived for the whole session; no counter of ours sees them. 25 s after
+   the last work they end; the next load starts new ones by itself. Perf PERFORMANCE: LOADING HELPERS (`jax.helpers`), next load.
+20. **No second copy of compressed pictures** (same file, LOW). Three keeps a picture's unpacked data for good, only for a lost context. The small file is kept instead; 20 s after the picture went to the chip its data goes, and after a lost
+   context it is unpacked again before anything is sent (`ktlAll`, first line of `ctxReload`). The chip's copy is never freed or rebuilt. Tested: context lost on purpose in the street and the city, 65 of 65 and 57 of 57 back, same picture.
+   - A picture sent again after its data went would be black for a moment: `JAX.letgo.KTL.miss` counts it, `.who` names it. 0 in street, city, fight, track, mart, alley.
+   - On the way: `t.clone()` made three send the same picture again for every new concrete wall. Copies of compressed pictures no longer do.
+   Perf PERFORMANCE: PICTURE COPIES (LOW) (`jax.ktxcopy`), next load.
+   **19 + 20 together, the game's whole process as Linux counts it (one run each): street 1,024 > 913 MB, city 935 > 888 MB.** The kept files (17 MB in the street) sit in the browser's own process.
+   A phone's numbers will differ; Safari shows them only with a Mac attached.
+
 ## Tried and left out
 
 - **Skipping the matrices of things that stand still.** Exact (0 of 4200 matrices differed) and 4200 > 1362 were worked out, but a walk over the scene only went

@@ -7,6 +7,8 @@ SEVEN = the id `peaches` (pink pigtails, eye patch, torn 07 shirt). PEACHES is a
 - **Where:** plan metres -94.5, 24, at the end of the long straight at x -95; the flyover (deck about 12 m up) passes right behind it, the tram round its north-east corner.
 - **Files:** `src/12zzzz_sevenhome.js` (all of it; its head tells the layout in the tower's own metres). Plan `images/feedback/homes/seven_plan.png`, painting `images/reference/bigpush/homes/seven_concept.webp`.
 - **The way up:** wall run up the foot (7.6 m, or hop up the crates) > double jump to a balcony (10.9) > round the back (11.8; a plank from the flyover joins here) > double jump over the mattresses (they throw her back up) > a window cage (14.3) > the garden (16.3) > a basket winds her up to the den (29.2).
+- **The den** (`src/12zzzz_sevenden.js`): a place of its own ON TOP of the tower, there only while somebody is up there. Row fields in `12zzzz_cityplaces.js`: `over: 'seven'` (it stands on that row), `when(x, y, z, isThere)` (build / drop), `inn` (whose light is on her). Its own metres: y 0 = the den's floor (29.2). The machine `svdMachine` + `svdHoop`, her nest of screens round the empty chair (`SVD.her`), racks, bunk, the hack's console (`SVD.desk`).
+- **Seen from inside**, the city is drawn only through the hole (`CPLS.room` gives the veil in cityplaces the openings of a room), and the tower's outside is not drawn.
 - **After the first time** (`jax.sevenhome`) the basket also waits on the foot's roof (7.9).
 - **Down:** the zip cable on the lip (RIDE), about 8 s along the straight.
 - **Tests:** `node tools/placelive.mjs &`, then send it `tools/homes/sevenclimb.js` as `js` (`window.__legs` picks legs, `window.__chain = 1` = all in one go without being put down) and `tools/homes/sevendown.js` (basket from below, the zip).
@@ -19,3 +21,20 @@ Pictures: `images/reference/bigpush/hero_homes/`: `kilo_plan` (to scale), `kilo_
 - **From the road:** two giant arms on the roof hold a wrecked car up; furnace light runs down the wet road.
 - **From the gate:** a car on the round pad, black against the furnace, an arm on each side. Nothing competes with it.
 - **Inside (32 x 38 x 13 m):** left the parked rides, the stair, his office up on the mezzanine; right the wall of parts, the belt, the crusher; a clear lane through the middle and out at the back.
+
+**Built (step 2, Dec 24):** the whole building, walked and driven through. Sandbox `?sb=bigshop`. Pictures: `images/feedback/bigpush/hero_homes/kilo_step2_up.webp` + `_side`.
+- Files: `src/inside/bigshop.js` (the building; `HERO` on top is the one id to swap), `src/12zzzz_bigshop.js` (its row in `CPL.table`, its far version), sheet `images/reference/bigpush/inside/kilo_sheet.webp` (pack: `python3 tools/inside_pack.py kilo`, then `node tools/inside_ktx.mjs kilo`).
+- New for every place: `far3(A)` in a row = a far version built in 3D instead of a card; `seen` / `peek` in a room's def = drawn from further off / looked into through an open door only from this near; a lane's `dip: metres` = its mouth lies under the road first, so the two never flicker.
+- The drive billboard of sample 380 stood in the middle of the block: it moved 28 m to the driver's right (over the houses there).
+- Walls no longer flicker with daylight: the room's bounds in the kit got .1 m of slack.
+- No real pit: an indoor building has no dug floor yet. A glowing grate lies under the lift instead.
+- **What you do there (step 3, Dec 24).** The room's own toys are in `src/inside/bigshop.js` (`toyInit`, `toyTick`); what touches the real game is in `src/12zzzz_bigshop.js` (`BSH`, debug `JAX.bigshop`).
+  - THE PAD: drive on, stop: the arms work on the ride, its pieces fly home, it is new. On foot beside her own car: PAINT, the next ready-made look; her own look stays in the round (kept in `jax.paint.kilo.*`).
+  - THE BAYS: three real rides (`BSH.bays`), one lies in pieces: BUILD puts it together, TAKE IT sets it on the pad as her ride and her old one goes into the bay.
+  - THE BELT: START, then KICK the trash (bag, bear, pizza boxes) into the fire and let metal go to the crusher. A wrong one costs two. Five lamps = the hoist works from then on (`jax.kilohoist`).
+  - THE HOIST: the plate behind the gate carries her through the roof hole; a chest stands at the front edge (rich the first time, `jax.kilochest`, a little every 45 s after that).
+- **Kilo (step 5, Dec 24).** `BSOWN` in `src/12zzzz_bigshop.js`. Who lives there is the room's one id, `HERO` in `src/inside/bigshop.js` (any hero in CHARS works; if she IS that hero, nobody stands there). He is loaded when she comes within 48 m and freed past 80 m.
+  - Three spots (`BSSPOT`): beside the pad, the belt, the bench under the office. He goes to the belt while she plays there and to the pad while a ride is worked on; else he does his rounds. He turns to her, steps aside for cars, dances when the hoist wakes.
+  - Lines (`BSLINE`, a shuffled deck each): on entering, coming back, at the belt, right / wrong kicks, mended, nothing to mend, paint, a ride taken or built, the sleeping hoist, shots in the hall, idle. `R.said` in the room is the hook. Debug: `JAX.bigshop.say('won', 1)`. No recorded voice yet.
+- **Haze on the outsides (kit.js, all inside-kit houses):** starts at 24 m and is thinner (.0055), so the front has its colours by day.
+- **Triangles from behind the building looking north:** the street alone is 213k there, with it about 240k.

@@ -328,7 +328,7 @@ const FXREL = { on: TRICKS.on && (() => { try { const v = localStorage.getItem('
       if (L.length) { const now = performance.now(); for (const t of L) { FXREL.T.set(t, now); t.userData._fxHeld = false; } } }
     else if (mat && mat.map && FXREL.T.has(mat.map)) { FXREL.T.set(mat.map, performance.now()); mat.map.userData._fxHeld = false; } /* the same sheet on a plain material: in use too */
     return rbd.apply(this, arguments); }; }
-function fxImgOk(t) { const im = t.image; if (!im) return false; if (typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap) return im.width > 0; return (im.width || im.naturalWidth || 0) > 0; }
+function fxImgOk(t) { const im = t.image; if (!im || t.$ktl) return false; /* (00u) a compressed sheet: small on the chip, its data may be gone */ if (typeof ImageBitmap !== 'undefined' && im instanceof ImageBitmap) return im.width > 0; return (im.width || im.naturalWidth || 0) > 0; }
 setInterval(() => { if (!FXREL.on || !playSettled()) return; const now = performance.now();
   for (const [t, at] of FXREL.T) { if (t.userData._fxHeld || now - at < FXREL.idle * 1000) continue; if (t.userData.memRel || !fxImgOk(t)) { FXREL.T.delete(t); continue; }
     const im = t.image, w = im.width || im.naturalWidth || 0, h = im.height || im.naturalHeight || 0; try { t.dispose(); t.userData._fxHeld = true; FXREL.n++; FXREL.mb += w * h * 4 / 1048576; } catch (e) {} } }, 5000);

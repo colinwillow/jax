@@ -5,6 +5,7 @@
 00s_lightver
 00ta_sheetlist
 00t_smallsheets
+00u_letgo
 00c_backdrop
 00d_skylife
 00b_gravity
@@ -494,7 +495,9 @@
 12zzzz_opplay
 12zzzz_oppark
 12zzzz_cityplaces
+12zzzz_bigshop
 12zzzz_sevenhome
+12zzzz_sevenden
 12zzzz_downtown
 12zzzz_sidestreet
 12zzzz_farweld
@@ -539,8 +542,11 @@
 15f_skythings4
 15g_squidfar
 15g_ridepick
+15g_ridepaint
+15g_riderec
 15h_skysecret
 15i_cityrides
+15j_cityheroes
 15i_netline
 15j_netcars
 15k_netlook
