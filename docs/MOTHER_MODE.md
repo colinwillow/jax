@@ -20,6 +20,16 @@
 ## Open
 Can the Mother be moved at all; how long a match lasts; what happens to pods when their owner dies; whether bots play the other side first (yes, proposed).
 
+# HANDOVER (Dec 24, build 3130: stopped here until Colin has played; his opinion counts more than more machine matches)
+**Open, in this order**
+1. **Nobody has played it yet**: only machines, no phone. Ask first: is the throw fun, is the power worth the race, do the arrows read as the front, is the rival fair at each level.
+2. **Matches run a bit over the wanted 5 to 6 minutes** (battleground 5:13 to 6:48 on the last numbers, arena 6:18 and 6:42; two each, so rough). Turn: `MTGR.ramp` / `ramp2` (hits at a Mother grow over time, battleground / arena), `MTGR.pack` (most the robots together take a second), `MTGR.heat` (overheating from, s).
+3. **Robots and pods may pop in at 68 m** in the arena on LOW (`marTick`, the `cT` part): not seen in motion. If it shows: a longer distance, but watch the 220k triangles at home.
+4. Not checked: the wheel on pad and keys, a tap beside it closing it, the sounds, evening light, the path grid's second of work at the arena's start (it has no start screen of its own).
+5. Not built: the builder robot making upgrades by itself; online (hooks only: chips, purchases and throws each go through one function with a side, `mtgGain`, `mtgBuy`, `mtgThrow`).
+
+**How to test without playing**: `JAX.mothergame.MMG.auto = 'medium'` puts a machine on our side, `.start('hard')` begins against that rival, `.step(1/60)` runs one frame (about five minutes of match in four to five real minutes, headless); each finished match is a line in `MMG.log` (winner, length, health, chips, `dm` = damage by hero / robots / burn, `tl` = both Mothers' health every 30 s). `JAX.motherarena.n` counts throws and powers. Set `JAX.hiveBall.HBL.hold = false` first.
+
 # BUILT (the battle on the robot battleground, `?sb=mother`)
 
 ## The Mother (12zzx_mother = her shape, 12zzx_motherplay = her life)
@@ -76,7 +86,7 @@ All eight ended with a Mother broken. After these the overheating was moved from
 - **The throw**: a plate beside each Mother throws a hero over the wall on to the court in 1.75 s (`marPad`, `marThrow`, `marFly`). She starts right behind hers. The machine hero uses it whenever it saves 14 m or more.
 - **The power**: 1.2 s into the match the press on the court is full. Whoever reaches it first has its chips, a 12 s rush of robots (as after a K.O.) and two quick ones from the Mother. Loads again after 70 s. For 10 s after it the machine heroes fight each other when they are near, before they shop.
 - **The lanes**: two squads of three go over the court, the third over the bridge (`MOM.laneFn`, `marLane`). Arrow plates in the ground show both; each has the colour of the side whose robot passed last and points its way: that is the front.
-- **The gates** stay open in a match: they knew the player and the robots, not the other hero, who stood behind his own.
+- **The gates** stay open in a match: they knew the player and the robots, not the other hero, which stood behind its own.
 - **LOW**: pods and robots beyond 68 m are not drawn (the Mother is). Worst view with everything grown 125 draws / 198k triangles (was 169 / 261k).
 - Measured: the two heroes meet after about 6 to 18 s (before: often not in the first minute). Full matches with all this: medium 6:18 (ours, 157 / 0), hard 6:42 (rival, 0 / 163).
 
