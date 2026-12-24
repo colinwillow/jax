@@ -178,6 +178,13 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
      The garage's way out of the iris (upright, four players): 149 > 109 draws, 238k > 189k. Same moment drawn both ways: no more difference than two pictures of the old way. `r18_funtrack.jpg`
    - The build takes ~0.7 s here, behind the loader. A phone's driver still walks the list piece by piece: the saving in ms there is not known from here.
 
+27. **Nothing is drawn behind the houses, and the streets' blocks + road in two draws** (NEW `src/12zzzzzz_behind.js`, `BHD`; `RWE` of item 26 now at the end of `stMake`, in slices; LOW; switches PERFORMANCE > BEHIND THE HOUSES, live, and TRACK DRAWS, reload).
+   Every frame the 618 house solids give a skyline round the camera (1024 directions, only those in view); a cell of the blocks or the road, or a standing mesh, that lies below it and further off is skipped. `BHD.rx` = which places outside `RD.G` count,
+   `BHD.no` = what is never hidden (sky, lamps, marks). The camera inside a house = everything is drawn. The side street's own hider (12zzzz_sidestreet) stays.
+   - HONEY's corner towards the road (sideways): 191 > 123 draws, 312k > 182k triangles. The street gate: the start 160 > 123 draws, downtown looking west 157 > 125, the rest 2 - 18 fewer. The route's street, moving: 119 > 99 draws, 182k > 159k. Streets' shapes 16.7 > 9.3 MB.
+   - 48 spots round the streets drawn with and without at the same moment: only blinking signs, swaying trees + spinning pickups differ, and those differ without it too. `r19_behind.jpg`. Costs 0.13 ms a frame here.
+   - On the open road little is hidden (average of 36 spots 168k > 151k; the worst spot 293k > 280k): long straight views need far versions instead.
+
 ## Tried and left out
 - UASTC sheets with the coder's zip-friendly mode (RDO 1): 325 > 287 KB for 2 dB less. Not worth a second look at 48 sheets.
 

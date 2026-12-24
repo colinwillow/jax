@@ -433,6 +433,9 @@
 12zzzzz_bgmatch
 12zzzzz_bgmid
 12zzzzz_bgtoys
+12zzzzz_bgdrive
+12zzzzz_bgyards
+12zzzzz_bgswitch
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
@@ -461,6 +464,7 @@
 12zzz_peakline
 12zzz_peak
 12zzz_peakart
+12zzz_funart
 12zzz_derbyline
 12zzz_derby
 12zzz_skatetownline
@@ -574,6 +578,7 @@
 15q_racecity
 15r_cityjump
 15r_citycut
+15p_cubeducks
 15r_citysee
 12zzzzz_rgkit
 12zzzzz_racegarage
@@ -583,13 +588,17 @@
 15n_cityrace
 15m_herolook
 15o_raceonline
+15o_rgonline
 12zzzzzz_carbalance
 12zzzzzz_roadweld
+12zzzzzz_behind
 15r_sidedoor
 15s_racefriends
 15t_racetwo
 16a_sideview
 16b_reveal
+15wa_things
+15x_animemouth
 15w_world
 15x_worldplace
 15y_worldroad

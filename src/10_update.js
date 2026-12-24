@@ -615,8 +615,8 @@ function update(dt) {
     camera.position.set(cx, sy + SELW.camH, back);
     const tx = portraitS ? 0 : cx + back * Math.tan(Math.atan2(-cx, back) + Math.atan(-((typeof selWideX === 'function' ? selWideX() : null) ?? (typeof tqX === 'function' && tqX()) ?? SELW.x) * camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)))); // wide: she sits at SELW.x across
     const dd = Math.hypot(tx - cx, back); camera.clearViewOffset(); camera.lookAt(tx, camera.position.y + dd * Math.tan(SELW.camP * Math.PI / 180), 0); camera.updateMatrixWorld();
-    { const v = selRoot.getWorldPosition(_v).project(camera), FT = (typeof tqFeet === 'function' && tqFeet()) || SELW.feet, want = 1 - 2 * (portraitS ? FT[0] : FT[1]), W = innerWidth, H = innerHeight;
-      if (isFinite(v.y)) camera.setViewOffset(W, H, 0, Math.round((want - v.y) / 2 * H), W, H); /* a window lower in the picture = she rides up */ }
+    { const v = selRoot.getWorldPosition(_v).project(camera), FT = (typeof tqFeet === 'function' && tqFeet()) || SELW.feet, want = 1 - 2 * (portraitS ? (typeof chbFeet === 'function' ? chbFeet(FT[0]) : FT[0]) : FT[1]), W = innerWidth, H = innerHeight;
+      if (isFinite(v.y)) camera.setViewOffset(W, H, 0, (want - v.y) / 2 * H, W, H); /* a window lower in the picture = she rides up */ }
     if (typeof cineCam === 'function') cineCam(dt); /* (1011) the crate CINEMATIC's shots, blended over the title camera (08c) */
     taimTarget(Math.atan2(cx, back)); // (466) the cursor's 3-D point, from the camera just placed
     camLook.set(P.pos.x, P.pos.y + 1, P.pos.z);
@@ -1506,7 +1506,7 @@ renderer.setAnimationLoop(() => {
   if (!PAUSE.on) try { tubesTick(RECS[charId], dt); } catch (e) { if (!TUBES.err) { TUBES.err = 1; console.warn('tubes', e); } } /* (07, build 686) ROACH's live tubes, after the pose */
   if (!selecting) try { bodyCull(); } catch (e) { if (!BCULL.err) { BCULL.err = 1; console.warn('body cull', e); } } /* (12) bots / puppets off-screen: not drawn */
   if (!selecting) try { hlbTick(dt); } catch (e) { if (!HLB.err) { HLB.err = 1; console.warn('hidden bodies', e); } } /* (1086) the failsafe: a live body hidden > 1 s is shown (12) */
-  titleRes(); /* (629) the title at the device's own ratio (TITLE RES), the game at AUTO's (08 TQ) */ lightLean(); if (typeof SPL3 !== 'undefined' && SPL3.on) { try { spl3Frame(dt); } catch (e) { if (!SPL3.err++) console.warn('[splash3]', e); } } /* (2029) ?splashscene=1: the MAJIA sting's source scene */ else if (selecting) titleRender(dt); else if (WARMUP.noDraw) { /* (1059) the staggered warm-up slices: the loader covers the screen, so no scene draw between them (each slice = one cheap frame) */ } else { titleLeave(); shardFaces(camera); im0Tick(); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
+  titleRes(); /* (629) the title at the device's own ratio (TITLE RES), the game at AUTO's (08 TQ) */ lightLean(); if (typeof SPL3 !== 'undefined' && SPL3.on) { try { spl3Frame(dt); } catch (e) { if (!SPL3.err++) console.warn('[splash3]', e); } } /* (2029) ?splashscene=1: the MAJIA sting's source scene */ else if (selecting) { XRAY.off = true; try { titleRender(dt); } finally { XRAY.off = false; } } else if (WARMUP.noDraw) { /* (1059) the staggered warm-up slices: the loader covers the screen, so no scene draw between them (each slice = one cheap frame) */ } else { titleLeave(); shardFaces(camera); im0Tick(); XRAY.off = xrayRoom(); try { lookRender(scene, dt); } finally { XRAY.off = false; } } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
   PERF.lastCpu = performance.now() - now; try { sysFrameEnd(PERF.lastCpu); } catch (e) {} lateTick(dt, PERF.lastCpu); /* this frame's CPU time: a compile stalls here */
 });
 // a handle for the headless pose checks (tools/posecheck_game.mjs): orbit the camera, drive the sticks, read state
