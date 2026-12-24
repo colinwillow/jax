@@ -162,13 +162,44 @@ Her own robots keep doing what she tells them. For every side: x 1.45 walking pa
 | a home under siege, LOW, upright | 106 to 146 draws, 180k to 217k; one moment 138 / 245k |
 | the same sideways | **over the limit**: up to 182 draws, 290k |
 
-Fairness of those 12 matches, each type three times at each home (place 1 = best; fair = 2.5 and 3 wins). Measured BEFORE HIGHROCK's gathering place was moved:
+### Is the map fair?
 
-| home | average place | wins | | type | average place | wins |
-|---|---|---|---|---|---|---|
-| HIGHROCK | 3.42 | 1 | | cars | 2.33 | 4 |
-| HARBOUR | 2.08 | 4 | | towers | 2.25 | 4 |
-| THE SINK | 1.67 | 6 | | wasps | 2.75 | 2 |
-| THE BANK | 2.83 | 1 | | walkers | 2.67 | 2 |
+Place 1 = best; fair = 2.5 on average and a quarter of the wins. In every round each type lives equally often at each home.
 
-HIGHROCK's front is a cliff, so its enemies come in by the east side, past nobody: its robots gathered in front. They gather by the east gate now (`LWW.at`).
+| home | round 1 (12 matches) | rounds 2 to 4 together (29 matches) | wins of 29 |
+|---|---|---|---|
+| HIGHROCK | 3.42 | 2.66 | 5 |
+| HARBOUR | 2.08 | 2.14 | 13 |
+| THE SINK | 1.67 | 2.52 | 7 |
+| THE BANK | 2.83 | 2.69 | 4 |
+
+Chance alone moves each of the numbers from 29 matches by about 0.2.
+
+| type | rounds 2 to 4 | wins of 29 |
+|---|---|---|
+| cars | 2.59 | 6 |
+| towers | 2.72 | 7 |
+| wasps | 2.69 | 7 |
+| walkers | 2.00 | 9 |
+
+* **What was wrong:** HIGHROCK's front is a cliff, so its enemies come in by the east gate, all at one spot. Its own robots gathered in front of the Mother, beside that line. Of the attackers that got near, 82 % reached her (60 to 63 % at the other homes). Its robots now gather on the line (`LWW.at[0]`).
+* **HARBOUR** looked too strong in rounds 2 and 3 (1.6). In round 4 other sides lived in the homes (`NBT.setFlip`), and it came to 2.92. So its lead is not shown to come from the map, but it is the home to watch.
+* **Walkers** are the strongest type here (2.00). Not touched: the types are shared by all maps.
+* Rounds 2 to 4 are not all the same rules: in round 2 HIGHROCK's robots stood at (24, 12), since then at (32, 2).
+
+### Weak
+
+* Sideways, a home under siege costs up to 182 draws and 290k triangles on LOW; the limit is 160 / 220k. Most of it is shared: robots, cars, heroes.
+* Her copy that shows through walls was drawn in every picture looked at, 12 500 triangles, also when nothing hid her (shared, not touched).
+* Two places on the race road's banked edge show up in `lwClear()` as solid (222, -148 and -224, 147): it is the road's own tilt 3 m ahead of the probe. No car touched anything there.
+
+### Not checked
+
+A real phone; online with friends; rival cars against each new barrier; blades and hover board; the summit track; the jumps and the ways once more after the last savings (those only change what is drawn).
+
+### Handover
+
+* Everything is on main. Switches: `&lwlook=0` = the old look; `LWW.on` = the waves (console: `JAX.longwaveWaves`).
+* Tests, in a `live.mjs` with `SB=sb=longwave`: `match.js` `bgmFair(12)` (about four minutes a match), `longwave_drive.js` `lwJump`, `lwGo`, `lwClear`, `lwSolid`. For fairness always turn the sides over the homes as well (`NBT.setFlip(1..3)`): without it a home and a side number cannot be told apart.
+* In `MGM.auto` she stands far away, and robots far from her are not drawn: for pictures or numbers of a fight set `MGM.auto = null` and let her stand there.
+* Next, in this order: sideways cost, a match on a real phone, a moving part in the west or east gap.
