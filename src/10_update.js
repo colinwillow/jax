@@ -602,7 +602,7 @@ function update(dt) {
   P.pos.y -= _stDy;
   selLights(selecting, dt);
   if (selecting) { // the select stage: a close, slightly low view; he stands turned 3/4 (SEL.yaw) so the shouldered RPG reads side-on
-    const portraitS = innerHeight >= innerWidth, back = (portraitS ? SELW.pBack : SELW.back) / (SELW.zoom || 1) * (typeof selWideBack === 'function' ? selWideBack() : 1) /* (1611) SELECT WIDE CENTRED: a step back, head-room under the logo */ /* (build 767) TITLE HERO SIZE */ / (!portraitS && typeof CHB !== 'undefined' && CHB.live && CHB.view === 'TITLE' ? CHB.wZoom : 1) /* (08e, his: 'the hero BIGGER in landscape, filling the tube') */, t = clock * .15;
+    const portraitS = innerHeight >= innerWidth, back = (portraitS ? SELW.pBack : SELW.back) / (SELW.zoom || 1) * (typeof selWideBack === 'function' ? selWideBack() : 1) * (FLOW.rdp ? cyrBack(portraitS) : 1) /* (15g) a step back for the ride */ /* (1611) SELECT WIDE CENTRED: a step back, head-room under the logo */ /* (build 767) TITLE HERO SIZE */ / (!portraitS && typeof CHB !== 'undefined' && CHB.live && CHB.view === 'TITLE' ? CHB.wZoom : 1) /* (08e, his: 'the hero BIGGER in landscape, filling the tube') */, t = clock * .15;
     const sy = selRoot.position.y, cx = .35 + Math.sin(t) * .25;
     // (build 411, his: "turn them to FACE THE CAMERA more ... they can face the camera straight for now"): every hero faces the camera, SEL.turn off it for shape
     P.yaw = taimYaw(Math.atan2(cx, back), dt); selRoot.rotation.y = P.yaw + (typeof LOCK !== 'undefined' && LOCK.open ? LOCK.spin : 0); /* (965) the LOCKER turntable (08b) */ selGround(); // (build 436) + her aim at the cursor
@@ -1700,6 +1700,7 @@ const SANDBOXES = [
   { q: 'sb=orbit', name: 'GRAVITY ORBIT', d: 'the flat world + floating cubes with their own gravity' },
   { q: 'sb=planet', name: 'PLANET CITY', d: 'Planet City step 1: OUR city (the seeded city grid: its streets, block buildings, breakables, look) drawn bent onto a 255 m ball -- streets curve over the horizon; the other faces are a painted stand-in; FLY OUT (perf MISC: PLANET) to see the whole ball' },
   { q: 'sb=w1cube', name: 'W1 GRAVITY CUBE', d: 'World 1 piece 2: the 48 m gravity cube world over a stand-in slab + tower; the stand-in pad flies her onto it; walk all 6 faces to the power node on the hidden face (05zo)' },
+  { q: 'sb=skyhive', name: 'THE SKY HIVE', d: 'a round machine in the sky with its own gravity. Get shot up to it, take its three machines apart, and it throws you home (docs/SKY_HIVE.md)' },
   { q: 'sb=w1sphere', name: 'W1 SPHERE', direct: true, d: 'World 1 piece 3: the little round block PLANET (6 m) over the city -- its COLOUR LOCK: 8 sections cycle colours; slam / land on / hit each one while it shows the same colour, all 8 before the clock runs out, and it opens to the core; perf DEBUG: W1 SPHERE rows (puzzle COLOUR / BANDS / NONE, put her on the landing / socket) (12s)' },
   { q: 'sb=w1tiers', name: 'W1 TIERS', direct: true, d: 'World 1 piece 3: the SPINNING TIERS -- a floating block of three turning tiers, a colour on each side; every hit stops the next tier; line the colours up (or match the socket) and it drops into its socket; perf DEBUG: W1 TIERS rows (MATCH / SOCKET, reset) (12s)' },
   { q: 'sb=beacon', name: 'SECTOR BEACON', d: 'clear the bases, take the crystal: the beacon lights up, READY to arm' },
@@ -1767,6 +1768,7 @@ const SBF = {
   'sb=world1': ['WORLD 1', 'the whole Sector 01 blockout: drop in, first street, first spider fight'],
   'sb=w1core': ['WORLD 1', 'piece 1: the 60 m core tower -- climb it, light its beams'],
   'sb=w1cube': ['WORLD 1', 'piece 2: the 48 m gravity cube -- walk all 6 faces to its node'],
+  'sb=skyhive': ['WORLD 1', 'a small round machine in the sky, its own gravity, three beats'],
   'sb=w1sphere': ['WORLD 1', 'piece 3: the little round block planet + its colour lock'], 'sb=w1tiers': ['WORLD 1', 'piece 3: the spinning tiers puzzle'],
   'sb=w1pads': ['WORLD 1', 'piece 4: start pad, launcher cannon, exit pad'],
   'sb=w1bld': ['WORLD 1', 'kit: every building part on a shelf'],

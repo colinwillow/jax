@@ -1,7 +1,10 @@
 00_core
 00m_pshare
 00n_weld
-00q_offcard 00s_lightver 00ta_sheetlist 00t_smallsheets
+00q_offcard
+00s_lightver
+00ta_sheetlist
+00t_smallsheets
 00c_backdrop
 00d_skylife
 00b_gravity
@@ -303,6 +306,8 @@
 12zzr_egg
 12zzr_chopper
 12zzr_fatwheels
+12zzr_ring
+12zzr_battergun
 12zzr_vehshow
 12zzr_gunpaint
 12zzs_ultrasuit
@@ -435,6 +440,7 @@
 12zzz_suphoney
 12zzz_supbug
 12zzz_supseven
+12zzz_suproach
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
@@ -464,6 +470,7 @@
 12zzzg_garageshow
 12zzzh_garageloads
 12zzzi_garagefx
+12zzzj_ballfx
 12zzzi_garagepieces
 12zzzi_garagerail
 12zzzj_carnet
@@ -512,9 +519,15 @@
 14d_goalmore
 14e_goalpick
 15z_onebutton
+15a_skyhive
+15b_skyhplay
+15c_skyhbeats
 15a_skies
 15b_skybox
 15c_skythings
+15d_testmenu
 15d_skythings2
 15e_skythings3
 15f_skythings4
+15g_squidfar
+15g_ridepick

@@ -1,12 +1,12 @@
 # THE MOTORCYCLES
 
-Design sheet: `images/reference/bigpush/vehicles/bikes.webp` (six of them). Built: **THE CHOPPER**, **FAT WHEELS**. The old motorcycle (05m) is a different thing, untouched, on its own switch.
+Design sheet: `images/reference/bigpush/vehicles/bikes.webp` (six of them). Built: **THE CHOPPER**, **FAT WHEELS**, **THE RING**, **THE BATTERING GUN**. Next: the rat, the stub. The old motorcycle (05m) is a different thing, untouched, on its own switch.
 
-They belong to nobody, so they are fleet vehicles (`docs/VEHICLES.md`): in the drive lot (`?sb=drive`, in front of the row of cars), in the showroom (`?sb=showroom&piece=chopper`, `&piece=fatwheels`), in the paint shop.
+They belong to nobody, so they are fleet vehicles (`docs/VEHICLES.md`): in the drive lot (`?sb=drive`, in front of the row of cars), in the showroom (`?sb=showroom&piece=chopper`, `&piece=fatwheels`, `&piece=ring`, `&piece=battergun`), in the paint shop.
 
 | what | where |
 |---|---|
-| shape, folding, the kit both share (`mbk..`) | `src/12zzr_chopper.js`; `src/12zzr_fatwheels.js` |
+| shape, folding, the kit both share (`mbk..`) | `src/12zzr_chopper.js`; `src/12zzr_fatwheels.js`; `src/12zzr_ring.js`; `src/12zzr_battergun.js` |
 | life: lean, wheelie, slide, stand, hands, hover, paint shop + showroom rows | `src/12zzzzz_motorbikes.js` |
 | paint | `tools/vehicles/paint_chopper.py`, then `tools/herocar_crate.py chopper`, then `tools/vehicles/ink.py chopper` |
 
@@ -31,8 +31,27 @@ Two hollow tyres (.62 + .5 m wide), nothing in them, held by the rim. In the cra
 - Paint: `paint_fatwheels.py`; `dazzle()` = slanted fields of pink, bone, near-black.
 - Cost: 14.9k triangles near, 7.9k far.
 
+## THE RING
+She sits inside a wheel of 2.1 m that turns round her; a small wheel out in front on a long fork. Front wheel at z 1.25, the ring's middle at z -.95 (`RNGG`).
+- **The ring** = six arcs (`ringA..F`), each its own part: they break off one by one, and unfold over the top. It rolls by its own radius (`moto.sk` = the cars' wheel radius / this wheel's).
+- **The cradle** (seat, engine, tank, bar, pegs, stand: `RNGCR`) hangs on rollers in the ring: `X.cr` = how far it has swung (rad, + = forwards, up), a pendulum in `FLTD.ring.tick`: `swing` = [how much, spring, damping, the most]. Hard brakes throw it up, the gas leaves it behind (less). `vehPose` is wrapped so that she is posed in the cradle's own frame.
+- **THE COIN** (`coinRun`, numbers in `COIN`): boost, then the e-brake within .7 s of game time (thumb: flick up, pull down; keys: Shift, then Space). It stops, the fork comes up, it spins on the spot, knocks what stands within 2.9 m, the left stick pushes it about; walls throw it back. Brake let go (or 6 s): round until it looks where she steers, else where the camera looks, then away. The camera's heading stands still meanwhile. `JAX.motorbikes.COIN.hits`.
+- **Hover**: the ring lies down under the yoke like a saucer and spins, the front wheel lies flat. An arc must not cross the yoke's plates, so the spin stops first, one arc takes its own path between them (`rngAt`, `flat`; `moto.hs`). Its two jets have their own places (`moto.jl`).
+- Paint: `paint_ring.py`. Its plates are the piece RING PLATES in the paint shop.
+- Cost: 15.5k triangles near, 8.2k far.
+
+## THE BATTERING GUN
+Two wide wheels behind each other between two long arms, a skid between two shields in front, one gun of seven barrels out of the engine, a wedge of a bonnet over it (`BTGG`).
+- **The gun** (`BATT`): her fire button. It runs up first (`up` s), then slow hard shots (`cd`, `dmg`), each kicks it back (`X.gk`). It turns with the skid and `yaw` / `lo` / `hi` beyond that; what the crosshair is on further round gets her pistol in one hand.
+- **It pushes through**: mass 3 (as the truck), so `carHit` throws other vehicles off; `battRam` hits what stands before the skid from 4 m/s on, by its speed, and costs it 5 %; block walls are the cars' own `ctcSmash`. Heavier needs harder springs (`drive.k`, `cR`).
+- Leans hardly (`lean2` .3), turns late (`quick`), no front wheel to lift.
+- The skid sparks on the ground above 9 m/s. Without it the shields go too, without the gun its barrels, without the bonnet the bar, without both arms the wheels.
+- Hover: the arms move out (`splay`), the wheels lie flat between them.
+- Paint: `paint_battergun.py` (bone, orange, dark slate, brass; yellow and black shells).
+- Cost: 15.1k triangles near, 8.7k far.
+
 ## Another one
-A row in `FLTD` with `at`, `spin`, `bar`, `moto`, `drive`, `box3`; a `FLEET.park` place + `FLEET.q.push`; `HVFOLD`, `FPSHOP`, `SHOWPIECES` rows. All at the foot of the two files.
+A row in `FLTD` with `at`, `spin`, `bar`, `moto`, `drive`, `box3`; a `FLEET.park` place + `FLEET.q.push`; `HVFOLD`, `FPSHOP`, `SHOWPIECES` rows. Wheels of other sizes or places: `moto.sk`, `.wz` (the line it lifts about), `.jl`, `.scp` (where metal scrapes). All at the foot of the two files.
 
 ## Tests
 - Shape: `node tools/hs_view.mjs '[{"car":"chopper","yaw":40,"st":{"turn":0.35}}]' out.jpg 1` (10 s)
@@ -48,3 +67,5 @@ Cost: 1 draw + shadow, 15.5k triangles near, 8.7k far, one 1024 picture. No shad
 ## HANDS AND FEET
 - `def.grip` = [up, forward, middle]: the way the grip tube runs inward, and its middle along z. The tube is .019 thick, `hgWheel` closes the hand on .02: thicker, and the hands lie on top of it. The bar must be in reach of Cyan's arms, the shorter ones.
 - `J.hands.mk = 1; J.hands.dbg` = palm distance in cm (0 = on it), `short` = how far the arm is too short.
+- A tyre's segments must be a multiple of its `rep`, or the pattern runs out of its cell (seen in the paint shop first).
+- The orange patch on FAT WHEELS' tyre tops in the lot is the low sun, not paint.

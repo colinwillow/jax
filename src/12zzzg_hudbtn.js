@@ -10,13 +10,13 @@ function hbtArt(kind, rim, fill, tick) { const u = s => 'url("data:image/svg+xml
   return u(`<path d="${p}" fill="${fill}" stroke="#0a0414" stroke-width="3"/>${kind === 'tab' ? dots(5, 43) : dots(5, 47)}<path d="${p}" fill="none" stroke="${rim}" stroke-width="1.8" stroke-linejoin="miter"/>`
     + (kind === 'tab' ? `<path d="M1.500 17V10.200L10.300 1.500H18L14.500 5H11.800L5 11.800V13.500Z" fill="${tick}"/><path d="M47 3.600h5" stroke="${rim}" stroke-width="1.200" opacity=".7"/>` : `<path d="M1.500 18V10.500L10.500 1.500H18.500L15 5H12L5 12V14.500Z" fill="${tick}"/><path d="M41.500 50.500L50.500 41.600V46.500L46.500 50.500Z" fill="${rim}"/>`)); }
 { const I = ' !important', INK = 'rgba(16,8,32,.72)', LIT = 'rgba(10,62,82,.82)', HOT = 'rgba(96,14,84,.86)', DIM = '#8f7fc2', C = '#19eef8', P = '#ff2fd0';
-  const plates = ['cam', 'bbxbtn', 'fltbtn', 'rideExit', 'hoverBtn', 'rideIn', 'ixbtn', 'carAway', 'swbtn'], tabs = ['hbsum', 'gog', 'vcbjet', 'vcbbtn', 'thrpick', 'skbtn', 'suitbtn'], rounds = ['bombbtn', 'powbtn', 'jvExit', 'empbtn'];
+  const plates = ['cam', 'bbxbtn', 'fltbtn', 'rideExit', 'hoverBtn', 'rideIn', 'ixbtn', 'carAway', 'swbtn', 'tmbtn'], tabs = ['hbsum', 'gog', 'vcbjet', 'vcbbtn', 'thrpick', 'skbtn', 'suitbtn'], rounds = ['bombbtn', 'powbtn', 'jvExit', 'empbtn'];
   const sel = (L, s = '', pre = 'html.hbt body') => L.map(i => `${pre} #${i}#${i}${s}`).join(', '), bg = (k, r, f, t) => 'background-image: ' + hbtArt(k, r, f, t) + I + ';';
   const base = `background-color: transparent${I}; background-size: 100% 100%${I}; background-position: 0 0${I}; background-repeat: no-repeat${I}; background-origin: border-box${I}; background-clip: border-box${I}; border-color: transparent${I}; box-shadow: none${I};`;
   const st = document.createElement('style'), D = 'html.hbt body.cdock', N = 'html.hbt body:not(.cdock)'; st.textContent =
     `${sel([...plates, ...tabs, ...rounds])} { ${base} } ${sel([...plates, ...tabs], '', 'html.hbt body')} { border-radius: 0${I}; }
     ${sel(plates)}, ${sel(tabs, '', N)} { ${bg('plate', DIM, INK, P)} } ${sel(tabs, '', D)} { ${bg('tab', DIM, INK, P)} } ${sel(rounds)} { ${bg('round', DIM, INK, P)} }
-    ${sel(['cam', 'bbxbtn', 'fltbtn', 'swbtn'], '.on')}, ${sel(['hoverBtn'], '[style*="220, 235, 245"]')}, ${sel(tabs, '.on', N)}, ${sel(tabs, '.ready', N)} { ${bg('plate', C, LIT, P)} }
+    ${sel(['cam', 'bbxbtn', 'fltbtn', 'swbtn', 'tmbtn'], '.on')}, ${sel(['hoverBtn'], '[style*="220, 235, 245"]')}, ${sel(tabs, '.on', N)}, ${sel(tabs, '.ready', N)} { ${bg('plate', C, LIT, P)} }
     ${sel(tabs, '.on', D)}, ${sel(tabs, '.ready', D)} { ${bg('tab', C, LIT, P)} }
     ${sel(plates, ':active')}, ${sel(tabs, ':active', N)}, ${sel(tabs, '.hold', N)} { ${bg('plate', P, HOT, C)} } ${sel(tabs, ':active', D)}, ${sel(tabs, '.hold', D)} { ${bg('tab', P, HOT, C)} } ${sel(rounds, ':active')} { ${bg('round', P, HOT, C)} }
     html.hbt body #vcbbtn#vcbbtn::after { content: ''; position: absolute; left: 3px; right: 3px; bottom: 0; top: 10px; pointer-events: none; background: linear-gradient(0deg, rgba(25,238,248,.26) var(--c, 0%), transparent var(--c, 0%)); }

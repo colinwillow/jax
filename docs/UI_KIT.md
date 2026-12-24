@@ -53,6 +53,11 @@ The originals are in `images/reference/bigpush/menus/`. `python3 tools/uikit_pac
 
 The first call loads the art, which takes a moment. If your card must be right the first time it opens, call `uiKit()` when your sandbox is built.
 
+## Test rooms: ONE test menu, never buttons over the game
+
+Colin has had to say this more than once. `src/15d_testmenu.js` puts one small plate beside the music and TV buttons; tapping it folds out the room's test buttons. It starts closed.
+Build your row of test buttons as a `div` with `data-testbar` (or the usual fixed bar) and add it to the body: it is moved into the menu by itself. Never place test buttons anywhere else.
+
 ## The buttons on the screen
 
 `src/12zzzg_hudbtn.js` skins the play buttons (camera, music, TV, EXIT, HOVER, GET IN, weapons, bomb, the bottom row). Places, sizes and jobs belong to their own files. What you press is a cut-corner plate, what you fire is round, the bottom row stands on the screen's edge. Violet rim = there, cyan = on or ready, pink = pressed.
