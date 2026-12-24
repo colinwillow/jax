@@ -131,6 +131,8 @@ Address: `sb=roads&fun=1&rg=1&race=1&online=1&lvl=medium` (open race) or `&match
 - `NCR.hide` is 1 while the ring runs; the race's clock runs from the first second (`frcTick` with `RCM.st` 'wait').
 - Test: `ROOM=- node tools/netplay.mjs <dir> 2 '<query>'`.
 
+![online: the plate, up, the row, the grid, GO](../images/feedback/racegarage/9_online_upright.webp)
+
 ## Not there yet
 - The plate itself is still matt (no reflection).
 - Your car can be the same model as a rival's (his own art, his own driver).
