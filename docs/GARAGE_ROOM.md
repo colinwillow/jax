@@ -47,7 +47,7 @@ Until build 3045 no other player saw a hero car at all, only bikes. Now each sta
 
 ## Walls and panels
 - **The rail** holds nine of her real pieces in the paint of her ready-made looks (`GRHL`: look, slot), arms turned down, one draw, about 40k triangles with ink. What she wears is off its hanger. The drawn garment (`grpCloth`) is only what the robot brings her.
-- **No crowns, robot portraits or word stickers:** `carve.py` (`SWAP`) lays carved pictures over those cells of the older sheets, same ids (first versions in `images/reference/bigpush/garage/stickers_*_old.webp`), and makes prints 16 to 35. About 69 stickers in the older sheets are still the old hand: new sheets need painting (`tools/paint_sheet.sh`), not done.
+- **No crowns, robot portraits or word stickers:** `carve.py` (`SWAP`) makes the TAGS sheet, same ids (first versions in `images/reference/bigpush/garage/stickers_*_old.webp`), and makes prints 16 to 35. The other five sheets were painted new in the carved style on Dec 24 (same ids and names): `images/reference/clothes/stickers`, then `make.py stickers`, `carve.py`, `make.py thumbs`; the edge bleed is in `tools/paintshop/bleed.py`.
 - After `make.py stickers`: run `carve.py`, then `make.py thumbs`.
 - The shutter's mural, the poster tiles and the sticker sheet CARVED (`carved.0` to `carved.15`, first in the shelf, old ids unchanged) are Colin's carved style (`docs/PAINTED_STYLE.md`). The room's first paintings are kept as `images/reference/bigpush/garage/*_old.webp`; `carve.py` starts from them.
 - All three panels wear the kit's painted frame, the name bar and the look chips its plate (`docs/UI_KIT.md`).
