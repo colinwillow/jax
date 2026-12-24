@@ -46,16 +46,9 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 
 - **She starts seated** in the ride she picked. On foot or BIG LUG picked: her own car.
 - **Rivals** (`RCT.riv`, `RCR`): five heroes in their own cars, never hers, a driver in each (one draw for all). Shuffled every race: who is fast changes. A blown car throws its driver.
-- **THE LEVELS** (`RCPACE` in 15j, one table for all four tracks; `RCL` holds the band and the pay). One yardstick: the autopilot at 34 m/s, the common top speed, no boost, no short cut. EASY is preselected (online stays MEDIUM). `band` = how much the field waits for her, 3.5 to 7 %. Measured Dec 24 with the new car table:
+- **THE LEVELS** (`RCPACE` in 15j, one table for all four tracks; `RCL` holds the band and the pay). One yardstick: the autopilot at 34 m/s, the common top speed, no boost, no short cut. EASY is preselected (online stays MEDIUM). `band` = how much the field waits for her, 3.5 to 7 %. Measured Dec 24.
 
-| | EASY | MEDIUM | HARD |
-|---|---|---|---|
-| FUN TRACK | 1st by 11 s (at .98, now 1.01) | 2nd | 6th by .1 s (at 1.17, now 1.165) |
-| THE PEAK | 1st by 4 s | 3rd | 4th |
-| CUBE RACE | 1st by 5 s | 3rd, 3rd, 3rd | 5th, 4th, 5th |
-| CITY LAP | 1st by 6 s | 2nd, 3rd, 3rd | 5th, 5th, 5th |
-
-  The last small steps ("now") were not raced again. A changed car table or track means: measure again.
+  The places are in "POWER-UPS IN A RACE" below (raced with rivals using theirs). A changed car table or track means: measure again.
 - **A mistake costs seconds**: she comes back where she went off, 2 s. At the one big gap she tries again from the run-up; the third time she is over.
 - **Prizes**: 40 / 28 / 20 / 14 / 10 / 8 chips, x 1.5 on MEDIUM, x 2 on HARD. A crate for the first three; the winner's is UNCOMMON at least. The odds are on the crate's own page.
 - **The PLAY menu**: one RACE card first. FUN TRACK, THE PEAK, CUBE RACE, RACE TRACK and BIKE TRACK have no card of their own any more (CUBE RACE is in RACE); all pages still open from the sandbox list.
@@ -99,6 +92,29 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 - Six coloured worlds, lit arrow boards, the edges (big moment) and the boost-only short cut (choice) were there. New: 14 rubber ducks in sunglasses on the harbour side at 958 m, 70 m before an edge; the middle one is bigger than the car. They squeak, bounce on ahead and go over the edge with everybody. A small one costs 1 % of her speed, the big one 7 %.
 - Dec 24, whole races by the autopilot: easy won by 8 s, medium 6th by 3 s, hard 6th by 10 s, no falls; upright mean 70 to 74 draws, 133 to 154k, over budget only at the start line (246k).
 
+### POWER-UPS IN A RACE (`src/15u_raceitems.js`, numbers `RCIL`)
+Rivals take the same pick-ups as the player (taken = gone for everybody) and use three of the four: OVERDRIVE to catch up, one WASP at whoever is ahead (player, other people, each other), one BURR for whoever is behind. RIPPER is the player's only.
+| | thinks before using | aims at a person | leaves that person alone after |
+|---|---|---|---|
+| EASY | 5 to 9 s | 35 % | 14 s |
+| MEDIUM | 3 to 6 s | 60 % | 9 s |
+| HARD | 1.5 to 4 s | 80 % | 6 s |
+
+- **Fair**: a wasp takes 1.8 to 3 s; a plate counts the metres down and a beep gets faster. A drift, a jump, overdrive or a burr dropped behind shakes it off. Burrs beep from 70 m. A hit takes 58 % of the speed, never the steering, no camera shake.
+- **The player's own** wasps, ripper and burrs find rivals and people on all four tracks; a hit spins a rival (5 s safe after).
+- **Online**: whoever runs the race decides for the rivals (`iu`); every phone decides whether its own player is hit. Others' cars are drawn where they are NOW (`NRP`), not a third of a second ago.
+- THE PEAK had no pick-ups: seven rows and four chip trails (end of `12zzz_peakroad.js`).
+- Off switch: perf VEHICLES, RIVALS USE POWER-UPS. ![items](../images/feedback/racing_items.jpg)
+
+Measured with two browsers, 150 ms and 3 % loss: rivals within 1 to 2 m of each other on both phones; other people 1 to 3 m from their true place (10 to 12 m before); same order, times and table at the end (CITY LAP, THE PEAK).
+
+| autopilot 34 m/s, no items used by it | EASY | MEDIUM | HARD |
+|---|---|---|---|
+| FUN TRACK | 1st by 3.8 s | 4th, 3rd | 3rd |
+| THE PEAK | 1st by 4.4 s | 3rd, 3rd | 5th |
+| CUBE RACE | 1st by 4.4 and 5.1 s | 3rd | 5th |
+| CITY LAP | 1st by 4.1 s | 3rd, 3rd | 6th, 0.8 s behind 5th |
+
 ### Night and light, all hill tracks
 - The moon lies on FUN TRACK's tarmac and grass too (end of `12zzz_funart.js`); the road was nearly black between its lines. ![night](../images/feedback/racing_night.jpg)
 
@@ -110,6 +126,44 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 - **A pale green-white PILLAR OF LIGHT, cause not found.** Seen on THE PEAK by day and night, left of the road near 990 m (`look.sh 330`, sideways), for some ten seconds, not every time; probably the one in the city's film. Ruled out: the sun shafts (switched off, it still stood there), gun beacons (none on the page), every ShaderMaterial mesh. Hiding all MeshBasicMaterial meshes took it away once.
 - Online each phone has its own snowmen, pins, boxes and ducks.
 - Colours: evening and dream looked at on FUN TRACK and THE PEAK; the city in all four ([evening](../images/feedback/racing_city_evening.jpg)); the cube has its own six lights.
+
+### ONLINE RACING: handover (Dec 24, build 3350; the long version is `docs/ONLINE_BATTLE.md`)
+Parts: `15l_netrace` (NRC: seats, clock, start, results), `15o_raceonline` (RCO: waiting card, links), `15t_racetwo` (RC2: cube + city online, the host's rivals), `15s_racefriends` (FRIENDS), `15j_netcars` (NCR: other people's cars), `15o_rgonline` (RGO: the ring in the garage). Room code's first letter = track: F fun, P peak, Q cube, L city.
+
+**Where "only the nearest car is fine" lives. There are TWO rules, and each picks its own nearest:**
+- Both are chosen in `nrcFrame` (`src/15l_netrace.js`), from the camera, with 3 m between two cars before it changes.
+- `FRY.one`: cars from the breakable-car list `FRY.L`. Used in `src/12zzv_carbreak.js` ("an online race: only the nearest one is fine"): it switches ink, mirrors and antenna only. `FRY.low` (waiting card) = none fine.
+- `NCR.fine` (new in 3350): cars with their own model `o.c`. Used in `src/15j_netcars.js`, the line with `c.far(f)`: near = fine within 14 m, all others far.
+- Rivals: `rccDrivers` (`src/15p_racecube.js`) with `RCC.low` = metres from which the light copy is drawn (set in `15t`: 7 waiting, 9 with three or more people, 0 = the usual rule).
+
+**Open, in this order:**
+1. City with three: "NETCAR cyan" 24.6k AND "NETCAR kuro" 17.0k triangles in one measurement. Likely, from reading the code only: two rules mean two "nearest" cars, and `FRY.one` leaves the body itself whole. Not proven.
+2. FUN TRACK and THE PEAK online have not been run since `NCR.fine` came in.
+3. Cube with four: 259k to 305k, measured BEFORE the 9 m rule; measure again. Its houses and trees alone are about 100k in that view.
+4. City waiting card: 249k to 283k. The city's hiding (`15r_citysee`) does not run there; letting it run on state 'lobby' alone did nothing (`RCY.u` is still null then, and it still did nothing once I set that by hand).
+5. The merged build 3350 itself had only `check.sh`; the tests ran on 3333 plus these changes. The fair-rivals table (23dcb061) was not looked at online (level, grid places).
+6. Never tried: the real server, real phones, a whole lap driven online on cube or city, two cars over a cube edge, a fall with somebody watching, four people in the garage's ring, the garage online sideways, shoving and damage under the new car balance.
+7. Idea: on an upright phone the waiting card hides the garage's ring; tilting the camera on the plate (`RGM.pan` towards 2.7 in `rgCamera`) showed the cars above the card.
+8. The end card's buttons are changed by `src/17a_onemenu.js` (menu worker): rename AGAIN / LEAVE or `.rcbt` only together with it.
+
+**The rig for 3 to 4 people** (one machine, LOCAL relay with our real server classes, never the real service):
+```
+mkdir -p /some/new/dir
+HEROES=cyanbase,kuro,cyanbase,kuro ROOM=- node tools/netplay.mjs /some/new/dir 4 'sb=cuberace&race=1&match=QQWE&mode=race' &
+# city: 'sb=street&race=1&match=LQWE&mode=race'
+```
+Drop the script below as `a.js` into the folder: the answer comes as `a.txt`, pictures beside it; a script `return 'quit'` ends the rig. One rig per folder. Loading takes 5 to 8 minutes with three or four on this machine: if "nobody is host" or `RCM.st` is 'wait', it is still loading; drop the script again.
+```js
+const N=P.length, I=[...Array(N).keys()], L=[], q=()=>all('JSON.stringify([RCM.st,NRC.S&&[NRC.S.st,NRC.S.racers.length],renderer.info.render.triangles,rc2Mine()|0,RC2.snap,+RC2.fix.toFixed(1),[RC2.err,RCC.err,NRC.err,RCO.err,NCR.err]])');
+await ctl('delay=75&jit=15&loss=.03'); // 75 ms each way = 150 ms, 3 % lost
+await Promise.all(I.map(i=>until(i,`RCM.st==='lobby'&&NRC.S`,118000))); await until(0,`nrcAll().length===${N}`,60000); await wait(5000); L.push(['lobby',...await q()]); await shot(0,'lobby');
+const h=(await all('nrcIsHost()')).indexOf(true); await ev(h,'(RCO.start=1,0)'); await Promise.all(I.map(i=>until(i,`RCM.st==='race'&&NRC.went`,90000)));
+await all('(RCC.k.auto(20),0)'); await wait(5000); L.push(['run',...await q()]); await shot(0,'run'); // autopilot: the cars MUST cross the start line first
+await Promise.all(I.map(i=>until(i,`rc2Mine()>12`,70000)));
+for(const i of I){ await ev(i,'(RCY.on?RCY.l+=RCY.len:CBR.lapN+=1,0)'); await wait(2500); } // the lap as a present, else it takes minutes
+L.push(await Promise.all(I.map(i=>until(i,`RCM.st==='podium'`,70000)))); await wait(2500); L.push(await all('JSON.stringify(FRC.end&&FRC.end.L.map(q=>[q.n,q.t]))')); await shot(0,'pod'); return L;
+```
+Good = the same table on all, `RC2.snap` 0 (no rival jumped), all errors 0. (`rc2Mine`, `RC2` and the lap line are for cube and city; FUN TRACK and THE PEAK use `NRC` / `FRC` only.) Message rates: `await stat(5)`.
 
 ### Handover: the parts
 15j race mode and the hill tracks | 15p_racecube shared race for city + cube | 15q city | 15r_cityjump, 15r_citycut, 15r_citysee | 15p_cubeducks | 15p_rivalhit | 12zzz_peakart, 12zzz_peakroad, 12zzz_funart | 15n_prizes. Tests: `tools/race/lap.sh` (hills), `cubelap.sh` (city, cube), `look.sh` (driver's eye), `citydiff.js`, `citysee.sh`. **Trap:** the light is `setTime('NIGHT')`, in capitals; `night` is no light at all and shows DREAM.

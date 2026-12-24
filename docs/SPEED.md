@@ -219,6 +219,20 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
      from the pose.
    - **Sending single rows of a texture (item 29 too) made three.js ask the driver three questions a frame that wait for the graphics side: 3.5 ms a frame here.** The end of `00u_letgo.js` remembers the three values; the question is gone from the profile.
 
+34. **Outside the picture** (NEW `src/12zzzzzz_outside.js`, `OOV`; all modes; switch PERFORMANCE > OUTSIDE THE PICTURE, `jax.outside`, live). Of 260k triangles a frame in the city fight about 115k lay wholly outside the view. three.js tests the BALL round a 32 m
+   block square; half the squares it drew had no block in view: their own box is tested as well now. The arrival ring (1,848 blocks at the city's start, 22k triangles) was marked "never cull" and drawn from everywhere; it, the red barrels, and the car's arms and springs
+   get a box from where their pieces are now.
+   - Moving, side by side, two pairs: fight 296k > 243k and 281k > 232k triangles, 156 > 150 and 157 > 152 draws; city 183k > 134k and 182k > 136k, 123 > 117. Script the same. City is inside both budgets on average, the fight 5 - 10 % over in triangles.
+   - Strict check (`oox.js` in the round): 48 million pieces of things left out, eye and shadow pass, during blasts and at the breaking ring: none in view. Pictures with a control: `r26_outside.jpg`; what differs is flicker and a wasp's hit flash.
+   - Still sent outside the view: parts of squares that are half in view, pebbles and tufts (7k), the horizon's strips (7k by their own box; their shader moves them, so not judged).
+
+35. **The shipped code has no spare spaces** (`tools/leancode.mjs` TIGHT; off: `CF_TIGHT=0` at the deploy; the mark in `cfdeploy.mjs` is `:lean2`, so the first deploy sends all code once and every phone fetches it once, 5.4 MB). 16.6 > 14.1 MB of text, 5.68 > 5.41 MB zipped; memory
+   outside the script heap about 2 - 3 MB less (street 195 > 192, city 164 > 162). Names stay, lines stay, every token proven equal.
+   - **Equal tokens were not enough**: `index.html` points the imports at their files, and reads the build number for its stale-page check, by searching the code AS TEXT. Without the space in `from './...'` the game did not start at all; without those in `const BUILD = n` the stale-page
+     check would have gone silent. Only `route.mjs --live` showed it. Both stay as written (`ASIS` in leancode.mjs, part of the proof). **Always run `node tools/route.mjs x city --live` after touching the packer.**
+   - **The street's extra download against build 2898 (39.8 > 43.3 MB), traced file by file**: no single place. 2.5 of the 3.5 MB is code (322 > 648 parts; as shipped 3.87 > 5.96 MB zipped, now 5.7): every part of every place comes at the start. The rest is the `.low` pictures and models:
+     less memory on the phone, somewhat more to fetch.
+
 ## Tried and left out
 
 - **The ~157 MB outside the JS heap** in a city fight (`node tools/route.mjs x fight --snap=f.heapsnapshot`, then `node --max-old-space-size=8000 tools/heapwho.mjs f.heapsnapshot 9`): 138 MB in 36,000 buffers, no hoard. The biggest: the block faces' places 10 MB,

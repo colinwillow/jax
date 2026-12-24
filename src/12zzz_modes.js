@@ -132,12 +132,12 @@ function setupCfg(k) { const S = SETUP[k], c = {}; let saved = {}; try { saved =
   for (const R of S.rows) { const v = saved[R.k]; c[R.k] = R.opts.some(o => o[0] === v) ? v : R.def; } return c; }
 function setupSave(k, c) { try { localStorage.setItem('jax.setup.' + k, JSON.stringify(c)); } catch (e) {} }
 function setupOpen(k) { if (!SETUP[k]) return; MODES.setupK = k; MMS.setup.t = SETUP[k].t; MMS.setup.sub = SETUP[k].sub; mmOpen('setup'); }
-function setupDraw(B) { const k = MODES.setupK, S = SETUP[k]; if (!S) return; const c = setupCfg(k); B.classList.add('mmsetup');
+function setupDraw(B) { const k = MODES.setupK, S = SETUP[k]; if (!S) return; const c = setupCfg(k), card0 = S.card; B.classList.add('mmsetup');
   const pic = document.createElement('div'); pic.className = 'spic'; pic.innerHTML = '<img alt="" src="' + modeImg(S.card) + '">'; B.appendChild(pic);
   for (const R of S.rows) { if (R.show && !R.show(c)) continue; const row = document.createElement('div'); row.className = 'srow'; row.innerHTML = '<b>' + R.l + '</b>'; const ch = document.createElement('div'); ch.className = 'schips'; row.appendChild(ch);
     for (const [v, l, sub] of R.opts) { const b = mmBtn('schip' + (c[R.k] === v ? ' on' : ''), '<b>' + l + '</b>' + (sub ? '<i>' + sub + '</i>' : ''), () => { const c2 = setupCfg(k); c2[R.k] = v; setupSave(k, c2); modeLog('setup ' + k + ' ' + R.k + '=' + v);
         const vis = S.rows.map(Q => !Q.show || Q.show(c2)).join(), was = S.rows.map(Q => !Q.show || Q.show(c)).join();
-        if (vis !== was) { mmDraw(); const f = MM.body.querySelector('.schip[data-k="' + R.k + '"][data-v="' + v + '"]'); if (f && (document.body.classList.contains('gpnav') || MNAV.focus)) mnavSet(f); return; }
+        if (vis !== was || S.card !== card0 /* another map: its own picture */) { mmDraw(); const f = MM.body.querySelector('.schip[data-k="' + R.k + '"][data-v="' + v + '"]'); if (f && (document.body.classList.contains('gpnav') || MNAV.focus)) mnavSet(f); return; }
         for (const o of ch.children) o.classList.toggle('on', o.dataset.v === String(v)); c[R.k] = v; const si = MM.body.querySelector('.sgo i'); if (si) si.textContent = setupSum(k, c2); });
       b.dataset.k = R.k; b.dataset.v = String(v); ch.appendChild(b); }
     B.appendChild(row); }

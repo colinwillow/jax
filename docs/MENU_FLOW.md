@@ -37,9 +37,10 @@ mymode: ['battle', 'MY MODE', 'one line about it', { url: 'sb=mymode', page: ['l
 ```js
 maps: [['yard', 'THE YARD', 'two homes', 'sb=roads&two=1&mom=1', 'M'], ['longwave', 'LONGWAVE', 'a big one', 'sb=longwave', 'W']]
 ```
-Each map has its own letter, so a typed code opens the right map too.
+Each map has its own letter, so a typed code opens the right map too. A map without FRIENDS needs no letter. Every map after the first shows its own picture on the page when it is picked: `images/modes/<map id>.webp` (640 x 360).
 
 Test before it is switched on: `tools/onemenu_key.mjs` (MOTHER MATCH with friends and two maps, only inside the test).
+- NO CONNECTION: the waiting room, the search and JOIN wait `ROOM_NO` (8 s, src/12zzze_room.js), then say NO CONNECTION with TRY AGAIN and a way back; the net keeps trying by itself and the page goes on when it gets through. An online race does its own (15o: NO CONNECTION, then the rivals). Test: `tools/onemenu_lost.mjs` (a line that never answers).
 
 ### Every old entry and its new place
 

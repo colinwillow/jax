@@ -71,6 +71,65 @@ Checked with two browsers, the same car, the same camera, the same moment (`tool
 - [x] the driver: seat, outfit
 - [ ] armour change in mid game, tricks in the air (seen by position only), tyre marks + smoke + spray (built, not compared), engine sound of others (not built)
 
+## MOTHER MATCH ONLINE (`src/16n_netbattle.js`): what is sent, how often, how big
+
+One phone OWNS the match (the room's first phone; `NBT.own`): the clock, the chips, both Mothers, every robot's brain, every hit on a robot, pod or Mother. The other phones run the same models and the same
+animation, but no brains: they put things where the owner says. Each phone still owns its own hero: her moves, her health, her K.O. A robot's bolt hurts a hero only on that hero's own phone, where she could see it and dodge it.
+
+SEATS: a player has a fixed seat (0..3) for the whole match; that is what travels. On a screen its own seat is always side 0 (pink, "ours"): local side = (seat - my seat + N) % N. A guest's places are turned to match (`NBT.flip`).
+EVERY THING THE OWNER HAS (ball, hive, tower, robot, upgrade, big one) has a number `n` (u16) for the match.
+
+| message | who | when | what | size |
+|---|---|---|---|---|
+| `bw` world | owner to all | 7 a second | clock; per seat chips, Mother health, her state, press; then only what CHANGED: robots that moved (number, place, yaw, health, target), flyers that moved | 150 + 12 a robot or flyer (3 more when its target changed) bytes, x 1.33 (base64) |
+| `bx` things | owner to all | with the next `bw`, only when something happened | list of: thrown (kind, seat, place, speed), settled (place, yaw), gone (why, from where), upgrade, Mother at work / her child, chips dropped (number, place, speed), chip taken (by whom), hop, K.O., the power taken, the end (winner, all numbers of the end card) | 40 to 90 bytes each |
+| `bs` start / whole state | owner to one phone, or all | at the start, when somebody comes (back), after an owner change | everything that stands, every chip, all purses, seats | 3 to 8 kB, once |
+| `bq` wishes | guest to owner | when it happens | throw (kind, hand, speed), buy (thing, what), order (robots, order, place), hit (thing, how much, from where; those of one frame added up), chip touched, K.O. (by whom) | 40 to 120 bytes |
+| `state` pose, packed (`src/16m_netpose.js`, all modes) | everyone | 15 a second | the hero: a bone in 4 bytes, only bones that turned, only fields that changed; all of it once a second | 370 to 400 bytes on average (was 970 to 1,800) |
+
+WHAT IS NOT SENT: single bolts. The owner sends who a robot shoots at; each phone lets it shoot at its real pace. What a bolt does to a robot or a Mother comes from the owner as health, what it does to a hero is that hero's phone's.
+WHAT A GUEST DOES AT ONCE, before the answer: its throw leaves the hand, its chip flies to it, its hits spark. If the owner says no, the ball is put away and the chip lies there again.
+COMING AND GOING: a phone without a match says `hi` to all (match number + seat of the tab's last match, `jax.nbt`). An owner answers with `bs` when the seat fits, else the first phone starts a new match 3.5 s after somebody came. Somebody leaves: a machine hero takes that seat (`NBT.bots`).
+The owner leaves: the first person in the row of seats goes on with everything it has on its screen (`NBT.heir`); `ep` counts the owners, so one that slept and wakes up gives way to the later one.
+FRIENDS: the menu does it (17a_onemenu, docs/MENU_FLOW.md): the row has `on: 'f', key: 'M'`, a code that starts with M opens Mother Match. `src/16o_battlefriends.js` opens the room and shows the waiting card. The room runs as `vs`.
+TEST: `node tools/netplay.mjs <dir> 2 'sb=roads&two=1&mom=1'` (MODE=vs), then `tools/netbattle_match.js` as `x.js`: two test players throw, buy, fight; both sides' numbers are written next to each other every 18 s and at the end.
+HEALING: every value is sent whole, never as a difference, so a phone that missed something is right again with the next message; a full `bs` follows a reconnect.
+
+WHAT A NEW ROBOT HAS TO KEEP so that it works here: its place in `B.site`, its heading in `B.yaw`, its health in `B.hp`, its target in `B.swm.G`; its decisions in `swmWalk` / `swmPlan` / `K.post` (these do not run on a guest), its looks in `K.gait` / `K.live`
+(these run everywhere and may only read). Something it does once (jumps on another, is thrown, opens) = `nbtAct(B, 'name', {numbers})`, played on every phone by `NBT.act.name(B, o)`. Who carries it: `B.on` = the carrier (a B), nothing else.
+
+## ROBOT TEAM-UPS (`src/16p_netteams.js`)
+The owner decides. In `bw`: `ts` [id, row, seat, what the row's find() gave], `tp` [id, phase], `te` [id, broken], `tb` [place] = a bomb went off in somebody's hands. A guest runs the same row's tick for the looks (as `NBT.sim`: nothing there is a hit), its flyers held to the owner's places; behind on a phase, it hurries. A guest who shoots a bomb asks (`bq` `bm`).
+A NEW ROW works by itself when its find() gives robots, hives, targets or plain numbers, and it changes phase with `rtPh`.
+
+## THE BATTLEGROUND (`src/16q_netground.js`)
+The match (robots, Mothers, purses, places in the end) is the same code as Mother Match with four seats; an empty seat is played by a machine on the owner's phone. A friend's home is its seat's (`BGM.rot`, `bgmH`): CITY, QUARRY, WOODS, SWAMP are the same corners for everybody, only "ours" is each phone's own.
+Here is what the MAP does. The owner decides and says it once, in `bw`:
+
+| event | what |
+|---|---|
+| `pd` [pad, whose, who takes it, how far, which way] | a pad changes hands or somebody starts or stops taking it |
+| `sw` [bridge or fuse] | a lever went over; every phone runs its own clock from there. A guest at a lever asks: `bq` `sw` |
+| `ww` [wall, speed x, z, seat], `wu` [wall] | a weak wall is driven through (the phone that drives the car sees it first and says so: `bq` `ww`); it comes up again |
+| `co` [state, seat, cradle, seconds, place, speed] | the core: in its cradle, on a car, lying, lit, gone (= the blast). It hangs on the car as each phone sees that car |
+| `py` [number, seat, place, yaw, size], `pr` [number], `sh` [number, health, down] | a shield pylon stands, is gone; the wall between two of them. A guest's shots on one are added up: `bq` `sh`; its own pylon: `bq` `py` |
+| `rm` [seat, way x, z, hearts] | a rival's car ran into a friend: thrown on that friend's phone |
+| `bv` (its own message, 9 a second, only cars that move) | the rivals' cars, on the rails of 15j_netcars. The guests have the same cars standing in the yards: nothing is built |
+
+THE RIDES: with friends every phone has only its own truck, in its own yard; the others see it there (15j). What a guest buys that is planted or worn (pylon, armour, ship) is paid with `bq` `pay`.
+Somebody who comes in the middle gets all of it in `bs`.`g` (`NBT.snap`, `NBT.putSnap`). ANOTHER MAP: `NBT.x.push([name, ...])` on the owner, `NBT.ev[name]` on the others, `NBT.wishes[name]` for what a guest asks, a row in snap and putSnap.
+
+## WHOEVER IS THERE (`src/16s_quickbattle.js`), ready, OFF
+Mother Match, battleground and LONGWAVE with strangers, through the match list. Two switches: `server/worker.js` must be deployed (its `MODES` now has `mother` and `battle`), then `QBT.live = true` shows the ONLINE button. `?qb=1` = on for one phone.
+Menu: ONLINE asks the list; it finds one (any map: the code's letter is the map) or opens a room. The room: nobody in 15 s (`QBT.door`) = bots play, the list keeps hearing how many places are free, a late one takes a bot's place (Mother Match: a new match starts). Full or silent for 14 s = a room of one's own.
+
+## THINGS OF A MAP (`src/16r_netthings.js`), every battle map
+Works by itself for a new map: parts that give way (`C.breaks`, 12zzzzz_twoside: `kb` [part, from where] fell, `km` [part] stands again, decided by the owner), moving parts (`mvAdd`, docs/MOVING_MAPS.md: `mv` [event], a guest's shots on one `bq` `md`).
+LONGWAVE (code letter W) needs nothing else than the battleground's part and this: its bridges are the battleground's lever. Its chips over the jumps: `la` [which, seat]. A car counts on the phone that drives it, so any phone may say `kb` first.
+
+## THE SHIP (`src/16t_netship.js`)
+Somebody else's ship (05q), any room: `nsh` in the pose. Flown it hangs on her, so she never leaves its seat; standing it is said once and every 40th pose. A copy of three draws, its arms in one set pose; its guns are the shots everybody's guns send. Her seated pose goes out at the end of the frame, as in a car.
+
 ## THE RACE (`src/15l_netrace.js`)
 - **The host runs the rivals and decides.** Everybody drives their own car and says how far they are; the host sends the order four times a second and the table. All times count on the host's clock (ping), so the countdown and GO fall together.
 - **Boxes:** person 1 to 4 get the two back rows; rivals fill to six cars. Two people = 4 rivals, four people = 2.
@@ -124,5 +183,13 @@ PLAY > RACE > WITH: **RIVALS** (alone), **ONLINE** (whoever is there), **FRIENDS
 
 **Build "CUBE RACE + CITY LAP online" (Dec 24).** LOCAL, two people on each: waiting, count, GO, the same order and times, podium together; on the cube also a rematch and RACE ALONE while the other goes on. NOT checked: a whole lap driven (the finish was set by the test), two cars over an edge of the cube, a fall with somebody watching, three or four people there, a bad line there. Triangles: city 195k to 256k in the race (up to 313k in the waiting view), cube 212k to 274k: over the budget, and near it alone too.
 
+**Build "Power-ups between people" (Dec 24).** `src/15u_raceitems.js`, docs/RACING.md "POWER-UPS IN A RACE". In a race everybody's car is projected forward by the measured delay (`NRP`). LOCAL, two people, 75 ms each way, 3 %: whole races on CITY LAP and THE PEAK. A trap: a field called `to` in a message sends it to that player alone. A trap for tests: without drawing (`lookRender` off) the phones run at 25 to 30 frames; with it at 4, and places look 30 m apart. NOT checked: three or four people, CUBE RACE and FUN TRACK with it, real phones.
+
 ## THE RACE GARAGE IN FRONT OF IT
 FUN TRACK with FRIENDS or ONLINE starts in the race garage (`&rg=1`): the garage worker's `src/15o_rgonline.js`, described in docs/RACE_GARAGE.md "Online in the ring". THE PEAK, CUBE RACE and CITY LAP wait on the grid as before.
+
+**CUBE RACE + CITY LAP with more people (Dec 24), LOCAL, 150 ms + 3 % loss:** four people on the cube from the waiting card to the podium: the same table on all four, no jump of a rival, 0 errors. Three people in the city: the same, from the card to the podium. (The test cars drove by autopilot and were given their last lap; no whole lap was driven.)
+- Six cars, never seven (a surplus rival stood on the grid); on these tracks only the nearest person's car is drawn fine (`NCR.fine`), rivals are light copies while waiting and from 9 m with three or more people (`RCC.low`).
+- Triangles: city race with two 163k, with three 188k to 230k (after the 9 m rule); city waiting 249k to 283k; cube race with two 212k, with four 259k to 305k (measured before the 9 m rule, not again since). So waiting, and the cube with four, are still OVER 220k. What is left on the cube is its houses and trees (about 100k in one view), not the cars.
+
+**Handover (Dec 24):** online racing now belongs to the RACING worker; open points, the 3 to 4 person rig and the "nearest only" rules are in `docs/RACING.md`, "ONLINE RACING: handover".

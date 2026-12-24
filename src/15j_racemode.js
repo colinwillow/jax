@@ -9,7 +9,7 @@ const RCT = [ { id: 'fun', n: 'FUN TRACK', s: 'jumps, a loop, stompers, the lake
   { id: 'city', n: 'CITY LAP', s: 'our streets, flat out', url: 'sb=street', laps: 1, riv: [] } ];
 const RCL = { easy: { n: 'EASY', pace: .87, band: .07, pay: 1 }, medium: { n: 'MEDIUM', pace: 1.01, band: .05, pay: 1.5 }, hard: { n: 'HARD', pace: 1.09, band: .035, pay: 2 } };
 /* how fast the rivals are, one table for all tracks (docs/RACING.md, THE LEVELS). Measured with one yardstick: a clean lap at 34 m/s, no boost = 1st on EASY, about 3rd on MEDIUM, about 5th on HARD */
-const RCPACE = { fun: { easy: 1.01, medium: 1.13, hard: 1.165 }, peak: { easy: .95, medium: 1.095, hard: 1.115 }, cuberace: { easy: .9, medium: .985, hard: 1 }, city: { easy: .89, medium: .96, hard: .985 } };
+const RCPACE = { fun: { easy: 1.01, medium: 1.13, hard: 1.165 }, peak: { easy: .95, medium: 1.085, hard: 1.1 }, cuberace: { easy: .91, medium: .985, hard: 1 }, city: { easy: .9, medium: .955, hard: .98 } };
 const RCR = { kuro: ['KURO', '#b07cff'], mammoth: ['MAMMOTH', '#7fe07a'], rodeo: ['RODEO', '#ff5aa0'], roach: ['ROACH', '#ff5a44'], robot: ['FUSE', '#ff9a3c'], cyan: ['CYAN', '#35e0ff'], peaches: ['SEVEN', '#c77bff'], plain: ['SCOUT', '#ffd23c'] };
 const RCM = { garage: (() => { try { return localStorage.getItem('jax.racegarage') !== 'OFF'; } catch (e) { return true; } })(), on: /[?&]race=1\b/.test(location.search) && FT.on, st: 'wait', t: 0, lvl: 'medium', T: null, drv: null, pod: null, el: null, card: null, won: null, skill: {}, intro: 4.2, fin: 2.8, look: 2.4, pay: [40, 28, 20, 14, 10, 8], err: 0, n: 0 };
 { const q = new URLSearchParams(location.search).get('lvl'); RCM.lvl = RCL[q] ? q : 'easy'; RCM.tr = RCT.find(t => t.id === (/[?&]peak=1\b/.test(location.search) ? 'peak' : 'fun')); }
