@@ -1,6 +1,6 @@
 # The city grows (PLAN, nothing built; waiting for Colin)
 
-**IN THE LIVE CITY NOW** (`?sb=street`, how + where: `docs/CITY_PLACES.md`): the car wash under the flyover, with a lane in and a lane out.
+**IN THE LIVE CITY NOW** (`?sb=street`, how + where: `docs/CITY_PLACES.md`): the car wash under the flyover, with a lane in and a lane out; the stair alley from the start line up to the flyover; the canal alley on the west straight; the giant rabbit in the hairpin. The arcade and the laundromat across from the wash's exit, open to walk into.
 
 Map, to scale: `images/feedback/city_grows/map.png`.
 

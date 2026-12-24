@@ -1,0 +1,5 @@
+// tools/outfits/wound.mjs -- IS EVERY PART THE RIGHT WAY OUT? A part wound inside out is drawn as its own dark inside. cd tools; node outfits/wound.mjs [item,item]   (4 s). It goes by the sewn pieces themselves, one by one
+import { loadBody } from './body.mjs'; import { build } from './cloth.mjs'; import { garments } from './garments.mjs'; import { sub, cross, dot } from './mesh.mjs';
+const B = await loadBody(new URL('../../models/characters/cyan_base_game.glb', import.meta.url).pathname), T = garments(B), only = process.argv[2]; let bad = 0;
+for (const k in T) { if (only && !only.split(',').includes(k)) continue; const O = build(B, T[k]); for (const p of O.panels) if (p.grid) { let a = 0, b = 0; for (let i = p.t0; i < p.t1; i++) { const t = O.tri[i], v = t.map(j => O.V[j]), n = cross(sub(v[1], v[0]), sub(v[2], v[0])), m = [0, 1, 2].map(e => t.reduce((s, j) => s + O.V[j][e] - O.tight[j][e], 0)), d = dot(n, m); if (d > 0) a += d; else b -= d; } if (b > a) { bad++; console.log(k.padEnd(14), p.name.padEnd(12), p.limb, (100 * b / (a + b)).toFixed(0) + '% inside out'); } } }
+console.log(bad ? bad + ' to look at' : 'all the right way out');

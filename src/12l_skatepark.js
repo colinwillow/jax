@@ -56,12 +56,12 @@ function skpRamp(B, sx, sz, y0, dx, dz, kind) { const K = JK.kinds[kind];
     STATIC.push(st); B.statics.push(st); }
   B.boxes.push({ x0: R.bx0, z0: R.bz0, x1: R.bx1, z1: R.bz1, y0, y1: y0 + K.H, tag: 'ramp' }); return R; }
 // a quarter pipe (05z QPV, the same analytic surface the skates ride) against a DECK box behind it (a tier): facade at (fx, fz), facing (nx, nz), W wide, Hv tall
-function skpQP(B, fx, fz, nx, nz, W, Hv, depth) { const tx = -nz, tz = nx, x0 = fx - tx * W / 2, z0 = fz - tz * W / 2, Rq = Math.min(QPV.R, Hv - .6);
-  const Q = { x0, z0, nx, nz, tx, tz, W, R: Rq, Hv, gap: QPV.gap, depth, vert: 1, skp: 1 };
+function skpQP(B, fx, fz, nx, nz, W, Hv, depth, y0q = 0) { const tx = -nz, tz = nx, x0 = fx - tx * W / 2, z0 = fz - tz * W / 2, Rq = Math.min(QPV.R, Hv - .6);
+  const Q = { x0, z0, nx, nz, tx, tz, W, R: Rq, Hv: Hv + y0q, y0: y0q, gap: QPV.gap, depth, vert: 1, skp: 1 };
   const ex = [x0, x0 + tx * W, x0 + nx * (Rq + QPV.gap + .3), x0 + tx * W + nx * (Rq + QPV.gap + .3)], ez = [z0, z0 + tz * W, z0 + nz * (Rq + QPV.gap + .3), z0 + tz * W + nz * (Rq + QPV.gap + .3)];
   Q.bx0 = Math.min(...ex) - .1; Q.bx1 = Math.max(...ex) + .1; Q.bz0 = Math.min(...ez) - .1; Q.bz1 = Math.max(...ez) + .1; QPV.list.push(Q); B.qps.push(Q);
   const prof = []; for (let q = 0; q <= 12; q++) { const th = q / 12 * Math.PI / 2; prof.push([QPV.gap + Rq - Rq * Math.sin(th), Rq - Rq * Math.cos(th)]); } prof.push([QPV.gap, Hv - 1], [QPV.gap - QPV.lean, Hv]);
-  const W2 = (a, y, t) => [x0 + nx * a + tx * t, y + GRID.y, z0 + nz * a + tz * t], tri = [];
+  const W2 = (a, y, t) => [x0 + nx * a + tx * t, y + y0q + GRID.y, z0 + nz * a + tz * t], tri = [];
   for (let q = 0; q < prof.length - 1; q++) { const [a0, y0] = prof[q], [a1, y1] = prof[q + 1]; const A0 = W2(a0, y0, 0), A1 = W2(a0, y0, W), B0 = W2(a1, y1, 0), B1 = W2(a1, y1, W); tri.push(A0, B1, A1, A0, B0, B1);
     for (const [t, sg] of [[0, 1], [W, -1]]) { const p0 = W2(a0, y0, t), p1 = W2(a1, y1, t), w0 = W2(0, y0, t), w1 = W2(0, y1, t); if (sg > 0) tri.push(p0, w1, p1, p0, w0, w1); else tri.push(p0, p1, w1, p0, w1, w0); } }
   const g = new THREE.BufferGeometry(), fl = tri.flat(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(fl), 3)); g.computeVertexNormals();
@@ -69,10 +69,10 @@ function skpQP(B, fx, fz, nx, nz, W, Hv, depth) { const tx = -nz, tz = nx, x0 = 
   const cp = new THREE.CylinderGeometry(.06, .06, W, 8); cp.rotateZ(Math.PI / 2); cp.rotateY(-Math.atan2(tz, tx)); const c0 = W2(QPV.gap - QPV.lean, Hv + .03, W / 2); cp.translate(c0[0], c0[1], c0[2]); B.G.glow.push(cp);
   for (let q = 0; q < 12; q++) { const [a0, y0] = prof[q], [a1] = prof[q + 1], top = y0 + (prof[q + 1][1] - y0) * .5; if (top < .12) continue;   /* on foot: steps up the curve */
     const ax = [x0 + nx * Math.min(a0, a1), x0 + nx * QPV.gap, x0 + tx * W + nx * Math.min(a0, a1), x0 + tx * W + nx * QPV.gap], az = [z0 + nz * Math.min(a0, a1), z0 + nz * QPV.gap, z0 + tz * W + nz * Math.min(a0, a1), z0 + tz * W + nz * QPV.gap];
-    const st = { min: new THREE.Vector3(Math.min(...ax), 0, Math.min(...az)), max: new THREE.Vector3(Math.max(...ax), top, Math.max(...az)), m: null, bk: 1, jk: 1, surf: 'metal', skp: 1 }; STATIC.push(st); B.statics.push(st); }
+    const st = { min: new THREE.Vector3(Math.min(...ax), y0q, Math.min(...az)), max: new THREE.Vector3(Math.max(...ax), y0q + top, Math.max(...az)), m: null, bk: 1, jk: 1, surf: 'metal', skp: 1 }; STATIC.push(st); B.statics.push(st); }
   /* the deck behind: the facade back `depth` m, the whole width (+ a metre each side) */
   const bx = [fx - tx * (W / 2 + 1), fx + tx * (W / 2 + 1), fx - nx * depth - tx * (W / 2 + 1), fx - nx * depth + tx * (W / 2 + 1)], bz = [fz - tz * (W / 2 + 1), fz + tz * (W / 2 + 1), fz - nz * depth - tz * (W / 2 + 1), fz - nz * depth + tz * (W / 2 + 1)];
-  skpBox(B, Math.min(...bx), 0, Math.min(...bz), Math.max(...bx), Hv, Math.max(...bz), { tag: 'deck' });
+  skpBox(B, Math.min(...bx), y0q, Math.min(...bz), Math.max(...bx), Hv + y0q, Math.max(...bz), { tag: 'deck' });
   B.boxes.push({ x0: Q.bx0, z0: Q.bz0, x1: Q.bx1, z1: Q.bz1, y0: 0, y1: Hv, tag: 'qp' }); return Q; }
 // a grind rail (07c's piece: the line's rails are ordinary rails, caught with the game's swipe down): kind 'deck' (posts to `base`) / 'float' (thruster pods)
 function skpRail(B, pts, kind, base = 0, kick = false) { if (kick) pts = grKick(pts); const r = grRail(pts, false); r.kind = kind === 'float' ? 'float' : 'skp'; r.kick = kick ? 1 : 0;

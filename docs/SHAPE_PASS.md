@@ -1,0 +1,38 @@
+# SHAPE PASS: no plain boxes (Colin, Dec 23)
+
+His words, on images/feedback/shapes/canal_boxes.webp and rabbit_boxes.webp: "you get to see the contrast of how the buildings are all very like square...
+the contrast of this sort of hero object looking very interesting versus the square buildings and the square sidewalk and the square everything. I don't not want
+things to be square but we need to BREAK UP STRAIGHT LINES. Add a tilt, add some surface, add a top and bottom to a platform or a building or a post."
+
+What was wrong: the street's buildings are not block-built; each is stBox() in src/12z_street.js: four flat walls with painted windows and a flat lid, so every
+edge is one ruler line from pavement to sky. The hero pieces (rabbit, trash cans, alley) have a silhouette, the city round them has none.
+
+THE RULE, for everything that stands in the world:
+1. A BOTTOM, A MIDDLE, A TOP. A foot that is wider or heavier (plinth, kerb stones, steps, a shutter box), a body, and a top that ends in something
+   (cornice, overhang, tank, broken parapet, sign frame, crooked chimney). Posts and platforms too.
+2. NO EDGE RUNS UNBROKEN for more than about one storey (3 to 4 m) near her, or a third of the building far off. Break it: a ledge, a step back, a pipe, a bay, a missing corner.
+3. A LITTLE TILT. Some things lean 1 to 4 degrees, taper toward the top or bulge at the shoulder. Not all of them: about one in three, so the straight ones make the crooked ones read.
+4. BIG, MEDIUM, SMALL. One big idea per building, two or three medium, a few small. Not even noise everywhere; leave calm wall.
+5. FLOORS TOO. No endless ruler grid: slabs of different sizes, a few sunk or cracked, patches, a drain, a kerb with chipped stones, changes of level.
+6. SQUARE IS FINE. It is still a city. The silhouette against the sky is what counts first, then the corners at street level.
+7. The solid shape follows what is seen where she can stand or touch; small trim never catches her or a wheel.
+8. Same or nearly the same triangles: spend them on the outline, not on surface detail.
+
+---
+
+## BUILT A: THE OUTLINE (Dec 24) `src/12za_shapes.js` (object HSH, functions hsh*), picture images/feedback/bigpush/shapes/a_outline.webp
+
+- `hshHouse()` draws one ordinary house in place of the stack of boxes; `put` in 12z_street.js calls it, then runs its old lines muted, so the dice, lots, doors and shop
+  fronts stay where they were. Each house has ONE big idea (HSHK): lean, taper, cut (corner), bite (missing top corner), head (overhanging top), jut (overhanging floors),
+  shed (slanted roof), plain; never the same as the nearest house. Then a crown with a shadow lip, a crooked hut / tank / chimneys, foot stones at the corners.
+- What hangs on the front (pillars, ledges, awnings, units, neon, screens, ladders) goes through `ST.wp`, which bends its points with the wall. New things for walls: draw them between
+  hshHouse and `hshDone()`, through stQ or stWallBox.
+- Solids: leaning walls are sliced (`hshSolid`), cut corners are really open. The camera uses the same boxes.
+- Who pays for the triangles: faces at the city's edge that nobody sees, and straight even pavement drawn in 6 and 12 m pieces instead of 3 m (`hshRun`).
+- City triangles drawn, off / on: (-4,-8) 43.5k / 43.1k; (164,-78) 17.8k / 17.4k; canal 11.9 / 11.6; rabbit 25.6 / 26.1; start 27.0 / 28.3; high view 27.5 / 29.5.
+- Switch: debug panel, VEHICLES/ROADS > CITY SHAPES (jax.cityshapes, reloads). Off = as before.
+- Not touched: finished fronts, the downtown block, canal and alley places, the rows in 12zzzz_cityplaces.js. So the start straight changes little.
+
+Boards: four new ads (round, taken, sleepharder, testdrive in images/reference/ads_city); the disc has its own round picture. All 6 paintings are used. The soft dark under street things
+now lies on the slope of the ground (it was flat, and its far end was cut off by the pavement).
+NEXT: B the ground (styles 20 and 21 in the city shader), C flyover piers, parapets, walls, platforms.
