@@ -31,7 +31,7 @@ One drives, a small scrap robot stands at the twin gun on a round deck that turn
 - NOT YET: a second player at the gun. The robot's place is where they would stand (`GBG`), and `F.G.y / p` is all their stick has to set.
 
 ## THE HOVERCRAFT
-It floats on whatever is under it, ground or lake, and slides. All its numbers are in `HOVP`.
+It floats on whatever is under it, ground or lake, and slides. All its numbers are in `HOVP`. (With CAR BALANCE: NEW, `docs/CAR_BALANCE.md` sets top, pick-up, turning, slide and boost over them; the same for the egg's `EGF`.)
 - Same controls as the cars. The fan pushes along the nose; almost nothing holds it sideways, so it drifts wide in a turn. Handbrake: it swings round on the spot.
 - `slide` / `wet` = how fast a sideways slide dies on land / on water (smaller = longer slide), `carve` = how much of it turns into speed, `top`, `acc`, `turn`.
 - The skirt is its suspension: eight lots that squash and hang on the ground under each of them. It fills when she gets in and sinks when she leaves.

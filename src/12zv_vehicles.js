@@ -98,7 +98,7 @@ function vehInput(V) { const m = VEH.dbg ? { x: VEH.dbg[0], y: VEH.dbg[1] } : in
   return { thr: V.ride ? clamp(m.y, -1, 1) : 0, steer: V.ride ? (typeof drvSteer === 'function' ? drvSteer(V, clamp(-m.x, -1, 1)) : clamp(-m.x, -1, 1)) : 0 }; }
 /* a point of the car that was ALREADY inside something solid must not hold it there (every move was taken back: stuck for good); the points still outside keep it from going deeper */
 function carInside(p, ax, d) { p[ax] -= d; const r = solidAt(p); p[ax] += d; return r; }
-function vehPhys(V, dt, I) { const n = Math.min(6, Math.max(1, Math.ceil(dt * 120))), h = dt / n; V._thr = I.thr; V._st = I.steer;
+function vehPhys(V, dt, I) { if (V._own) return V._own(V, dt, I); /* (12zzzzz_fleet: one with physics of its own, on a track) */ const n = Math.min(6, Math.max(1, Math.ceil(dt * 120))), h = dt / n; V._thr = I.thr; V._st = I.steer;
   if (!rfRun(V, dt, I)) /* (12zzk) REAL FLIPS: loose in the air, on its side, on its roof */ for (let s = 0; s < n; s++) { vehFrame(V); let fy = 0, tp = 0, tr = 0, hits = 0;
     for (const W of V.wheels) { const m = vehLocal(V, W.lx, V.mountY, W.lz, _vhA), gh = floorBelow(m.x, m.z, m.y + .3), len = m.y - (gh + V.wR), droop = V.rest + V.travel * .5;
       W.hit = len < droop; W.h = gh; W.load = 0;   /* (pass 2) TOUCHING = the tyre within its droop; it only GRIPS / drives by its spring's load (a hanging wheel no longer grips) */
