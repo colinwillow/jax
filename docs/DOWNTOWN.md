@@ -1,3 +1,15 @@
+# THE NORTH STAR (Colin, Dec 23): images/reference/bigpush/downtown/NORTH_STAR.webp
+"This reference image is definitely pretty cool. The more we can push things towards this the better." It is the look the whole CITY moves toward, downtown first.
+What makes it work, in order of effect. Judge every picture against this list, side by side:
+1. DARK FIRST. Sky, walls and road are near-black blue-violet; about a tenth of the picture is bright. The light is WARM and small: amber windows, shop doors, one lamp.
+2. ONE GLOW AT THE END of the street, the brightest thing in view, its reflection running toward her on the wet road. Nothing else competes (no bright blue tower).
+3. TALL HOUSES CLOSE TOGETHER, both sides to the top of the frame; the sky is a slot. Nearest houses big and cut by the picture's edge.
+4. EVERY HOUSE A DIFFERENT KIND: brick with fire escapes, pink deco cinema with fins and a curved canopy, a raw concrete block with a round hole, stacked containers, a mushroom-topped tower, a slim corner house with bay windows.
+5. TWO HUGE MURALS on side walls facing her, muted by grime, in the carved style.
+6. SOMETHING CROSSES THE STREET: a small train on a bridge, cables, flags, hanging shoes.
+7. BLACK WET ROAD that mirrors the windows as sharp vertical streaks; a zebra crossing in the foreground, manhole, bollards.
+8. INK AND GRIME: thick dark outline, chipped paint, streaks under windows, pipes, plants on the balconies.
+
 # DOWNTOWN: many building styles, giant murals, quirky street things (Colin, Dec 24)
 
 Colin: "start designing downtown to be really cool cyberpunk and quirky... giant murals on the sides of buildings and so many different building styles... flavor, so it really feels like a metropolis." And on the security camera sheet: "those are so cool... a few building styles, billboard styles, robotic trash cans, bike racks, little generators, AC units, fire hydrants, telephone poles, street signs, ladders... we generate the images and then you can build them custom to make the city look way more interesting."
@@ -21,6 +33,10 @@ Sheets: `images/reference/bigpush/downtown/`: `buildings` (8 styles), `street` (
 - In the city: `src/12zzz_streetthings.js`. The furniture (12zi, 12zb) asks `dtsTake` for every plain piece; the table `DTS.swap` says what may stand for it. At most `DTS.most` kinds in a square of 74 m, never two alike within 27 m, wide ones only on wide pavements. Solid through the furniture's lent boxes; a car goes through them and loses 5 to 22 % of its speed; broken ones stand again after 45 s when she is 48 m away. Switch: CITY/LOOK > DOWNTOWN THINGS. `JAX.things`.
 - Look at them: `node tools/street/shots.mjs trash <out> each,far,hit,break,times,life`; triangles: `node tools/street/partcost.mjs trash`; beside the sheet: `python3 tools/street/compare.py`. In the city: `node tools/placelive.mjs`.
 - Build 1, trash cans: `images/feedback/bigpush/downtown/trash_built.webp`. 26 stand in the city.
+- Build 2, machines: `images/feedback/bigpush/downtown/machines_built.webp`. About 33 stand on the pavements; 97 wall units hang where the plain ones hung (`dtsWall`). `W.black(S, secs)` = street lamps near her go out and return; `W.lift(S, vy)` = a hop for her.
+- Build 3, poles + small things: `images/feedback/bigpush/downtown/poles_built.webp`, `small_built.webp`. `dtsKerb` sets the kerb of the whole lap by rule: telephone poles in runs of two to five with cables between, then one thing every 10 to 19 m on each side (half poles, half small things), clear of lamps, trees, tram legs, crossings and anything overhead. A POLE has no box (`dtsHer` keeps her out of it, so the camera never minds it); a car under 3.5 m/s shakes it, up to 10 m/s bends it (`S.bend`, core.js), faster breaks it.
+- Build 4, billboards: `images/feedback/bigpush/downtown/boards_built.webp`. They carry the painted city ads + four of Colin's square ones (`images/street/boardads`, `tools/street/adsheet.py`; a new ad = one line there + its place in `AD`, `src/street/boards.js`). `dtsKerb` 1b sets them: a hoarding only where nothing stands behind it, the disc, the blade and the folding board on posts that reach over the pavement (read along the road), the walker on a free straight of 8 m that is kept clear for it, the wall of sets where an air conditioner would hang (`dtsWall`). All keep clear of awnings (`ST.awn`).
+- State after build 4 (Dec 24): 32 kinds, 476 things on the lap, all from one painted sheet. Known: two views near (-4, -8) and (164, -78) are over 220k triangles, 207k and 228k of it without our things; several poles and small things are over 1,500 triangles near; after a jump across the city a thing can be missing for a moment (the pool wakes a frame or more after the camera arrives; not proven). Not checked: a real phone, sounds by ear, dream light, a real drive.
 
 ## BUILT: the block before the spire (Dec 24)
 `src/12zzzz_downtown.js` (`DTN`, `JAX.downtown`), `?sb=street`, plan metres x 5..131, z 81..152 (x - RD.O.x). Perf VEHICLES/ROADS: DOWNTOWN (`jax.downtown` OFF = the city as it was; reloads).
@@ -32,3 +48,18 @@ Sheets: `images/reference/bigpush/downtown/`: `buildings` (8 styles), `street` (
 - BREAKS: awnings, signs, balcony rails, lamps, air conditioners, stalls (`K.tag(kind, key)` .. `K.tag()` round a piece; `dtnBreak`): shots, blasts, punches, cars. The piece falls as itself (12zi's falling things). Walls do not break; the light a broken lamp gave stays baked in.
 - COST (phone, upright, LOW): street views 70 to 109 draws, 128k to 180k triangles; looking back west 124 to 140 draws, 186k to 210k. The block itself: 14 to 18 draws, 23k to 37k. Built in 0.4 to 0.5 s under the loading cover, longest step about 24 ms. Driving in at 20 m/s: slowest frame 31 ms over the middle one (software picture, not a phone).
 - CLIMB, tested with `tools/downtown/climb.js`: awning > fire escape > five flights > walk-up roof; noodle awning > low roof > steps > footbridge > its door; into the lobby.
+
+## BUILD 2 (Dec 24): three new styles + the shape pass, on the same street
+
+They stand on the south side of the first block (not on the street at x 91 as planned), because the tram already runs there: `T('flats' ...)`, `T('mush' ...)`, `T('concrete' ...)` in `DTN.list`.
+
+- **Concrete block** (`dtConcrete`, x 102): a brute on a leg; its head hangs over the parking lane and the tram goes through a torn, warm-lit hole. `tram: 1` reads the track's height from `TRM.Y` at build time (`B.y0`, `B.y1`), so the hole follows the track. The green eye hangs on an apron below the head, low enough for the upright phone.
+- **Container flats** (`dtFlats`, x 50): eight boxes, each turned and tilted a little; the skull is on the pink one.
+- **Mushroom tower** (`dtMush`, x 81): thin stem with rooms, cap of pink and cream panels, a ring of lit windows. `cap` = height of the stem.
+- **Shape pass** (docs/SHAPE_PASS.md): `top: 1..4` on a plain front picks its roof (shed roof, askew top storey, broken parapet, bitten gable); all get heavy corner stones. `warp: [degrees, narrowing per metre]` leans a building from 3 m up; its solids are cut in 3 m slices and follow. Kerbs are single stones, some sunk; loose slabs lie on the pavement. The bridge now ends in a crooked hut on the roof opposite.
+- Paintings: 4 of 8 used (slurp, cat, skull, eye). All in the same 2048 sheet, no new texture. Free: x 1366..2048, y 1024..2048 and x 1536..2048, y 0..1024.
+- After repacking the sheet, restart the page: a hot reload keeps the old sheet and a new mural shows as a dark panel.
+- Cost at phone size upright: 71 to 137 draws, 104k to 219k (the most: from the gate looking west).
+
+## THE SIDE STREET, step 1 (Dec 24): grey masses, `?sb=street&side=1`
+`src/12zzzz_sidestreet.js` (`DSS`, `DSM`): one function per house, plan metres, x 6..50, z 111 (mouth) to 65 (gate). Off without `side=1`. It takes the place of the corner shop, the walk-up and the open lot. The two mural walls stand askew so they look at her from the mouth. `dsWin` draws a lit window and notes it for the mirror; `dsMirror` works out every window's image on the wet floor from her eye each frame, one draw. Test pictures: `images/feedback/bigpush/downtown/side_step1.jpg` (picture, wide, phone, each house as one flat grey).

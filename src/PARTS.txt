@@ -67,6 +67,7 @@
 05zv_boardkit
 05zw_boards
 05zwa_carve
+05zwb_tricks
 05zx_jetblades
 05za_construct
 05zc_clam
@@ -299,6 +300,7 @@
 12zzr_hovercraft
 12zzr_egg
 12zzr_chopper
+12zzr_fatwheels
 12zzr_vehshow
 12zzr_gunpaint
 12zzs_ultrasuit
@@ -421,6 +423,7 @@
 12zzz_supkuro
 12zzz_suprodeo
 12zzz_suproh
+12zzz_supmous
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
@@ -428,6 +431,8 @@
 12zzz_funrace
 12zzz_peakline
 12zzz_peak
+12zzz_derbyline
+12zzz_derby
 12zzz_fxstyle
 12zzz_selfdestruct
 12zzz_maproads
@@ -449,6 +454,7 @@
 12zzzi_garagepieces
 12zzzi_garagerail
 12zzzj_carnet
+12zzzk_hub2
 12zzzz_cityads
 12zzzz_opkit
 12zzzz_opshapes
@@ -465,6 +471,7 @@
 12zzzz_oppark
 12zzzz_cityplaces
 12zzzz_downtown
+12zzzz_sidestreet
 12zzzzz_showpieces
 12zzzzz_showroom
 12zzzz_drop
