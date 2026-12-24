@@ -637,6 +637,7 @@
 12zzzzzz_moving2
 12zzzzzz_movingtest
 12zzzzzz_changing
+12zzzzzz_lwswing
 15r_sidedoor
 15s_racefriends
 15t_racetwo
@@ -671,6 +672,7 @@
 16x_nades
 16y_nadekinds
 16z_battleline
+16z_nettower
 16z_nadebots
 16zz_bank
 17b_endscreen

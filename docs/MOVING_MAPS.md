@@ -36,9 +36,9 @@ A clock that jumps more than 0.4 s puts the parts straight in place and lifts wh
 - `pose`: set the nodes from k. **Only from k**: no `dt`, no `Math.random`, nothing kept from the last frame, or two phones differ.
 - The kit does the rest: walking, wheels, robots' ways, throws, shots, carrying, pushing out, sliding off what is too steep.
 
-## Asked for, not built
+## A part of one map only
 
-LONGWAVE: a bridge over 88 m, 14 m wide, between ramp lips 8.5 m up (its west jump and its lake). `len` takes any number, but two leaves of 44 m would stand as tall as a house when folded: it wants a row of its own (leaves that slide out in sections), and it must agree with that map's lever (`BGSW.up`).
+`MVK.swing` (`src/12zzzzzz_lwswing.js`): LONGWAVE's turning bridge, 88 m on a drum, k 1 = north-south, 0 = west-east. It shows how to write a part of your own that also switches launch pads (`P.off` on a pad, `LPAD.keep`) and the robots' and cars' nets. docs/LONGWAVE.md, BUILD 5. Still without a moving bridge: LONGWAVE's west jump.
 
 ## Rules
 
@@ -77,6 +77,7 @@ Phone upright, LOW, six cameras in each of the four phases, up to 25 robots: at 
 - Who stands in a pit when the end comes has to jump out.
 - The ground as it is walked on is not a perfect mirror: its grid (`RDK.gs` 2.5 m) starts at the roads' box, not on the river's middle, so heights differ by up to .3 m, .6 near the towers. No measurable effect. To mend: in `rdTerrainG` (12z_roads) shift `z0` so that `O.z` lies on a node, for this map only.
 - From the court itself, at eye level, the sinking floors are hard to see; the walls and the horn tell it.
+- **The truck** was not carried by any moving part and crept off it: its middle stands 1.43 m over its wheels, the kit counted up to 1.4 m as standing. Fixed in `mvTall` (LONGWAVE build 5).
 - `next` of the crane (its RUN button) turns on in one direction; the plan swings there and back.
 
 Pictures: `images/feedback/moving/`: `changing_plan.jpg`, `build1_bridge.jpg`, `build1_floor.jpg`, `build2_tower.jpg`, `build2_crane.jpg`, `build3_end.jpg`, `build3_lights.jpg`, `build3_strip.jpg` (her own camera: horn, walls, open; court; day, then night).
