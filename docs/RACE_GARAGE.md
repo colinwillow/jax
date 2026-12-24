@@ -58,7 +58,7 @@ Measured (headless, software drawing): hall built in 180-350 ms, a ring car 100-
 - Waiting on the plate: the view drifts over the others by itself until you touch.
 - The shut iris lies 2 cm above the solid road (measured at 24 points; 2 of them, outside the middle, read 21 cm BELOW another surface). So it needs no collider of its own: wheels and grenades rest on the road under it.
 - PLAY > RACE on the fun track opens this garage first. Test menu, VEHICLES: "RACE STARTS: IN THE GARAGE / ON THE GRID" (`jax.racegarage`). THE PEAK and CUBE RACE start as before.
-- Online: seats, grid boxes and the clock come from 15l_netrace (same four boxes). Not joined yet.
+- Online: seats, grid boxes and the clock come from 15l_netrace (same four boxes). Joined, see "Online in the ring".
 
 Triangles upright: 125-175k underground, 196-228k on the road (most of it under 217k), about 230k as the camera comes out of the hole (T 3.6). Sideways 226-251k. The budget is 220k.
 
@@ -119,7 +119,7 @@ What the night alley has and the bay had not: one big light that is a thing, a w
 ![the hall, sideways](../images/feedback/racegarage/8_hall_sideways.webp)
 
 ## Online in the ring (`src/15o_rgonline.js`, `RGO`)
-Address: `sb=roads&fun=1&rg=1&race=1&online=1&lvl=medium` (open race) or `&match=FABC&mode=race[&host=1]` (friends). The menu's own way there: `rcoUrl` in `15o_raceonline.js` still takes `&rg=1` out; that is the switch.
+Address: `sb=roads&fun=1&rg=1&race=1&online=1&lvl=medium` (open race) or `&match=FABC&mode=race[&host=1]` (friends). The menu leads there by itself (`rcoUrl`, 15o_raceonline).
 - **One event, `rg`** (every change, else every 2.5 s): `h` hero, `r` ride, `l` stands on the plate; then also `rr` = `rideRec()`, `ho` = `heroRec()`. In: `rgoHear` checks it, `rgoSeats` hands it to `rgPick`, the same door the rivals use.
 - **Seats**: a seat of the race takes the ring place of the rival whose box it is (`RGO.map`), the same on all phones; she herself is always the third, so whoever has that box stands in hers. A rival whose place is wanted drives back into its bay first.
 - **The moment**: on the plate = `nrcPlate(true)`, and 15o's waiting card (who is in, seconds, START, INVITE, ALONE, LEAVE) opens over the ring. The host's `NRC.S.plate` starts all rings (`RG.gate`); the film then runs on the host's clock, a slow phone leaves pictures out. Then everybody is in the box and 15l goes on: grid, 3 2 1, GO.
@@ -138,7 +138,7 @@ Address: `sb=roads&fun=1&rg=1&race=1&online=1&lvl=medium` (open race) or `&match
 
 ## Handover (Dec 24)
 All steps are on main: grey, joined to the race, menu, the track building itself, the look, online in the ring. ARRIVE stays a replaceable piece (`RGARR`).
-- **Open for whoever goes on:** the menu's ONLINE and FRIENDS open the garage once `rcoUrl` (15o_raceonline) keeps `&rg=1`.
+- The menu's ONLINE and FRIENDS open the garage (switched on Dec 24).
 - **Checked, all headless:** solo to GO (own bay; ALL IN THE RING up to the grid); online with two and with three browsers against our real server code, also with 150 ms and 3 % loss, the host leaving in the middle of the ring, a friends' room, off the plate and on again, back during a race, no server.
 - **Never checked:** a real phone (above all the speed of the wet floors, memory, the longest frame), sound by ear, pad and keys in the menu, bikes through to GO, a car with a real workshop paint job, picking another track, four people online, online sideways, a whole lap after the garage.
 - **Traps:** things of ours that move need a row in `FARCULL.B`, else they vanish. `tools/netplay.mjs` runs until it is killed: two on one folder steal each other's commands. This machine draws 3 to 6 frames a second, so films take three times as long here.
