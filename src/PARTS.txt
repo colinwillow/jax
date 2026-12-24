@@ -428,6 +428,7 @@
 12zzz_street
 12zzz_decals
 12zzz_walls
+12zzz_streetthings
 12zzzd_carparts
 12zzzd_garageroom
 12zzze_garage
@@ -453,6 +454,7 @@
 12zzzz_opplay
 12zzzz_oppark
 12zzzz_cityplaces
+12zzzz_downtown
 12zzzzz_showpieces
 12zzzzz_showroom
 12zzzz_drop
@@ -465,6 +467,8 @@
 13f_junk
 13g_landmarks
 12zzx_rides
+12zzx_homekit
+12zzx_homeportal
 12zzx_piecekit
 12zzx_piecelook
 12zzx_pieces
