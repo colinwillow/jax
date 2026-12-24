@@ -504,3 +504,5 @@
 14c_arenalook
 14d_goalmore
 14e_goalpick
+15a_skies
+15b_skybox
