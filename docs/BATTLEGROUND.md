@@ -35,10 +35,10 @@ How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the
 
 | | result |
 |---|---|
-| **Length** | 6:32 on average, 5:33 to 7:14; 18 of 24 between 5:30 and 6:59, none shorter |
+| **Length** | 6:32 on average, 5:33 to 7:14; 15 of 24 at 6:45 or less, 7 at 7:00 or more, none under 5:30 |
 | **Wins by home** | WOODS 9, QUARRY 7, SWAMP 5, CITY 3 (even = 6). Average places: 2.38 / 2.25 / 2.88 / 2.5 |
 | **Wins by favourite** | WALKERS 7, CARS 7, TOWERS AND WALLS 6, WASPS 4. Average places: 2.54 / 2.25 / 2.33 / 2.88 |
-| **The core** | hooked 19 times, set off 17 times, in 14 of 24 matches; 16 hit a Mother, about 55 of her 420 each time. By QUARRY 8, WOODS 4, SWAMP 3, CITY 2 |
+| **The core** | hooked 19 times, set off 17 times, in 13 of 24 matches; 16 hit a Mother, about 55 of her 420 each time. By QUARRY 8, WOODS 4, SWAMP 3, CITY 2 |
 
 - **CITY is not favoured.** It won 11 of 24 in the BIG ones' series, 3 of 24 here: 14 of 48, 29 %. The map was left as it is.
 - **WOODS and QUARRY together won 16 of 24 here**, and 9 of the 12 matches before it. That may be a lean of the east side or chance; the two series were on different builds. If you look for a lean, look there first: they are nearest to a core cradle (125 and 147 m by road), and QUARRY fetches it most.
