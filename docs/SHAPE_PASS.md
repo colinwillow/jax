@@ -35,4 +35,12 @@ THE RULE, for everything that stands in the world:
 
 Boards: four new ads (round, taken, sleepharder, testdrive in images/reference/ads_city); the disc has its own round picture. All 6 paintings are used. The soft dark under street things
 now lies on the slope of the ground (it was flat, and its far end was cut off by the pavement).
-NEXT: B the ground (styles 20 and 21 in the city shader), C flyover piers, parapets, walls, platforms.
+
+## BUILT B: THE GROUND (Dec 24) same file, picture images/feedback/bigpush/shapes/b_ground.webp
+
+- `HSHG` replaces the floor part of the city's shader when its material is made (one program as before, no texture): slabs of many sizes, crooked joints, tones and tilts, sunk slabs,
+  cracks, missing corners, weeds in some joints, tar patches, grates, worn hatches; kerb stones of many lengths, chipped (`hgKerb`). Detail fades with distance.
+- `hshStones`: 124 heaved slabs and knocked kerb stones, 4 to 7 cm, drawn only close by, never a solid.
+- Pavement and yard now share one colour (the straight light line along every pavement is gone). Straight kerbs are drawn in long pieces too: fewer triangles than after A in every view.
+- Same switch. Not touched: the canal's own yard, the downtown block, the finished fronts, the alleys, the mart.
+NEXT: C flyover piers, parapets, walls, platforms.
