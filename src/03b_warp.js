@@ -220,6 +220,7 @@ setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document
 const WSHPAL = { cube: [[51, 224, 255], [120, 240, 255], [200, 120, 255], [255, 80, 180]] };
 function hexRGB(h) { return [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]; }
 const _wsV = new THREE.Vector3(), _wsQ = new THREE.Quaternion();
+const _wsCl = [0, 0, 0, 0];
 class WSheet {
   constructor(o) { this.uk = 1 / (o.cellM || 1);   /* (build 338) a COARSE sheet: cellM metres a cell; every kick, radius and speed below scales by uk so it reads the same in metres */
     this.nx = o.cols; this.nz = o.rows; this.cell = 16; this.n = this.nx * this.nz; this.hw = (this.nx - 1) * this.cell / 2; this.hd = (this.nz - 1) * this.cell / 2;
@@ -249,8 +250,8 @@ class WSheet {
       fm.customProgramCacheKey = () => 'wsfill2'; this.fill = new THREE.Mesh(this.fillGeo, fm); this.fill.receiveShadow = true; this.fill.frustumCulled = false; this.group.add(this.fill); }
     this.shocks = []; this.beat = 0; this._atRest = false; this._tintOn = false; this._rebuild(); }
   dispose() { scene.remove(this.group); this.geo.dispose(); this.lines.material.dispose(); if (this.fill) { this.fillGeo.dispose(); this.fill.material.dispose(); } }
-  _col(d) { d /= this.uk; const t = Math.min(d / 28, 1) + this.beat * .14, tt = Math.min(t, 1), P = WSHPAL.cube, seg = tt * 3, si = Math.min(2, seg | 0), f = seg - si, a = P[si], b = P[si + 1];
-    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, Math.min(WSH.restA + tt * WSH.defA + this.beat * .05, 1)]; }
+  _col(d, o = [0, 0, 0, 0]) { d /= this.uk; const t = Math.min(d / 28, 1) + this.beat * .14, tt = Math.min(t, 1), P = WSHPAL.cube, seg = tt * 3, si = Math.min(2, seg | 0), f = seg - si, a = P[si], b = P[si + 1];
+    o[0] = a[0] + (b[0] - a[0]) * f; o[1] = a[1] + (b[1] - a[1]) * f; o[2] = a[2] + (b[2] - a[2]) * f; o[3] = Math.min(WSH.restA + tt * WSH.defA + this.beat * .05, 1); return o; }
   tintLocal(lu, lv, radius, c, amt) { radius *= this.uk; const r2 = radius * radius; this._tintOn = true; this._atRest = false;
     for (let i = 0; i < this.n; i++) { const dx = this.ru[i] - lu, dz = this.rv[i] - lv, d2 = dx * dx + dz * dz; if (d2 >= r2) continue;
       const a = amt * (1 - Math.sqrt(d2) / radius); if (a > .02) { this.tint[i * 3] = c[0]; this.tint[i * 3 + 1] = c[1]; this.tint[i * 3 + 2] = c[2]; if (a > this.tintA[i]) this.tintA[i] = Math.min(1, a); } } }
@@ -318,14 +319,14 @@ class WSheet {
       const fall = 1 - d / R, f2 = fall * fall, side = dx * -fz + dz * fx, sg = side >= 0 ? 1 : -1;   /* perpendicular to the flight: pushed to its own side */
       this.vu[i] += -fz * sg * k * f2; this.vv[i] += fx * sg * k * f2; this.vy[i] += ky * f2; } }
   _cr(a, b, c, d, t) { const t2 = t * t, t3 = t2 * t; return .5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3); }
-  _rebuild(partial) { this._rv = WARP.mode === 'REVEAL';   /* (build 326) the cube's sheets too */ const pos = this.posAttr.array, col = this.colAttr.array, SD = this.SUBDIV, nx = this.nx, nz = this.nz, U = this.u, V = this.v, Y = this.y, act = this._act, ys = this.ys, B = WSH.bright;
+  /* (docs/SPEED.md 12) _wsCl: one colour array for all lines; it was one a line, ~130 KB a frame */ _rebuild(partial) { this._rv = WARP.mode === 'REVEAL';   /* (build 326) the cube's sheets too */ const pos = this.posAttr.array, col = this.colAttr.array, SD = this.SUBDIV, nx = this.nx, nz = this.nz, U = this.u, V = this.v, Y = this.y, act = this._act, ys = this.ys, B = WSH.bright;
     const P = partial && !this._full; this._full = false; let vi = 0;
     const g = (A, r, c) => A[Math.min(nz - 1, Math.max(0, r)) * nx + Math.min(nx - 1, Math.max(0, c))];
     for (let ei = 0; ei < this._edges.length; ei++) { const e = this._edges[ei], row = e.row, r = e.r, c = e.c, i0 = r * nx + c, i1 = row ? i0 + 1 : i0 + nx;
       if (P) { let d; if (row) d = act[r * nx + Math.max(0, c - 1)] | act[i0] | act[i1] | act[r * nx + Math.min(nx - 1, c + 2)]; else d = act[Math.max(0, r - 1) * nx + c] | act[i0] | act[i1] | act[Math.min(nz - 1, r + 2) * nx + c];
         if (!d && this._tintOn && (this.tintA[i0] > .01 || this.tintA[i1] > .01)) d = 1; if (!d) { vi += SD * 2; continue; } }
       const d0 = Math.hypot(U[i0] - this.ru[i0], V[i0] - this.rv[i0], Y[i0] * 1.5), d1 = Math.hypot(U[i1] - this.ru[i1], V[i1] - this.rv[i1], Y[i1] * 1.5), d = (d0 + d1) * .5;
-      const cl = this._col(d), dm = d / this.uk, glow = dm > 8 ? Math.min(dm / 16, 1) : 0; let a = cl[3] * (1 + glow * 1.2); if (this._rv) a *= Math.min(1.6, (this.rev[i0] + this.rev[i1]) * 1.1);   /* REVEAL: the shown lines read brighter than the resting lattice */ if (this._radMul) a *= (this._radMul[i0] + this._radMul[i1]) * .5;
+      const cl = this._col(d, _wsCl), dm = d / this.uk, glow = dm > 8 ? Math.min(dm / 16, 1) : 0; let a = cl[3] * (1 + glow * 1.2); if (this._rv) a *= Math.min(1.6, (this.rev[i0] + this.rev[i1]) * 1.1);   /* REVEAL: the shown lines read brighter than the resting lattice */ if (this._radMul) a *= (this._radMul[i0] + this._radMul[i1]) * .5;
       let R = cl[0] / 255, G = cl[1] / 255, Bc = cl[2] / 255;
       if (this._tintOn) { const ta = (this.tintA[i0] + this.tintA[i1]) * .5; if (ta > .01) { const w = Math.min(1, ta * 2.8), T = this.tint; R = R * (1 - w) + (T[i0 * 3] + T[i1 * 3]) * .5 * w; G = G * (1 - w) + (T[i0 * 3 + 1] + T[i1 * 3 + 1]) * .5 * w; Bc = Bc * (1 - w) + (T[i0 * 3 + 2] + T[i1 * 3 + 2]) * .5 * w; } }
       const rf = R * B * a, gf = G * B * a, bf = Bc * B * a; let pu = U[i0], pv = V[i0], py = Y[i0];
