@@ -583,10 +583,13 @@
 15n_cityrace
 15m_herolook
 15o_raceonline
+15o_rgonline
 12zzzzzz_carbalance
 12zzzzzz_roadweld
 15r_sidedoor
 15s_racefriends
+15t_racetwo
 16a_sideview
 16b_reveal
 15w_world
+15x_worldplace
