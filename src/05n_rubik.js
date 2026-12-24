@@ -298,7 +298,9 @@ function rbLauncherTick(dt, onIt) { const P = player, L = RB.pad, t = RB.t, off 
 // LOADER), the camera eases up from behind her to frame the target, holds, eases back -- "you can't look in 3 dimensions on mobile"
 const SBRV = { t0: -1, tgt: new THREE.Vector3(), armed: false };
 function sbReveal(tgt) { SBRV.tgt.copy(tgt); SBRV.armed = true; SBRV.t0 = -1; }
-function sbRevealTick() { if (!SBRV.armed || SBRV.t0 >= 0 || selecting || (typeof PLOAD !== 'undefined' && PLOAD.on)) return; SBRV.t0 = performance.now(); if (!DBG.camHook) DBG.camHook = sbRevealHook; }
+function sbRevealTick() { if (!SBRV.armed || SBRV.t0 >= 0 || selecting || (typeof PLOAD !== 'undefined' && PLOAD.on)) return; SBRV.t0 = performance.now(); if (DBG.camHook) return; if (!RVC.on) { DBG.camHook = sbRevealHook; return; }
+  /* (16b) the shared reveal camera: from behind her onto the target, and back */ const c = SBRV.tgt.clone(), P = player, S = rvMake([{ p: () => { const w = new THREE.Vector3(P.pos.x - c.x, 0, P.pos.z - c.z).normalize(); return w.multiplyScalar(7.5).add(P.pos).setY(P.pos.y + 2.2); }, l: () => new THREE.Vector3().copy(P.pos).setY(P.pos.y + 1.6).lerp(c, .8), hold: 2.1, drift: 0 }]);
+  let last = clock; const h = cam => { const d = Math.min(.05, Math.max(0, clock - last)); last = clock; rvTick(S, d); if (S.done || GF.kind !== 'flat') { if (DBG.camHook === h) DBG.camHook = null; SBRV.armed = false; if (RVC.S === S) RVC.S = null; return; } rvPose(S, cam); }; DBG.camHook = h; }
 const _rkRM = new THREE.Matrix4(), _rkRQ = new THREE.Quaternion(), _rkRP = new THREE.Vector3(), _rkRL = new THREE.Vector3();
 function sbRevealHook(cam, P) { const t = (performance.now() - SBRV.t0) / 1000, ss = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, c = SBRV.tgt;
   if (t > 3.8 || GF.kind !== 'flat') { if (DBG.camHook === sbRevealHook) DBG.camHook = null; SBRV.armed = false; return; }
