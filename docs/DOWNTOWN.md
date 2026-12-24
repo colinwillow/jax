@@ -1,3 +1,15 @@
+# THE NORTH STAR (Colin, Dec 23): images/reference/bigpush/downtown/NORTH_STAR.webp
+"This reference image is definitely pretty cool. The more we can push things towards this the better." It is the look the whole CITY moves toward, downtown first.
+What makes it work, in order of effect. Judge every picture against this list, side by side:
+1. DARK FIRST. Sky, walls and road are near-black blue-violet; about a tenth of the picture is bright. The light is WARM and small: amber windows, shop doors, one lamp.
+2. ONE GLOW AT THE END of the street, the brightest thing in view, its reflection running toward her on the wet road. Nothing else competes (no bright blue tower).
+3. TALL HOUSES CLOSE TOGETHER, both sides to the top of the frame; the sky is a slot. Nearest houses big and cut by the picture's edge.
+4. EVERY HOUSE A DIFFERENT KIND: brick with fire escapes, pink deco cinema with fins and a curved canopy, a raw concrete block with a round hole, stacked containers, a mushroom-topped tower, a slim corner house with bay windows.
+5. TWO HUGE MURALS on side walls facing her, muted by grime, in the carved style.
+6. SOMETHING CROSSES THE STREET: a small train on a bridge, cables, flags, hanging shoes.
+7. BLACK WET ROAD that mirrors the windows as sharp vertical streaks; a zebra crossing in the foreground, manhole, bollards.
+8. INK AND GRIME: thick dark outline, chipped paint, streaks under windows, pipes, plants on the balconies.
+
 # DOWNTOWN: many building styles, giant murals, quirky street things (Colin, Dec 24)
 
 Colin: "start designing downtown to be really cool cyberpunk and quirky... giant murals on the sides of buildings and so many different building styles... flavor, so it really feels like a metropolis." And on the security camera sheet: "those are so cool... a few building styles, billboard styles, robotic trash cans, bike racks, little generators, AC units, fire hydrants, telephone poles, street signs, ladders... we generate the images and then you can build them custom to make the city look way more interesting."
@@ -30,6 +42,7 @@ Sheets: `images/reference/bigpush/downtown/`: `buildings` (8 styles), `street` (
 - MURALS: `images/downtown/murals.ktx2` (one 2048 sheet, 5.6 MB on the card), packed by `tools/downtown/pack.py`; free cells are listed there. Paint one: `MURAL=1024x1536 bash tools/paint_sheet.sh ...`.
 - MATERIAL: the first stretch's own shader with one more branch (id 15, paint on brick). No new program.
 - LOOK AT IT: `node tools/placelive.mjs`, then `{"load":["12zzzz_downtown","../tools/downtown/redo"], "views":[...]}` builds the block again in 1 s. A changed shader branch needs a new boot. `tools/downtown/climb.js` climbs it with her real moves.
-- COST (phone, upright, LOW): the block adds 12 to 17 draws and 31k to 43k triangles; street views 94 to 126 draws, 156k to 190k. Built in 0.3 to 0.4 s in steps of at most 24 ms, under the loading cover.
-- CLIMB, tested: awning > fire escape > five flights > walk-up roof; noodle awning > low roof > steps > footbridge > other side; into the lobby.
-- NOT: these buildings do not break (no building of this street does; they are fixed collision). The bridge ends at a wall on the south side.
+- 1b (after a look beside `street`): fronts moved to z 108.2 / 130.5, stalls in both parking lanes (`DTSTALL`), `dtDeep` gives every plain front a bay window, balconies and a broken roof line, walls x `DTN.dark`, windows only dark (kind 6) or amber (kind 5), amber lamps + road light on this stretch (`uDtn` in 12z_street: from..to along the road), `dtGate` = THE SLEEPY EYE, the lit end of the street. Murals smaller and lower: the whole cat fits the upright phone from the other pavement.
+- BREAKS: awnings, signs, balcony rails, lamps, air conditioners, stalls (`K.tag(kind, key)` .. `K.tag()` round a piece; `dtnBreak`): shots, blasts, punches, cars. The piece falls as itself (12zi's falling things). Walls do not break; the light a broken lamp gave stays baked in.
+- COST (phone, upright, LOW): street views 70 to 109 draws, 128k to 180k triangles; looking back west 124 to 140 draws, 186k to 210k. The block itself: 14 to 18 draws, 23k to 37k. Built in 0.4 to 0.5 s under the loading cover, longest step about 24 ms. Driving in at 20 m/s: slowest frame 31 ms over the middle one (software picture, not a phone).
+- CLIMB, tested with `tools/downtown/climb.js`: awning > fire escape > five flights > walk-up roof; noodle awning > low roof > steps > footbridge > its door; into the lobby.

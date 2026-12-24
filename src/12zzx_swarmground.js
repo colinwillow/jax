@@ -8,6 +8,9 @@ const swgAt = (x, z, y = 0) => SWG.two ? swgAt2(x, z, y) : new THREE.Vector3(SWG
 /* THE SAME MATCH IN THE TWO-SIDED ARENA (?sb=twoside&mom=1; its places: TS.bases, TS.nav). Everything here goes on counting in the battleground's metres (we at z -32, they at +32, the middle at 0); this is where that lies over there.
    From 19 m on = round that side's Mother; the middle (under 7.5) = the court; between = the way from the gate to the bridge. It is turned half round (SWG.yaw), as we have the arena's +z end */
 function swgAt2(x, z, y = 0) { const B = SWG.B2 || (SWG.B2 = TS.bases()), i = z < 0 ? 0 : 1, s = i ? -1 : 1, b = B[i], t = Math.abs(z), O = RD.O; let X, Z; if (t >= 19) { X = b.mother.x - x; Z = b.mother.z - s * (32 - t); } else if (t > 7.5) { const u = (19 - t) / 11.5, a = b.out[0], c = b.out[1]; X = a.x + (c.x - a.x) * u - x * .6; Z = a.z + (c.z - a.z) * u; } else if (t < .5) { X = O.x + TSL.isl[0] + 3.8; Z = O.z; } else { X = O.x + TSL.isl[0] - x; Z = O.z + s * t * 1.25; } return new THREE.Vector3(X, Math.max(hvbFloor(X, Z, O.y + 4), O.y - 2) + y, Z); }
+/* the road kit gives its ground as a column 60 m deep; a body that jumped while its feet were a hair inside a slope "bumped its head" on the column's underside, was set 60 m down and fell on to the street.
+   In a match the ground is no ceiling: it is left out while a body goes up (real ceilings are boxes of their own) */
+if (SWG.two) { let up = false; moveAxis = (f => function (ax, d, P) { up = ax === 'y' && d > 0; try { return P ? f(ax, d, P) : f(ax, d); } finally { up = false; } })(moveAxis); rdOverlaps = (f => function (...a) { if (!up) return f.apply(this, a); })(rdOverlaps); }
 const swgSolid = (x0, x1, y0, y1, z0, z1) => STATIC.push({ min: swgAt(x0, z0, y0), max: swgAt(x1, z1, y1), m: null, surf: 'metal' });
 
 // ---- THE GROUND PIECES. A big box in plates of about 2.4 m, so a wall reads as armour slabs, not as one stretched picture
