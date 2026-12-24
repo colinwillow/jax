@@ -195,7 +195,7 @@ Chance alone moves each of the numbers from 29 matches by about 0.2.
 
 ### Not checked
 
-A real phone; online with friends; rival cars against each new barrier; blades and hover board; the summit track; the jumps and the ways once more after the last savings (those only change what is drawn).
+The full texture memory with the sponsor pictures (66 of the 159 textures were counted: 82 MB; the limit is 135). A real phone; online with friends; rival cars against each new barrier; blades and hover board; the summit track; the jumps and the ways once more after the last savings (those only change what is drawn).
 
 ### Handover
 
