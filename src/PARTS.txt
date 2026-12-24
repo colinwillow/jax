@@ -55,6 +55,7 @@
 05o_secbeacon
 05p_robugs
 05r_arms
+05r2_armclear
 05s_boombox
 05t_gridpow
 05u_freighter
@@ -397,6 +398,7 @@
 12zzx_rb5_minedog
 12zzx_rb7_helper
 12zzx_rb8_boombox
+12zzx_robohit
 12zzy_cbrpath
 12zzy_cuberace
 12zzz_cbrlook
@@ -592,6 +594,7 @@
 15o_rgonline
 12zzzzzz_carbalance
 12zzzzzz_roadweld
+12zzzzzz_herjumps
 12zzzzzz_behind
 12zzzzzz_backs
 15r_sidedoor
@@ -599,7 +602,9 @@
 15t_racetwo
 16a_sideview
 16b_reveal
-15w_world
 15wa_things
-15x_worldplace
+15wb_backpack
 15x_animemouth
+15w_world
+15x_worldplace
+15y_worldroad

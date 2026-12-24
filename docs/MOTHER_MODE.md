@@ -62,7 +62,7 @@ Everything about a match is in `MMG` (`JAX.mothergame.MMG`; in the file `MGM`), 
 ### Feet and floor, the counters (Dec 24)
 - WHAT YOU SEE IS WHAT SHE STANDS ON. Round and many-sided plates are `C.round({x, z, n, ph, P: [[radius, height], ..rim inwards]})` (12zzzzz_twoside): give it the SAME list the drawn one gets. A yard of slabs is `C.tiles` with the drawn heights, NaN where no slab lies. Every platform's edge is a slope she walks up; no step over .55 m (`STEP`).
 - It used to be: drawn slabs with no floor at all (`?sb=battle`: the ground under the yards was dug 63 cm deep by the road beds beside them, so she stood waist deep, and the plinth's edge was 1.13 m over her feet), rectangles under round plates (two-sided arena: up to 34 cm at the rim), a square under an eight-sided deck (`?sb=mother`: 22 cm).
-- `node tools/battle/floor.mjs two | mother | battle` fails when feet and floor differ by more than 4 cm, or when a Mother's platform cannot be walked, skated or hovered onto. Run it after moving a plate, a road or a yard.
+- `node tools/battle/floor.mjs two | mother | battle` fails when feet and floor differ by more than 4 cm, or when a Mother's platform cannot be walked onto. Run it after moving a plate, a road or a yard.
 - THE COUNTERS: one 132 px plate `#mtgbar` (chips, clock, one bar per Mother; the battleground adds a small mark per pad). `mtgPlace()` puts it at the first free edge: under the map and the frame rate, else beside her own health, else under it at the left; ids it keeps clear of: `MTGNB`. Messages (`mtgSay`) hang under it. Nothing of this mode goes in the middle of the picture, except the start and the end card.
 
 ### Fair packs (Dec 24)
@@ -100,3 +100,14 @@ All eight ended with a Mother broken. After these the overheating was moved from
 ## Carrying her (OFF until Colin has tried it: debug panel DEPLOY, CARRY THE MOTHER; or `?sb=mother&carry=1`)
 CARRY stands under the four upgrades in her wheel (tap it; keys / pad: keep holding without choosing). She folds in 3 s, goes up on the player with the heavy lift of 12z_gawkcarry (guns away, a slow trudge), makes no robots, can be hit, and throws sparks every 3.5 s so anyone sees where she is. Hold interact or fire = down; a K.O. drops her there. She unfolds in 4.5 s wherever she stands. Only the player can do it: the rival never does. Code: `mtgCarry`, `mtgCarryDown(fall)`, `MTGC`.
 Open: plates she had lost are back on her after folding and fall again at the next hit.
+
+## Hitting them (Dec 24): `src/12zzx_robohit.js`
+One reaction for every small robot (walker, builder, gunner, scout, shield carrier, mine dog, a pod's flyers), whoever hits it with whatever: `hvbHurt` -> `rbhHit`.
+- Knocked back (`RBH.v`, slides about a ninth of it), tips over its far feet (`RBH.tip`), a dull knock (`imp_knock`, low), sparks + a chip. No ping, no light, no camera shake.
+- The flash is on its own paint, only round the place that was hit: `rbhFlash` puts a twin of its material on for .13 s (same shader program, a uniform more).
+- `RBH.shed`: under .7 and .42 of its health a plate / lid / dish comes off and lies there (12zzx_podlife `podHurt`; it goes back on when mended). At half: `B.stg`, a stagger of .6 s without shots.
+- Her body: enemy robots stand in `heroBodies()` ONLY while `melAim / melLock / meleeGo / smashGo` look (`RBH.mel`), so nothing else sees them. Blows arrive through `conMelee`, a slam through `slamImpact`, coming down on one = `rbhStomp` (squash, then breaks; throws her up 6.4 m/s on foot).
+- Never her own side's: the list is `swmVsL(0)` plus enemy builders (they take no orders, so they are in no unit list).
+- Numbers: fist 11, sword 20, smash 24, last blow of a chain x 1.7; walker 30, scout 22, mine dog 34, gunner 45, shield carrier 60.
+- Trap found on the way: `12zzzzz_bgmatch` hides robots off the screen (`R.mesh.visible`). One that died hidden went back to the pool hidden, and the next one walked round as two floating eyes. `hvbSpawn` now shows it again.
+- Switch: DEBUG > ENEMIES > SMALL ROBOTS REACT + MELEE.
