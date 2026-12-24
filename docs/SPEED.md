@@ -152,6 +152,11 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    - After changing `cybergirl.glb`: `node tools/clipsonly.mjs models/characters/cybergirl.glb`; `check.sh` fails when it was forgotten.
    Perf PERFORMANCE: BORROWED CLIPS (`jax.clipsonly`), next load.
 
+22. **The hero name cards** (08 `ncardAhead`, all machines). All 23 (2.7 MB) were fetched as the script started, in front of what the title waits for. Now the hero's own + two to each side; the first step to another hero fetches the rest.
+   Title 36.1 > 34.2 MB. Perf PERFORMANCE: NAME CARDS (`jax.cardsall`), next load. With it: GRIM's card on the 3-D plinth asked for a file that does not exist (hero_new.webp; his is grim.webp).
+   - Files listed twice by the route are cache hits (same address) except two: `kit.js` (v=65 from 00_core, v=63 from slice_arch) and `BufferGeometryUtils.js` run as two modules each. ~20 KB zipped; joining them would make the two
+     sides share materials they keep apart today, so left.
+
 ## Tried and left out
 
 - **Skipping the matrices of things that stand still.** Exact (0 of 4200 matrices differed) and 4200 > 1362 were worked out, but a walk over the scene only went
