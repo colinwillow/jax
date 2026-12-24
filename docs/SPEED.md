@@ -208,6 +208,17 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    - Fourteen jumps of 60 m through the city: no piece lost, doubled or in the wrong place. `r23_cityweld.jpg` (off / on, three views).
    - Code that looks for street meshes tests `m.isMesh || m.userData.rweld`.
 
+32. **All cars' soft shadows in one draw** (NEW `src/12zzzzzz_carshadows.js`, `CSO`; LOW; switch PERFORMANCE > CAR SHADOWS, `jax.carsh1`, live). Each car had its own patch with its own picture, drawn even behind the camera, and again for the puddles' mirror. The ~20
+   places that hide, fade or remove a car's `_sh` work as before; it is no mesh any more, and the visible ones are copied into one mesh with one sheet (512 x 512) each frame.
+   - Fight 175 > 168 draws (4 cars), fun track 105 > 95 (8 cars). Same moment, seven views: no pixel differs (threshold 5 of 255), while without any shadow 7,000 - 22,000 do. `r24_carshadows.jpg`.
+
+33. **The hive's batches together** (NEW `src/12zzzzzz_rigweld.js`, `RGW`; LOW; switch PERFORMANCE > HIVE DRAWS, `jax.rigweld`, live). 04r makes a skinned mesh a material out of ONE object's parts; hub pads, beacon, walker, flyers and six spiders side by side wear
+   the same few materials. Batches of one material now share one long mesh and one table of poses; 04r still decides which part is in. A batch that is repainted, leaves or is switched off draws itself again in the same frame.
+   - City fight, moving, side by side, three pairs with the final version or the one before the fix below: 170 > 155 - 157, 173 > 154, 170 > 159 draws. The first time its average is inside 160; the worst frames (185 - 200) are not. About +1 MB of geometry.
+   - 634 shapes and 3,856 poses equal, the chip's table read back equal. Pictures with a control (nothing switched): `r25_hive.jpg`. The control caught a real fault: the spiders' orange marks took their size from the object's matrix; 03c_accent now takes it
+     from the pose.
+   - **Sending single rows of a texture (item 29 too) made three.js ask the driver three questions a frame that wait for the graphics side: 3.5 ms a frame here.** The end of `00u_letgo.js` remembers the three values; the question is gone from the profile.
+
 ## Tried and left out
 
 - **The ~157 MB outside the JS heap** in a city fight (`node tools/route.mjs x fight --snap=f.heapsnapshot`, then `node --max-old-space-size=8000 tools/heapwho.mjs f.heapsnapshot 9`): 138 MB in 36,000 buffers, no hoard. The biggest: the block faces' places 10 MB,

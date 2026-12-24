@@ -254,7 +254,7 @@ const _fcB = new THREE.Box3(), _fcV = new THREE.Vector3();
 function fcBox(o, now) { let r = FARCULL.B.get(o); if (r && now - r.t < 2000) return r; if (!r) { r = { box: new THREE.Box3(), t: 0, n: 0, big: false, p0: new THREE.Vector3() }; FARCULL.B.set(o, r); }
   o.updateMatrixWorld(true); r.box.makeEmpty(); let n = 0;
   o.traverse(m => { if ((m.isMesh || m.isPoints || m.isLine || m.isSprite) && m.geometry) { if (m.isInstancedMesh) { if (m.count < 1) return; if (!m.boundingBox) m.computeBoundingBox(); _fcB.copy(m.boundingBox); }
-    else { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); _fcB.copy(m.geometry.boundingBox); } _fcB.applyMatrix4(m.matrixWorld); if (!_fcB.isEmpty()) r.box.union(_fcB); n++; } });
+    else { if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); _fcB.copy(m.geometry.boundingBox); if (m.isSkinnedMesh && m.name === 'hivekit' && m.boundingSphere) m.boundingSphere.getBoundingBox(_fcB); /* a hive's flyers are part of its mesh: they stay in the picture when their hive is past the fog */ } _fcB.applyMatrix4(m.matrixWorld); if (!_fcB.isEmpty()) r.box.union(_fcB); n++; } });
   r.n = n; r.t = now; r.big = r.box.isEmpty() || r.box.getSize(_fcV).length() > FARCULL.big; r.p0.copy(o.position); return r; }
 function farCull() { const F = FARCULL, fog = scene.fog, now = performance.now(); let hid = 0, draws = 0;
   if (!F.on || selecting || !fog || !(fog.far > 0)) { F.set.clear(); F.hid = F.draws = 0; return; }

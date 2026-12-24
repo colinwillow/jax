@@ -1,0 +1,49 @@
+# ROBOT TEAMWORK: thrown robots that help each other
+
+Colin: "I like the idea of the robot guys having sort of complex interactions with each other. Maybe combos ... the flyers will pick up the walkers and carry them while the walkers shoot their cannons, or the flyers will pick up bombs and drop them."
+
+One file, `src/12zzzzzz_teamwork.js`. Works for every side wherever the swarm's brains run (docs/SWARM.md): `?sb=swarm`, Mother Match, the battleground. Off while online (NET.on): not built yet.
+Try it: `?sb=swarm`, the test menu: TEAM-UPS OF: OURS / THEIRS, then the move's button (NOBODY FREE = nobody there for it: THEIR WALKERS +2 and SHIELD CARRIER +1 bring some). Debug panel, DEPLOY: ROBOT TEAM-UPS ON / OFF.
+
+## The rules
+- A robot is in one team-up at most: `u.tm` = its team. While it is set the swarm's brain is silent and this file moves the robot. `u.tmH` = it hangs on cables; `B.tmF` = it falls.
+- `RTW.cap` (1) at once a side. A side waits the row's `cd` seconds, each robot `RTW.rest` (9 s). Twice a second a good moment is taken with chance `RTW.rate`.
+- Whatever breaks it: a carrier dies, the load dies, or the load takes a blow of 8 or more. Then everybody is let go by itself.
+- Half of the enemies within 9 m go for the carriers (`swmPick`).
+- A team: `{ id, k: row, s: side, ph: phase, t, t0, c: [carriers], a: carried }`. For online later: send start (row, robots), phase changes and the end; the owner's phone decides.
+
+## The table (`RTR`)
+| row | who | when | what | what beats it |
+|---|---|---|---|---|
+| `gunner` CARRIED GUNNER | a little walker + two flyers of a small hive (one, if the hive is a yard's big one) | it has a target 4 to 22 m away, flyers within 13 m | they meet, claws round the dome, up; it hangs 1.9 m over the ground, circles the target, shoots half as often again; 9 s, then down | shoot one flyer: the other cannot hold it and sinks. Both: it falls, 6 damage and a stagger. A hard hit on the walker shakes it loose |
+| `bomb` BOMB DROP | a flyer | two or more enemies stand within 2 m of each other, within 34 m | its hive pushes a bomb up out of the bay (or it takes one lying in the field), carries it swinging, lets go over them (17 damage in the middle, 2.5 m) | shoot the bomb: it goes off in the claws and takes the flyer along. A bolt that hits the flyer sets it off three times in ten. Shoot the flyer: the bomb drops there and hurts everybody |
+| `snatch` SNATCH | two flyers (one yard flyer) against an enemy walker | one stands within 12 m, not in a team | they circle up, dive; it freezes and stares up; claws on, hauled up kicking (1.5 m a second) to 5.4 m, let go: it breaks. Only little walkers: everything bigger is too heavy | shoot one flyer: it is free at once. From low down it only staggers, from high up it breaks all the same. Four seconds from the grab to the drop |
+| `rider` RIDER | a little walker on a shield carrier, a brute or a BIG LUG of its own side | one within 9 m | runs over, crouches, jumps up, holds on with its feet, shoots from there (11 m); 45 s at most. The one below keeps its own brain. Does not count for the cap (`free`) | shoot the rider (a blow of 8 throws it off), or the one below: when that breaks it jumps clear |
+
+## Special moves (`src/12zzzzzz_teamspecial.js`)
+A team of one, rows of the same table, buttons in the same test menu. They do not count for the cap (`free`). `hurt(T, u, d)` = what a hit does to the wind-up.
+
+| row | who | when | what | what beats it |
+|---|---|---|---|---|
+| `pounce` POUNCE | little walker | a little enemy walker 1.8 to 4.6 m away | sinks down, wiggles (.85 s), springs onto it: 8 damage, the other one staggers | 3 damage while it crouches. It misses who walks away: then it lies on its back for 1.1 s |
+| `bash` BASH | shield carrier | one .8 to 3.6 m away | folds its wall, leans back, runs up to 4.8 m; little ones fly aside (7 damage), a big thing stops it (9) | 14 damage before it runs; its back; its wall is down for about 3 s |
+| `kick` KICK | brute | one within 2.6 m | the little one freezes; a leg goes far back, then it flies 7 m or into its friends, who fall over as well (9 and 4 damage) | 12 damage during the wind-up (.85 s), or gone before |
+
+Not built, in this order: wasp tower ARROW, hive SNAP, mine dog PLAY DEAD, builder PATCH-UP.
+
+**A new one** = `RTR.name = { n, cd, find(s, force), lost(T, u), tick(T, dt) }`. `find` gives `{ c, a, ... }` or null (`force` = the test button: whoever is nearest). `lost` = one of them is gone. `tick` moves them and calls `rtEnd(T)`.
+Building blocks: `rtFly` (a flyer with a weight), `rtHold` + `rtHang` (a load on a cable), `rtClaw` (cable and claw), `rtFall` (let a walker go in the air), `rtBomb`, `rtBoom`.
+**For other modes:** `rtBomb(point)` lays a bomb in the field (6 at most). `rtEv(name, team)` is called at call, latch, act, drop, end, broken: wrap it. `RTW.top` = free height in metres. `rtDo(key, side)` = now.
+
+## Who wins (build 3326)
+Mother Match, playing itself, medium, team-ups + special moves for ONE side only: that side won 6 of 10 (length 271 to 367 s). In a match one side starts about 26 pounces, 6 snatches (1 to 3 break their walker), 5 gunners, 2 bombs, 1 rider.
+
+## The Pit
+Its own robots, its own rules file: `src/12zzzzz_bpt4_team.js` (SNATCH, BOMB DROP, BASH, RIDER, POUNCE; `BTM.on`). `node tools/pit/team.mjs 12` plays them without a picture.
+
+## Hidden hives
+The arenas do not draw a hive that is far away or behind the camera (`bgmTick`, `marTick`), and its flyers are part of its mesh. They ask `rtAt(B)`: where a flyer of that hive carries something.
+
+## Cost
+All cables and claws: one draw, the bolts' own program. A bomb: one mesh with the hive's own paint. The robots are the ones that are there anyway. Measured in the sandbox, same picture with and without a team: 0 to 1 draw more, no new programs. Battleground on LOW (headless), a team-up in the middle of the picture: 62 to 71 draws, 77 to 110k triangles.
+A hive's flyers are part of the hive's mesh, so the far cull (12f_prof) used to hide them when only their hive was past the fog. Its box now follows the flyers.
