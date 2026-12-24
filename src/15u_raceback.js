@@ -1,0 +1,11 @@
+// ================================================================ HER CAR IS GONE IN THE MIDDLE OF A RACE (docs/RACING.md). Blown up by somebody's shots, a mine, too many rams: she was thrown clear and stood beside the road on foot for the rest of the race, on every track, alone and online.
+//   Now: RCBK.wait s after she lost it, whatever took it, a whole car stands on the road where she was, she sits in it and it rolls. For RCBK.safe s it can't be blown up again. A mistake costs seconds, never the race. Debug: JAX.raceback.
+const RCBK = { on: RCM.on || RCC.on, wait: 1.6, safe: 2.5, t: 0, till: -1, clk: 0, n: 0, err: 0 };
+function rcbkBack(T) { const C = FRY.L.find(c => c.V === T); if (C && (C.gone || C.st.blown)) { fryBack(C, true); C.t = 0; } T.hold = 0; T.root.visible = true; T._by = null; for (const V of VEH.list) if (V !== T && V.ride) vehOff(V, player); if (!T.ride) { if (T === TRK) tkOn(player); else { T.offT = 0; vehOn(T, player); } } T.board = null;
+  if (RCY.on) rcyBack(T); else if (CBR.on) cbrBack(T, CBR.last || 0); else { const r = frcRoad(), n = r.n; let i = FRC.mi === undefined ? FRCG.me[0] : FRC.mi; for (let k = 0; k < 90 && (frcZone(i) || frcZone(frcMod(i + 4, n))); k++) i = frcMod(i - 1, n); const h = frcSpot(i, 0); T.ride = false; if (T === TRK) tkPlace(h.p, h.yaw); else vehPlace(T, h.p, h.yaw); T.ride = true; T.vel.set(Math.sin(h.yaw) * 9, 0, Math.cos(h.yaw) * 9); T.vfPrev = T.speed = 9; T.camSnap = true; if (FT.ok) FT.ok.i = i; try { sfxSet('land', .4, .9, 1); } catch (e) {} }
+  RCBK.till = RCBK.clk + RCBK.safe; RCBK.n++; }
+if (RCBK.on) {
+  fryBlow = (f => function (C) { if (C && C.V === RCM.T && RCM.st === 'race' && RCBK.clk < RCBK.till) { C.st.core = Math.min(C.st.core, BRKCORE * .5); C.fuse = -1; return; } return f.apply(this, arguments); })(fryBlow);
+  update = (f => function (dt) { const r = f.apply(this, arguments), T = RCM.T; RCBK.clk += dt || 0; if (selecting || RCM.st !== 'race' || !T || T.ride || T._rs || T._jet || T._rf) RCBK.t = 0; else if ((RCBK.t += Math.min(.1, dt || 0)) > RCBK.wait) { RCBK.t = 0; try { rcbkBack(T); } catch (e) { if (RCBK.err++ < 4) console.warn('race back', e); } } return r; })(update);
+  setTimeout(() => { if (window.JAX) JAX.raceback = RCBK; }, 0);
+}
