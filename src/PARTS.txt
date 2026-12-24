@@ -396,6 +396,7 @@
 12zzx_rb4_manylegs
 12zzx_rb5_minedog
 12zzx_rb7_helper
+12zzx_rb8_boombox
 12zzy_cbrpath
 12zzy_cuberace
 12zzz_cbrlook
@@ -570,6 +571,7 @@
 15j_racemode
 15p_racecube
 15q_racecity
+15r_cityjump
 15r_citysee
 12zzzzz_rgkit
 12zzzzz_racegarage

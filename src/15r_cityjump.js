@@ -1,0 +1,18 @@
+// ================================================================ CITY LAP: THE BIG JUMP (docs/RACING.md). At 3240 m the freeway swings into a long U over downtown; straight on, 140 m further, it goes on. In the race a launch pad (12zzx_launch) lies across the bend and
+//   everybody flies: over the rooftops, past the tower, down onto the freeway again. The race's own metres run on through it (the U's 340 m pass in the 3.4 s of the flight). Only on the race's page; the free city keeps its road. Debug: JAX.racing.jump
+const CJP = { on: true, lip: 1081, to: 1194, h: 36, T: 3.4, P: null, n: 0 };
+const cjpL = () => [CJP.lip * RCY.step, CJP.to * RCY.step], cjpIn = l => { const m = rcyMod(l, RCY.len), [a, b] = cjpL(); return m >= a && m < b; };
+if (RCY.on && CJP.on) {
+  rcyMake = (f => function () { const r = f.apply(this, arguments); try { CJP.P = launchAdd({ r: RCY.R, lip: CJP.lip, to: { r: RCY.R, i: CJP.to }, h: CJP.h, T: CJP.T });
+    /* nobody brakes for a bend they fly over */ const n = RCY.n, P = RCY.P, K = RCY.K; for (let i = CJP.lip - 4; i <= CJP.to; i++) K[i] = 0; for (let i = 0; i < n; i++) P[i] = Math.min(60, Math.sqrt(RCY.lat / Math.max(1e-3, Math.abs(K[i])))); for (let q = 0; q < 2; q++) for (let i = n - 1; i >= 0; i--) { const m = P[(i + 1) % n]; P[i] = Math.min(P[i], Math.sqrt(m * m + 2 * RCY.brake * RCY.step)); } } catch (e) { CJP.P = null; rccErr('city jump', e); } return r; })(rcyMake);
+  /* HER: in the air her metres come from the arc */
+  rcyTrack = (f => function (T) { const S = T._jet, P = CJP.P; if (!P || !S || S.P !== P || !S.lch) return f.apply(this, arguments); const [a, b] = cjpL(), l = a + S.s * (b - a); RCY.l += rcyMod(l - RCY.l + RCY.len / 2, RCY.len) - RCY.len / 2; RCY.i = rcyMod(Math.round(l / RCY.step), RCY.n); RCY.u = 0; RCY.up = 0; RCY.out = 0; /* the tower stands 9 m beside the line: she never gets that far over */ if (Math.abs(S.o) > 6.5) { S.o = Math.sign(S.o) * 6.5; S.ov = 0; } CJP.n++; })(rcyTrack);
+  rcyPilot = (f => function (T) { return T._jet ? [0, 0] : f.apply(this, arguments); })(rcyPilot);
+  /* THE RIVALS: the same arc, each on its own side, every other one with a roll */
+  rcyRun = (f => function (R, dt) { const P = CJP.P; if (!P) return f.apply(this, arguments); const [a, b] = cjpL(); if (!R.fl) { const m = rcyMod(R.l, RCY.len); if (m >= a - 1 && m < a + 40) R.fl = { t: 0, l0: R.l - m, hk: .9 + .07 * R.k, d: R.k % 2 ? 1 : -1, roll: R.k % 2 === 1, u: -R.u }; else return f.apply(this, arguments); }
+    const F = R.fl, k = Math.min(1, (F.t += dt) / (CJP.T * (.97 + .02 * R.k))); F.s = lpdS(k); R.l = F.l0 + a + F.s * (b - a); if (k >= 1) { R.l = F.l0 + b + 1; R.v = Math.max(R.v, 30); R.u = -F.u; R.uv = 0; R.fl = null; } })(rcyRun);
+  rcyPut = (f => function (R) { const F = R.fl, P = CJP.P; if (!F || !P || F.s === undefined) return f.apply(this, arguments); const s = F.s, p = R.m.position, q = _cjpA; lpdAt(P, Math.min(1, s + .015), F.u, F.hk, q, _cjpT); lpdAt(P, s, F.u, F.hk, p, _cjpT); _cjpD.copy(q).sub(p); if (_cjpD.lengthSq() < 1e-4) _cjpD.copy(_cjpT); _cjpD.normalize(); const pi = -Math.asin(clamp(_cjpD.y, -1, 1)) * (s > .75 ? Math.max(.15, 1 - (s - .75) * 4) : .8), ro = F.roll && s > .22 && s < .72 ? flySm((s - .22) / .5) * Math.PI * 2 * F.d : 0; R.m.quaternion.setFromEuler(_cjpE.set(pi, Math.atan2(_cjpT.x, _cjpT.z), ro, 'YXZ')); })(rcyPut);
+  rcyGrid = (f => function () { for (const R of RCY.list) R.fl = null; const T = RCM.T; if (T && T._jet) { T._jet = null; FLY.land = null; } return f.apply(this, arguments); })(rcyGrid);
+  setTimeout(() => { try { JAX.racing.jump = CJP; } catch (e) {} }, 0);
+}
+const _cjpA = new THREE.Vector3(), _cjpT = new THREE.Vector3(), _cjpD = new THREE.Vector3(), _cjpE = new THREE.Euler();
