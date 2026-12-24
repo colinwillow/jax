@@ -22,7 +22,7 @@ function sk6Mat() { const V = (x = 0, y = 0, z = 0, w = 0) => ({ value: new THRE
   const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false, toneMapped: false, name: 'sky set',
     uniforms: { uMap: { value: null }, uT: F(), uA: C(), uB: C(), uC: C(), uHz: C(), uTi: C(), uG: V(), uLu: V(), uGe: V(), uCap: V(), uFo: V(), uSt: V(0, 0, 0, 0), uFl: V(0, 1, 0, 0), uIn: F(1), uFw: F(1) },
     vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = p.xyww; }',
-    /* uG: how much of the three colours, gain, stars, tint strength | uLu: the painting's dark + light | uGe: turn (deg), span (deg), top (deg), - | uFo: focal place (deg, deg), its size, how much it breathes | uSt: what must not stream (the moon) */
+    /* uG: how much of the three colours, gain, stars, tint strength | uLu: the painting's dark + light | uGe: turn (deg), span (deg), top (deg), how much DREAM (its lower half is misty, not dark) | uFo: focal place (deg, deg), its size, how much it breathes | uSt: what must not stream (the moon) */
     fragmentShader: `uniform sampler2D uMap; uniform float uT, uIn, uFw; uniform vec3 uA, uB, uC, uHz, uTi; uniform vec4 uG, uLu, uGe, uCap, uFo, uSt, uFl; varying vec3 vD;
       float h3(vec3 p) { p = fract(p * vec3(.1031, .11369, .13787)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }
       float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1., 0., 0.)), f.x), mix(h3(i + vec3(0., 1., 0.)), h3(i + vec3(1., 1., 0.)), f.x), f.y), mix(mix(h3(i + vec3(0., 0., 1.)), h3(i + vec3(1., 0., 1.)), f.x), mix(h3(i + vec3(0., 1., 1.)), h3(i + 1.), f.x), f.y), f.z); }
@@ -48,7 +48,7 @@ function sk6Mat() { const V = (x = 0, y = 0, z = 0, w = 0) => ({ value: new THRE
         /* the tint keeps light and dark */
         { float L = dot(c, vec3(.2126, .7152, .0722)), T = max(dot(uTi, vec3(.2126, .7152, .0722)), .04); vec3 t = uTi * L / T; float mx = max(t.r, max(t.g, t.b)); t = mix(t, vec3(L), clamp((mx - 1.) * .8, 0., .85) * step(1., mx)); c = mix(c, t, uG.w); }
         /* the haze at the horizon is the level's own fog; under it the clouds seen from above */
-        float hz = exp(-max(e, 0.) * .30) * .78; vec3 lo = uHz * mix(1., .62, smoothstep(-6., -55., e)); lo *= .86 + .34 * smoothstep(.1, .8, q) * dn; c = mix(c, uHz, e > 0. ? hz : .78 - .42 * smoothstep(-2., -22., e)); c = mix(c, lo, smoothstep(0., -7., e) * mix(.92, .42, smoothstep(-5., -26., e)));
+        float hz = exp(-max(e, 0.) * .30) * .78; vec3 lo = uHz * mix(1., .62, smoothstep(-6., -55., e)); lo = mix(lo, mix(uB * 1.05, mix(uA, uB, .5), smoothstep(0., -34., e)), uGe.w); lo *= .86 + .34 * smoothstep(.1, .8, q) * dn; c = mix(c, uHz, e > 0. ? hz : .78 - .42 * smoothstep(-2., -22., e)); c = mix(c, lo, smoothstep(1.5 * uGe.w, -7., e) * mix(.92, .42, smoothstep(-5., -26., e)));
         c = mix(uHz, c, uIn); gl_FragColor = vec4(c, 1.);
         #include <colorspace_fragment>
       }` }); return m; }
@@ -68,7 +68,7 @@ function sk6Off() { const Q = SKYS6; if (Q.fog0) { SKYS6.TIMES.slice(0, 3).forEa
 const _s6 = { a: new THREE.Color(), q: new THREE.Color() };
 function sk6Tick(dt) { const Q = SKYS6; if (!Q.on || !Q.m) return; const S = Q.list[Q.id], U = Q.m.material.uniforms, sel = selecting, hub = typeof CON !== 'undefined' && CON.on && CON.built; Q.m.visible = !sel && !hub && !!Q.tex; if (sel || hub) return;
   if (scene.background && scene.background === SKYLD.tex) { scene.background = Q.bg; Q.took = true; SKYLD.tex.dispose(); }   /* (the pano arrived late) */
-  nightG.visible = false; if (DSKY.dome) DSKY.dome.visible = false; Q.t += dt; Q.fade += clamp((Q.want === Q.id ? 1 : 0) - Q.fade, -dt * 5, dt * 1.6); const i = Q.TIMES.indexOf(TIME.mode), W = Q.w; let sum = 0; if (!Q.lit) { Q.lit = 1; W[i] = 1; } for (let j = 0; j < 4; j++) { W[j] = damp(W[j], j === i ? 1 : 0, 2.5, dt); sum += W[j]; }
+  nightG.visible = false; if (DSKY.dome) DSKY.dome.visible = false; Q.t += dt; Q.fade += clamp((Q.want === Q.id ? 1 : 0) - Q.fade, -dt * 5, dt * 1.6); const i = Q.TIMES.indexOf(TIME.mode), W = Q.w; let sum = 0; if (!Q.lit) { Q.lit = 1; W[i] = 1; } for (let j = 0; j < 4; j++) { W[j] = damp(W[j], j === i ? 1 : 0, 2.5, dt); sum += W[j]; } if (Q.m) Q.m.material.uniforms.uGe.value.w = W[3] / Math.max(sum, .01);
   U.uA.value.setRGB(0, 0, 0); U.uB.value.setRGB(0, 0, 0); U.uC.value.setRGB(0, 0, 0); let k = 0, g = 0, s = 0; const add = (c, q, w) => { c.r += q.r * w; c.g += q.g * w; c.b += q.b * w; }; for (let j = 0; j < 4; j++) { const w = W[j] / sum, P = S.P[j]; if (w < .0005) continue; add(U.uA.value, P.a, w); add(U.uB.value, P.b, w); add(U.uC.value, P.c, w); k += P.k * w; g += P.g * w; s += P.s * w; }
   U.uG.value.set(k, g, s, Q.tint.k); U.uTi.value.set('#' + Q.tint.c); U.uT.value = Q.t; U.uIn.value = Q.fade * Q.fade * (3 - 2 * Q.fade);
   /* DREAM is not between day and night here: it has a fog of its own */ if (scene.fog && W[3] > .002) { const D = _s6.a.setHex(S.P[0].fog).lerp(_s6.q.setHex(S.P[2].fog), TIME.dream), w = W[3] / sum, f = scene.fog.color; _s6.q.setHex(S.P[3].fog); f.setRGB(Math.max(0, f.r + (_s6.q.r - D.r) * w), Math.max(0, f.g + (_s6.q.g - D.g) * w), Math.max(0, f.b + (_s6.q.b - D.b) * w)); }

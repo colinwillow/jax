@@ -122,6 +122,11 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    What a switch costs: `--ls='{"jax.x":"0"}'`. The line (3149): 88.7 / 92.8 MB; start 177 draws and downtown looking west 150 are the heaviest views (**the start is over the 160 budget**).
    It does not see: enemies, rooms you walk into (arcade, laundromat, mart), milliseconds, triangles (they are in the file, not judged).
 
+16. **Boxed numbers** (one word in `12zzzz_sidestreet.js`). `new THREE.Vector3('YXZ', 'YXZ', 'YXZ')`: a rotation order had slipped into the place of a size. Once ONE vector holds something that is no number, Chrome
+   stores the numbers of ALL vectors as little objects from then on, and every write to any of them makes 12 bytes of garbage. The street: **3,100 > 1,480 KB a frame**. No clear change in ms on this server.
+   This is Chrome's way of storing numbers; Safari does it differently, so **an iPhone most likely gains nothing here**. Desktop does.
+   - The route now looks for it in every place: `ERR BOXED NUMBERS: somebody gave a Vector3 something that is no number`; the street gate fails on it. Who: `--js-flags=--trace-generalization` names the line.
+
 ## Tried and left out
 
 - **Skipping the matrices of things that stand still.** Exact (0 of 4200 matrices differed) and 4200 > 1362 were worked out, but a walk over the scene only went
