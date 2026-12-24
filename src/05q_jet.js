@@ -86,7 +86,7 @@ function jvSpot(c, r0, r1) { for (let r = r0; r <= r1; r += 2) for (let a = 0; a
 function jvPark(first) { const J = JETV; if (!J.root) return; if (first || !J.home) { const P = player, s = jvSpot(P.pos, J.sb ? 5 : 9, 60); J.home = s || P.pos.clone().add(_jvA.set(0, 0, 6)); J.homeYaw = P.yaw || 0; }
   J.pos.copy(J.home); J.pos.y = floorBelow(J.pos.x, J.pos.z, J.pos.y + 2) + JV.rest; J.yaw = J.homeYaw; J.yr = 0; J.pitch = J.bank = 0; J.vel.set(0, 0, 0); J.thr = 0; J.state = 'park'; J.root.visible = true; jvOrient(); }
 /* (for the vehicle cube, boombox) put the craft here, facing yaw: the new home it comes back to */
-function jetSpawn(pos, yaw) { const J = JETV; J.on = true; if (!J.root) jvBuild(); if (J.ride) jvEject(player, false); J.home = pos.clone(); J.homeYaw = yaw || 0; jvPark(false); return J.root; }
+function jetSpawn(pos, yaw) { const J = JETV; J.on = true; if (!J.root) jvBuild(); else if (!J.root.parent) scene.add(J.root); /* (a sandbox had cleared it away) */ J.root.visible = true; if (J.ride) jvEject(player, false); J.home = pos.clone(); J.homeYaw = yaw || 0; jvPark(false); return J.root; }
 function jvOrient() { const J = JETV, o = J.root; o.position.copy(J.pos); o.position.y += J.bobY || 0; o.rotation.order = 'YXZ'; o.rotation.set(-J.pitch, J.yaw, -J.bank - (J.rollT > 0 ? (J.rollDir || 1) * 2 * Math.PI * (1 - J.rollT / JVPAD.rollT) : 0));   /* (2086) + the BARREL ROLL's turn */ o.updateMatrixWorld(true);
   J.fwd.set(0, 0, 1).applyQuaternion(o.quaternion); J.left.set(1, 0, 0).applyQuaternion(o.quaternion); J.up.set(0, 1, 0).applyQuaternion(o.quaternion);
   J.dot = J.up.x * Math.cos(J.yaw) - J.up.z * Math.sin(J.yaw); }   /* up . (the heading's LEFT): > 0 = its left side is down */
@@ -181,7 +181,7 @@ function jvMove(dt, lift, pil) { const J = JETV;
     if (jvHit()) { J.pos[ax] -= d; if (Math.abs(J.vel[ax]) > JV.crashV) { jvCrash('block'); return; } J.vel[ax] *= -.25; J.bumps = (J.bumps || 0) + 1; } }
   const g = floorBelow(J.pos.x, J.pos.z, J.pos.y + 1.5), lo = g + JV.rest; J.onGround = J.pos.y <= lo + .02;
   if (J.pos.y < lo) { if (J.vel.y < -JV.crashV && !(JVH.on && J.ride)) { jvCrash('ground'); return; } J.pos.y = lo; if (J.vel.y < 0) J.vel.y = 0; }
-  if (J.pos.y > 170) { J.pos.y = 170; J.vel.y = Math.min(J.vel.y, 0); }
+  const top = J.ceil || 170; /* (J.ceil: a map that hangs higher sets its own) */ if (J.pos.y > top) { J.pos.y = top; J.vel.y = Math.min(J.vel.y, 0); }
   J.speed = Math.hypot(J.vel.x, J.vel.z); if (!J.ride && J.onGround && J.speed < .6) { J.state = 'park'; J.vel.set(0, 0, 0); }
   J.thr = lift ? 1 : pil ? .35 + .35 * Math.min(1, J.speed / JV.vF) : J.onGround ? 0 : .15; }
 // the springs: every joint swings onto its target with a little overshoot (JV.jK stiffness, JV.jZ damping ratio)

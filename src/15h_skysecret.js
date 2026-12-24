@@ -3,7 +3,7 @@
 //   UP       the noodle house's roof has a jetpack (DOWNTOWN's). Raft, raft, deck: 13, 12, 12 m. Each raft's pump fills the pack while she stands on it. A miss = back on the street, nothing is lost.
 //   INSIDE   a shop nobody has ever visited: its robot sleeps on the counter, the board over it says 000. She walks in: 001. Three goods for volts (her first one is free) + the chest: a bigger tank that fills itself on the ground.
 //   COST     from the street: 2 draws. The room is made only when she is up there (SKYSEC.hi). WINGSUIT HOOK: SKYSEC.wing(player, A) is called when she steps off the end of the diving board on the deck; null = nothing yet.
-const SKYSEC = { on: /[?&]sb=street\b/.test(location.search), roof: [8, 18.95, 100.4], deck: [5, 56, 147.4], /* metres from RD.O */ hi: 26, live: null, far: null, way: null, t: 0, err: 0, wing: null, mat: null, U: { uRmP: { value: new THREE.Vector3(0, 1, 1) } }, save: { tank: 0, seen: 0, free: 0 } };
+const SKYSEC = { on: CITYX, roof: [8, 18.95, 100.4], deck: [5, 56, 147.4], /* metres from RD.O */ hi: 26, live: null, far: null, way: null, t: 0, err: 0, wing: null, mat: null, U: { uRmP: { value: new THREE.Vector3(0, 1, 1) } }, save: { tank: 0, seen: 0, free: 0 } };
 try { Object.assign(SKYSEC.save, JSON.parse(localStorage.getItem('jax.skysecret') || '{}')); } catch (e) {}
 const sscKeep = () => { try { localStorage.setItem('jax.skysecret', JSON.stringify(SKYSEC.save)); } catch (e) {} };
 /* THE ROOM'S LIGHT, in the shader, in the room's own space: near dark, three warm lamps, the strips on counter and shelves, the cold screen; brighter once the robot is up (uRmP.x). Outside it = the kit's own look */
@@ -88,7 +88,7 @@ asDef('lastshopfar', { n: 'THE LAST SHOP, FAR', fam: 'skyfar', size: [40, 60, 40
   init(A) { A.v = { a: 0 }; }, tick(A, dt) { const N = A.N, t = A.t; A.v.a += dt * .11; N.up.scale.setScalar(1.6); N.wh.rotation.z = -A.v.a; N.co.rotation.set(.12 + Math.sin(t * .13) * .05, -.35 + Math.sin(t * .09) * .12, 0); } });
 // ---------------------------------------------------------------- IT STANDS IN THE STREET
 function sscTank(dt) { if (!SKYSEC.save.tank) return; if (JET.max < 7) JET.max = 7; if (dt && player.grounded && !player.ride) JET.fuel = Math.min(JET.max, JET.fuel + dt * 2.5); }
-function sscTick(dt) { const O = RD.O, P = player; if (!O || !P || !P.pos || !model) return; const S = SKYSEC, D = S.deck, x = O.x + D[0], y = O.y + D[1], z = O.z + D[2], c = camera.position; S.t -= dt;
+function sscTick(dt) { const O = RD.O, P = player; if (!O || !RD.on || !P || !P.pos || !model) return; const S = SKYSEC, D = S.deck, x = O.x + D[0], y = O.y + D[1], z = O.z + D[2], c = camera.position; S.t -= dt;
   if (!S.far) { if (S.t > -4) return; const F = S.far = asMake('lastshopfar', { seed: 1 }); if (ASS.mat.map !== skfMat().map) SKYT.mat.map = ASS.mat.map; F.mesh.material = SKYT.mat; F.mesh.castShadow = F.mesh.receiveShadow = false; F.mesh.frustumCulled = false; F.quiet = true; F.root.userData.skyThing = 1; F.root.position.set(x, y, z); F.root.rotation.y = asPI; scene.add(F.root); return; }
   if (!S.way) { S.way = asPlace('skyrafts', O.x + S.roof[0], O.y + S.roof[1], O.z + S.roof[2], 0); return; }
   const up = P.pos.y - O.y, d = Math.hypot(P.pos.x - x, P.pos.z - z), want = d < (S.live ? 110 : 90) && up > (S.live ? S.hi - 8 : S.hi); if (want && !S.live) { S.live = asPlace('lastshop', x, y, z, asPI); S.live.v.a = S.far.v.a; } else if (!want && S.live && S.live.v.m === 0) { asGone(S.live); S.live = null; }
