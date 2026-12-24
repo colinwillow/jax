@@ -298,6 +298,7 @@
 12zzr_gunbuggy
 12zzr_hovercraft
 12zzr_egg
+12zzr_chopper
 12zzr_vehshow
 12zzr_gunpaint
 12zzs_ultrasuit
@@ -389,6 +390,7 @@
 12zzzzz_fleet
 12zzzzz_eggfly
 12zzzzz_fleetpaint
+12zzzzz_motorbikes
 12zzz_nightroad
 12zzz_peelout
 12zzzzz_twoside
