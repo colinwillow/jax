@@ -76,14 +76,20 @@ NDM.nade_hog = { leg: 1.02,  bones: [['body', null, 0, 0, 0], ['mid', 'body', 0,
 //@GAME
 // ---- which body the plain grenade wears: a hero's own (one small table), or the one picked on the debug panel
 const NDSTY = { ids: ['claw', 'bug', 'fat', 'tin', 'hog'], names: { claw: 'CLAW (one eye, four legs)', bug: 'WING NUT (a beetle)', fat: 'BIG HEAD (a skull bomb)', tin: 'SLURP HOT (a noodle tin)', hog: 'PRICKLE (uncurls)' }, pick: (() => { try { return localStorage.getItem('jax.nadestyle') || ''; } catch (e) { return ''; } })(),
-  hero: { cyanb: 'claw', cyberx: 'bug', cyanrobe: 'hog', cyber4: 'tin', bunny: 'tin', robot: 'fat', mammoth: 'fat', havoc: 'fat', kilo: 'tin', rodeo: 'hog', bug: 'bug', roach: 'bug', gillie: 'hog', jax: 'fat', kuro: 'hog' } };
+  hero: /* the cyan family = claw (not listed) */ { kuro: 'fat', cyberx: 'bug', cyanrobe: 'hog', cyber4: 'bug', bunny: 'tin', bunnybase: 'tin', bunnymix: 'tin', robot: 'bug', mammoth: 'fat', havoc: 'fat', kilo: 'tin', rodeo: 'hog', bug: 'bug', roach: 'bug', gillie: 'hog', jax: 'tin', peaches: 'hog', pink: 'tin', pink2: 'tin', moussa: 'hog', relic: 'fat', r0h4: 'claw', stretch: 'tin' } };
 const ndStyle = () => NDSTY.ids.includes(NDSTY.pick) ? NDSTY.pick : NDSTY.hero[charId] || 'claw', ndStyId = s => s && s !== 'claw' && NDM['nade_' + s] ? 'nade_' + s : 'nade';
 /* what she would throw now, as a machine; null = something that is not a grenade (a car cube, a ball) */
 ndLoaded = function () { const c = typeof THR !== 'undefined' ? THR.cur : 'nade'; if (NDB.kind && NDB.on) return NDB.kind === 'nade' ? ndStyId(ndStyle()) : NDB.kind; if (c === 'ivy') return 'plant'; if (c === 'empnade') return 'empnade'; if (c !== 'nade') return null; if (typeof NAT !== 'undefined' && NAT.on) return 'plant'; return CHARGES[0] ? ndId(CHARGES[0]) : ndStyId(ndStyle()); };
 ndThrownId = (kind, G) => G && G.plant ? 'plant' : kind ? ndId(kind) : ndStyId(ndStyle());
 ndStyNo = R => Math.max(0, NDSTY.ids.indexOf(R.id.slice(5))); ndStyOf = n => ndStyId(NDSTY.ids[n]);
 // ---- the EMP grenade flies on its own list (12zzx_empnade): it gets a body here, the same way
-const ndEmpG = N => N.ndG || (N.ndG = { m: N.m, v: N.v, kind: 'empnade', fuse: 9, emp: N });
+const ndEmpG = N => N.ndG || (N.ndG = { m: N.m, v: N.v, kind: 'empnade', fuse: 9, emp: N, ndCol: N.net ? ndSide(N.net) : null });
+/* ... and the others see it: two small events a throw. 'xg' = thrown (they fly their own copy from the same start), 'xb' = it burst here (the same burst there, minus the damage). A copy never bursts by itself; without the word it is taken away after 9 s (12zzx) */
+const NDX = { n: 0, by: null, done: [] }, ndxV = a => Array.isArray(a) && a.length === 3 && a.every(x => Number.isFinite(x) && Math.abs(x) < 1e5) ? new THREE.Vector3(...a) : null, ndxA = v => v.toArray().map(x => +x.toFixed(2));
+emnThrow = (f => function (at, vel) { const n = EMN.L.length, r = f.apply(this, arguments), N = EMN.L[n]; if (N) { if (NDX.by) { N.net = NDX.by.P; N.nid = NDX.by.id; } else { N.nid = ++NDX.n; netEv('xg', { n: N.nid, p: ndxA(at), v: ndxA(vel) }); } } return r; })(emnThrow);
+function ndxTell(N, p) { if (N.net) { NDX.done.push(N.nid); if (NDX.done.length > 24) NDX.done.shift(); } else netEv('xb', { n: N.nid, p: ndxA(p) }); }
+netEvent = (f => function (P, m) { if (m.e !== 'xg' && m.e !== 'xb') return f.apply(this, arguments); try { const id = (P && P.id !== undefined ? P.id : m.id) + ':' + m.n, p = ndxV(m.p); if (!p) return; netLater(() => ndxHear(P, m, id, p)); } catch (e) { if (NDS.err++ < 3) console.warn('emp net', e); } })(netEvent);
+function ndxHear(P, m, id, p) { try { if (m.e === 'xg') { const v = ndxV(m.v); if (!v || EMN.L.filter(N => N.net).length > 11) return; NDX.by = { P, id }; try { emnThrow(p, v.clampLength(0, 60)); } finally { NDX.by = null; } } else { const N = EMN.L.find(N => N.net && N.nid === id); if (N) N.go = p; else if (!NDX.done.includes(id)) { NDX.done.push(id); emnBurst(p, true); } } } catch (e) { if (NDS.err++ < 3) console.warn('emp net', e); } }
 function ndMore(dt) { if (typeof EMN !== 'undefined') for (const N of EMN.L) { const G = ndEmpG(N); if (!G.nd) { if (!NDS.on) continue; ndOn(G, 'empnade'); NDS.G.delete(G); NDS.E.push(G); } G.fuse = N.hit ? Math.max(0, EMN.fuse - N.hit) : EMN.fuse; G.land = !!N.hit; }
   for (let i = NDS.E.length - 1; i >= 0; i--) { const G = NDS.E[i]; if (!EMN.L.includes(G.emp)) { ndFree(G.nd); NDS.E.splice(i, 1); } else ndThrown(G, dt); }
   if (NDB.row) ndRowTick(dt); }
