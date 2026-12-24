@@ -2566,6 +2566,8 @@ function tqMoon() { const W = innerWidth, H = innerHeight, a = W / H, key = a > 
     g.setTransform(1, 0, 0, .28, 0, hy * (1 - .28)); g.fillStyle = pool; g.fillRect(0, 0, cw, ch / .28); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over';
     const vg = g.createRadialGradient(hx, ch * .5, Math.min(cw, ch) * .35, hx, ch * .5, Math.max(cw, ch) * .8); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = vg; g.fillRect(0, 0, cw, ch); }
   if (!TQM.tex) { TQM.tex = new THREE.CanvasTexture(cv); TQM.tex.colorSpace = THREE.SRGBColorSpace; } TQM.tex.image = cv; TQM.tex.needsUpdate = true; return TQM.tex; }
+/* in play the moon art goes (4.9 MB of canvas + the same on the chip); the title paints it again when it comes back (docs/SPEED.md 23) */
+setInterval(() => { if (selecting || !TQM.tex) return; if (scene.background === TQM.tex || stage !== scene && stage.background === TQM.tex && selecting) return; TQM.tex.dispose(); TQM.tex = null; if (TQM.cv) TQM.cv.width = TQM.cv.height = 1; TQM.cv = null; TQM.asp = 0; }, 5000);
 function tqFeet() { return selecting && (TQ.bg === 'MOON' || TQ.bg === 'BAY') && TQM.feet ? [TQM.feet[0], TQM.feet[0]] : null; } // (10's title camera) her feet on his pad (y down the screen)
 function tqX() { return selecting && (TQ.bg === 'MOON' || TQ.bg === 'BAY') && TQM.feet && innerWidth > innerHeight ? TQM.feet[1] * 2 - 1 : null; } // (10, wide) her place across the screen (ndc): the pad's
 // the title's frame: replaces 10's `updateStage + lookRender(stage)` while selecting
