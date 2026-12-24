@@ -145,7 +145,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 3140; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 3145; // (build 179) the game is CYANIDE (his working title + her name)
 /* (2010, Colin for footage: "every page needs a new tap before audio plays ... if he does tap, the tap makes his hero JUMP") FIRST TAP UNLOCK ONLY: while
    this page's audio has never run, the FIRST gesture (touch / pointer / mouse / key) ONLY unlocks audio: it resumes the AudioContext inside the gesture and
    is swallowed whole (down, moves, up and the synthesised mouse / click, until 400 ms after the last finger lifts) before any game handler sees it -- no jump,
@@ -649,6 +649,7 @@ function skyLoad(file, turn) { const my = ++SKYLD.n; new THREE.TextureLoader().l
   const oldT = SKYLD.tex, oldE = SKYLD.env; SKYLD.tex = t;
   if (SKYLOW.on && t.image && t.image.width > 1400) { try { const im = t.image, c = document.createElement('canvas'), k = MEMSAFE.cap && PHLOW.sky ? 1024 / im.width : .5; c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; } catch (e) {} }
   t.mapping = THREE.EquirectangularReflectionMapping; t.colorSpace = THREE.SRGBColorSpace;
+  if (SMS.on && MEMSAFE.low && t.image && t.image.width) t.$cube = Math.min(t.image.height, Math.ceil(t.image.width / 3.2 / 16) * 16);   /* (SPEED 14) three draws the flat sky into a cube as wide as the picture is HIGH: 1.6 x finer than the picture itself, 7.8 MB; this is the picture's own fineness, 3.1 */
   if (turn != null) SKY.turn = turn; if (!oldT || scene.background === oldT) scene.background = t; scene.backgroundRotation.y = SKY.turn; scene.environmentRotation.y = SKY.turn; // (build 75: the start stage keeps its own night-cyber sky -- the painted sky only lights it, below)
   const pmSrc = () => { const lw = CTXL.lost > 0 && MEMSAFE.low; /* (1993) after a GPU loss on LOW: a 256 x 128 source (a ~0.4 MB cube target, was 8.4 MB) -- softer reflections, the lighting itself is low-frequency */ if (!lw && (!(MEMSAFE.cap && PHLOW.pm) || !t.image || !(t.image.width > 512))) return t; if (!t.image) return t; try { const c = document.createElement('canvas'); c.width = lw ? 256 : 512; c.height = lw ? 128 : 256; c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height);
       const s = new THREE.CanvasTexture(c); s.mapping = THREE.EquirectangularReflectionMapping; s.colorSpace = THREE.SRGBColorSpace; return s; } catch (e) { return t; } };   /* PMREM SMALL: its size follows the source width */

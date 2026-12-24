@@ -105,6 +105,18 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    material's patch list, and only the waste kept it right. So **a patch on any material (00_core FIXED PATCH ORDER) starts the numbers over**. Two more hooks in
    `vendor/three.module.min.js` (`globalThis.LVER`): **a new three.js needs them again**. Perf PERFORMANCE: SAME LIGHTS SAME NUMBER, live.
 
+14. **Small sheets** (`src/00t_smallsheets.js`, LOW only). A 512 picture is 1.33 MB on the chip however small its file is; compressed (KTX2) it stays a quarter of that. `?sb=street` **158.9 > 96.7 MB**,
+   city **123.3 > 65.3**, race track 72.8 (all right after the start, turning on the spot; after a run the street was 151.3 > 87.7).
+   - *Loose pictures* (47: effects, guns, ground, cars, mart): `images/low/*.ktx2`. *Models* (36, never a hero): `<name>.low.glb`, the same file with only its pictures swapped. Both are drawn offline by
+     `node tools/lowsheets.mjs` (`cd tools && npm i` first), at the 512 a phone already drew them at. **Changed a picture or model in that list? Run it again**, or phones keep the old one. A new picture: a row in its SHEETS.
+     It measures the error against the plain 512 picture (34 to 56 dB) and takes the finer coder where the small one shows.
+   - A start straight into a place no longer makes the title's light picture (6 MB; made when the title is first shown). The mart / alley floor and wall sheets are 512 on LOW (10.7 > 2.7 MB). The sky's cube
+     is as fine as the sky picture itself, not 1.6 x finer (7.8 > 3.1 MB; one hook in `vendor/three.module.min.js`, `$cube`: **a new three.js needs it again**).
+   - Cost: about 0.5 MB more to download in a phone's first visit (39.9 > 40.4 city, 45.2 > 45.8 street). Loaded once, never freed and rebuilt; any failure = the plain file (`JAX.smallsheets.who`).
+   - Side effect in the street: LOAD GUARD (over 120 MB at load) used to trip there and skip the rehearsal and PROGRAM KEEP. It no longer does.
+   - `JAX.mem()` counted light pictures and shadow maps a third too big (smaller steps they don't have): fixed, about 7 MB less in the street. The numbers above are all with the new count.
+   Perf PERFORMANCE: SMALL SHEETS (LOW) (`jax.smallsheets`), next load.
+
 ## Tried and left out
 
 - **Skipping the matrices of things that stand still.** Exact (0 of 4200 matrices differed) and 4200 > 1362 were worked out, but a walk over the scene only went

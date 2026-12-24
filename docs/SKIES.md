@@ -28,3 +28,19 @@ From code: `skySet('moon', { tint: 0x38d8f0, k: .5 })`, and `skySet(null)` = tod
 - New sky: a painting of two 3:1 strips in `images/reference/sky/set/`, a line in `tools/skies/pack.py`, `bash tools/skies/make.sh`, a row in `SKYS6.list`.
 - Pictures: `node tools/skies.mjs <folder> sheet,hud,cost` (about 65 s), also `round:<sky>:<TIME>` and `wide:<sky>:<TIME>`.
 - Not touched: the cube race's own sky, the garage, the hub.
+
+# WHAT FLOATS (`src/15c_skythings.js`)
+
+Debug button, LOOK, **SKY SQUID: NEW / OLD** (OLD until Colin has judged). In `?sb=sky`: THING puts one near the roof and its far copies in the sky; SQUID: OLD shows the old flock from the same place.
+```js
+SKYT.level.street = ['squid'];        // the far copies of these things in that level (at most SKYT.max = 8 draws together)
+asPlace('squid', x, y, z, turn);      // the near one, anywhere, like every asset (docs/ASSETS.md)
+```
+FAR = backdrop only: it follows her, sleeps when out of view, has its own light and haze (`skfMat`, one program for all of them), its lamps burn through. NEAR = solid, shot, stood on.
+Heights count from her ground: a level that floats at 260 m gets them above it, not below.
+
+| id | kind | tris near / far | what it does |
+|---|---|---|---|
+| `squid` THE SKY SQUID | FAR | 23.4k / 3.2k | swims in strokes; the lens looks at her, blinks, both lids shut when hit; arms wave, one winds itself up now and then; every 11 to 20 s the two hose arms reach out and the claws snap; fan, gears, pistons and a fire in the belly. Moves REACH, BLINK, SWIM, SOOT |
+
+Pictures they are built from: `images/reference/sky/things/`. New thing: a section in `15c_skythings.js` = `asDef(...)` + one `skyThing(...)` row; give the far version its own plain parts with `{ only: true }`.
