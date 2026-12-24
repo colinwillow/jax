@@ -423,6 +423,8 @@
 12zzzzz_tsfar
 12zzzzz_tslean
 12zzzzz_tsmatch
+12zzzzz_bgplan
+12zzzzz_battle
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
