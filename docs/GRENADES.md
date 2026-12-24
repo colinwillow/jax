@@ -8,6 +8,7 @@ Only the LOOK lives here. Speed, arc, fuse, damage, bounce and the ball blast ar
 |---|---|
 | `src/16x_nades.js` | the kit (`NdKit` on the hive kit), the plain grenade, the crowd mesh, hand / pouch / flight / ground / online |
 | `src/16y_nadekinds.js` | the other kinds, the styles of the plain one, the bench, the button pictures, the showroom rows |
+| `src/16z_nadebots.js` | the two that go for the enemy by themselves: BUZZ BOMB and RUN BOMB |
 | `images/nades/nades.webp` | the ONE sheet of all of them, 512 x 512. `tools/nades/atlas.py` puts it together from a painted 4 x 4 sheet |
 | `images/nades/icons.webp` | the machines on the buttons, 96 px each: `node tools/nades/view.mjs tools/nades/icons.json images/nades/icons.webp` |
 | `tools/nades/view.mjs` | any machine in any pose without the game, 2 seconds |
@@ -22,6 +23,26 @@ Only the LOOK lives here. Speed, arc, fuse, damage, bounce and the ball blast ar
 | vortex | a wheel of six blocks round an eye | every block rolls over, its claws come out: it turns inside out, then spins up |
 | plant pod | a bud on root claws | six painted petals open round the eye |
 | EMP | a can with a coil | the prongs along its sides swing up into a crown, the coil rises and turns |
+
+## The two that hunt (16z)
+
+Colin: "throw them up in the air, they unfold in the air and then they have like a little propeller and they float towards the enemy, or ones that you throw on the ground and they grow little legs... run towards the enemy."
+
+| | BUZZ BOMB (`flyer`) | RUN BOMB (`runner`) |
+|---|---|---|
+| looks like | a lantern under three blades that fold out twice | an alarm clock with two bells on six jointed legs |
+| what it does | unfolds just before the top of the throw, wobbles as it catches itself, looks left and right, drifts over bobbing, faster at the end, shuts its lids and drops | tumbles, legs out, shakes itself, runs, jumps the last bit; near the end the bells ring |
+| no enemy | hovers, goes off after 6 s | runs a short way ahead, sits down, ticks out |
+| time | 6 s | 8 s after it lands |
+| battle price | 3 chips | 2 chips |
+
+Numbers: the table `NB.K` (T seconds, range, chips, k size, hp). At most `NB.max` = 4 of each player's kind out (a fifth sets off the oldest); 5 of each outside matches (`NB.ammo`).
+
+- The blast and the damage are the plain grenade's. Chases what the game's own target list has (`aimCands`): robots, hives, rival players, never her side.
+- The run bomb's way: straight as long as 6 m ahead are free; else a small path search on its own ground (`nbPlan`, squares of .6 m, 8 a frame, `NBWY`). Steps up to .5 m. It walks on whatever `gravUp` and `solidAt` say, so gravity cubes and their edges too. No way in (a Mother with her walls shut): it jumps at the wall, like a plain grenade thrown there.
+- They can be shot: `hp` 4; a rival machine's bolt takes 1.5. A small pop, no blast. In battles the rival machines get them as targets through `SWM.xtFn`.
+- Online: the thrower's phone steers. The grenade message is not longer: its style digit carries the state (0 thrown, 1 unfolding, 2 looking, 3 going, 4 last jump, 5 sitting), its fuse digit the time. Two small events: `xk` { to, n } a rival's shot hit it, `xp` { p } it popped.
+- Test: `JAX.nadebots`, `ndThrow('runner')`, `ndThrow('flyer')`; pictures in `docs/grenades/`.
 
 ## The styles of the plain one
 
@@ -40,7 +61,7 @@ CLAW, WING NUT (a beetle), BIG HEAD (a skull bomb, the eye is in the mouth), SLU
 
 ## Cost
 
-One draw a model, colour and distance: hers, the flying ones and the others' are slots of one skinned mesh (`ndCrowd`, near 6, far 12). 736 to 1,152 triangles near (bomblet 300), about a third far (beyond 11 m; 8 m on LOW). Same material recipe as the hive robots: no new shader program.
+One draw a model, colour and distance: hers, the flying ones and the others' are slots of one skinned mesh (`ndCrowd`, near 6, far 12). 736 to 1,240 triangles near (bomblet 300), about a third far (beyond 11 m; 8 m on LOW). Same material recipe as the hive robots: no new shader program.
 
 ## Online
 
