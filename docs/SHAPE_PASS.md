@@ -35,4 +35,24 @@ THE RULE, for everything that stands in the world:
 
 Boards: four new ads (round, taken, sleepharder, testdrive in images/reference/ads_city); the disc has its own round picture. All 6 paintings are used. The soft dark under street things
 now lies on the slope of the ground (it was flat, and its far end was cut off by the pavement).
-NEXT: B the ground (styles 20 and 21 in the city shader), C flyover piers, parapets, walls, platforms.
+
+## BUILT B: THE GROUND (Dec 24) same file, picture images/feedback/bigpush/shapes/b_ground.webp
+
+- `HSHG` replaces the floor part of the city's shader when its material is made (one program as before, no texture): slabs of many sizes, crooked joints, tones and tilts, sunk slabs,
+  cracks, missing corners, weeds in some joints, tar patches, grates, worn hatches; kerb stones of many lengths, chipped (`hgKerb`). Detail fades with distance.
+- `hshStones`: 124 heaved slabs and knocked kerb stones, 4 to 7 cm, drawn only close by, never a solid.
+- Pavement and yard now share one colour (the straight light line along every pavement is gone). Straight kerbs are drawn in long pieces too: fewer triangles than after A in every view.
+- Same switch. Not touched: the canal's own yard, the downtown block, the finished fronts, the alleys, the mart.
+
+## BUILT C: THE FLYOVER (Dec 24) same file, picture images/feedback/bigpush/shapes/c_flyover.webp
+
+- `hshDeck`: the edge comes in lengths of 12 m with their own height, tilt, depth and tone; a post with a cap between them, a rib under it (on the ramps a buttress to the ground).
+  Lengths whose edge line is truly even are drawn as one 6 or 12 m piece; that pays for everything.
+- `hshPier`: foot, shaft, head in three kinds (hammer, two slanted legs, crooked shaft with a collar). Legs only where they stay clear of the road. Solids in slices. `hshLeg`: the twin
+  pillars beside the city places' lanes (hook in 12zzzz_cityplaces.js).
+- City triangles, old city / after A+B+C: (-4,-8) 43.5k / 41.6k; (164,-78) 17.8k / 17.1k; canal 11.9 / 11.4; rabbit 25.6 / 24.9; start 27.0 / 27.6; high view 27.5 / 27.6.
+STILL PLAIN: the stair towers up to the flyover, free walls between lots, the lamps' square plinths, the start straight (finished fronts, downtown).
+
+Small notes on the street things (Dec 24, picture d_small_notes.webp, top row before): less pink in the bike rack and the ladder, teal manhole hose, all hoses fatter and lighter, fan casing bone and pink,
+the generator's rails closed, the dumpster's eyes open wider. One pole in three (not the telephone poles, wires hang on them) leans 1.5 to 4 degrees (`o.lean`, core.js mat()).
+STILL OPEN there: thicker ink, darker undersides at night.

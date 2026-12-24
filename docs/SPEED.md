@@ -98,6 +98,13 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 
    The route's clock used to stop 32 ms into a frame, so the game's own "at most 4 ms on this" limits never came in a slow frame: worst-frame numbers from before this item are too high.
 
+13. **Same lights, same number** (`src/00s_lightver.js`). She is drawn in a pass of her own with other lights than the world, so three.js saw the lights change twice a frame and gave each change a new
+   number; 14 (city) to 20 (fight) lit materials a frame then worked out their whole shader key again, to land on the shader they had. The number now follows the content.
+   Drawing, by profile: city **4.5 > 3.9 ms**, fight **5.7 > 4.9 ms** a frame; by switching it live in one run (all of `render`, 112 frames each): 19.2 > 18.1 and 18.4 > 16.7.
+   `jax.lver` = `test` works the key out anyway: about 35,000 checks, 1 late by a pass, which the old way was too. First try had 8 to 11 wrong frames on the title's gun: its key reads another
+   material's patch list, and only the waste kept it right. So **a patch on any material (00_core FIXED PATCH ORDER) starts the numbers over**. Two more hooks in
+   `vendor/three.module.min.js` (`globalThis.LVER`): **a new three.js needs them again**. Perf PERFORMANCE: SAME LIGHTS SAME NUMBER, live.
+
 ## Tried and left out
 
 - **Skipping the matrices of things that stand still.** Exact (0 of 4200 matrices differed) and 4200 > 1362 were worked out, but a walk over the scene only went
