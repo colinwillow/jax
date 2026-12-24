@@ -925,7 +925,8 @@ for (const [key, K] of Object.entries(DG2.K)) { const geo = new THREE.PlaneGeome
 // one card: key 'dash' | 'kick' | 'flip', d = her motion (local, horizontal; null = her facing), follow = ride her while that test holds
 function dg2Start(key, P, d, follow, pr = null, hb = null) { const K = DG2.K[key], S = K && K.S; if (!S) return; if (S.list.length >= DG2.n) S.list.shift();
   const dd = d && d.lengthSq() > 1e-4 ? d.clone().setY(0).normalize() : new THREE.Vector3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
-  S.list.push({ t: 0, d: dd, p: P.pos.clone(), follow, hb, sc: pr ? pr.sc : 1, sy: pr ? pr.sy : 1, ds: pr ? pr.ds : 1, k: pr ? pr.k : 1 }); }
+  let bb = null; if (key === 'dash' && model) { bb = []; model.traverse(o => { if (o.isBone && /(LeftFoot|RightFoot|Hips|Head)$/.test(o.name)) bb.push(o); }); } /* (Dec 24, his: 'it's being drawn over her body... behind her') the streak starts behind the LAST of these */
+  S.list.push({ t: 0, d: dd, p: P.pos.clone(), follow, hb, bb, back: 0, sc: pr ? pr.sc : 1, sy: pr ? pr.sy : 1, ds: pr ? pr.ds : 1, k: pr ? pr.k : 1 }); }
 function dg2Tick(dt) { const P = player; _d2C.setFromMatrixColumn(camera.matrixWorld, 0); const camR = _d2C.clone();
   for (const [key, K] of Object.entries(DG2.K)) { const S = K.S; if (!S) continue; let n = 0;
     for (let i = 0; i < S.list.length; i++) { const c = S.list[i]; c.t += dt; const u = c.t / (K.dur * c.ds); if (u >= 1) { S.list.splice(i--, 1); continue; }
@@ -933,6 +934,7 @@ function dg2Tick(dt) { const P = player; _d2C.setFromMatrixColumn(camera.matrixW
       const up = gravDir(_d2Up.set(0, 1, 0)), d = gravDir(_d2U.copy(c.d)); let base = gravPt(c.p).clone();
       /* upright; along the motion (dash / kick: cell +x = her travel; flip: cell +x = her trailing side, -travel), swung toward the screen by DG2.swing so a
          motion straight at / away from the camera is never edge-on (the sign keeps which way it streams) */
+      if (c.bb && c.bb.length) { if (c.follow) { let b = 0; for (const o of c.bb) { o.getWorldPosition(_d2C); b = Math.min(b, _d2C.sub(base).dot(d)); } b = Math.max(-1.5, b - .16); c.back = c.t <= dt ? b : c.back + (b - c.back) * (1 - Math.exp(-18 * dt)); } base.addScaledVector(d, c.back); }
       if (key === 'flip') d.negate(); { const s = Math.sign(d.dot(camR)) || 1; d.addScaledVector(camR, s * DG2.swing).addScaledVector(up, -d.dot(up)).normalize(); } _d2V.copy(up);
       if (c.hb) { c.hb.getWorldPosition(base); if (c.follow) c.hp = (c.hp || new THREE.Vector3()).copy(base); else if (c.hp) base.copy(c.hp); } /* (skates) centred on her HIPS bone (live while it follows), never sat on a floor */ else if (key === 'flip') base.addScaledVector(up, K.hip); else base.addScaledVector(d, (key === 'dash' ? -K.w * K.head : -K.back * K.w) * c.sc);
       _d2M.makeBasis(d.multiplyScalar(K.w * c.sc), _d2V.multiplyScalar(K.h * c.sc * c.sy), up.clone()).setPosition(base); S.m.setMatrixAt(n, _d2M);

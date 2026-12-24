@@ -13,6 +13,7 @@
 var MODES = { on: (() => { try { return localStorage.getItem('jax.modemenu') !== 'OLD'; } catch (e) { return true; } })(), log: [],
   CATS: [['new', 'JUST ADDED', 'fresh out of the workshop'], ['explore', 'EXPLORE', 'walk, run, wall-run, find things'], ['drive', 'DRIVE', 'cars and bikes'], ['fight', 'FIGHT', 'you against bots and waves'], ['sport', 'SPORT', 'teams, goals, territory']],
   LIST: [
+    { id: 'hub2', cat: 'new', t: 'THE NEW HUB', s: 'choose her on the stage, then the stage opens and she walks in', url: 'sb=hub2' },
     { id: 'garage', cat: 'new', t: 'YOUR GARAGE', s: 'clothes, armour, guns, car and robots: change it all', url: 'sb=garage', tag: 'YOUR STUFF' },
     { id: 'showroom', cat: 'new', t: 'SHOWROOM', s: 'every car, bike, gun and robot we made, one by one', url: 'sb=showroom', tag: 'SEE IT ALL' },
     { id: 'skyhive', cat: 'new', t: 'THE SKY HIVE', s: 'blast up to a flying hive and break its three machines', url: 'sb=skyhive' },
@@ -27,7 +28,7 @@ var MODES = { on: (() => { try { return localStorage.getItem('jax.modemenu') !==
     { id: 'alley', cat: 'explore', t: 'NIGHT ALLEY', s: 'the alley, the market, out into the city', url: 'sb=nightalley', tag: 'START HERE' },
     { id: 'street', cat: 'explore', t: 'CITY STREETS', s: 'two-lane streets, the freeway, ramps, the tower', url: 'sb=street' },
     { id: 'story', cat: 'explore', t: 'HAZARD CITY', s: 'drop in from the sky: robots, hives, the open city', f: () => qdGo('story') },
-    { id: 'hub', cat: 'explore', t: 'THE HUB', s: 'the Construct: every world from its pads', url: 'sb=construct&hub=1' },
+    { id: 'hub', cat: 'explore', t: 'THE HUB', s: 'the Construct: every world from its pads', get url() { return HUBSEL.url.replace('./index.html?', '').replace('&go=1', ''); } },
     { id: 'cube', cat: 'explore', t: 'CUBE ZONE', s: 'a gravity planet: walk all six faces, find the switches', url: 'zone=cube' },
     { id: 'roads', cat: 'drive', t: 'RACE TRACK', s: 'the night circuit: banked corners, kerbs, an overpass', url: 'sb=roads' },
     { id: 'drive', cat: 'drive', t: 'DRIVE LOT', s: 'the truck + the bike: cones, a hairpin, a dirt patch', url: 'sb=drive' },
