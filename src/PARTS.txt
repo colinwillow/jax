@@ -618,6 +618,7 @@
 12zzzzz_bpt4_look
 12zzzzz_bpt4_team
 12zzzzzz_carbalance
+12zzzzzz_edges
 12zzzzzz_roadweld
 12zzzzzz_herjumps
 12zzzzzz_hoverjets
@@ -666,4 +667,5 @@
 16w_netrivals
 16x_nades
 16y_nadekinds
+16z_nadebots
 17b_endscreen
