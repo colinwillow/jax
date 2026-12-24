@@ -1960,7 +1960,7 @@ function rmenuPlateLoad(id, cb) { const C = RING.imgs || (RING.imgs = {}), W = R
     let col = new THREE.Color(0, 1, 1); try { const c = document.createElement('canvas'); c.width = 48; c.height = 20; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, 48, 20); const d = g.getImageData(0, 0, 48, 20).data; let r = 0, gg = 0, b = 0, n = 0;
       for (let k = 0; k < d.length; k += 4) { const R = d[k], G = d[k + 1], B = d[k + 2], A = d[k + 3], mx = Math.max(R, G, B), mn = Math.min(R, G, B); if (A > 200 && mx > 150 && mx - mn > 90) { r += R; gg += G; b += B; n++; } } if (n) col = new THREE.Color().setRGB(r / n / 255, gg / n / 255, b / n / 255, THREE.SRGBColorSpace); } catch (e) {}
     const rimM = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(2.2), toneMapped: false, depthTest: false, transparent: true });
-    try { if (renderer.initTexture) renderer.initTexture(t); } catch (e) {}   /* uploaded now, not on the first frame it shows */
+    try { if (renderer.initTexture && cardNow()) renderer.initTexture(t); } catch (e) {}   /* cardNow: 00q (it goes to the card when it shows) */
     fin({ tex: t, geos: {}, asp, iw, col, rimM }); }, undefined, () => { if (k + 1 < urls.length) tryLoad(k + 1); else fin(null); }); tryLoad(0); }
 function rmenuPreload() { const ids = new Set(); for (const at in MMS) { try { for (const T of rmenuItems(at)) ids.add(rmenuId(T)); } catch (e) {} } for (const id of ids) rmenuPlateLoad(id); RING.preN = ids.size; }
 setTimeout(() => { if (window.JAX) window.JAX.rmenu = { RING, set: (at, i) => rmenuSet(at, i), build: () => { if (!RING.root) rmenuBuild(); }, preload: rmenuPreload }; }, 0);
