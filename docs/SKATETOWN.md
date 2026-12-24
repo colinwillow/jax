@@ -43,10 +43,10 @@ Free skating when you come in: no clock, no rivals. Within 26 m of the start lin
 
 Street only = last (57.5 s against 52.4, 52.9 and 55.5). All four = first by 6 s.
 
-Cost, phone upright, in the race: at most 86 draws, 211k triangles (with the finer seams about 4k more). Ground: 1868 probes, no hole; rails: 697, no hole. That is a probe of what throws and shots ask, not thrown grenades. Not tested: a person's thumbs, a real phone.
+Cost, phone upright, in the race, measured again Dec 24 at 29 spots with straight-edged ramps: at most 72 draws, 187k triangles. (The first count was 86 draws, 211k; why it was higher was not looked into.) Textures 118 MB after some riding, phone settings, in the test browser. Ground: 1868 probes, no hole; rails: 697, no hole. That is a probe of what throws and shots ask, not thrown grenades. Not tested: a person's thumbs, a real phone.
 
 **How it is made** (`src/12zzz_skatetown.js`, the street's numbers in `12zzz_skatetownline.js` out of `tools/skatetown/togame.mjs`): a piece is one line in `SKTNF` (a dug trench `sknDig`, a ramp `sknUp`), a `sknBox` or a `sknRail`. Everything dug or put on the ground goes into one half-metre grid that `rdTerrAt` answers with the road kit's ground, so skates, feet, throws and shots meet the same surface. Quarter pipes are the skate park's (`skpQP`, which can now stand on ground that is not at 0). Rivals, ghost, rails and camera are the derby's.
 
-Next: Colin skates it; then the look (urban cyberpunk with a country edge).
+Next: Colin skates it; then the look: plan in docs/SKATETOWN_LOOK.md.
 
 Pictures: `images/feedback/skatetown/grey_above.jpg`, `grey_her_view.jpg`.
