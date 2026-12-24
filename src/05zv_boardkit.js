@@ -9,8 +9,8 @@ var BDK = { tex: './textures/boards/plates.webp', px: 0, S: {}, img: null, look:
 const BDT = { grip: 0, paint: 1, paint2: 2, gun: 3, vent: 4, hub: 5, tyre: 6, rib: 7, mech: 8, steel: 9, haz: 10, brass: 11, under: 12, dark: 13, fan: 14, plain: 15 };
 const BDB = { M: 0, N: 1, NK: 2, T: 3, TK: 4, BF: 5, BR: 6, A0: 7, A1: 8, A2: 9, A3: 10, W0: 11, W1: 12, W2: 13, W3: 14, n: 15 };   /* the bones: middle, nose + its kick, tail + its kick, front + rear truck (pod), 4 arms (fins), 4 wheels (pod rings) */
 /* the measures of each. t = plate, gap = what lies between two plates when it is folded, L = a plate's length, w = half the width */
-const BDD = { skate: { t: .03, gap: .05, L: .3, w: .124, kz: .17, tz: .1, r: .06, wx: .12, wy: -.092, fx: .063, ky: 23, ground: .152 },
-  hover: { t: .032, gap: .062, L: .3, w: .128, kz: .17, tz: .1, r: .1, ky: 11, ground: .3, s2: .03, s3: .058 } };
+const BDD = { skate: { t: .044, gap: .05, L: .3, w: .124, kz: .17, tz: .1, r: .06, wx: .12, wy: -.106, fx: .063, ky: 23, ground: .166 },
+  hover: { t: .046, gap: .062, L: .3, w: .128, kz: .17, tz: .1, r: .1, ky: 11, ground: .3, s2: .03, s3: .058 } };
 /* ---- building: triangles into plain lists */
 function brdGeo() { const P = [], N = [], U = [], C = [], B = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
   const uv = (t, u, v) => [((t & 3) + .012 + Math.min(1, Math.max(0, u)) * .976) / 4, 1 - ((t >> 2) + .012 + (1 - Math.min(1, Math.max(0, v))) * .976) / 4];
@@ -42,8 +42,8 @@ const brdMat = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => new THREE.Matrix
 const BDGLOW = [2.4, 2.4, 2.4];
 /* the three plates both boards share: a chamfered frame in her paint, a grip pad set on it, hinge knuckles */
 function brdPlatesQ(G, D, hov) { const T = BDT, w = D.w, g = .004, t = D.t;
-  const frame = { top: T.paint, side: T.paint2, bot: T.mech };
-  G.bone = BDB.M; G.plate([[w, -.147], [w, .147], [-w, .147], [-w, -.147]], -t, -g, .005, { top: T.paint2, side: T.paint, bot: T.mech }); G.box(.182, .008, .25, 0, -g, 0, { top: T.grip, side: T.dark, bot: T.dark }, { cut: .022, bev: .003 });
+  const frame = { top: T.paint, side: T.paint2, bot: T.mech, edge: T.steel }, eo = { edge: 1.05 };
+  G.bone = BDB.M; G.plate([[w, -.147], [w, .147], [-w, .147], [-w, -.147]], -t, -g, .009, { top: T.paint2, side: T.paint, bot: T.mech, edge: T.steel }, eo); G.box(.166, .008, .25, 0, -g, 0, { top: T.grip, side: T.dark, bot: T.dark }, { cut: .022, bev: .003 });
   for (const s of [1, -1]) { G.box(.016, t * .86, .2, s * (w + .002), -g - t * .44, 0, { top: T.paint2, side: hov ? T.vent : T.paint, bot: T.gun }, { cut: .006, ks: hov ? BDGLOW : 1, sideFull: hov }); for (const z of [-.118, .118]) G.box(.03, .006, .03, s * .108, .001 - g, z, T.steel, { cut: .006, bev: .002 }); }
   /* hinge knuckles: two on the middle plate, one on each neighbour, on the joint's own axis */
   const knuckle = (x, y, z, W, m) => { G.M = brdMat(x, y, z, 0, 0, Math.PI / 2); G.lathe([[0, -W / 2], [.0095, -W / 2, m], [.0095, W / 2, m], [0, W / 2, m]], 8, 1); G.M = null; };
@@ -51,10 +51,10 @@ function brdPlatesQ(G, D, hov) { const T = BDT, w = D.w, g = .004, t = D.t;
   G.box(.17, .004, .2, 0, -t - .001, 0, { top: T.mech, side: T.dark, bot: T.under }, { cut: .02, bev: .0015 });
   /* the nose: from its hinge (0, 0, 0) forward; its pad, then the kick on its own hinge */
   const wing = (b, bk, s, y0) => { const Z = (a) => a.map(p => [p[0], p[1] * s]); G.bone = b;
-    G.plate(Z([[w, .004], [w, D.kz - .002], [-w, D.kz - .002], [-w, .004]]), y0 - t, y0 - g, .005, s > 0 ? frame : { ...frame, top: T.paint2 }); G.plate(Z([[.088, .022], [.088, D.kz - .014], [-.088, D.kz - .014], [-.088, .022]]), y0 - g - .002, y0, .003, { top: T.grip, side: T.dark });
+    G.plate(Z([[w, .004], [w, D.kz - .002], [-w, D.kz - .002], [-w, .004]]), y0 - t, y0 - g, .009, s > 0 ? frame : { ...frame, top: T.paint2 }, eo); G.plate(Z([[.082, .022], [.082, D.kz - .05], [.05, D.kz - .018], [-.05, D.kz - .018], [-.082, D.kz - .05], [-.082, .022]]), y0 - g - .002, y0, .003, { top: T.grip, side: T.dark });
     for (const q of [1, -1]) G.plate(Z([[q * (w + .009), .03], [q * (w + .009), .13], [q * (w - .006), .15], [q * (w - .006), .012]]), y0 - t * .92, y0 - .007, .004, { top: T.gun, side: s > 0 ? T.paint : T.paint2, bot: T.gun });
-    G.bone = bk; const e = D.L - D.kz; G.plate(Z(hov ? [[w, .002], [w + .004, .05], [.1, e], [-.1, e], [-w - .004, .05], [-w, .002]] : [[w, .002], [w, .045], [w - .022, .092], [.052, e], [-.052, e], [-w + .022, .092], [-w, .045], [-w, .002]]), -t, -g, .006, { top: s > 0 ? T.paint : T.plain, side: T.paint2, bot: T.under }, { sideFull: false });
-    G.plate(Z([[.08, .014], [.07, .045], [.034, e * .6], [-.034, e * .6], [-.07, .045], [-.08, .014]]), -g - .002, 0, .003, { top: T.dark, side: T.dark });
+    G.bone = bk; const e = D.L - D.kz; G.plate(Z(hov ? [[w, .002], [w + .004, .05], [.1, e], [-.1, e], [-w - .004, .05], [-w, .002]] : [[w, .002], [w, .045], [w - .022, .092], [.052, e], [-.052, e], [-w + .022, .092], [-w, .045], [-w, .002]]), -t, -g, .011, { top: s > 0 ? T.paint : T.plain, side: T.paint2, bot: T.under, edge: T.steel }, eo);
+    G.plate(Z([[.066, .014], [.058, .036], [.026, e * .46], [-.026, e * .46], [-.058, .036], [-.066, .014]]), -g - .002, 0, .003, { top: T.dark, side: T.dark });
     if (hov) { G.box(.15, .014, .012, 0, -t * .52, s * (e + .003), T.vent, { bev: .003, k: 1, ks: BDGLOW, sideFull: true }); }
     else { G.box(.075, .012, .014, 0, -t * .5, s * (e + .001), T.steel, { cut: .004, bev: .003 }); } for (const q of [1, -1]) { G.M = brdMat(q * .06, -t * .6, 0, 0, 0, Math.PI / 2); G.lathe([[0, -.022], [.008, -.022, T.brass], [.008, .022, T.brass], [0, .022, T.brass]], 7, 1); G.M = null; } };
   wing(BDB.N, BDB.NK, 1, 0); wing(BDB.T, BDB.TK, -1, t + D.gap / 2);
@@ -78,7 +78,7 @@ function brdHoverGeo() { const G = brdGeo(), D = BDD.hover, T = BDT; brdPlatesQ(
   for (const b of [BDB.BF, BDB.BR]) { G.bone = b; G.box(.12, .008, .12, 0, -.001, 0, T.steel, { cut: .03, bev: .002 }); ring(D.r, .031, false); }
   for (const [b, r, l] of [[BDB.W0, D.r - .005, 0], [BDB.W1, D.r - .01, 1], [BDB.W2, D.r - .005, 0], [BDB.W3, D.r - .01, 1]]) { G.bone = b; ring(r, .031, l); }
   /* the fins: hinged along the plate's side, folded flat against it */
-  for (let i = 0; i < 4; i++) { const s = i & 1 ? -1 : 1, f = i < 2 ? 1 : -1; G.bone = BDB.A0 + i; G.plate([[0, -.05], [0, .05], [s * .05, f > 0 ? .012 : -.012 - .02], [s * .068, f * -.03 - .02], [s * .068, f * -.03 - .036]].map(p => [p[0], p[1]]), -.006, .006, .003, { top: i < 2 ? T.paint : T.paint2, side: T.gun, bot: T.haz }); }
+  for (let i = 0; i < 4; i++) { const s = i & 1 ? -1 : 1, f = i < 2 ? 1 : -1; G.bone = BDB.A0 + i; G.plate(f > 0 ? [[0, -.05], [0, .05], [s * .05, .012], [s * .068, -.05], [s * .068, -.066]] : [[0, -.06], [0, .06], [s * .062, -.03], [s * .118, -.1], [s * .118, -.128], [s * .05, -.1]], -.009, .009, .005, { top: T.paint2, side: T.paint2, bot: T.haz, edge: T.steel }, { edge: 1.05 }); }
   G.bone = BDB.M; for (const s of [1, -1]) G.tube([[s * .112, -D.t + .004, .13], [s * .122, -D.t - .014, .07], [s * .12, -D.t - .02, 0], [s * .122, -D.t - .014, -.07], [s * .112, -D.t + .004, -.13]], .0072, T.rib);
   return G.done(); }
 /* the one point an arm turns 90 degrees about to take its wheel from lying flat between the plates to standing on its axle: a real hinge, so it is found, not guessed */
@@ -93,6 +93,9 @@ async function brdPaintQ(S, look) { const key = JSON.stringify(look); if (S.look
   /* the tail's plate is a second painted one: over the plain tile */ cell(BDT.plain, () => { x.drawImage(im, im.width / 4, 0, im.width / 4, im.width / 4, 0, 0, q, q); });
   const col = (t, c, k = 1) => cell(t, () => { x.globalCompositeOperation = 'multiply'; x.globalAlpha = k; x.fillStyle = c; x.fillRect(0, 0, q, q); }), prt = (t, z, ox, c) => cell(t, () => { x.globalCompositeOperation = 'multiply'; if (fill) { x.translate(-ox * q, -ox * q * .6); x.scale(z, z); x.drawImage(fill, 0, 0, q, q); x.drawImage(fill, q, 0, q, q); x.drawImage(fill, 0, q, q, q); x.drawImage(fill, q, q, q, q); } else { x.fillStyle = c; x.fillRect(0, 0, q, q); } });
   prt(BDT.paint, 1.5, .1, look.a); col(BDT.paint2, look.b); prt(BDT.under, 1.9, .5, look.a); col(BDT.tyre, look.b); prt(BDT.plain, 1.5, .4, look.a);
+  /* her colours thrown over the grip where the plates meet, torn at the edge, the tile's own scratches kept on top (the middle band stays plain: the thin sides read it) */
+  const tear = (t, c, side, top, n) => cell(t, () => { x.beginPath(); x.moveTo(side ? q : 0, top ? 0 : q); const L = n * q; for (let i = 0; i <= 14; i++) { const u = i / 14, a = Math.sin(i * 12.9 + t * 7 + n * 31) * 43758.5, r = a - Math.floor(a), d = L * (1 - u * .82) * (i & 1 ? .62 + .3 * r : .95 + .25 * r), X = u * q * .92; x.lineTo(side ? q - X : X, top ? d : q - d); } x.lineTo(side ? q * .1 : q * .9, top ? 0 : q); x.closePath(); x.fillStyle = c; x.fill(); x.clip(); x.globalCompositeOperation = 'soft-light'; x.drawImage(im, (t & 3) * im.width / 4, (t >> 2) * im.width / 4, im.width / 4, im.width / 4, 0, 0, q, q); x.globalAlpha = .35; x.globalCompositeOperation = 'multiply'; x.drawImage(im, im.width / 4, 0, im.width / 4, im.width / 4, 0, 0, q, q); });
+  tear(BDT.grip, look.b, 0, 1, .3); tear(BDT.grip, look.a, 1, 0, .34); tear(BDT.dark, look.a, 1, 1, .4);
   for (const [t, k, r, u, v] of [[BDT.under, .66, .2, .5, .5], [BDT.plain, .5, -.25, .5, .55]]) if (stk.length) cell(t, () => { const s = stk[t === BDT.under ? 0 : stk.length - 1], c = stkCut(s[0], s[1]); x.translate(u * q, v * q); x.rotate(r); x.drawImage(c, -k * q / 2, -k * q / 2, k * q, k * q); });
   if (!S.tex) { S.tex = new THREE.CanvasTexture(cv); S.tex.colorSpace = THREE.SRGBColorSpace; S.tex.anisotropy = 4; } S.tex.needsUpdate = true; if (S.mat && S.mat.map !== S.tex) { S.mat.map = S.tex; S.mat.needsUpdate = true; } BDK.n++; }
 /* ---- one board: { mesh, mats[15] (world), pose(M, p) } */
@@ -109,7 +112,7 @@ function brdPose(S, M, q) { const D = S.D, k = q.k, hov = S.kind === 'hover', PI
   put(B.NK, _bdkA.copy(N).multiply(tr(0, 0, D.kz)).multiply(rx(-ky * kk))); put(B.TK, _bdkA.copy(T).multiply(tr(0, D.t + D.gap / 2, -D.kz)).multiply(rx(ky * kk)));
   for (const f of [0, 1]) { const st = f ? -1 : 1, base = S.L[f ? B.BR : B.BF].copy(f ? T : N).multiply(tr(0, (f ? D.gap / 2 : -D.t), st * D.tz));
     if (hov) { base.multiply(rx((f ? q.pitchR : q.pitchF) * leg || 0)).multiply(_bdkB.makeRotationZ((q.podRoll || 0) * leg)); put(f ? B.BR : B.BF, base); put(f ? B.W2 : B.W0, _bdkA.copy(base).multiply(tr(0, -D.s2 * leg, 0))); put(f ? B.W3 : B.W1, _bdkA.copy(base).multiply(tr(0, -D.s3 * leg, 0)));
-      for (const i of [0, 1]) { const s = i ? -1 : 1; put(B.A0 + f * 2 + i, _bdkA.copy(f ? T : N).multiply(tr(s * (D.w + .012), (f ? D.t + D.gap / 2 : 0) - .012, st * .08)).multiply(_bdkB.makeRotationZ(s * (-PI / 2 + (PI / 2 - .32 + (q.fin || 0)) * leg)))); } continue; }
+      for (const i of [0, 1]) { const s = i ? -1 : 1; put(B.A0 + f * 2 + i, _bdkA.copy(f ? T : N).multiply(tr(s * (D.w + .012), (f ? D.t + D.gap / 2 : 0) - .012, st * .08)).multiply(_bdkB.makeRotationZ(s * (-PI / 2 + (PI / 2 + (f ? .42 : -.32) + (q.fin || 0)) * leg)))); } continue; }
     base.multiply(_bdkB.makeRotationY((q.steer || 0) * st * leg)).multiply(_bdkB.makeRotationZ(-(q.roll || 0) * leg)); put(f ? B.BR : B.BF, base);
     const H = brdHinge(D); for (const i of [0, 1]) { const s = i ? -1 : 1, n = f * 2 + i, ld = Math.atan2(q.load || 0, .09), A = S.L[B.A0 + n].copy(base).multiply(tr(s * H[0], H[1] + D.t, 0)).multiply(_bdkB.makeRotationZ(s * (-PI / 2 * (1 - leg)))); put(B.A0 + n, A);
       put(B.W0 + n, _bdkA.copy(A).multiply(tr(s * (D.wx - H[0]), D.wy - H[1] + (q.load || 0) * leg, 0)).multiply(rx(q.spin || 0))); } }

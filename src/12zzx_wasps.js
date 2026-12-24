@@ -3,7 +3,7 @@
 //   THEIRS: every place that made one big wasp makes LWK.group little ones (one threat): they share a cloud with a will of its own (S), circle, bunch, dive one or two at a time with a clear tell, scatter from a blast, gather again. One hit each.
 //   HERS: a wasp place of the tower (12zzx_hiveball hvbBird: flight, orders, health, targets all stay there) leads LWK.group little ones; they do the stinging. Health lost = wasps lost; a new pod brings one back.
 //   Bodies, poses, drawing: 12zzx_waspkit. DEBUG > ENEMIES > WASP SIZE brings the old ones back (off).
-const LWK = { group: 3, S: .44, mine: .25, cap: 60, dive: 10.5, tell: .7, atk: 2, gap: [1.1, 2], dmg: .34, speed: 6.4, see: 28, near: LWN.max, nearN: 16, lod: 13, open: .5, reach: .62 };
+const LWK = { group: 3, S: .44, mine: .25, cap: 60, dive: 10.5, tell: .7, atk: 2, gap: [1.1, 2], dmg: .34, speed: 6.4, see: 28, near: LWN.max, nearN: 16, lod: 13, open: .5, reach: .62, near1: .55 };
 const LW = { big: (() => { try { return localStorage.getItem('jax.bigwasps') === '1'; } catch (e) { return false; } })(), foes: [], mine: [], dead: [], q: [], S: new Map(), draws: new Map(), t: 0, err: 0, id: 0, k3: 0, chip: 0, ms: 0, msA: 0, atk: 0, gap: 1, snd: 0, n: { made: 0, popped: 0, dives: 0, stings: 0, hits: 0 } };
 const _lwsA = new THREE.Vector3(), _lwsB = new THREE.Vector3(), _lwsC = new THREE.Vector3(), _lwsD = new THREE.Vector3(), _lwsQ = new THREE.Quaternion(), _lwsE = new THREE.Euler(), _lwsM = new THREE.Matrix4(), _lwsF = new THREE.Vector3(), _lwsZ = new THREE.Vector3(0, 0, 1);
 const lwOn = () => !LW.big, lwFail = e => { if (LW.err++ < 3) console.warn('wasps', e); };
@@ -86,10 +86,13 @@ function lwPaint(dt) { const t0 = performance.now(), hide = selecting; for (cons
 /* her last hits on them bring the rest closer only for a while: nothing is kept between frames but the lists above */
 function lwTick(dt) { LW.t += dt; LW.ms = LW.ms * .95 + LW.msA * .05; LW.msA = 0; if (!LW.hold && (HBL.list.length || LW.mine.length)) lwMine(dt * (DEP.slow || 1)); lwPaint(LW.hold ? 0 : dt); }
 
-// ---- HER AIM (09 aimPri, the air assist, 05m the bike + the cars): in a cloud the one nearest her line counts, and the one she is on keeps a small lead, so the sight does not hop about
-function lwAim(C, off, k, stick) { const G = C.ref; if (!G || !G.little) return 0; return off * k - (G === LW.aimG && LW.t - LW.aimT < .6 ? stick : 0); }
-const lwHeld = C => !!C.ref && C.ref === LW.aimG && LW.t - LW.aimT < .6; /* (and a wider cone for that one) */
+// ---- HER AIM (09 aimPri, the air assist, 05m the bike, 12zz_carbody the cars): in a cloud the one nearest her line, and that one until it is gone or clearly off her line: the sight does not hop about.
+//   A shot into the cloud is a hit on the nearest one within LWK.near1 m of it.
+const lwHeld = C => { const G = C.ref; return !!G && G === LW.aimG && G.alive; }, lwLat = C => !C.ref || !C.ref.little ? 0 : lwHeld(C) ? .95 : .5;
+/* what to add to a pick's score: off = how far off her line, k its weight; the one she is on is `lead` better, while it is still picked the others are `pen` worse */
+function lwAim(C, off, k, lead, pen = 50) { const G = C.ref; if (!G || !G.little) return 0; return off * k + (lwHeld(C) ? -lead : LW.aimG && LW.aimG.alive && LW.t - LW.aimT < .3 ? pen : 0); }
 function lwHold(C) { if (C && C.ref && C.ref.little) { LW.aimG = C.ref; LW.aimT = LW.t; } }
+function lwShot(p) { let b = null, bd = LWK.near1 * LWK.near1; for (const W of LW.foes) { if (!W.alive || W.G.nsrc != null) continue; const d = W.root.position.distanceToSquared(p); if (d < bd) { bd = d; b = W; } } return b; }
 
 // ---- IN THE GAME
 spawnWasp = (f => function (x, z, home, single) { if (!lwOn()) return f.apply(this, arguments); if (typeof NOROB !== 'undefined' && NOROB.on) return null; const W = lwSpawn(x, z, home, single === 1); if (W) { W.src = WSPN.cur || 'swarm|debug|net'; } return W; })(spawnWasp);
@@ -99,6 +102,7 @@ waspHurt = (f => function (W, dmg, push) { if (!W.little) return f.apply(this, a
 waspDie = (f => function (W, push) { if (!W.little) return f.apply(this, arguments); lwPop(W, push); })(waspDie);
 updateWasps = (f => function (dt) { try { if (!LW.hold) lwFoes(dt); } catch (e) { lwFail(e); } if (wasps.length) return f.apply(this, arguments); if (_buzz) buzzTick(99, false); })(updateWasps);
 explode = (f => function (p, R = 2.3) { const r = f.apply(this, arguments); if (LW.foes.length && p && !NET.noHurt) try { lwBlast(p, R); } catch (e) { lwFail(e); } return r; })(explode);
+bulletHit = (f => function (p, dir, dmg) { if (LW.foes.length && p && dmg !== 0 && !selecting) { const W = lwShot(p); if (W) { const G = W.G; hurtGolem(G, dmg || 1, dir.clone(), p.clone()); enemyHitFx(G, dmg || 1, dir, p, !G.alive); return 'golem'; } } return f.apply(this, arguments); })(bulletHit);
 /* a bullet on one of hers (another player's shot, or a test): that wasp is gone, and a third of the place's health */
 bulletHit = (f => function (p, dir, dmg) { if (LW.mine.length && p && dmg !== 0) { const me = !(BOT && BOT.shooter); for (const m of LW.mine) if ((!m.B.own || !me || HBL.mine) && m.p.distanceToSquared(p) < .05) { if (m.B.own || m.B.sand) { const u = m.b.swm; m.b.hp -= (u && u.alive && u.max || 2) / LWK.group; lwLost(m); if (m.b.hp <= .01) hvbBirdDown(m.B, m.b); } return 'robot'; } } return f.apply(this, arguments); })(bulletHit);
 /* her swipe: every one in the arc before her, as high as they hang (09 melSweep: only what her limb itself met) */
