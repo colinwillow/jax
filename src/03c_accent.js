@@ -37,7 +37,7 @@ const ACCVS = `
     #endif
     vAcW = uAc0.w < 0. ? transformed * length(modelMatrix[0].xyz) : (modelMatrix * acP).xyz;   /* object space: the paint rides on it, in world metres */ vAcN = uAc0.w < 0. ? objectNormal : mat3(modelMatrix) * acNo; }
   #ifdef USE_SKINNING
-    if (skinWeight.y < 0.) { if (uAc0.w < 0.) vAcN = normal; else vAcW = (boneMatX * vec4(transformed, 1.)).xyz; }   /* (04r) a RIGID BATCH: the mark sits where the part itself is */
+    if (skinWeight.y < 0.) { if (uAc0.w < 0.) { vAcN = normal; vAcW = transformed * length(boneMatX[0].xyz); /* the object's size out of its pose: 12zzzzzz_rigweld draws many objects in one mesh of size 1 */ } else vAcW = (boneMatX * vec4(transformed, 1.)).xyz; }   /* (04r) a RIGID BATCH: the mark sits where the part itself is */
   #endif`;
 const ACCFS = `
   vec3 acGlow = vec3(0.);
