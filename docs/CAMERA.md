@@ -29,3 +29,10 @@ Perf CAMERA: SIDEWAYS VIEW: NEW (default) / OLD, and HOW MUCH (0 to 150 %). Only
 
 Switch: perf CAMERA, `BLADES CAM: STEADY / OLD` (OLD brings back all but the third).
 Add something to the boom after `smartCam`? Nothing more to do: `wallbPitch` takes the difference between the final camera and `WALLB.sh`.
+
+## THE WASHED-OUT CAR (Dec 24; light, not camera)
+
+"I did the alley, then the city in my car; it looked very washed out." Nothing leaks from the alley: every uniform of the car's materials and every light is the same as after a fresh street start at the same hour.
+The alley sets the clock to NIGHT (a fresh street starts in DREAM). At night the streets go darker and the vehicles' own light (`VESLU`, 01_world) went UP and lifted dark paint: the car was as bright as the whole
+picture (car / picture 1.01 - 1.48, DREAM .71). Now, past DREAM, a vehicle's own light goes down, lifts dark paint less and follows its shape (`VNL`): .54 - .75. Heroes, enemies, the title and the showrooms are as before.
+Switch: perf LOOK, `CARS AT NIGHT: SIT IN THE NIGHT / OLD` + `CARS AT NIGHT: OWN LIGHT`.
