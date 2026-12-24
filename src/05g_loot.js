@@ -968,15 +968,18 @@ try { if (localStorage.getItem('jax.jetart') === 'old') JFB.art = false; if (loc
   const mk = (name, n, cols = 8, rows = 4, alpha = false, slot = 'jetpack') => { /* (957) slot = the cosmetic FX slot that tints it (03e) */ const tex = tl.load('./textures/fx/' + name + '.webp?v=' + BUILD); tex.colorSpace = THREE.SRGBColorSpace;
     const geo = new THREE.PlaneGeometry(1, 1).translate(0, -.5, 0); /* hangs DOWN from the mouth at the origin: local -Y = the jet */
     const fr = new THREE.InstancedBufferAttribute(new Float32Array(n), 1), kk = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); geo.setAttribute('aFrame', fr); geo.setAttribute('aK', kk);
-    const mat = new THREE.ShaderMaterial({ uniforms: cosUniforms(slot, { uMap: { value: tex }, uGrid: { value: new THREE.Vector2(cols, rows) } }), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+    const mat = new THREE.ShaderMaterial({ uniforms: cosUniforms(slot, { uMap: { value: tex }, uGrid: { value: new THREE.Vector2(cols, rows) }, uDeep: { value: 0 } }), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
       blending: alpha ? THREE.CustomBlending : THREE.AdditiveBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
       vertexShader: `attribute float aFrame; attribute float aK; uniform vec2 uGrid; varying vec2 vUv; varying float vK;
         void main() { float f = floor(aFrame + .5), c = mod(f, uGrid.x), r = floor(f / uGrid.x); vUv = vec2((c + uv.x) / uGrid.x, 1. - (r + 1. - uv.y) / uGrid.y); vK = aK;
           vec3 p0 = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz, ax = instanceMatrix[1].xyz, sd = cross(ax, cameraPosition - p0); float w = length(instanceMatrix[0].xyz);
           sd = dot(sd, sd) > 1e-10 ? normalize(sd) * w : instanceMatrix[0].xyz; /* the axial billboard turned to the camera HERE (the camera can move after the tick) */
           gl_Position = projectionMatrix * viewMatrix * vec4(p0 + sd * position.x + ax * position.y, 1.); }`,
-      fragmentShader: alpha ? COS_GLSL + `uniform sampler2D uMap; varying vec2 vUv; varying float vK; void main() { vec4 t = texture2D(uMap, vUv); float a = t.a * min(1., vK);
+      fragmentShader: alpha ? COS_GLSL + `uniform sampler2D uMap; uniform float uDeep; varying vec2 vUv; varying float vK; void main() { vec4 t = texture2D(uMap, vUv); float a = t.a * min(1., vK);
           float l = max(t.r, max(t.g, t.b)); vec3 c = cosTint(t.rgb) * (1.15 + .9 * smoothstep(.55, 1., l)) * max(1., vK); /* the white-hot core lifts into the bloom, the smoke stays dark */
+          if (uDeep > 0.) { /* the pack against a bright sky: her own colour, saturated, all the way out; only a small light core; denser edges */ vec3 q = cosTint(t.rgb), T = uCosT - min(uCosT.r, min(uCosT.g, uCosT.b)) * .8; T /= max(T.r, max(T.g, max(T.b, .001)));
+            float h = max(q.r, max(q.g, q.b)), w = min(q.r, min(q.g, q.b)) / max(h, .001), core = smoothstep(.62, .92, w) * smoothstep(.8, 1., l) * smoothstep(.85, 1., t.a);
+            vec3 o = mix(q, T * h, smoothstep(.05, .5, w)) * (.62 + .5 * l); c = mix(c, mix(o, vec3(1.25), core * .8) * max(1., vK), uDeep); a = mix(a, min(1., a * 1.5), uDeep); }
           gl_FragColor = vec4(c * a, a);
         #include <colorspace_fragment>
         }` : COS_GLSL + `uniform sampler2D uMap; varying vec2 vUv; varying float vK; void main() { vec3 c = cosTint(texture2D(uMap, vUv).rgb); gl_FragColor = vec4(c * vK * 2.2, 1.);
@@ -985,7 +988,7 @@ try { if (localStorage.getItem('jax.jetart') === 'old') JFB.art = false; if (loc
     const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; m.count = 1; m.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, -200, 0)); scene.add(m);
     return { m, fr, kk, n, start: Array.from({ length: n }, () => Math.random() * 32), i: 0 }; };
   JFB.boot = mk('jet_boot', 4, 8, 4, false, 'jetfeet'); JFB.pack = mk('jet_pack', 4);
-  JFB.boot2 = mk('jet_boot2', 4, 8, 4, true, 'jetfeet'); JFB.pack2 = mk('jet_pack2', 12, 8, 4, true) /* hers + five friends' (12zzs_jetpack) */; JFB.burst = mk('jet_burst', 8, 4, 4, true);
+  JFB.boot2 = mk('jet_boot2', 4, 8, 4, true, 'jetfeet'); JFB.pack2 = mk('jet_pack2', 12, 8, 4, true) /* hers + five friends' (12zzs_jetpack) */; JFB.pack2.m.material.uniforms.uDeep.value = 1; JFB.burst = mk('jet_burst', 8, 4, 4, true);
   setTimeout(() => { if (typeof perfRow !== 'function') return;
     const sw = (txt, get, set) => { const b = document.createElement('button'); const lbl = () => b.textContent = txt(); lbl();
       b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); set(); lbl(); }); perfRow('LOOK', b); };
