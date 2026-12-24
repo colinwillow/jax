@@ -59,8 +59,10 @@ F P Q L are the race's letters. Compared = Mothers, chips, robots by kind, winne
 - Never seen on a real phone or over the real relay. First thing to do.
 - The changing map has no letter and no row in the menu.
 - Somebody whose phone sleeps for more than 6 s loses the owner's role, and with a third person waiting in the pit also the seat.
+- A big machine's lost plates, arms and leg follow the owner's health number in the guest's tick; somebody who comes in late finds them gone (`NBT.worn`, no bang). A hive's storeys come with the 'b' message.
+- A friend's hero arriving in play: its textures are made smaller one a frame (`src/16v_friendload.js`). What is left is the cloth's measuring (07 `bodyCaps`, about 45 ms once on this machine).
+- Checked with a friend, 75 ms each way, 3 % loss: FUN TRACK, one lap by two and four rivals (same order and times on both, to the hundredth) and a SHOOTOUT (hits, knockouts, places to come back).
 - Checked with a friend: a car shot at, blown up and repaired (every piece the same on both phones); machines on raised ground (`NBT.high` keeps their height the owner's).
-- A big machine that lost plates or an arm looks whole to somebody who comes in later, until its next hit.
 - Four people near each other cost a guest about 20 kB/s: the poses (16m) are two thirds of that.
 - In the pit upright you hardly see your friend on the far stand.
 

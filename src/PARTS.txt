@@ -656,4 +656,5 @@
 16s_quickbattle
 16t_netship
 16u_netpit
+16v_friendload
 17b_endscreen
