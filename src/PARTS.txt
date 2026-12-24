@@ -423,6 +423,8 @@
 12zzzzz_tsfar
 12zzzzz_tslean
 12zzzzz_tsmatch
+12zzzzz_bgplan
+12zzzzz_battle
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
@@ -492,6 +494,7 @@
 12zzzz_opplay
 12zzzz_oppark
 12zzzz_cityplaces
+12zzzz_sevenhome
 12zzzz_downtown
 12zzzz_sidestreet
 12zzzz_farweld
