@@ -68,6 +68,7 @@
 05zw_boards
 05zwa_carve
 05zwb_tricks
+05zwc_forms
 05zx_jetblades
 05za_construct
 05zc_clam
@@ -432,6 +433,7 @@
 12zzz_supmous
 12zzz_suprelic
 12zzz_suphoney
+12zzz_supbug
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
@@ -508,3 +510,5 @@
 14c_arenalook
 14d_goalmore
 14e_goalpick
+15a_skies
+15b_skybox
