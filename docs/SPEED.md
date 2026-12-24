@@ -350,3 +350,13 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 
     The city is still over the line of 250. No pictures: nothing that is drawn changes, only shaders nothing asks for.
     **What FIRST USE (item 49) costs**, `node tools/links.mjs mother --mem`, three runs each, off / on in turn, same machine: loader 34.7, 37.2, 40.2 s off; 37.1, 37.2, 41.3 s on = 3 % longer (its own part 0.8 to 1.0 s). Graphics process 507, 507, 513 MB off; 515, 521, 519 MB on = +9 MB, for 5 more shaders held (18 made, 11 of another place left out). That is a software chip: a phone's megabytes differ and were not measured.
+52. **Four textures more with every trip through the title** (`src/08e_chamber.js` `chbFree`). Found with a new test, `node tools/links.mjs city,mother --rounds=5`: play > title > play, five times, after each step the shaders and textures held, what was built, the longest frame; `--leak` names each new texture's and shader's owner, `--shots=dir --scale=1` photographs the title after each return. The title's chamber let go of its geometry, materials and pictures but not of its four arms' skeletons, and each keeps a bone texture.
+
+    | textures held | title 1 | 2 | 3 | 4 | play 1 | 2 | 3 | 4 |
+    |---|---|---|---|---|---|---|---|---|
+    | before | 180 | 192 | 196 | 200 | 169 | 173 | 177 | 181 |
+    | after | 176 | 184 | 184 | 184 | 161 | 161 | 161 | 161 |
+
+    They are 8x8 dots each, about 1 KB per trip: tidy, not what ends a session on a phone. Pictures of the title after three returns: `images/feedback/bigpush/speed/title_rounds.jpg` (the arms stand and move).
+    The same rounds answer whether letting go of title-light shaders (item 51) makes the way back dearer. City, 5 rounds, one run each: held in play 275 to 289 with it, 287 to 301 without, no growth; built at the title from round 3 on 23 with, 22 without; longest frame at the title 334 to 602 ms with, 318 to 489 ms without (the ranges overlap; a software chip, no phone measured). A match is a page of its own and ends with it: 220 to 224 shaders in each of 5 matches. The graphics process' memory swings too much from match to match (489 to 843 MB) to say anything about it.
+    Open: those 22 shaders are built again on EVERY return from the city to the title, and were before.
