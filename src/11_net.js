@@ -88,7 +88,7 @@ function netSendPose() { if (!model) return;
     G.push([i, r4(_nP.x), r4(_nP.y), r4(_nP.z), r4(_nQ.x), r4(_nQ.y), r4(_nQ.z), r4(_nQ.w), r4(_nS.x), netVis(g)]); });
   const R = [];     /* her live rockets + grenades: id, kind, where, which way */
   for (const k of rockets) { if (R.length >= 12) break; if (!k.nid) k.nid = ++NET.pid || (NET.pid = 1); R.push([k.nid, k.hm ? 'h' : 'r', r4(k.m.position.x), r4(k.m.position.y), r4(k.m.position.z), r4(k.v.x), r4(k.v.y), r4(k.v.z)]); }
-  for (const g of grenades) { if (R.length >= 16) break; if (!g.nid) g.nid = ++NET.pid || (NET.pid = 1); R.push([g.nid, 'g', r4(g.m.position.x), r4(g.m.position.y), r4(g.m.position.z), 0, 0, 0]); }
+  for (const g of grenades) { if (R.length >= 16) break; if (!g.nid) g.nid = ++NET.pid || (NET.pid = 1); R.push([g.nid, 'g', r4(g.m.position.x), r4(g.m.position.y), r4(g.m.position.z), ...(typeof ndNetOut === 'function' ? ndNetOut(g) : [0, 0, 0])]); } /* (16x) its kind, style, fuse 0..9 */
   const P = player, a = TPS.tgt && TPS.on ? TPS.tgt : null, cs = cosNetOut(), csSend = NET.seq % 15 === 0 || cs !== NET.csLast; NET.csLast = cs;
   netSend({ type: 'state', mo: netIsHost() ? NET.mode : undefined, nr: netIsHost() && NOROB.on ? 1 : undefined, nb: B.length, dn: NET.koHid ? 1 : 0, s: NET.seq++, c: charId || '', jt: NET.jt, cr: NET.creator, w: weapon(), f: input.firing ? 1 : 0, mb: whNetOut() /* (12qh) the super beam: only its aim */, mf: P.mel || swinging() ? 1 : 0, j: JET.on ? 1 : 0, hp: P.hp, sp: P.spp ? 1 : undefined, cd: P.cd ? 1 : 0, rv: P.cd ? Math.round((P.rvT || 0) / NETRV.t * 100) : undefined, cs: csSend ? cs : undefined, /* (963) her cosmetics loadout (07d): every 15th state + on a change */
     a: a ? [r4(a.x), r4(a.y), r4(a.z)] : [r4(Math.sin(P.yaw)), 0, r4(Math.cos(P.yaw))], ...netShieldOut(), P: Pw, H: hb ? [r4(hb.x), r4(hb.y), r4(hb.z)] : null, B: btoa(bin), G, R, K: NET.kicks.splice(0, 16), bk: typeof BIKE !== 'undefined' && BIKE.ride && BIKE.root ? bkNetOut() : undefined }); /* (city bikes) her bike's pose while riding (05m bkPuppets) */
@@ -177,7 +177,7 @@ function netDraw(dt, now) { const rt = now - NET.delay * 1000;
     if (P.sh > 0 || (P.shS && P.shS.was)) { if (!P.shS) P.shS = netShellMake(M); netShellTick(P.shS, P.sh > 0, P.sh, P.shHit, M); P.shHit = null; }
     // their rockets + grenades, from the stream
     const live = new Set();
-    for (const r of a.R) { const r2 = b.R.find(x => x[0] === r[0]) || r; let g = P.ghosts.get(r[0]); if (!g) { g = netGhostMesh(r[1]); scene.add(g); P.ghosts.set(r[0], g); }
+    for (const r of a.R) { const r2 = b.R.find(x => x[0] === r[0]) || r; let g = P.ghosts.get(r[0]); if (!g) { g = netGhostMesh(r[1], r, P); scene.add(g); P.ghosts.set(r[0], g); } g.userData.r = r2;
       g.position.set(r[2] + (r2[2] - r[2]) * u, r[3] + (r2[3] - r[3]) * u, r[4] + (r2[4] - r[4]) * u); live.add(r[0]);
       if (r[1] !== 'g') { _nV.set(r[5], r[6], r[7]); if (_nV.lengthSq() > .01) g.lookAt(_nV.add(g.position)); if (Math.random() < .9) puff(g.position.clone(), new THREE.Vector3(rand(-.3, .3), rand(0, .4), rand(-.3, .3)), rand(.5, 1), .18, .7, 0xddd6cc, 0x8a857e, false, .55, 1.5, .6); puff(g.position.clone(), new THREE.Vector3(), .06, .22, .1, 0xfff0a0, 0xff6010, true); } }
     for (const [k, g] of P.ghosts) if (!live.has(k)) { scene.remove(g); P.ghosts.delete(k); }
