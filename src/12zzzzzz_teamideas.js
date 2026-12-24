@@ -1,6 +1,6 @@
 // ---- TWO MORE TEAM-UPS (docs/TEAMWORK.md), rows of the same table as 12zzzzzz_teamwork (RTR). TOTEM: three little walkers stand on top of each other and shoot as one, wobbling. Hit the bottom one: all tumble.
 //   T.a = the bottom one, T.c = [middle, top]. The two on top sit (u.tmS), the bottom one walks for all three.
-const RTT = { near: 4.2, walk: 1.05, reach: 13, tip: 9 /* damage to the bottom one that brings it down */, max: 16, seat: .64, beat: 1.25 };
+const RTT = { near: 11, walk: 1.05, reach: 13, tip: 9 /* damage to the bottom one that brings it down */, max: 16, seat: .64, beat: 1.25 };
 const _rttA = new THREE.Vector3(), _rttB = new THREE.Vector3(), _rttQ = new THREE.Quaternion();
 /* one hop from the ground (or a back) onto a moving place: k 0..1 */
 function rttHop(u, p0, to, up, k) { const X = u.tmS || (u.tmS = { p: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), yaw: u.B.yaw, g: 0 }), h = to.y - p0.y; X.p.lerpVectors(p0, to, k); X.p.y += Math.sin(k * HCPI) * (.3 + Math.max(0, h) * .3); X.up.copy(_vbUp).lerp(up, k * k).normalize(); return X; }
@@ -9,7 +9,7 @@ function rttSeat(B, p, up) { B.R.body.localToWorld(p.set(0, RTT.seat, .06)); up.
 /* the nearest enemy that can be seen from as high as the tower's top */
 function rttAim(u, r) { const L = swmTgL(u.sd).filter(G => !aimGone(G.C) && G.p.distanceTo(u.p) < r).sort((a, b) => a.p.distanceToSquared(u.p) - b.p.distanceToSquared(u.p)); for (const G of L.slice(0, 5)) { _rttA.copy(u.p).y += 1.2; const q = _rttB.copy(G.p).sub(_rttA), l = q.length(); if (l < .5 || !cwRay(_rttA.clone(), q.multiplyScalar(1 / l).clone(), l - swmFat(G))) return G; } return null; }
 /* solid ground d metres that way */ const rttGround = (p, y, d) => Math.abs(hvbFloor(p.x + Math.sin(y) * d, p.z + Math.cos(y) * d, p.y + .4) - p.y) < .6;
-RTR.totem = { n: 'TOTEM', cd: 24,
+RTR.totem = { n: 'TOTEM', cd: 40,
   find(s, force) { const L = swmOwnL(s).filter(u => !u.fly && u.B.K.k === 'walker' && rtFree(u) && u.B.hp > u.max * .55); if (L.length < 3) return null; let best = null, bs = force ? 60 : RTT.near; for (const a of L) { const N = L.filter(u => u !== a && Math.abs(u.p.y - a.p.y) < .6).sort((x, y) => x.p.distanceToSquared(a.p) - y.p.distanceToSquared(a.p)); if (N.length < 2) continue; const d = N[1].p.distanceTo(a.p); if (d >= bs) continue; if (!force) { if (!rttAim(a, RTT.reach)) continue; } bs = d; best = { a, c: [N[0], N[1]] }; } return best; },
   lost(T, u) { this.tip(T, u); },
   hurt(T, u, d) { if (u !== T.a) return; T.hp = (T.hp || 0) + d; if (T.hp >= RTT.tip) this.tip(T, null); },
@@ -26,7 +26,7 @@ RTR.totem = { n: 'TOTEM', cd: 24,
 
 /* LIVE SHELL: the BIG GUN bows down, a little walker dives into its barrel (the legs stay out), it is shot into the rivals' yard, shakes itself and fights on. Beaten by: shooting it out of the air, or the gun.
    T.a = the walker, T.h = the gun, T.at = where it comes down. phases: call (the gun bows, it walks up) latch (the dive) lift (the gun rises, aims, winds up) act (in the air) rest (it shakes itself) */
-const RTSH = { d: [11, 50], near: 11, stand: 4, pitch: .62, low: .85, g: 15, up: .95 /* s from down to aimed */, air: 5 /* damage that knocks it out of the air */, R: 1.5, hit: 7 };
+const RTSH = { d: [11, 50], near: 18, stand: 4, pitch: .62, low: .85, g: 15, up: .95 /* s from down to aimed */, air: 5 /* damage that knocks it out of the air */, R: 1.5, hit: 7 };
 const _rtsD = new THREE.Vector3(), _rtsU = new THREE.Vector3(), _rtsS = new THREE.Vector3(), rtsWrap = d => Math.atan2(Math.sin(d), Math.cos(d));
 const rtsMuz = R => R.b.b2.localToWorld(new THREE.Vector3(0, -.06, 1.3)), rtsDir = (R, o) => o.set(0, 0, 1).transformDirection(R.b.b2.matrixWorld);
 /* the throw from f to at: its speed at the start and how long */
