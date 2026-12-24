@@ -582,7 +582,7 @@ function* rdSquaresG(g, cell) { const P = g.attributes.position.array, by = new 
 function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1; RDM.U = { tMir: { value: null }, mirMat: { value: RDM.mat }, uSky: { value: new THREE.Vector3(.6, .6, .66) }, mirOn: { value: 0 }, mirLift: { value: .06 } };
   rdTable(); mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, RDM.U, RDLK.U, RDT.U, RD.city ? { ...STW.U, ...STT.U } : {});
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aWet; attribute vec4 aRd; attribute vec2 aEx; varying vec2 vEx; varying float vWet; varying vec4 vMirUv, vRd; varying vec2 vWp; uniform mat4 mirMat;')
-      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvWet = aWet; vRd = aRd; vEx = aEx; vec4 wp4 = modelMatrix * vec4(transformed, 1.0); vWp = wp4.xz; vMirUv = mirMat * wp4;');
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvWet = aWet; vRd = aRd; vEx = aEx; vec4 wp4 = modelMatrix * vec4(transformed, 1.0); vWp = wp4.xz; vMirUv = mirMat * wp4;' + (RD.paintV || ''));
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
       ${SRF.glsl} uniform sampler2D tMir; uniform vec3 uSky; uniform float mirOn, mirLift, uReal, uSt; ${RD.city ? 'uniform float uNt;' : ''} varying vec2 vEx; varying float vWet; varying vec4 vMirUv, vRd; varying vec2 vWp;
       vec4 rdDice(vec2 id) { return texelFetch(srfTN, ivec2(mod(id * vec2(17., 59.) + vec2(5., 11.), 256.)), 0); }${RD.city ? ST_WET : ''}`)
@@ -614,6 +614,7 @@ function rdMirMat(mat) { if (mat.userData.mir) return mat; mat.userData.mir = 1;
               float dst = smoothstep(.9, 0., ed + (mid - .5) * 3.) * (1. - ba); c = mix(c, vec3(.30, .255, .20) * (.7 + .6 * agg), dst * .22);
             } else if (krb > .5) { c = mix(c, vec3(dot(c, vec3(.33))) + .12, .3 * wF); }   /* the kerb under the sheet: its red washed out */
             else { float trk = exp(-pow((abs(v) - .95) / .5, 2.)), cl = texture2D(srfTN, vWp / 6.).g; c *= (.7 + .6 * cl) * (.75 + .5 * mid) * (1. - .38 * trk * (.6 + .8 * nr)); bmp = cl * .03 - trk * .03; }   /* the MUD: clods + two worn ruts */
+            ${RD.paintX || '' /* (12zzz_peakroad: what a track paints on its tarmac; c = the colour) */}
             c = mix(c, c * .66, damp);   /* wet = darker */
             diffuseColor.rgb = c; }
           else { wF *= asp; diffuseColor.rgb *= 1. - .3 * asp * (1. - wF); } }${RD.mudX || '' /* (12zzzzz_bgwild: grass eats a worn track's edge) */}`)
