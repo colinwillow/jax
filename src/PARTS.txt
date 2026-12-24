@@ -499,6 +499,7 @@
 12zzzz_sevenhome
 12zzzz_sevenden
 12zzzz_sevenhack
+12zzzz_sevenin
 12zzzz_downtown
 12zzzz_sidestreet
 12zzzz_farweld
@@ -554,3 +555,7 @@
 15k_netlook
 15l_netrace
 15m_citycannon
+15m_carram
+15j_racemode
+12zzzzz_rgkit
+12zzzzz_racegarage
