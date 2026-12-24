@@ -21,8 +21,8 @@ A lever or a button: `mvFire('mid', 0)`. That is an EVENT: the move starts after
 |---|---|---|
 | `bridge` | 1 = out, 0 = folded up, two walls | a gap of `len` along its own z |
 | `section` | 0 = flat, 1 = hill, -1 = pit; `ramp: 0` = a wall | a hole in the ground: (w + 1.1) x (len + 2 ramp + 1), 0.8 m deeper than `d` |
-| `tower` | 0 = stands, 1 = lies along its own +z, its back is the way. Once a match: 60 hp, shots and blasts bring it down, else its plan. `link` = the id of a second tower that falls with it | its foot at y; its back ends 0.2 above y; something solid under its far end |
-| `crane` | one step of k = half a turn; at x.5 both platforms hang low at the two ends of its own z, between them they lift 3.4 m | a clear circle of R + 3; a pier at each end, 2.6 m beyond R |
+| `tower` | 0 = stands, 1 = lies along its own +z, its back is the way. Once a match: 60 hp, shots and blasts bring it down, else its plan. `link` = the id of a second tower that falls with it | its foot at y; its back ends 0.2 above y (over flat land it lies half sunk: step on from any side) |
+| `crane` | one step of k = half a turn; at x.5 both platforms hang low at the two ends of its own z, between them they lift 3.4 m | a clear circle of R + 4; a pier at each end from R + `pl` / 2 + 0.3 on |
 
 ## Online
 
@@ -36,9 +36,13 @@ A clock that jumps more than 0.4 s puts the parts straight in place and lifts wh
 - `pose`: set the nodes from k. **Only from k**: no `dt`, no `Math.random`, nothing kept from the last frame, or two phones differ.
 - The kit does the rest: walking, wheels, robots' ways, throws, shots, carrying, pushing out, sliding off what is too steep.
 
+## Asked for, not built
+
+LONGWAVE: a bridge over 88 m, 14 m wide, between ramp lips 8.5 m up (its west jump and its lake). `len` takes any number, but two leaves of 44 m would stand as tall as a house when folded: it wants a row of its own (leaves that slide out in sections), and it must agree with that map's lever (`BGSW.up`).
+
 ## Rules
 
-A warning of 3 to 5 s. Nobody is hurt or pushed down by a part. No camera shake, no popups. A box thinner than 0.4 m can be missed by something fast.
+A warning of 3 to 5 s. Nobody is hurt or pushed down by a part. A car left on something too narrow creeps off by itself after a second. No camera shake, no popups. A box thinner than 0.4 m can be missed by something fast.
 
 ## THE CHANGING ONE (`?sb=roads&two=1&mom=1&chg=1`, `src/12zzzzzz_changing.js`)
 
