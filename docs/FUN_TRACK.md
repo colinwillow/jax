@@ -153,3 +153,13 @@ Cost upright: gate 106 to 116 draws / 184k; mid-flight 92 to 146 / 131 to 192k; 
 - The truck and the cube pages' cars have no crate model of their own on the track: the truck folds out of pink blocks.
 - Colin has not chosen: 2 laps (about 7 minutes) or 1 as the race's default (`FRC.laps`).
 - Not built, he likes it: a giant sky-squid arm that puts the car back.
+
+## Tidy (`src/12zzzzz_tidy.js`, Dec 24)
+Colin: "the race track kind of feels like there's stuff just scattered ... like a dirty room". The part loads after the road kit and only takes away or groups; nothing is modelled in it. It runs on `?sb=roads`, the fun track and the drive lot, never in the city. Off: `jax.tidy` = OFF, or debug panel VEHICLES/ROADS "TRACK TIDY" (next load); then everything is laid out as before.
+- **The rule:** 90 m planted, then 150 m calm (`TDY.plant`, `TDY.calm`). A small thing stands only where a big one gives it a reason: bushes in threes and fours at the feet of trees, small rocks against big ones, one leaf drift in 150 m, against the kerb beside a maple.
+- **Water:** 11 % of the road wet instead of 28 % (`TDY.wet`; 4 % on the peak, whose straights lie along the deepest hollows). The pools with the pink sky in them were the worst of it: one in every second view, and they hid the road.
+- **Paint:** SLOW and the chevrons before a bend stay. The wrench, the skid arcs and the arrows down the middle are not painted.
+- **Pick-ups:** on a road with no hand-made list (`r.put`), a row of power-ups every 420 m and a chip trail every 260 m. What hangs over a jump, in a ring or in a shortcut is left alone, it shows the line. The fun track's list was already sparse, so almost nothing changed there.
+- **Kept whole:** trees, hedge rows, cliffs, tyre walls, lamps, big rocks, jumps, hives, balloons.
+- **Order matters:** `rdTable` was bound to `srfTables` before this part loads, so the water level is set in the `rdTrees` and `tpBuild` wrappers (the peak has no `rdTrees`). `JAX.tidy.n` holds [before, after] of every count.
+- Maps + pictures: `images/feedback/dec24/clean2_*.webp`.
