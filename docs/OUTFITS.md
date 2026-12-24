@@ -136,6 +136,14 @@ Known: legs and arms can still cross the skirt for a moment in a roll; laces are
 ## The room
 Arrows beside her at the height of each piece; the panel changes the piece last touched: COLOUR, PAINT (BODY / its second material; ITS COLOURS / MY COLOURS for a shared print), PRINTS (tap a place, tap a print; SIZE, TURN; the crossed one = none), LOOKS (the ready-made ones). The rows scroll sideways. RANDOM; ARMOUR; IDLE / RUN / MELEE / SLIDE are the real moves held on the spot. Dragging turns the camera and the set together, so she never has to turn. No guns in the room. Opening it picks CYAN / BASE as the hero.
 
+## HANDOVER, WHOLE LOOKS (Dec 24; the older handover below still holds)
+**Done:** the flecks on the fighter wrap and the hazard suit, the slots, nine whole looks, the hero import (`docs/BASE_BODY.md`), a showroom row for each look. 31 of 31 pass `fitcheck`.
+**Looked at in the real game (LOW):** all nine standing, in a roll and a slide, in the lot at night; the courier, scientist, cape and the last three on skates; the courier, scientist, cape, mascot, brawler, hero and bee in the buggy. The last three in the city by day, evening, night and dream; the armour closing over them in six steps; in the wardrobe the looks arrive whole and the HAT and FACE rows step through.
+**Not looked at:** a real phone or its frame rate; crouch (only the landing pose); racer and mechanic in a car; racer, mascot and mechanic on skates; bike and jet; the new pieces on any body but Cyan's in the game.
+**Weak:** skin crosses a hem or an armhole for a moment in the run (scientist, mascot, brawler, bee: 46 to 65 triangles). All nine looks are under 6,000 triangles net, but the courier (5,994) and the scientist (5,992) have nothing left and the brawler, hero and bee about 100. The hero's bag slot is the belt, so no bag with it.
+**Traps:** a sandbox locks the time of day. In a slow headless page the time fades over frames: set `JAX.TIME.mode`, `.e` and `.f` together. So look at the light in `?go=1`. New files under `models/outfits` and `textures/outfits` must be added by hand to the commit.
+**Next, if wanted:** the design sheets are in `images/reference/bigpush/clothes/`; every sheet so far is built, so a new look starts with a new sheet.
+
 ## HANDOVER (after build 3, for the next worker)
 **Where it stands.** 21 pieces on CYAN / BASE (the snapback is made but taken out, `OFGONE`). Build 1: nobody is undressed in play. Build 2: paint jobs, prints, two materials, looks. Build 3: BAGGY HOODIE, FIELD JACKET, ROAD CREW VEST, LONG COAT (slot outer), LONG TEE, LOPSIDED TOP, RING FIGHTER WRAP (top), HAZARD SUIT HALF DOWN (bottom), FINGERLESS GLOVES (extra), JUMPSUIT (one: neck to ankle, made to go under the armour), LOW RUNNERS (feet); the high-tops slimmed; 26 ready-made looks. No shop, drops or prices for paint and prints yet (12zzw_chipslots gives whole pieces and one sticker, `d`, which goes on top of the prints).
 
