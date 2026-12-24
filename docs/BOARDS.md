@@ -76,6 +76,37 @@ The skates' ground step still moves her; this decides the steering just before i
 
 Why it stopped her before: the brake began 110 degrees off her nose, and a thumb going left to right passes that. The hoverboard has the new rule too (now 9 to 12 m/s through the same chain, wide and sliding); the skates are as they were.
 
+## Her legs (Colin, Dec 24: "she could never physically be like that; it'd hurt her knees")
+`brdLegs` in `05zw_boards.js` sets both legs, every frame on a board. The knee is a hinge: thigh and shin share one axis, in the upright plane through the toes, so the shin can't twist or fold backwards. When a foot can't be reached inside the limits (`LEGL`), her HIPS move (up, back over the heels), in the air then the foot; never the joint.
+
+| | limit | in a grab |
+|---|---|---|
+| knee | 122 | 138 |
+| thigh out from straight ahead | about 35 | same |
+| knee off its foot, sideways | 11 from the foot's own line | same |
+| ankle | 29, planted 32 | 37 |
+
+- **A trick**: her body follows a real jump, measured joint by joint off Mixamo's "Box Jump" (`TRXB`: knee, back, hands over the trick). There is no flip-trick take in the library (only the skateboard idle and kick push, both in use). Her feet are level under her hips; the board turns free below them; the front foot flicks out past the edge.
+- **A grab**: down on her heels; the shoulder blade, then the back give what the arm is short of (`LEGL.fold`, `.blade`).
+- Her pelvis faces between her two feet (it stood at -20 degrees over feet at -50 and -80: that was the frog).
+- Test: `node tools/boards.mjs --only=legs --char=all` = the worst angle of each joint per trick, grab, landing, carve, slide, push; `--shots` = 8 frames each from the side and from behind.
+
+## One board, two forms; hover blades (`src/05zwc_forms.js`)
+Skateboard = the car on wheels, hoverboard = the hover car. She changes form while riding, half a second, her speed kept.
+
+| | hover | wheels |
+|---|---|---|
+| gamepad (quick bar tucked) | D-pad UP | D-pad DOWN |
+| touch | the round HOVER button the cars have (shown while she rides, not while a pad is in use) | the same button |
+| keys | V | V |
+
+- **The fold**: the wheel arms turn flat into the deck's underside; shut, the other board's mesh takes its place; the pods come down and light. The ride height moves with it (.19 to .33 m). A press during a trick waits for its end (up to .9 s). The other board is built and painted .4 s after she gets on; pressed sooner, the fold waits shut for the paint (at most 1.5 s).
+- **Hover blades**: the same press on the skates. Each wheel tips flat on its own fork and glows. Their own numbers (`BFM.par`): grip 2.6 (wheels 7), a steady pull instead of strides, 11.5 cm higher. She stands in them and glides. No skid marks, no rolling sound.
+- **How they differ**: in a carve a hover form's nose leads and the slide follows. Most speed the slide costs comes back (`BFM.keep`), so a chain of carves gains speed; on wheels it holds it.
+- **Deep water** (road worlds and their lakes; `?sb=roads`): she folds to hover by herself just before the shore and rides on the surface, with a wake and spray. Wheels again .3 s after the shore, only if the water had switched her. Asking for wheels out there = wheels at the shore.
+- Perf panel, PLAYER & MOVES: `BOARDS + BLADES CHANGE FORM` on / off, fold seconds, hover blades' slide and pull.
+- Tests: `tools/boards.mjs --only=forms` and `--sb=roads --only=water`.
+
 ## The code
 - `src/05zv_boardkit.js`: the things. One skinned mesh a board (1 draw, 4.2k / 4.5k triangles, one picture), a bone per moving part, each built round its own hinge. `brdPose(S, M, q)` sets all of it from one matrix and `q.k` (0 folded, 1 open). True size all the way: no part is scaled or faded. Her paint, print and stickers are laid under the ink of `textures/boards/plates.webp` (`styMine()` if she has a style, else `BDLOOK` by hero).
 - `src/05zw_boards.js`: the riding. `rideSet(kind)` swaps the numbers in `BLADES` and puts the old ones back. Every hook wraps a function of the skates and hands straight on while no board is chosen.
@@ -98,4 +129,4 @@ A strip behind the skate park's block (`?sb=skatepark`, the side away from the c
 ## Not done
 - A trick score.
 - Other players online see a board rider on skates.
-- Grabs are one grab. The boots of the ultra suit are not measured on a board.
+- Grabs: on Kuro, Kilo and a few others the hand stops up to 6 cm short of the board in some grabs (it never bends a joint further to get there). The boots of the ultra suit are not measured on a board.
