@@ -630,6 +630,7 @@
 15r_sidedoor
 15s_racefriends
 15t_racetwo
+15u_raceitems
 16a_sideview
 16b_reveal
 15wa_things
