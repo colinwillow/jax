@@ -50,58 +50,9 @@ The Mother Match's land, bases and rules with a new middle; the Mother Match its
 0:00 the bridge is out. 2:00 it folds up, two hills rise in the court, the crane swings. 4:00 (or when somebody shoots one down) both towers fall and meet over the river, the hills sink to trenches.
 Times: `CHMAP.at`. The parts: `chgPlan`. The robots' two ways in each phase: `chgLanes`; they and the arrows on the ground change with it.
 
-### Is it fair? (Dec 24, matches played by the machine, both heroes at medium, 20 a series)
-
-| map | side 1 won | what was changed before it |
-|---|---|---|
-| changing | 10 | first cut: two of three squads over the court in every phase |
-| changing | 16 | two of three squads over the best way of the phase |
-| changing | 13 | the crane swings there and back, stones on both banks |
-| changing | 16 | the land an exact mirror (0 of 6660 points differ) |
-| **Mother Match, not touched** | **16** | the control |
-
-So it does NOT pass "no side over 60 %", and neither does the Mother Match itself. Until the lean is gone a win count cannot prove a map fair here: compare it with the control.
-
-**What is known (the control's own log, `MGM.log`, a match on average).** Side 0's Mother takes 159 from robots, side 1's 140 (14 % more); from heroes 8.4 / 6.5; from overheating 214 / 214. Chips got 215 / 202, robots made 19.9 / 18.6, broken 29.4 / 31.2, K.O.s 5.2 / 5.0, middle 63 / 60: about even, or slightly for side 0. No robot stuck.
-
-**Ruled out as the main cause**
-- The land: an exact mirror since build 3372, still 16.
-- The crane's turning way and the stones: made even before that, still 13 and 16.
-- The three phases and the kit: the Mother Match has none of them and gives 16.
-- Overheating: both lose the same.
-
-**NOT ruled out.** Places where shared code treats own (side 0) and foe (side 1) differently; none of them tested one by one:
-1. `src/12zzx_hiveball.js:54` a thrown pod settles after .3 s for own, .5 s for foe.
-2. `src/12zzx_mothergame.js:107` `HBKIND.gun.live`: the foe's gun crowns have their own way to pick a target and shoot; own ones run the older code.
-3. `src/12zzx_swarm.js:52` `swmPlan`: an attacker without a target: a foe holds at its own site, an own one at `swmPost`.
-4. `src/12zzx_swarm.js:70` `swmCount`: foes are counted per pod (`u.B.id`), own ones all together: other places in the ring.
-5. `src/12zzx_mothergame.js:160` `mtgCall`: who may go back from defending to attacking: side 1 always, side 0 only when `u.mtgH`.
-6. The test itself: `mtgTick` (`src/12zzx_mothergame.js:151`) hangs the idle player 70 m over side 0's home; `SWM.herT` (line 102) swaps her for side 0's bot; the order in which the two sides are updated.
-Next step: make one of them the same for both sides in the page only (nothing shipped), 20 matches, compare with 16. The houses' path cells also differ a little between the banks, in both maps.
-
-### The series, exactly
-
-One browser at a time, about 40 minutes for 20 matches (90 to 130 s each).
-
-```bash
-D=/tmp/fair; mkdir -p $D
-SB='sb=roads&two=1&mom=1&chg=1' WIDE=1 node tools/twoside.mjs $D > $D.log 2>&1 &     # the changing map
-# the control: SB='sb=roads&two=1&mom=1'                                              # the Mother Match
-# wait for $D/up (about 70 s), then put the block below in a file and move it to $D/ser.js; the answer "going" lands in $D/ser.txt
-# read it any time, as $D/q.js:   return await ev(`JSON.stringify([window.__done,__all,__x])`)
-# the match's own log, $D/lg.js:  return await ev(`JSON.stringify(MGM.log)`)
-# stop: $D/z.js with              return 'quit'
-```
-
-```js
-return await ev(`(()=>{JAX.camHook=null;JAX.hiveBall.HBL.hold=false;window.__all=[];window.__x=[{},{},{}];window.__stop=0;const rr=renderer.render;renderer.render=()=>{};
-(async()=>{for(let i=0;i<20&&!window.__stop;i++){MGM.auto='medium';mtgStart('medium');const L=new Map();let n=0,fell=0;const t0=performance.now();const hp=[];while(MGM.st==='play'&&MGM.t<900&&!window.__stop){const a=performance.now();while(performance.now()-a<200&&MGM.st==='play'){player.pos.set(SWG.o.x+400,SWG.o.y+300,SWG.o.z);player.vel.set(0,0,0);update(1/60);if(++n%20===0)for(const [s,l] of [[0,SWM.U],[1,SWM.F]])for(const u of l){if(!u.alive||!u.p)continue;const z=u.p.z-RD.O.z,x=u.p.x-RD.O.x,o=L.get(u);if(o!==undefined&&o*z<0&&Math.abs(z)<4){const p=Math.max(0,CHMAP.ph),k=s+':'+(x<-15?'courtL':x<-2?'courtR':x<20?'bridge':x<34?'tower':'ford');__x[p][k]=(__x[p][k]||0)+1;}L.set(u,z);}if(n%3600===0)hp.push(MOM.L.map(M=>Math.round(M.hp/M.hpM*100)).join('/'));}await new Promise(r=>setTimeout(r,0));}
-__all.push([MOM.L[0].hp>MOM.L[1].hp?0:1,Math.round(MGM.t),hp.join(' '),Math.round(MGM.n.stuck),MGM.S.map(w=>w.mid).join('/'),Math.round((performance.now()-t0)/1000),MOV.errS+TS.errS+MGM.errS]);}
-renderer.render=rr;window.__done=1})();return 'going'})()`);
-```
-
-`__all`, a match: [side whose Mother has more left, seconds, "side0/side1" % of the Mothers at each full minute, seconds robots were stuck, chips from the middle, real seconds, errors]. `__x`, a phase: who crossed the river where, "side:way". Write jobs elsewhere and `mv` them in, or half a file is run.
-Look at the health lost in each phase too, not only at wins: the first series was 10 to 10 and already leaned in phase 2 (24 % against 16 %).
+### Is it fair?
+The lean of 16 to 4 for side 1 was in the shared rules, not in the map: found and mended, see docs/MOTHER_MODE.md "Fair: one rule for every side". How to measure: `PAGES=4 node tools/fair.mjs <out.json> 48 'sb=roads&two=1&mom=1&chg=1'`.
+This map's land is an exact mirror since build 3372 (0 of 6660 points differ).
 
 ## The end of a match: approved, NOT built
 

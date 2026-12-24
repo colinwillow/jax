@@ -57,6 +57,15 @@ OLD, do not use on anything new (and replace where they are in the game): the fi
 7. **Memory:** ship at 1024 (512 for a small family), webp, one sheet per material, reused; the LOW texture budget stands.
 8. **Proof:** a frame beside the concept picture at phone size, day and night. Ask: could this surface be in his style picture?
 
+## NO RULER-STRAIGHT BORDERS (Colin, Dec 24, on a road that simply ended in the grass)
+*"That patch of street just ends at such a straight line. We want to avoid straight lines. We have very boxy stuff, but we always kind of break up the straight line, whether with a shader or rubble or just making the line not completely straight, or things like that if possible."*
+- Wherever one ground meets another (road, floor, pad, pavement against grass, earth, another floor): no line runs straight for more than about 2 m. Buildings stay boxy; it is the endless BORDER that goes.
+- Three sizes of bite, never a regular zigzag: one or two big (2 to 4 m), some medium (about 1 m), many small. Calm stretches between them.
+- In this order, cheapest first: 1. the SHADER (a painted border from noise already loaded: earth, cracks, plates) 2. the OUTLINE (the softer ground creeps over the harder one, in its own mesh) 3. a few LOOSE PIECES in two or three heaps with gaps, merged into a mesh that is already there.
+- Looks only: colliders and floors stay exactly as they were. Loose pieces stay under about 12 cm.
+- Clean race kerbs stay clean; one stone in a while is missing.
+- For roads it is done: any map on the road kit gets it from `src/12zzzzzz_edges.js` (docs/ROAD_PIECES.md, "Broken edges"). Picture: `images/feedback/bigpush/edges/b1_road_ends.jpg`.
+
 ## EVERYTHING HAS ITS OWN LIGHT (Colin, on Stretch's limousine at night)
 *"Neither him nor the limousine have self illumination... characters and cars and guns and power-ups and everything has a little bit of self illumination everywhere, so it looks illustrated and a little flat, kind of toon shaded."*
 - Every new material goes through `glowPatch(m, { self: 1 })` (enemies, robots, props) or `{ self: 'veh' }` (vehicles, kits); heroes and what they hold get it by themselves (`hitPatch`, 04). No private versions, no raised `emissive` numbers.
