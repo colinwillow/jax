@@ -1,0 +1,22 @@
+// ================================================================ CITY LAP: WHAT THE HOUSES HIDE (docs/RACING.md). In the race the big still pieces of the city that no eye on this stretch of the road can see (behind other houses) are not drawn.
+//   The list is baked: models/environment/citysee.json, made by tools/race/citysee.sh; a piece it does not know is always drawn. Only while she races, near the road and low over it; the films, the podium and the free city draw everything. Perf PERFORMANCE: RACE HIDES THE HIDDEN (jax.citysee). Debug: JAX.racing.see
+const SEE = { on: (() => { try { return localStorage.getItem('jax.citysee') !== 'OFF'; } catch (e) { return true; } })(), d: 15, T: null, L: null, at: -1, n: 0, t: 0 };
+const _seeV = new THREE.Vector3();
+const seeTake = o => o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && /^(city blocks|road ribbon|street front|downtown|tram track|street furniture|food pit$|nap yard pods|city piece .*:far$)/.test(o.name) && !(o.material && o.material.transparent);
+/* a piece's name in the list: what it is + where its middle lies (city metres) */
+const seeKey = o => { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const c = _seeV.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld).sub(RD.O); return o.name.replace(/^downtown .*/, 'downtown') + (/^downtown/.test(o.name) ? '' : '|' + Math.round(c.x) + '|' + Math.round(c.y) + '|' + Math.round(c.z)); };
+/* (off the picture = off layer 0; the houses leave the puddles' mirror, layer 9, too: nobody else moves theirs) */
+function seeShow(q, on) { if (q.on === on) return; q.on = on; if (on) { q.o.layers.enable(0); if (q.m) q.o.layers.enable(9); } else { q.o.layers.disable(0); if (q.m) q.o.layers.disable(9); } }
+/* the two dear stretches (the shops' street, the way up to the freeway): the puddles show the plain sky, and only the shop right beside her has its small parts */
+SEE.dear = [[3690, 3785], [0, 150], [2280, 2450]];
+function seeLean(on) { if (!!SEE.lean === on) return; SEE.lean = on; if (on) { SEE.was = [RDM.on, STF.near]; RDM.on = false; STF.near = 2; } else [RDM.on, STF.near] = SEE.was; }
+function seeAll() { seeLean(false); if (SEE.at < 0) return; for (const q of SEE.L) seeShow(q, true); SEE.at = -1; SEE.n = 0; }
+function seeTick() { const T = SEE.T; if (!T) return; const run = SEE.on && (RCM.st === 'race' || RCM.st === 'count') && RCY.R && !selecting && Math.abs(RCY.u) < RCY.hw + 1 && RCY.up > -1 && RCY.up < 6; if (!run) return seeAll();
+  const R = RCY.R, c = camera.position, i = RCY.i; let b = i, bd = 1e9; for (let k = -8; k <= 8; k++) { const j = rcyMod(i + k, RCY.n), x = c.x - R.X[j], z = c.z - R.Z[j], d = x * x + z * z; if (d < bd) { bd = d; b = j; } } const h = c.y - R.Y[b]; if (bd > 100 || h < .5 || h > 8) return seeAll();
+  { const l = b * RCY.step; seeLean(SEE.dear.some(d => l >= d[0] && l <= d[1])); } const now = performance.now(); if (!SEE.L || now - SEE.t > 5000) { SEE.t = now; const was = new Map((SEE.L || []).map(q => [q.o, q])), id = new Map(T.k.map((k, i) => [k, i])); SEE.L = []; scene.traverse(o => { if (!seeTake(o)) return; const q = was.get(o); if (q) { was.delete(o); SEE.L.push(q); return; } const i = id.get(seeKey(o)); if (i !== undefined) SEE.L.push({ o, i, on: true, m: o.name === 'city blocks' }); }); SEE.at = -1; }
+  const s = Math.min(T.n - 1, Math.floor(b * RCY.step / T.d)); if (s === SEE.at) return; SEE.at = s; const by = Math.ceil(T.k.length / 8); SEE.n = 0; for (const q of SEE.L) { const hid = T.B[s * by + (q.i >> 3)] >> (q.i & 7) & 1; seeShow(q, !hid); SEE.n += hid; } }
+if (RCY.on) {
+  fetch('models/environment/citysee.json').then(r => r.ok ? r.json() : null).then(t => { if (t && t.d === SEE.d) { t.B = Uint8Array.from(atob(t.b), c => c.charCodeAt(0)); SEE.T = t; } }).catch(() => {});
+  update = (f => function (dt) { const r = f.apply(this, arguments); try { seeTick(); } catch (e) { SEE.T = null; rccErr('city see', e); } return r; })(update);
+  setTimeout(() => { try { JAX.racing.see = SEE; } catch (e) {} if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'RACE HIDES THE HIDDEN: ' + (SEE.on ? 'ON' : 'OFF'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); SEE.on = !SEE.on; try { localStorage.setItem('jax.citysee', SEE.on ? 'ON' : 'OFF'); } catch (er) {} l(); }); perfRow('PERFORMANCE', b); }, 0);
+}
