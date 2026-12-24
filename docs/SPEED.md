@@ -219,6 +219,13 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
      from the pose.
    - **Sending single rows of a texture (item 29 too) made three.js ask the driver three questions a frame that wait for the graphics side: 3.5 ms a frame here.** The end of `00u_letgo.js` remembers the three values; the question is gone from the profile.
 
+34. **Outside the picture** (NEW `src/12zzzzzz_outside.js`, `OOV`; all modes; switch PERFORMANCE > OUTSIDE THE PICTURE, `jax.outside`, live). Of 260k triangles a frame in the city fight about 115k lay wholly outside the view. three.js tests the BALL round a 32 m
+   block square; half the squares it drew had no block in view: their own box is tested as well now. The arrival ring (1,848 blocks at the city's start, 22k triangles) was marked "never cull" and drawn from everywhere; it, the red barrels, and the car's arms and springs
+   get a box from where their pieces are now.
+   - Moving, side by side, two pairs: fight 296k > 243k and 281k > 232k triangles, 156 > 150 and 157 > 152 draws; city 183k > 134k and 182k > 136k, 123 > 117. Script the same. City is inside both budgets on average, the fight 5 - 10 % over in triangles.
+   - Strict check (`oox.js` in the round): 48 million pieces of things left out, eye and shadow pass, during blasts and at the breaking ring: none in view. Pictures with a control: `r26_outside.jpg`; what differs is flicker and a wasp's hit flash.
+   - Still sent outside the view: parts of squares that are half in view, pebbles and tufts (7k), the horizon's strips (7k by their own box; their shader moves them, so not judged).
+
 ## Tried and left out
 
 - **The ~157 MB outside the JS heap** in a city fight (`node tools/route.mjs x fight --snap=f.heapsnapshot`, then `node --max-old-space-size=8000 tools/heapwho.mjs f.heapsnapshot 9`): 138 MB in 36,000 buffers, no hoard. The biggest: the block faces' places 10 MB,
