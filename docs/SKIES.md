@@ -37,12 +37,12 @@ SKYT.level.street = ['squid'];        // the far copies of these things in that 
 asPlace('squid', x, y, z, turn);      // the near one, anywhere, like every asset (docs/ASSETS.md)
 ```
 FAR = backdrop only: it follows her, sleeps when out of view, has its own light and haze (`skfMat`, one program for all of them), its lamps burn through. NEAR = solid, shot, stood on.
-Different things in one level spread themselves: each copy gets its own slice of the round and all travel at one slow speed (`skySpread`), so none covers another (12 at once, all round, 20 minutes: at most 4 in view, 13k triangles, always a gap). Only one kind = it keeps its own angles and speed.
+Different things in one level spread themselves: each copy gets its own slice of the round and all travel at one slow speed (`skySpread`), so none covers another (12 at once, all round, 20 minutes: at most 4 in view, 13k triangles, always a gap).
 Heights count from her ground: a level that floats at 260 m gets them above it, not below.
 
 | id | kind | tris near / far | what it does |
 |---|---|---|---|
-| `squid` THE SKY SQUID | FAR | 23.4k / 3.2k | swims in strokes; the lens looks at her, blinks, both lids shut when hit; arms wave, one winds itself up now and then; every 11 to 20 s the two hose arms reach out and the claws snap; fan, gears, pistons and a fire in the belly. Moves REACH, BLINK, SWIM, SOOT |
+| `squid` THE SKY SQUID | FAR | 23.4k / 2.5k | far = its own model `squidfar` (15g): a dark hulk, few strong lights, eight thin arms of uneven length trailing far behind, fine cables. Near: swims in strokes; the lens looks at her, blinks, both lids shut when hit; arms wave, one winds itself up now and then; every 11 to 20 s the two hose arms reach out and the claws snap; fan, gears, pistons and a fire in the belly. Moves REACH, BLINK, SWIM, SOOT |
 | `station` THE JUNK STATION | FAR | 14.1k / 3.2k | the wheel of containers turns round a still core; a small tug flies in, the claw takes it, holds it, lets it go. Move TUG |
 | `tornblock` THE TORN BLOCK | NEAR | 13.6k / 2.3k | six lived-in floors on torn ground, drifting about a metre; pavement, balconies and roof carry her. Lights go on and off by themselves; every half minute the fuse goes: dark, the floors come back one by one, dirt drops. Move FUSE |
 | `drillmount` THE DRILLED MOUNTAIN | FAR | 7.4k / 2.8k | the bit turns and pushes in and out, rubble rides the belt and falls off; now and then it jams, all of it shakes, it breaks free at speed. Move JAM |

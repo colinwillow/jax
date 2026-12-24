@@ -4,13 +4,14 @@
 # and soft for the large colours, and the pieces lie over the painting's own two ends, so there is no join.
 import sys, os, json, numpy as np, cv2
 R = os.path.abspath(os.path.dirname(__file__) + '/../..'); SRC = R + '/images/reference/sky/set/'; OUT = os.environ.get('OUT', '/tmp/skies'); os.makedirs(OUT, exist_ok=True)
+# a fifth entry = a painting made for the back [sheet, half], used instead of the front's quiet pieces
 # id: sheet, half, cover: [focal box x0 x1 y0 y1, quiet box laid over it] (0..1, y down), the back's pieces: [x0, x1, flipped]
-S = { 'torn':   ['wall_acid', 0, [], [[.60, 1., 0], [.50, .96, 0], [.10, .80, 1]]],
+S = { 'torn':   ['wall_acid', 0, [], [[.60, 1., 0], [.50, .96, 0], [.36, 1., 1]]],
       'acid':   ['wall_acid', 1, [([.0, .80, .0, .80], [.60, 1.0, .0, .80])], [[.06, .97, 0], [.30, .98, 0]]],
       'galaxy': ['galaxy_moon', 0, [([.02, .99, .0, 1.0], [.74, 1.0, .36, 1.0])], [[.08, .92, 0], [.30, .96, 0]]],
-      'moon':   ['galaxy_moon', 1, [([.06, .70, .0, 1.0], [.66, 1.0, .0, 1.0])], [[.04, .96, 0], [.22, .98, 0]]],
+      'moon':   ['galaxy_moon', 1, [([.06, .70, .0, 1.0], [.66, 1.0, .0, 1.0])], [[.0, 1., 0], [.0, .74, 0]], ['moon_sea_back', 0]],
       'comet':  ['comet_sea', 0, [([.16, .72, .0, .74], [.62, .97, .0, .74])], [[.03, .95, 0], [.25, .97, 0]]],
-      'sea':    ['comet_sea', 1, [([.03, .60, .0, 1.0], [.60, .98, .0, 1.0])], [[.04, .96, 0], [.22, .96, 0]]] }
+      'sea':    ['comet_sea', 1, [([.03, .60, .0, 1.0], [.60, .98, .0, 1.0])], [[.0, 1., 0], [.0, .74, 0]], ['moon_sea_back', 1]] }
 W, H, FW, FH = 2048, 512, 3072, 1024; rnd = np.random.RandomState(5)
 lo = lambda t, s: cv2.GaussianBlur(t.astype(np.float32), (0, 0), s); sm = lambda t: (lambda u: u * u * (3 - 2 * u))(np.clip(t, 0, 1))
 def noise(w, h):
@@ -28,17 +29,19 @@ def cover(im, f, q):
     q2 = p.astype(np.float32) + (L * (1 - t) + Rr * t - lo(p, 170)) * .75; im = im.copy(); im[Y0:Y1, X0:X1] = np.clip(im[Y0:Y1, X0:X1] * (1 - m) + q2 * m, 0, 255).astype(np.uint8); return im
 def lay(C, p, at, ov, right):                                                                        # a piece onto the round canvas C (it wraps), its left ov columns over what is there; right: its right end too
     w = p.shape[1]; ix = (at + np.arange(w)) % C.shape[1]; o = C[:, ix].astype(np.float32); p = p.astype(np.float32); x = np.arange(w, dtype=np.float32)[None]
-    t = x / ov; t = np.minimum(t, (w - 1 - x) / ov) if right else t; t = np.repeat(np.clip(t, 0, 1), C.shape[0], 0); n = noise(w, C.shape[0]); a = sm(t)[..., None]; b = np.where(t <= 0, 0, np.where(t >= 1, 1, sm((t - .5) * 5 + .5 + (n - .5) * 3)))[..., None]
+    t = x / ov; t = np.minimum(t, (w - 1 - x) / ov) if right else t; t = np.repeat(np.clip(t, 0, 1), C.shape[0], 0); n = noise(w, C.shape[0]); a = sm(t)[..., None]; b = sm((t - .5) * 3.4 + .5 + (n - n.mean()) * 9) * sm(t * 5); b = (1 - (1 - b) * sm((1 - t) * 5))[..., None]  # strokes reach far into each other: no line
     ol, pl = lo(o, 45), lo(p, 45); C[:, ix] = np.clip(ol * (1 - a) + pl * a + (o - ol) * (1 - b) + (p - pl) * b, 0, 255).astype(np.uint8)
 info = {}
 for k in (sys.argv[1:] or S):
-    sh, hf, foc, back = S[k]; im = half(sh, hf); bk = im
-    for f, q in foc: bk = cover(bk, f, q)
-    P = [(lambda q: q[:, ::-1] if fl else q)(bk[:, int(a * FW):int(b * FW)]) for a, b, fl in back]; ov = 330; N = FW + sum(q.shape[1] for q in P) - ov * len(P) - int(ov * .4)
-    C = np.zeros((FH, N, 3), np.uint8); C[:, :FW] = im; C[:, FW:] = np.hstack([bk, bk])[:, :N - FW]; at = FW - int(ov * .7)
+    sh, hf, foc, back = S[k][:4]; im = half(sh, hf); bk = im
+    if len(S[k]) > 4: bk = half(*S[k][4]).astype(np.float32); bk = np.clip(bk + (cv2.GaussianBlur(im.astype(np.float32), (0, 0), 60).mean(1, keepdims=True) - cv2.GaussianBlur(bk, (0, 0), 60).mean(1, keepdims=True)) * .85, 0, 255).astype(np.uint8)  # the same light at every height
+    else:
+        for f, q in foc: bk = cover(bk, f, q)
+    P = [(lambda q: q[:, ::-1] if fl else q)(bk[:, int(a * FW):int(b * FW)]) for a, b, fl in back]; ov = 560; N = FW + sum(q.shape[1] for q in P) - ov * (len(P) + 1)
+    C = np.zeros((FH, N, 3), np.uint8); C[:, :FW] = im; C[:, FW:] = np.hstack([bk, bk])[:, :N - FW]; at = FW - ov  # the blend is over before the painting's edge, or the edge shows as a step
     for i, q in enumerate(P):
         if i < len(P) - 1: lay(C, q, at, ov, False)
-        else: q = q[:, :N + int(ov * .7) - at] if q.shape[1] >= N + int(ov * .7) - at else cv2.resize(q, (N + int(ov * .7) - at, FH)); lay(C, q, at, ov, True)
+        else: q = q[:, :N + ov - at] if q.shape[1] >= N + ov - at else cv2.resize(q, (N + ov - at, FH)); lay(C, q, at, ov, True)
         at += q.shape[1] - ov
     out = np.vstack([cv2.resize(t, (W, H), interpolation=cv2.INTER_AREA) for t in (C[:, :FW], C[:, FW:])]); cv2.imwrite(f'{OUT}/{k}.png', out); g = (out[..., ::-1] / 255.) @ [.299, .587, .114]
     info[k] = [round(float(np.percentile(g, p)), 3) for p in (3, 50, 98)]; print(k, 'light', info[k], 'back is', round(N / FW - 1, 2), 'paintings wide', flush=True)
