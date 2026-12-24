@@ -43,8 +43,9 @@ Building blocks: `rtFly` (a flyer with a weight), `rtHold` + `rtHang` (a load on
 
 Numbers: `RTT` (totem), `RTSH` (shell). While the shell team has the gun its own brain is silent (a wrap of `BIGK.bigtower.live` at the end of the file); it does not fire its own shells for those 5 s, a cost by itself. A row may say whom rivals should shoot with `weak(T)`.
 
-## Who wins (build 3326)
-Mother Match, playing itself, medium, team-ups + special moves for ONE side only: that side won 6 of 10 (length 271 to 367 s). In a match one side starts about 26 pounces, 6 snatches (1 to 3 break their walker), 5 gunners, 2 bombs, 1 rider.
+## Who wins (build 3360)
+Mother Match playing itself, medium, team-ups for ONE side only. Without TOTEM + LIVE SHELL (3326): that side won 6 of 10. With all moves: 8 of 19 (first reach/rest numbers 6 of 10, today's 2 of 9). Few matches, and in this test THEIR side wins most anyway (16 of 19: our hero is taken off the field), so read it as "does not decide the match", not as a percentage.
+How often, one side, one match: about 25 pounces, 6 snatches, 5 gunners, 1 to 5 totems, 2 bombs, 1 to 3 riders, 0 to 5 live shells (only while a BIG GUN stands). A battleground match with four sides (427 s): 45 pounces, 12 snatches, 10 gunners, 7 riders, 7 live shells, 5 bombs, 4 totems, 2 kicks.
 
 ## The Pit
 Its own cheap robots, so its own rules: `src/12zzzzz_bpt4_team.js` (numbers in `BTM`, moves in `BTMV`, pure numbers like the match itself; the drawing stands below `//@GAME`). The flyer's body: `src/12zzzzz_bpt1b_flyer.js` (578 triangles, a cube that folds out wings). Card FLYERS, 30 chips. Flyers never fuse.
@@ -65,3 +66,9 @@ The arenas do not draw a hive that is far away or behind the camera (`bgmTick`, 
 ## Cost
 All cables and claws: one draw, the bolts' own program. A bomb: one mesh with the hive's own paint. The robots are the ones that are there anyway. Measured in the sandbox, same picture with and without a team: 0 to 1 draw more, no new programs. Battleground on LOW (headless), a team-up in the middle of the picture: 20 moments of one match, 58 to 140 draws, 60 to 181k triangles; without the carrying hive's cables 58 to 140 and 60 to 193k (so the team-up itself is within the noise).
 A hive's flyers are part of the hive's mesh, so the far cull (12f_prof) used to hide them when only their hive was past the fog. Its box now follows the flyers.
+
+## Handover (Dec 24)
+- Online: TOTEM and LIVE SHELL compared on two phones (`tools/netplay.mjs`, `sb=roads&two=1&mom=1`): same phases, robots within about half a metre, same landing. A guest's BIG GUN stood 1.3 m lower than the owner's when it stood on a platform (site y 259.97 against 261.3): not from here, open.
+- A row that uses a place on somebody's model must pose it first (`dpPose(R, R.T)`): far from the camera nobody does, and the place stays where it was.
+- RIDER sprints (up to 6 m/s) after a friend on the run; a brute was too fast for it before.
+- Not checked: a real phone; the Pit's win shares after its new look; the Pit's cost in the fullest late fight; the older moves online by us (their worker did).
