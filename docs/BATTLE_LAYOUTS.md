@@ -46,3 +46,7 @@ His words: "keep our scope narrow and really refine", "choose like the best one 
 1. LONGWAVE (Astra), changed: homes as real areas, most of the water becomes land, roads tidy like TRINITY. Building first.
 2. CUBE DOMINATION (his idea, ours). After 1 is refined.
 3. QUAD-CORE (Gemini), with the crater map's outer S-bend road. After 2.
+
+## Newer references
+
+Gemini's second set (newer model, Dec 24): images/reference/battle_layouts/gemini_new/. Colin finds them more interesting than the first set; reference only, to nudge a design. Read its README before the next battle map: a switch players fight over, a fast dangerous and a slow safe way, grind rails as battle routes.
