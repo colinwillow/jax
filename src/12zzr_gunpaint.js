@@ -64,3 +64,5 @@ function gnpTick() { if (GNP.off && !gnpAny()) return; GNP.off = !gnpAny() && !A
 /* a new look for a gun; null = its own art */
 function gnpSet(n, L, save = true) { GNP.looks[n] = L = pntClean(L); GNP.off = false; if (save) try { if (L) localStorage.setItem('jax.paint.gun.' + n, JSON.stringify(L)); else localStorage.removeItem('jax.paint.gun.' + n); } catch (e) {} GNP.ver++; }
 setTimeout(() => { try { JAX.gunPaint = { GNP, set: gnpSet, look: gnpLook, info: n => gnpInfo(n === 'mega' ? SCG.mesh.geometry : arzG(n)) }; } catch (e) {} if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'GUN SKINS: ' + (GNP.on ? 'ON' : 'OFF (every gun in its own art)'); l(); b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); GNP.on = !GNP.on; try { localStorage.setItem('jax.gunpaint', GNP.on ? 'ON' : 'OFF'); } catch (er) {} GNP.ver++; GNP.off = false; l(); }); perfRow('PLAYER & MOVES', b); }, 0);
+// the super cannon (12qa), as soon as the tables above exist
+try { scMake(); } catch (e) { console.warn('[super cannon] the gun', e); MGC.nw = false; }
