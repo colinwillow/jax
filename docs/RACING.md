@@ -36,3 +36,21 @@ How it was looked at: a headless browser on the LOW setting. FUN TRACK, THE PEAK
 | 5 | TRINITY | Colin's own drawing | not built; only once the four are finished |
 
 Waiting: RACE TRACK (a double), CUBE TRACK (replaced by CUBE RACE), BIKE TRACK (a test lot). Their pages stay; they leave the PLAY menu.
+
+## 3. HOW A RACE WORKS NOW (`src/15j_racemode.js`, `?race=1&lvl=easy|medium|hard` on a track's page; short: `?sb=race`, `?sb=racepeak`)
+PLAY > RACE > track + rivals > START. A film along the grid (tap = skip), 3 2 1, the race, the finish film, the podium, the card: chips, OPEN YOUR CRATE, AGAIN, NEXT TRACK, GARAGE.
+Without `race=1` the pages are what they were. The race's heart (grid, count, laps, places, rivals) stays 12zzz_funrace; this part only says who drives, how fast, and how it starts and ends.
+
+![upright](../images/feedback/racing_loop_upright.jpg)
+![sideways](../images/feedback/racing_loop_sideways.jpg)
+
+- **She starts seated** in the ride she picked. On foot or BIG LUG picked: her own car.
+- **Rivals** (`RCT.riv`, `RCR`): five heroes in their own cars, never hers, a driver in each (one draw for all). Shuffled every race: who is fast changes. A blown car throws its driver.
+- **Levels** (`RCL`): `pace` = how fast the best one laps, `band` = how much the field waits for her (3 to 7 %, it was up to 25 %). Fun track, best rival: about 3:23 on HARD, 3:30 to 3:38 on MEDIUM. A lap at 34 m/s without any mistake or boost: 3:27.
+- **A mistake costs seconds**: she comes back where she went off, 2 s. At the one big gap she tries again from the run-up; the third time she is over.
+- **Prizes**: 40 / 28 / 20 / 14 / 10 / 8 chips, x 1.5 on MEDIUM, x 2 on HARD. A crate for the first three; the winner's is UNCOMMON at least. The odds are on the crate's own page.
+- **The PLAY menu**: one RACE card first. FUN TRACK, THE PEAK, CUBE RACE, RACE TRACK and BIKE TRACK have no card of their own any more (CUBE RACE is in RACE); all pages still open from the sandbox list.
+- Tests: `node tools/live/page.mjs "$PWD" 9811 race`, then `bash tools/race/lap.sh 34 medium` (a whole race by the autopilot, ~60 s) and `bash tools/race/look.sh`.
+
+### Still open
+CUBE RACE still has its own race and card. CITY LAP has no race. What the crate gives is kept but not yet put on. Rivals do not use power-ups. The race may be too easy or too hard for a person: only an autopilot has driven it.

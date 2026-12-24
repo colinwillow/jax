@@ -39,5 +39,10 @@ Pictures: `images/reference/bigpush/hero_homes/`: `kilo_plan` (to scale), `kilo_
 - **Kilo (step 5, Dec 24).** `BSOWN` in `src/12zzzz_bigshop.js`. Who lives there is the room's one id, `HERO` in `src/inside/bigshop.js` (any hero in CHARS works; if she IS that hero, nobody stands there). He is loaded when she comes within 48 m and freed past 80 m.
   - Three spots (`BSSPOT`): beside the pad, the belt, the bench under the office. He goes to the belt while she plays there and to the pad while a ride is worked on; else he does his rounds. He turns to her, steps aside for cars, dances when the hoist wakes.
   - Lines (`BSLINE`, a shuffled deck each): on entering, coming back, at the belt, right / wrong kicks, mended, nothing to mend, paint, a ride taken or built, the sleeping hoist, shots in the hall, idle. `R.said` in the room is the hook. Debug: `JAX.bigshop.say('won', 1)`. No recorded voice yet.
+- **Driving through:** in at the gate, past the pad on the right side of the hall (x 8 to 11, kept free; the bench stands by the stair), out at the back. The back door reacts from 32 m when she drives, 13 m on foot. The big walker fits through the gate.
+- **From the roof** the small things, the bay rides and Kilo are hidden (`R.high`): 277k to 209k triangles upright, looking out over the street.
+- **Bay rides are heavy** (14 to 20 k triangles each, never culled by themselves): `bshBays` shows only those the camera sees, and past 18 m the city's light version (`CRD.far`, about 1.5 k; a car without one stays full).
+- **Street art:** `BSART` in `src/12zzzz_bigshop.js`, the carved pictures through DECAL (place 'bigshop', one draw, no new texture).
+- **Tightest views (upright, night, her own car on the pad):** from behind the pad looking out 223 k, from the roof looking out 227 k. Most of it is the street.
 - **Haze on the outsides (kit.js, all inside-kit houses):** starts at 24 m and is thinner (.0055), so the front has its colours by day.
 - **Triangles from behind the building looking north:** the street alone is 213k there, with it about 240k.
