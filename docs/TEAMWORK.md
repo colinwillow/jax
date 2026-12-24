@@ -49,7 +49,7 @@ Its own cheap robots, so its own rules: `src/12zzzzz_bpt4_team.js` (numbers in `
 | POUNCE | a walker jumps onto a walker | it misses, lies on its back 1 s |
 
 `S.y` = height, `S.lm` = pose, `S.tb` = moved by a team; `bpsY(S, i)` = ground + height. Cables and bombs share the bolts' draw.
-`node tools/pit/team.mjs 26` (`ALL=0` = normal unlocks): the side with the moves wins 25 of 52 (48 %), all kinds from the start 24 of 52 (46 %). Both sides, normal match of 258 s: 25 pounces, 22 bashes, 20 riders, 10 bombs, 6.6 snatches. 64 robots with flyers, upright on LOW: 80 draws, 159k triangles (one frame, headless).
+`node tools/pit/team.mjs 26` (`ALL=0` = normal unlocks): the side with the moves wins 25 of 52 (48 %), all kinds from the start 24 of 52 (46 %). Both sides, normal match of 258 s: 25 pounces, 22 bashes, 20 riders, 10 bombs, 6.6 snatches. 64 robots with flyers, upright on LOW: 72 draws, 169k triangles (one frame, headless, with the look of build 3343).
 
 ## Hidden hives
 The arenas do not draw a hive that is far away or behind the camera (`bgmTick`, `marTick`), and its flyers are part of its mesh. They ask `rtAt(B)`: where a flyer of that hive carries something.
