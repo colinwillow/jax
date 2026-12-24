@@ -543,6 +543,7 @@
 15g_squidfar
 15g_ridepick
 15g_ridepaint
+15g_riderec
 15h_skysecret
 15i_cityrides
 15j_cityheroes
