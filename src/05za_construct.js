@@ -16,7 +16,7 @@
 //   conFloor via 01 ugFloor, step-up within .35 m; sides: conPush after her axis moves, 10), ANNULUS surfaces (galleries, wall top, the ring: jump-through
 //   from below) and a RADIAL wall clamp by height. No allocation per frame.
 // Built once at the sandbox's first play frame, every program compiled then (renderer.compile). Debug: JAX.construct (CON, stat()).
-var CON = { on: /[?&]sb=construct\b/.test(location.search), built: false, c: new THREE.Vector3(0, 0, -1500), R: 36, s: 1, H: 24, ringY: 16, ringR: 12,
+var CON = { on: /[?&]sb=(construct|hub2)\b/.test(location.search), h2: /[?&]sb=hub2\b/.test(location.search) /* THE NEW HUB (12zzzk_hub2, docs/HUB2.md): this same place, trimmed, with the real title set on its stage */, built: false, c: new THREE.Vector3(0, 0, -1500), R: 36, s: 1, H: 24, ringY: 16, ringR: 12,
   ringSpin: Math.PI * 2 / 90, ringA: 0, ride: true, her: true, wrun: true, spin: true, refl: 'PAINTED', cubesN: 140, beam: true, fog: true, ao: true, exp: 1, g: null, draws: 0, tris: 0,
   boxes: [], ann: [], hide: null, env: null, bg: new THREE.Color(0xf1f0f6), t: 0, err: 0,
   st: 'hall', go: null, skySet: new Set(), act: new Array(8).fill(0), hidVis: new Map(), cityOn: new Set(), buildR: 0, bg0: null, env0: null, prevLz: [] };
@@ -572,7 +572,7 @@ CONLAY.inner = CONLAY.on && (() => { try { return localStorage.getItem('jax.padR
 if (CONLAY.inner) { CONLAY.padR = 16.2; CON.padR = CONLAY.padR; }
 if (CONLAY.on) { const B = CONLAY.inner ? { story: 320, arena: 40, cube: 140, garage: 220, territory: 270, cubepaint: 90, cubebase: 57 } : { story: 327, arena: 33, cube: 303, garage: 237, territory: 270, cubepaint: 90, cubebase: 57 }; for (const D of CON_DEST) if (B[D.id] != null) D.phi = Math.PI - B[D.id] * Math.PI / 180; }   /* (HUB LAYOUT CIRCLE) compass slots (deg from north, clockwise): HAZARD CITY 327 + BALL 33 either side of the north path, CUBE 303, CHARACTER 237 (by the garage); free: 57, 123 */
 CONLAY.slots = [33, 57, 123, 147, 213, 237, 303, 327];
-CON.hub = /[?&]hub=1(&|$)/.test(location.search);
+CON.hub = CON.h2 || /[?&]hub=1(&|$)/.test(location.search);
 // (Colin after 1755: "the hub is pretty messy ... we got ahead of ourselves") THE STRIP-BACK: from her spawn it reads "three pads, pick one". Every removed
 // piece is on its own switch (perf LOOK, reloads), all OFF: HUB SIGIL (the 3-D loader sigil; the dark deck stays), HUB MOTES (the floating cubes, the particle
 // zones + river; the knockable blocks stay only out by the wall, framing the space), HUB EXTRA HOLOS (the presence in the beam, the beam, the CALL plate, the
@@ -943,7 +943,7 @@ function conTsArms(R) { if (!CONARM.on || typeof RARM === 'undefined' || !RARM.o
   let inR = false; for (let a = AN.ring[0]; a; a = a.parent) if (a === R) inR = true; if (!inR) return; R.updateMatrixWorld(true);
   if (CONBIG.on) { const y0 = CHB.DECK + 1.95, V = new THREE.Vector3(); for (const m of AN.ring) { m.getWorldPosition(V); R.worldToLocal(V); if (V.y > y0) { V.y = y0 + CONBIG.LIFT + (V.y - y0) * CONBIG.KY; R.localToWorld(V); m.parent.worldToLocal(V); m.position.copy(V); } } R.updateMatrixWorld(true); }   /* the mounts ride the lifted ring */
   const kinds = ['claw', 'grip3', 'drill', 'laser']; for (let i = 0; i < 4; i++) { const A = RARM.make(kinds[i], { parent: AN.ring[i], home: new THREE.Vector3(0, -1.75, i < 2 ? 1.05 : .85), cables: [] }); A.hubArm = 1; CONARM.arms.push(A); } }
-function conTsBuild(G, La, mat) { if (!CONTS.on || typeof chbBuild !== 'function' || typeof CHB === 'undefined') return; const t0 = performance.now(), c = CON.sc;
+function conTsBuild(G, La, mat) { if (CON.h2) return h2SetBuild(G, La, mat); if (!CONTS.on || typeof chbBuild !== 'function' || typeof CHB === 'undefined') return; const t0 = performance.now(), c = CON.sc;
   if (CHB.gen || CHB.g) { const o = CHB.g; CHB.gen = null; CHB.g = null; CHB.ready = false; CHB.layers = {}; CONTS.rebuilt = 1;   /* a title-side build started first (a slice at a time) without the hub's hook: start the hub's own, the old one freed (geometry; the materials are shared) */
     if (o) { if (o.parent) o.parent.remove(o); o.traverse(q => { if (q.geometry && !q.isSkinnedMesh) q.geometry.dispose(); }); } }
   const b0 = CHB.budget; CHB.budget = 1e9; CHB.platK = CONTS.platK; CHB.hubBuild = true; let R = null; try { R = chbBuild(); } finally { CHB.budget = b0; CHB.platK = 1; CHB.hubBuild = false; }   /* (STAGE SIZE) the hub's chamber built with the bigger platform; the title's never */ if (!R) throw new Error('chamber did not finish');
@@ -1121,13 +1121,13 @@ function conInPose(base, u) { conInPose2(base, u); try { if (KL.hiK && KL.boxCro
 function conInPose2(base, u) { const I = CONIN, cam = camera; conInHook();
   if (!I.sv) I.sv = { p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 0, vo: null };
   I.sv.p.copy(cam.position); I.sv.q.copy(cam.quaternion); I.sv.fov = cam.fov; I.sv.vo = cam.view && cam.view.enabled ? cam.view.offsetY : null; I.sv.on = true;   /* the game's own camera, put back after the render */
-  const piv = _cinB.set(base.x, base.y + 1.0, base.z), A = _cinA.set(base.x - .43, base.y + .97, base.z - 6.32), LA = _cinL.set(base.x + .21, base.y + (CONIN.lookY != null ? CONIN.lookY : 1.32), base.z + 3.66);   /* the title pose (the matched one) */
-  if (u <= 0) { cam.position.copy(A); cam.lookAt(LA); cam.fov = 34; cam.updateProjectionMatrix(); cam.setViewOffset(innerWidth, innerHeight, 0, 9, innerWidth, innerHeight); cam.updateMatrixWorld(); return; }
+  const piv = _cinB.set(base.x, base.y + 1.0, base.z), A = _cinA.set(base.x - .43, base.y + .97, base.z - 6.32), LA = _cinL.set(base.x + .21, base.y + (CONIN.lookY != null ? CONIN.lookY : 1.32), base.z + 3.66);   /* the title pose (the matched one) */ let fov0 = 34, vo0 = 9; if (CON.h2) { const T = h2Title(base, A, LA); fov0 = T.fov; vo0 = T.vo; }
+  if (u <= 0) { cam.position.copy(A); cam.lookAt(LA); cam.fov = fov0; cam.updateProjectionMatrix(); cam.setViewOffset(innerWidth, innerHeight, 0, vo0, innerWidth, innerHeight); cam.updateMatrixWorld(); return; }
   const B = I.sv.p, aA = Math.atan2(A.x - piv.x, A.z - piv.z), aB = Math.atan2(B.x - piv.x, B.z - piv.z), rA = Math.hypot(A.x - piv.x, A.z - piv.z), rB = Math.hypot(B.x - piv.x, B.z - piv.z);
   let da = aB - aA; while (da <= -Math.PI) da += Math.PI * 2; while (da > Math.PI) da -= Math.PI * 2; if (Math.abs(da) > Math.PI * .9) da = Math.abs(da);   /* round her side: one way, never through her */
   const a = aA + da * u, r = rA + (rB - rA) * u, y = A.y + (B.y - A.y) * u; cam.position.set(piv.x + Math.sin(a) * r, y, piv.z + Math.cos(a) * r);
-  _cinF.set(0, 0, -10).applyQuaternion(I.sv.q).add(B); LA.lerp(_cinF, u); cam.lookAt(LA); cam.fov = 34 + (I.sv.fov - 34) * u; cam.updateProjectionMatrix();
-  const vo = 9 + ((I.sv.vo ?? 0) - 9) * u; cam.setViewOffset(innerWidth, innerHeight, 0, vo, innerWidth, innerHeight); cam.updateMatrixWorld(); }
+  _cinF.set(0, 0, -10).applyQuaternion(I.sv.q).add(B); LA.lerp(_cinF, u); cam.lookAt(LA); cam.fov = fov0 + (I.sv.fov - fov0) * u; cam.updateProjectionMatrix();
+  const vo = vo0 + ((I.sv.vo ?? 0) - vo0) * u; cam.setViewOffset(innerWidth, innerHeight, 0, vo, innerWidth, innerHeight); cam.updateMatrixWorld(); }
 function conInRestore() { try { conSwGearShow(); } catch (e) {} const I = CONIN; if (!I.sv || !I.sv.on) return; I.sv.on = false; const cam = camera; cam.position.copy(I.sv.p); cam.quaternion.copy(I.sv.q); cam.fov = I.sv.fov; if (I.sv.vo == null) cam.clearViewOffset(); else cam.setViewOffset(innerWidth, innerHeight, 0, I.sv.vo, innerWidth, innerHeight); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
 // (Colin via the orchestrator, after 2003: "walking back onto it is the in-world, live version of the select screen, so there's no going back to the title")
 // PLATFORM SWAP: ON (default) / OFF (live). On the stage deck the SHARED interact prompt (05s ridePromptWant, the right-thumb ring) offers SWAP; held (the
@@ -1195,7 +1195,7 @@ const CONSWB = { done: 'DONE', gear: 'GEAR UP', lit: { done: 1 } };   /* (on 202
 function conSwBtnId(l) { return String(l).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
 function conSwGear(on) { const S = CONSW; if (!S.ui) return; if (typeof S.parts.open === 'function' && on !== false) { try { S.parts.open(); } catch (e) {} return; }
   const el = S.ui.soon, v = on === undefined ? !el.classList.contains('on') : on; el.classList.toggle('on', v); clearTimeout(S.soonT); if (v) { S.soonT = setTimeout(() => el.classList.remove('on'), 2600); try { sfxSet('ui', .4, 1.1, 1.2); } catch (e) {} } }
-function conSwUi(on) { const S = CONSW; if (!S.ui) { const st = document.createElement('style'); st.textContent = `body.conswap #select { display: block !important; z-index: 30; }
+function conSwUi(on) { const S = CONSW; if (CON.h2) return h2Ui(on); if (!S.ui) { const st = document.createElement('style'); st.textContent = `body.conswap #select { display: block !important; z-index: 30; }
       body.conswap #select > *:not(.row):not(#skbar):not(.conswbtn):not(#conswsoon) { display: none !important; }
       body.conswap #select .row { position: fixed !important; display: flex !important; left: 0 !important; right: 0 !important; top: auto !important; bottom: calc(env(safe-area-inset-bottom) + 13%) !important; width: auto !important; transform: none !important; justify-content: center; align-items: center; gap: 10px; }
       body.conswap #select .row > * { position: relative !important; left: auto !important; top: auto !important; right: auto !important; bottom: auto !important; transform: none !important; }
@@ -1301,7 +1301,7 @@ function conSwLiftTick(dt) { const S = CONSW, L = S.lift, G = CONDG.U && CONDG.U
 function conSwGearList() { const S = CONSW, now = performance.now(); if (S.gearL && S.gearFor === model && now - S.gearT < 500) return S.gearL; const L = [], rec = RECS[charId]; S.gearFor = model; S.gearT = now;
   try { if (typeof JETPK !== 'undefined' && JETPK.root) L.push(JETPK.root); } catch (e) {} try { L.push(pick, swordPivot); } catch (e) {}
   if (model) model.traverse(o => { if (o.isBone && (/weapon_root/.test(o.name) || (rec && o === rec.holster))) for (const c of o.children) if (!c.isBone && !c.isSkinnedMesh) L.push(c); });   /* whatever is mounted in her hands + on her holster */
-  return S.gearL = L; }
+  return S.gearL = CON.h2 ? h2Gear(L) : L; }
 function conSwGearHide() { const S = CONSW; if (S.hidOn) return; S.hidOn = true; const L = conSwGearList();
   for (const o of L) if (o && o.visible) { o.visible = false; S.hid.push(o); } S.hidN = S.hid.length; if (S.liftY && model) { S.liftP = model.position.y; model.position.y += S.liftY; model.updateMatrixWorld(true); } }
 function conSwGearShow() { const S = CONSW; if (!S.hidOn) return; S.hidOn = false; for (const o of S.hid) o.visible = true; S.hid.length = 0; if (S.liftP != null && model) { model.position.y = S.liftP; S.liftP = null; model.updateMatrixWorld(true); } }
@@ -1321,7 +1321,7 @@ function conSwTick(dt) { const S = CONSW, P = player; if (!P || !CONTS.root) ret
     if (S.walk) { const W = S.walk; W.t = Math.min(1, W.t + dt / S.walkT); const t = W.t, e = t * t * (3 - 2 * t), de = 6 * t * (1 - t) / S.walkT, dx = S.base.x - W.x0, dz = S.base.z - W.z0;
       P.pos.x = W.x0 + dx * e; P.pos.z = W.z0 + dz * e; P.vel.x = dx * de; P.vel.z = dz * de; if (W.t >= 1) { S.walk = null; P.vel.x = P.vel.z = 0; } }
     else { P.pos.x = S.base.x; P.pos.z = S.base.z; P.vel.x = P.vel.z = 0; }
-    if (S.turn) { const T = S.turn; T.t = Math.min(1, T.t + dt / S.turnT); const e = T.t * T.t * (3 - 2 * T.t); P.yaw = T.y0 + T.da * e; if (T.t >= 1) { P.yaw = Math.PI; S.turn = null; } } else P.yaw = Math.PI; camYaw = P.yaw;
+    if (S.turn) { const T = S.turn; T.t = Math.min(1, T.t + dt / S.turnT); const e = T.t * T.t * (3 - 2 * T.t); P.yaw = T.y0 + T.da * e; if (T.t >= 1) { P.yaw = Math.PI; S.turn = null; } } else P.yaw = Math.PI; camYaw = P.yaw; if (CON.h2) P.yaw += h2Yaw();
     if (S.ph === 'in') { if (!S.walk && !S.turn && !S.riseOK) { S.riseOK = true; S.riseT = 0; if (conSwShared()) conSwTitleOn(true); }   /* at the mark, facing front: the deck rises (its own motor sound) */
       if (S.riseOK) { S.riseT += dt; const up = (CONRISE.dy || 0) >= .97 * ((CONRISE.P[0] && CONRISE.P[0].H) || .4) || !CONRISE.on || S.riseT > 2.5; if (up && S.k >= 1) { S.ph = 'sel'; conSwUi(true); } } }   /* risen: the swap UI */
     if (S.moveLock && input.move.lengthSq() < .04) S.moveLock = false;   /* the stick that walked her on has to be let go first */
@@ -2500,7 +2500,7 @@ function conHideList() { const L = [], t = o => { if (o && o.isObject3D) L.push(
   try { t(SL.group); } catch (e) {} try { t(staticGroup); } catch (e) {}
   for (const o of L) if (o !== ground && !(typeof SL !== 'undefined' && o === SL.group) && o !== staticGroup) CON.skySet.add(o);
   for (const o of scene.children) if (o !== CON.g && (o.renderOrder <= -2 || o.renderOrder === 5) && !L.includes(o)) { L.push(o); CON.skySet.add(o); }
-  for (const o of scene.children) if (o !== CON.g && !L.includes(o) && /^(street_|slm |crane$|sky freighter$|armCables$)/.test(o.name || '')) { L.push(o); if (/^(street_|crane$)/.test(o.name || '')) CON.cityOn.add(o); }   /* the city's own pieces (1.5 km off, still drawn when in the frustum) */   /* the sky layers (clouds, sky traffic, far rings) + the rain / snow sheets */
+  for (const o of scene.children) if (o !== CON.g && !L.includes(o) && (CON.h2 ? /^(street_|slm |crane$|sky freighter$)/ : /^(street_|slm |crane$|sky freighter$|armCables$)/).test(o.name || '')) { L.push(o); if (/^(street_|crane$)/.test(o.name || '')) CON.cityOn.add(o); }   /* the city's own pieces (1.5 km off, still drawn when in the frustum) */   /* the sky layers (clouds, sky traffic, far rings) + the rain / snow sheets */
   return L; }
 const _cnlC = new THREE.Color(), _cnlS = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /* the hall's light rig (conLight + the build-up's start): DARK = the title stage's -- a dim violet hemisphere, a cool lilac key, a CYAN rim fill, dark fog close in */
@@ -2542,7 +2542,7 @@ function conLight() { if (!CON.on || !CON.built || selecting) return; if (CONSD.
   if (QT) { hemi.color.copy(QT.hc); hemi.groundColor.copy(QT.hg); hemi.intensity = QT.hi; sun.color.copy(QT.sc); sun.intensity = QT.si; fill.color.copy(QT.fc); fill.intensity = QT.fi; if (!CONSD.ph) CON.bg.copy(QT.bg); } /* (TIME OF DAY) the hall's own variant */
   else { const Q = CONRIG; hemi.color.setHex(Q.hc); hemi.groundColor.setHex(Q.hg); hemi.intensity = Q.hi; sun.color.setHex(Q.sc); sun.intensity = Q.si; fill.color.setHex(Q.fc); fill.intensity = Q.fi; }
   if (bgPass) scene.background = CON.bg; if (CON.env) { scene.environment = CON.env; scene.environmentIntensity = QT ? QT.env : CONRIG.env; } scene.fog.color.copy(CON.bg);
-  scene.fog.near = CON.fog ? CONRIG.fn * CON.s : 4000; scene.fog.far = CON.fog ? CONRIG.ff * CON.s : 5000; KL.exposure = 1.0 * CON.exp * (QT ? QT.exp : 1); }
+  scene.fog.near = CON.fog ? CONRIG.fn * CON.s : 4000; scene.fog.far = CON.fog ? CONRIG.ff * CON.s : 5000; KL.exposure = 1.0 * CON.exp * (QT ? QT.exp : 1); if (CON.h2) h2Light(bgPass); }
 // ---- her: the floor (01 ugFloor), the sides (10, after her axis moves), the ring carrying her (00b GF.mover)
 const CONTOL = .35;
 function conFloor(x, z, y) { if (!CON || !conPhys()) return null; const dx = x - CON.c.x, dz = z - CON.c.z, r = Math.hypot(dx, dz); if (CONLAY.on ? !CONLAY.C.some(C => Math.hypot(x - C.x, z - C.z) < C.r + 9) : r > CON.R + 9) return null;

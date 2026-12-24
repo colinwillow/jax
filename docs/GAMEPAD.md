@@ -28,6 +28,8 @@ The same, except **L3 held** = boost (it is the sprint on foot).
 ## On a board (skateboard, hoverboard)
 As on the blades, and the **left stick FLICKED** (out and let go) = a trick, **held in the air** = a grab. **L3 tap** = the trick of the way the stick points. The six directions: `docs/BOARDS.md` "What the sticks do on a board".
 
+**D-pad UP = hover, DOWN = wheels** (skateboard <> hoverboard, blades <> hover blades), as in the cars, while the quick bar is tucked; LEFT / RIGHT raise the bar as ever.
+
 ## In a car
 `docs/DRIVING_PAD.md` has the table. **A** = jump; when the car lies on its roof, the same press rolls it back onto its wheels (touch: a tap on the right; keys: Space).
 

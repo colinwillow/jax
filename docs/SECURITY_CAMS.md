@@ -35,12 +35,11 @@ Each place finds its own free spots round its hive when it is built, away from t
 Another place = one more line in `CCT.places`. Switch: DEBUG > ENEMIES > CAMERAS IN THE CITY.
 
 THE PINK ONE (`kind 'pink'`, `ccLook`) looks round until something hostile stands in its light, stays on it, and puts four pink corners round EVERYTHING hostile in the light. She sees the corners through walls. A mark lasts 6 s after the light has left it. It marks what the aim help calls an enemy (`aimCands`, tier 1), not cameras, boxes or armour (`CCT.skip`).
-The EMP is not in the live city, so there it is lens, head, box or hive.
+THE EMP GRENADE (`src/12zzx_empnade.js`) is a normal choice in the grenade picker everywhere: 4 of them. It lands, clicks, and lets go of the known pulse within 7 m: cameras sleep 13 s, homing missiles burst, small golems stagger. Every camera can also be beaten without it.
 
 Measured there: three cameras with stands, cable, box and light = 12 draws (4 each, the limit) and 27k triangles, no new shader programs, 0.4 to 3 ms a frame on the (slow) test computer, measured twice, not on a phone. The longest single building step was 40 to 87 ms there (the first time a body is made). That view of the city is by itself about 155 draws / 230k triangles, so with the cameras it is over the LOW budget.
 
 Not checked in the city: a real phone, walking in with real keys, the sounds by ear, evening and dream, a hive really blown up (only its flag was set: cameras go dark), cover shot away while a camera looks.
-Open for Colin: should the EMP be in the live city?
 
 ## Later, with others (an idea, nothing built)
 Cameras could be ground to fight over. Every line of cameras belongs to nobody, to pink or to teal, and whoever holds its box for a few seconds paints it: the teal panels flip to the other side's colour one after the other along the cable. A camera of yours marks the others for your whole team, the same corners as now, and sends its wasps at them; for them it is the enemy camera of today, with everything that beats it. So one player can sneak to the box while the others keep the lenses busy, and shooting a lens costs the other team its eyes for a while without changing who owns it. Only four things need to travel: who owns a line, which lenses and heads are down, whether it is in alarm, and who is marked; the heads' round can run on the shared clock so everybody sees the same light. One machine must decide about being seen (the seen player's own is the fairest: nobody is caught by a light that was elsewhere on their screen).
@@ -59,3 +58,10 @@ Second yard (`way2`, `cost2`, `kinds`): somebody who just runs is caught in 60% 
 - `build2.webp` = the painting beside the three others: day, night, spotted.
 - `build3.webp` = the city. Top: the painting, the pink one marking by day + night. Middle: spotted at the crossing (wasps out of the hive; the light by day; by night). Bottom: traffic light and tattler by day, the eyeball by night.
 CITY=1 before `game.mjs` boots the story city instead of the yards.
+- `build4.webp` = the new light. Top: crosswalk by day before / after, the EMP grenade. Middle: by night before / after, the pink one by night + the bigger alarm lamps. Bottom: the painted eyeball / ours, the red dip.
+
+## The light on the ground
+It multiplies the ground's own paint (no floor is painted into it), strongest in the middle, breaking up in dry strokes; only the eight corners and a few dashes mark its edge. A soft band runs through it, quicker when it doubts. Dim when calm, brighter and tighter when it suspects. She throws a shadow in it and catches it herself (the game's one shared flash light).
+`CLGT`: `patch` strength, `veil` = the little that is added on top (more = milky again), `band`, `air` = the beam. The picture comes from `tools/cams/atlas.py`, so does the worn teal.
+Only the two lights nearest her are cut anew every frame, and only while something moves (a still one 4 times a second); the others take turns. Six cameras: 1.5 ms a frame on the test computer, before 2.6.
+Not done: it does not climb a kerb's step (the ground counts as one height), and it is cut by a car's box but does not lie on its bodywork.
