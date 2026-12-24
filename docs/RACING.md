@@ -53,4 +53,16 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 - Tests: `node tools/live/page.mjs "$PWD" 9811 race`, then `bash tools/race/lap.sh 34 medium` (a whole race by the autopilot, ~60 s) and `bash tools/race/look.sh`.
 
 ### Still open
-CUBE RACE still has its own race and card. CITY LAP has no race. What the crate gives is kept but not yet put on. Rivals do not use power-ups. The race may be too easy or too hard for a person: only an autopilot has driven it.
+CUBE RACE still has its own race and card. CITY LAP has no race. Rivals do not use power-ups. The race may be too easy or too hard for a person: only an autopilot has driven it.
+
+## 4. PRIZES (`src/15n_prizes.js`)
+![won, bought, worn](../images/feedback/racing_prizes.jpg)
+
+- **The crate of a race holds only what can be used now** (`rpzFits`): paint and stickers for the ride she picked, car parts if that ride has places for them (today CYAN's and KURO's cars), clothes for the hero who wears them. The ODDS page counts that same list (`DROP.pool`).
+- **PUT IT ON** comes after the crate: the camera goes up to her car on the podium and it changes there. It is saved where the paint shop, the dressing room and the gun rack keep their things, so the next race, the garage and the showroom all have it.
+- 15 real car parts are prizes now (flag, bull bar, saw blades, big bite ...): `CARPARTS` of 12zzzd, built by `bolt()` in `src/lazy/dropprize.js`.
+- **THE PRIZE SHOP**: on the result card and in PLAY > DRIVE. Eight things she has not got, new after every race. 25 / 60 / 140 / 320 chips by rank. MY THINGS puts on what she has. No clock, no real money; chips only come from playing.
+- A rival's car keeps its own art even when she has painted that model (`fryArt`).
+- One race pays 8 to 80 chips: a common thing after one good race, a legendary one after 4 wins on HARD.
+
+Open: parts for the other cars; the paint shop and dressing room still offer everything for free, so a prize is a gift, not a key (Colin's call); a sticker always takes the next free place.
