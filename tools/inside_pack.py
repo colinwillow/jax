@@ -3,7 +3,7 @@
 import sys, os, numpy as np
 from PIL import Image, ImageFilter
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); M = R + '/images/reference/style_guide/sheets/'; B = R + '/images/reference/bigpush/inside/'
-A2, LA, TU, AP, MU, ST = B + 'arcade_sheet.webp', B + 'laundry_sheet.webp', B + 'tubes_sheet.webp', M + 'arcade_painted.webp', M + 'murals_our_world.webp', M + 'street_our_world.webp'
+CI, NO, A2, LA, TU, AP, MU, ST = B + 'cinema_sheet.webp', B + 'noodles_sheet.webp', B + 'arcade_sheet.webp', B + 'laundry_sheet.webp', B + 'tubes_sheet.webp', M + 'arcade_painted.webp', M + 'murals_our_world.webp', M + 'street_our_world.webp'
 SHEETS = { 'arcade': [
   *[(A2, 4, i) for i in range(4)], (AP, 4, 4, .12, .12, .88, .84), (AP, 4, 5, .12, .12, .88, .84), 'sprites', (AP, 4, 7, .12, .12, .88, .84),
   *[(A2, 4, i) for i in range(4, 8)], (AP, 4, 8), (AP, 4, 9), (ST, 4, 11), (AP, 4, 12, .02, .14, .98, .74),
@@ -11,6 +11,10 @@ SHEETS = { 'arcade': [
   *[(A2, 4, i) for i in range(12, 16)], (ST, 4, 9), (ST, 4, 10), (ST, 4, 14), (ST, 4, 7)],
  'laundry': [*[(LA, 4, i) for i in range(16)], (ST, 4, 8), (ST, 4, 14), (ST, 4, 13), (ST, 4, 0), (MU, 3, 6), (ST, 4, 12), (LA, 4, 1, 'big'), None, (ST, 4, 9), (MU, 3, 8), (MU, 3, 7), None, (B + 'laundry_pile.webp', 0, 0, 'wide')],
  'chop': [(B + 'chop_car.webp', 0, 0, 'wide'), None, *[(B + 'chop_sheet.webp', 4, i) for i in range(2, 16)], (ST, 4, 11), (ST, 4, 1), (ST, 4, 14), (MU, 3, 5), (ST, 4, 8), (ST, 4, 13), (MU, 3, 6), (ST, 4, 5)],
+ 'cinema': [*[(CI, 4, i) if i != 8 else (A2, 4, 0) for i in range(16)], (CI, 4, 9, .07, .12, .93, .55, 'wide'), None, (MU, 3, 7, .02, .16, .98, .64, 'wide'), None, (CI, 4, 6, .02, .10, .98, .58, 'wide'), None, (MU, 3, 8, .02, .24, .98, .72, 'wide'), None,
+  (ST, 4, 8), (ST, 4, 14), (ST, 4, 5), (MU, 3, 5), (NO, 4, 2), (CI, 4, 11, .05, .52, .92, .92)],
+ 'noodles': [(NO, 4, 1), (NO, 4, 3), (NO, 4, 11), (NO, 4, 2), (NO, 4, 0, .27, .34, .80, .80), (NO, 4, 10), (NO, 4, 7), (NO, 4, 5), (NO, 4, 6), (NO, 4, 9), (NO, 4, 4), (B + 'chop_sheet.webp', 4, 15), (M + 'surfaces_painted.webp', 4, 12), (NO, 4, 12), (ST, 4, 8), (ST, 4, 14),
+  (ST, 4, 5), (ST, 4, 2), (B + 'diner_sheet.webp', 4, 11), (MU, 3, 7), (B + 'clinic_sheet.webp', 4, 7), (NO, 4, 14), (NO, 4, 15), (NO, 4, 8)],
  'club': [(ST, 4, 9), (ST, 4, 11), (ST, 4, 10), (MU, 3, 8), (MU, 3, 1), (MU, 3, 7), (MU, 3, 5), (MU, 3, 6),
   (A2, 4, 14), (A2, 4, 13), (A2, 4, 12), (TU, 4, 15), (B + 'chop_sheet.webp', 4, 15), (A2, 4, 15), (TU, 4, 12), (AP, 4, 2, .06, .10, .94, .98),
   (B + 'club_tile.webp', 1, 0), (AP, 4, 8), (AP, 4, 15), (B + 'chop_sheet.webp', 4, 9), (ST, 4, 8), (ST, 4, 14), (M + 'surfaces_painted.webp', 4, 11)],
@@ -31,6 +35,7 @@ for n in sys.argv[1:] or SHEETS:
     out = Image.new('RGBA', (2048, 1024))
     for i, s in enumerate(SHEETS[n]):
         if s is None: continue
+        if s[-1] == 'wide' and s[1]: out.paste(cut(*s[:-1]).resize((512, 256), Image.LANCZOS), (i % 8 * 256, i // 8 * 256)); continue   # the same, a part of a sheet
         if s[-1] == 'wide': im = Image.open(s[0]).convert('RGBA'); h = im.width // 2; t = (im.height - h) // 2; out.paste(im.crop((0, t, im.width, t + h)).resize((512, 256), Image.LANCZOS), (i % 8 * 256, i // 8 * 256)); continue   # two cells side by side
         if s[-1] == 'big': out.paste(cut(*s[:3]).resize((512, 512), Image.LANCZOS), (i % 8 * 256, i // 8 * 256)); continue   # two cells wide and high: what stands large
         if s == 'sprites':   # the working machine's own pictures, cut from the painted screen: a heart, a bomb, a ship, its glass

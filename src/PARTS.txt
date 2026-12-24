@@ -308,6 +308,7 @@
 12zzs_ofpaint
 12zzs_ultraunder
 12zzs_looks
+12zzs_hipplate
 12zzs_dressup
 12zzs_carcrate
 12zzs_cratecars
@@ -342,7 +343,6 @@
 12zzx_hivewalker
 12zzx_hivebuilder
 12zzx_mother
-12zzx_motherkit
 12zzx_hiveball
 12zzx_lugkit
 12zzx_lugwalk
@@ -381,9 +381,11 @@
 12zzzz_cbrlife
 12zzzz_cbrhud
 12zzzz_unseen
+12zzzz_boxgrid
 12zzzzz_carsall
 12zzzzz_fleet
 12zzzzz_eggfly
+12zzzzz_fleetpaint
 12zzz_nightroad
 12zzz_peelout
 12zzzzz_twoside
@@ -394,6 +396,7 @@
 12zzzzz_tsland
 12zzzzz_tsfar
 12zzzzz_tslean
+12zzzzz_tsmatch
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
@@ -403,6 +406,8 @@
 12zzz_supbunny
 12zzz_suppeach
 12zzz_supgrim
+12zzz_supfuse
+12zzz_supcyan
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
@@ -466,3 +471,5 @@
 14a_goalkit
 14b_goalshow
 14c_arenalook
+14d_goalmore
+14e_goalpick
