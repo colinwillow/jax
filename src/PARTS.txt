@@ -448,6 +448,7 @@
 12zzzzzz_teamspecial
 12zzzzz_bgswitch
 12zzzzz_bgwild
+12zzzzz_bgram
 12zzzzz_longwave
 12zzz_supers
 12zzz_superorb
