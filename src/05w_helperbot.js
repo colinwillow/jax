@@ -559,7 +559,7 @@ function hbTick(dt) { hbFrameCarry(); const X = HB.ext; if (HBS.st === 'restore'
   const busyAt = (x, y) => { for (const [ox, oy] of [[0, 0], [-26, -26], [26, -26], [-26, 26], [26, 26]]) for (const el of document.elementsFromPoint(x + ox, y + oy)) {
       if (el === b || b.contains(el) || el === document.body || el === document.documentElement || el.tagName === 'CANVAS') continue; const r = el.getBoundingClientRect();
       if (r.width * r.height > innerWidth * innerHeight * .3) continue; const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity === 0) continue; return el; } return null; };
-  function openMenu() { HM.open = true; ring.style.display = 'none'; const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, n = HM.chips.length;
+  function openMenu() { if (HM.p && HM.p.id !== -1 && bpkSub('bot')) { close(); HM.lastTap = 1 / 0; return; } HM.open = true; ring.style.display = 'none'; const r = b.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, n = HM.chips.length;
     const lean = Math.max(-.45, Math.min(.45, (innerWidth / 2 - cx) / innerWidth * 1.6)), a0 = -Math.PI / 2 + lean, R0 = 150, step = .4;   /* (chips ~60 px apart: never on each other) */ HM.hits = [];
     HM.chips.forEach((c, i) => { const a = a0 + (i - (n - 1) / 2) * step; let x, y, R = R0;
       for (; R <= R0 * 2.2; R += 14) { x = cx + Math.cos(a) * R; y = cy + Math.sin(a) * R; if (x < 34 || x > innerWidth - 34 || y < 34) { x = Math.min(innerWidth - 34, Math.max(34, x)); y = Math.max(34, y); }
