@@ -548,7 +548,12 @@
 15h_skysecret
 15i_cityrides
 15j_cityheroes
+15k_citytrouble
 15i_netline
 15j_netcars
 15k_netlook
 15l_netrace
+15m_carram
+15j_racemode
+12zzzzz_rgkit
+12zzzzz_racegarage
