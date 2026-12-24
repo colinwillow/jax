@@ -6,7 +6,11 @@ R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); M = R + '/im
 CL, CI, NO, A2, LA, TU, AP, MU, ST = B + 'club_sheet.webp', B + 'cinema_sheet.webp', B + 'noodles_sheet.webp', B + 'arcade_sheet.webp', B + 'laundry_sheet.webp', B + 'tubes_sheet.webp', M + 'arcade_painted.webp', M + 'murals_our_world.webp', M + 'street_our_world.webp'
 CC, CK, CT, SF = M + 'carved_critters.webp', M + 'carved_icons.webp', M + 'carved_tags.webp', M + 'surfaces_painted.webp'   # Colin's street art: carved, no people, no robots
 # ('on', sheet, columns, cell, colour of the board, size): a carved picture on a painted board (where the old picture filled its cell). ('in', the cell it lies in, sheet, columns, cell, x, y, size[, a board (x0, y0, x1, y1) painted over first])
-SHEETS = { 'arcade': [
+SHEETS = { 'kilo': (lambda K, C: [(K, 4, 0, 'big'), None, (K, 4, 2, 'big'), None, (K, 4, 1, 'big'), None, (K, 4, 3, 0, 0, .56, .56), (K, 4, 7),
+  None, None, None, None, None, None, (K, 4, 11), (K, 4, 12),
+  (K, 4, 6, 'big'), None, (K, 4, 4, 'big'), None, (K, 4, 8), (K, 4, 9), (K, 4, 10), (K, 4, 13),
+  None, None, None, None, (K, 4, 5), (K, 4, 14), (K, 4, 15), (C, 4, 6)])(B + 'kilo_sheet.webp', B + 'chop_sheet.webp'),
+  'arcade': [
   ('on', CC, 4, 0, (60, 104, 112)), ('on', CK, 4, 4, (92, 52, 104)), ('on', CC, 4, 14, (110, 44, 84)), ('on', CK, 4, 5, (54, 48, 96)), (AP, 4, 4, .12, .12, .88, .84), (AP, 4, 5, .12, .12, .88, .84), 'sprites', (AP, 4, 7, .12, .12, .88, .84),
   *[(A2, 4, i) for i in range(4, 8)], (AP, 4, 8), (AP, 4, 9), (ST, 4, 11), (AP, 4, 12, .02, .14, .98, .74),
   *[(A2, 4, i) for i in range(8, 12)], (AP, 4, 13, .10, .05, .90, .97), (CC, 4, 1), (CK, 4, 9), (CK, 4, 3),

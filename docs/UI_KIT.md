@@ -74,8 +74,8 @@ One small plate in EXIT's column says what she can do here: OPEN, GET IN, TALK, 
 - **`gioNear()`** still names the ride, entries `[thing, do, word]`. Beside a ride the still thumb gets her in too (12zzp); that is the only hold on the look side.
 - **A hold**: `{ hold: seconds }` fills the button. Used for PUT DOWN (.3 s), so the tap that lifted a thing never drops it again. `{ down: true }` = on touch down (the Mother's wheel, whose finger goes on to choose).
 - **A press counts only if it began on the button**, and the button had been there for 0.18 s.
-- **The mark**: a small pink arrow over the thing. A gun keeps its gold outline. What she carries, and the rooms you can go into, have none (a room gives no place).
-- **The place**: under the reload button's place, kept free of every other button (`ixRects`); taken = the nearest free spot. A new HUD button: add its id there.
+- **The mark**: a small pink arrow over the thing, never over her (Colin): if she stands on the thing, or it would be in front of her on the screen, there is no arrow, only the button (`ixOnHer`). A gun keeps its gold outline. What she carries, and the rooms you can go into, have none (a room gives no place).
+- **The place**: always the gun's column, right under the reload button's place. Little room above the bottom row (375 x 667): the gaps shrink to 6 px, it does not move aside. Only a full column sends it to the nearest free spot. A new HUD button: add its id to `ixRects`.
 - Owners ask `ixThumb()` and `ixOne()`; both say no while the button is on.
 - Debug panel, HUD / BUTTONS: INTERACT BUTTON (`jax.ixring` = 1: the old ring). `JAX.ix.list()` = what is in reach now.
 - Test, real touches, upright and sideways: `node tools/onebutton.mjs out gun car crate` (`SIZE=430x932`, `SHOTS=1`).
@@ -96,8 +96,24 @@ Tried on 375 x 667 with real touches: a thumb rests on the look side for a secon
 | a slackjaw (`?sb=gawkers`) | LIFT | yes |
 | the hub's people (`?sb=construct`) | TALK | yes |
 | the Mother (`?sb=mother`) | USE: tap, or hold and slide to one | yes |
-| machines (`13b` to `13d`): 13 of 14 kinds | PULL, PUSH, TURN, RIDE ... | yes; not the rocket tank |
-| arcade, laundry, cinema, diner, club, clinic, workshop, noodles | PLAY, OPEN, ORDER ... | yes |
-| the beacon's ARM, the nap creature's SIT, the hotel of tubes' RING, bike, jet, truck, carrying the Mother | | not yet |
+| machines: all 14 kinds, the rocket tank too | PULL, PUSH, TURN, RIDE, OPEN THE TAP ... | yes |
+| arcade, laundry, cinema, diner, club, clinic, workshop, noodles, tubes | PLAY, OPEN, ORDER, RING ... | yes |
+| the sector beacon (`?sb=beacon`, both bases down) | ARM, then its own LOCK dial | yes |
+| the nap creature (`?sb=street`, awake) | SIT | yes |
+| bike, jet, truck (the city) | GET IN | yes; the button goes while she rides |
+| the Mother on her back (`?sb=mother&carry=1`) | PUT DOWN (hold) | yes |
+
+No walk-up prompt, so nothing to try: the paint shop and the sound shop (menus), the hero swap plate in the hub (it works by standing on it), PUT AWAY over a car (its own button).
+
+**Clear of the rest**, upright and sideways: 375 x 667 and 430 x 932, also with the reload button up (6 px or more to the nearest button). EXIT and HOVER show only while she rides, and then this button is away.
+
+### Handover (Dec 24 2026)
+
+- **Tried and dropped**: a time limit on a press (a slow frame ate the tap); a free spot beside the column on a small phone (it hung lower and further left than on a big one).
+- **Two guns on the ground**: `05g_loot` keeps `LOAD.near` on the gun the button names until another is 0.4 m nearer, and never changes it under a finger. Before that, the gun she had just dropped took over in the middle of a press and the tap was lost.
+- **Weak**: no arrow for rooms; where a crate, a walker and the jet share one pad, she has to step to the jet's free side to get GET IN for it.
+- **Open**: nobody has tried it on a real phone yet. The place is in `ixPlace`, `px` and `py`.
+- **Test**: `tools/onebutton.mjs`. Several places of one sandbox run on the same page, so what the first leaves behind (a gun on the ground, junk in her hand) can fail the next: run that one alone. A big `SIZE` needs `J=1`. Its `crate` and `puzzles` fail because of where they put her; use the city.
 
 ![before and after](../images/feedback/bigpush/onebutton/before_after_up.jpg)
+![reload up, two phones, both ways round](../images/feedback/bigpush/onebutton/two_phones.jpg)
