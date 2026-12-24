@@ -109,7 +109,7 @@ function brdMake(kind) { const g = kind === 'hover' ? brdHoverGeo() : brdSkateGe
 const _bdkM = new THREE.Matrix4(), _bdkA = new THREE.Matrix4(), _bdkB = new THREE.Matrix4(), bdkS = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }, bdkE = (a, b, u) => bdkS((u - a) / (b - a)), bdkO = (a, b, u) => { let x = Math.min(1, Math.max(0, (u - a) / (b - a))); return x >= 1 ? 1 : 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2); };   /* bdkO: runs past its stop and settles onto it */
 /* pose every part. M = the middle plate's place (world), q = { k: 0 folded .. 1 open, steer, roll (the deck's, taken out again by the trucks), spin, load (m the springs are pushed in), pitchF / pitchR (the pods) } */
 function brdPose(S, M, q) { const D = S.D, k = q.k, hov = S.kind === 'hover', PI = Math.PI, B = BDB, put = (i, m) => S.bones[i].matrixWorld.copy(m), rx = a => _bdkB.makeRotationX(a), tr = (x, y, z) => _bdkB.makeTranslation(x, y, z);
-  const a = bdkO(.04, .56, k), b = bdkO(.12, .66, k), kk = bdkO(.5, .78, k), leg = bdkO(.5, .88, k), ky = D.ky * PI / 180;
+  const a = bdkO(.04, .56, k), b = bdkO(.12, .66, k), kk = bdkO(.5, .78, k), leg = q.leg == null ? bdkO(.5, .88, k) : bdkO(0, 1, q.leg), ky = D.ky * PI / 180;
   put(B.M, M); const N = S.L[B.N].copy(M).multiply(tr(0, 0, .15)).multiply(rx(-PI * (1 - a))), T = S.L[B.T].copy(M).multiply(tr(0, -D.t - D.gap / 2, -.15)).multiply(rx(-PI * (1 - b))); put(B.N, N); put(B.T, T);
   put(B.NK, _bdkA.copy(N).multiply(tr(0, 0, D.kz)).multiply(rx(-ky * kk))); put(B.TK, _bdkA.copy(T).multiply(tr(0, D.t + D.gap / 2, -D.kz)).multiply(rx(ky * kk)));
   for (const f of [0, 1]) { const st = f ? -1 : 1, base = S.L[f ? B.BR : B.BF].copy(f ? T : N).multiply(tr(0, (f ? D.gap / 2 : -D.t), st * D.tz));

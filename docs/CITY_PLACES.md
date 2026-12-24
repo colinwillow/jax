@@ -42,12 +42,21 @@ Landmarks: `CPL.lands = [[id, x, z, turn, size]]`, ids from `docs/ASSETS.md` sec
 
 **Indoor buildings open without a stall** (`at.slow` in `src/inside/kit.js`, details in `docs/INSIDE.md`). `jax.cityinside` = `OFF` leaves the two out. In a room the street's camera rule (`rdCamClear`, which lifts the camera over houses) is off.
 
+**The city from inside a house** (`cplVeil`, `CPLS`): while the camera is in a room, the street is drawn only where an open door or the hole in the roof shows it, and at most 220 m far; put back right after each picture, nothing is freed. A room says where its hole is with `R.holeR` (`K.shell` sets it; a room with a hole and no `holeR` is left alone). Doors shut: 205k to 66k triangles. Looking out through the arcade's door: 181 to 208k, was 230 to 255k. Checked by drawing the same moment with and without it: no pixel differs but a speck at the far end of the street and hairline cracks round the doors.
+**A place with its own bed** (`sink`): the street's ground is cut out under it (`ST.cp.hole`), it used to poke through the canal's water at the back.
+**Alley mouths**: `cplMouth(A, { x1, h, seed, awn })`: foot stones, a stacked corner, a broken top, pipe, leaning planks, from pieces already loaded.
+**The eye signs** (`src/street/eyes.js`, showroom row EYE SIGNS): `signs: [[kind, x, y, z, turn, opts]]` in a place's def, made by `opEyes`. `grin` over the red door in the stair alley, `three` over the canal alley's mouth, `sleepy` over the door at the top, seen from the flyover. All break in parts and grow back. Options: `city: 1` only in the city, `sees` how far it looks, `poke` what a hit does.
+**The canal**: front steps up from the bed (every pocket has a way out), and at the back way out THE CATCH: hit the crank, a chest with teeth comes up and spits out loot (rich the first time, a little after that; it bites again after about 25 s).
+
 ## Measured (`tools/route.mjs street --counts`, ON against OFF, Dec 24)
 Worst look 146 draws / 281k triangles against 134 / 261k (the city alone is over the 220k limit there); moving 131 / 212k against 125 / 205k. Textures at the start +1.3 MB, near an alley about +4, near the wash about +13. Longest building step 11 ms. Three rounds of waking and sleeping both alleys: every count comes back.
 
 With the arcade and the laundromat (Dec 24, one run each on the same code): worst look 177 draws / OFF 172 (**over the 160 limit; the city alone already is**), average draws 113 / 113, moving 116 / 114 draws and 191k / 189k triangles, textures at the start +1.3 MB. In the rooms 77 to 111 draws, 157 to 230k triangles, textures 182 MB. Loading time differs more between runs than between ON and OFF.
 
 **Textures, all places together (Dec 24, LOW, the same walk with CITY PLACES on and off, everything of mine loaded): +3.9 MB.** It was about +19. How: the shops' sheets, the surfaces, the noise, the far cards and the rabbit's sheet are compressed copies (`tools/inside_ktx.mjs`: run it after `inside_pack.py` or `placecards.py`); every open-air place shares one shadow map (384) and one sign sheet (320), `CPL.kits`; the shops' light grids are half as wide. Nothing of it is freed when she walks away, so nothing is made twice. The memory tool had counted 16-bit depth double.
+
+## Open (Dec 24)
+The start view holds about 5k triangles of the places (the rabbit, a sign); SHOES (street-cable) stands only in the showroom, not in the city. Left: the flyover beside the sleeper 236 to 273k (about 10k of it the alley), the canal seen from its back exit up to 269k, the wash exit's view to the west, the straight floor line at the wash door. After a change to the shared kit open the sandboxes too (`?sb=canal`, `stairalley`, `arcade`, `laundry`): the signs broke two of them for a while and the city did not show it.
 
 ## Not checked
 A real phone; sound; a car driven at the bridge's gap (the wall's bit was read, not hit).
