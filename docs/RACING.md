@@ -31,7 +31,7 @@ How it was looked at: a headless browser on the LOW setting. FUN TRACK, THE PEAK
 |---|---|---|---|
 | 1 | FUN TRACK | the toy box: jumps, loop, stompers, lake | a painted world by the road |
 | 2 | THE PEAK | climb, one huge launch, a mad way down | everything but the road |
-| 3 | CITY LAP | our city at night in the rain, flat and fast | a race; one big moment; a second route; the budget |
+| 3 | CITY LAP | our city at night in the rain, flat and fast | done: race, big jump, short cut. Left: the corner at 3,790 m is over budget |
 | 4 | CUBE RACE | gravity: six sides of a cube | the shared race |
 | 5 | TRINITY | Colin's own drawing | not built; only once the four are finished |
 
@@ -64,12 +64,21 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 - Off the road by 9 m or more for 1.6 s, 5 m under it, or stuck with the gas down for 3 s: back where she left the road, rolling.
 - Dec 24, one lap by the autopilot (`tools/race/cubelap.sh` works here too): easy won by 9 s at 34 m/s, medium 6th by 6 s at 32, hard 6th by 12 s at 38. Night upright: mean 109 to 113 draws, 167 to 178k; 5 or 6 of 38 places over budget, worst 171 / 288k at the corner after the first kilometre (3790 m). Sideways by day: 134 / 200k, 11 of 38 over, worst 185 / 305k.
 - A new race starts with a whole car: what broke off flies back on (`rcmMend`, all tracks).
+- **THE BIG JUMP** (`src/15r_cityjump.js`, race page only). At 3,240 m the freeway swings into a long U over downtown. In the race a launch pad (12zzx_launch) lies across the bend: everybody flies 140 m over the rooftops, 40 m up, past the tower, and lands on the freeway again. Any speed will do; she cannot steer far enough to hit the tower. The rivals fly the same arc, two of them with a roll. The lap is about 11 s shorter. In the air at night, upright, with the rivals: 107 to 136 draws, 128 to 188k.
+  Dec 24, whole races by the autopilot: easy won by 8 s, medium 6th by 3.4 s, hard 6th by 10 s; no falls, no errors.
+- **THE CAT'S SHORT CUT** (`src/15r_citycut.js`, race page only) = the choice and the laugh. At 370 m the road goes round the giant cat in a tight kink; the gap beside it is stacked with 37 cardboard boxes, and plush cats fly out of them. Through it is about 80 m less, each box costs 7 % of her speed. A car, a shot or a grenade bursts them; they stand again once she is far away. Rivals that take it: easy none, medium one, hard two, drawn new each race; each gains about 3 s by it.
+- **What the houses hide is not drawn** (`src/15r_citysee.js`, list `models/environment/citysee.json`, baked by `tools/race/citysee.sh` in about 12 minutes; bake again after a big piece of the city moved or went away, a new piece is simply always drawn). On two dear stretches the puddles' mirror rests and only the shop beside her has its small parts. At night, upright, her car alone: 3790 m went from 164 draws / 294k to 135 / 239k, 3890 m from 226k to 192k, the way up to the freeway from 241k to 208k. Check of the picture itself: `tools/race/citydiff.js`. (`cubelap.sh` does not see the saving: its camera stands still between two pictures.)
 
 ### THE PEAK is painted (`src/12zzz_peakart.js`; perf VEHICLES/ROADS, PEAK: PAINTED / GREY, next load)
 - What grows and what colour the ground is follows how high it is: green with red woods, then heather and rust, then snow; steep faces are banded violet rock at any height. 444 trees, 181 of them in a row 8 to 20 m from the road, where the driver sees them.
 - Beside the road: 67 arrow boards on the outside of the bends (they shine at night), banners over the road at 60 m, 120 m and at the top, striped poles and snowbanks above the snow line. The road is nearly dry (1 % puddles): by day they were flat purple sheets.
 - The big moment = the summit launch, the choice = the shortcuts, both as before. The laugh = 25 snowmen in crash helmets standing on the snow road: a car, a shot or a grenade bursts them, they cost no speed, back after half a minute. Tables: `pkaMen`.
 - Dec 24, autopilot: easy won by 2.4 s (30 m/s), medium 3rd, 1 s behind the winner (32 m/s). Her car alone, upright, about 25 looks by day and night: at most 157 draws / 215k triangles. With the five rivals close by it was not measured.
+
+### THE FUN TRACK is tidied (`src/12zzz_funart.js`; perf VEHICLES/ROADS, FUN TRACK: TIDIED / AS IT WAS, next load)
+- The road is nearly dry (by day the puddles were flat purple sheets), 162 arrow boards round the bends (lit at night), a row of red trees close to the road.
+- The laugh = ten bowling pins, 3.5 m tall, on the long straight (sample 1160). A car, a shot or a blast knocks them over and they take each other down. In the middle, or 1 m beside it = all ten = STRIKE and her boost is full; 2.5 m beside it six, 4 m seven. They stand again when she has gone. Not on the battle, derby and skate pages.
+- Dec 24, autopilot: easy (30 m/s) won by 25 s, with and without this; medium (32 m/s) by 2 s. Her car alone, upright: by day at most 102 draws / 164k, at night 119 / 190k.
 
 ### Still open
 Rivals do not use power-ups. The race may be too easy or too hard for a person: only an autopilot has driven it.

@@ -194,6 +194,35 @@ Next worker: a new box of buttons = one `NBSKIN` row (the look) + one `MNSCR` ro
 The navigator used to know only the title, the PLAY pages and the two cards; the DEV list was open on top and it walked the page behind. A screen that is a box of buttons now adds one row to `MNSCR` (is it open, its box, what B does) and gets the highlight, A / B, the arrow keys, Enter / Esc and the right stick.
 - Test: `node tools/menushot.mjs --out=dir --vp=390x844 --serve=9777`, then post steps (`press('down')`, `shot('x')`). It drives a pretend gamepad and boots once.
 
+## WHERE AM I: the way out of every room (Dec 24)
+Colin's girlfriend got lost: "I gotta get out of this." So every screen where something is changed has the same three things in the same place. Code: `src/12zzzc_customize.js`.
+
+| what | where | code |
+|---|---|---|
+| BACK + a line like CAR > COLOUR 1 > MORE | top left | `czBar({ where, back, on, room })`. It listens to no key: B and Escape of each screen call `czBack()`. Returns `{ el, show(on), end() }` |
+| ROOMS, (RANDOM), UNDO, DONE | the foot of the panel, DONE big at the right | `czRow(par, mk, at, go, { rnd, undo, can })` |
+| GO TO: all rooms, ALL GAMES, PLAY + the last game | the card behind ROOMS | `czCard`, `czLast` |
+
+BACK shuts the open layer (COLOUR, MORE ...), then goes to the room she came in by, then out. Everything is saved as it is tapped, so BACK and DONE lose nothing. DONE goes to the page of the title she came from.
+
+**The paths, with the number of presses** (walked by script, Dec 24):
+
+| from | to | presses |
+|---|---|---|
+| any room | the title, everything saved | 1 (DONE) |
+| any room | the last game played (nothing played yet: the hub) | 2 (ROOMS, PLAY) |
+| any room | all games | 2 (ROOMS, ALL GAMES) |
+| any room | any other room | 2 (ROOMS, its name) |
+| a room she went on to | the room she came in by | 1 (BACK) |
+| the room she came in by | the title | 1 (BACK) |
+| an open layer | its room | 1 (BACK) |
+| GARAGE on the title | PAINT + PARTS | 1, and DONE or BACK = the same car on the stage again |
+| PRIZE SHOP | where it was opened | 1 (BACK, DONE or X) |
+
+ROBUGS has no address of its own: PLAY opens the cards then (3 presses).
+
+No panel takes more than 31 % of the height upright or 36 % of the width sideways; every button is at least 40 px. The paint shop's extra choices (any hue on one slim slider, print size, MY COLOURS) are behind MORE, a sticker's size and turn behind EDIT.
+
 ## The new menus (debug panel, TITLE: MENUS, off by default)
 
 ![old and new](../images/feedback/bigpush/menus/menus_new.webp)
@@ -276,3 +305,9 @@ Not done or not checked:
 - The city street sideways is over the LOW budget (160 / 220k) by itself: 182 draws / 291k triangles at the start with the hero's own car, 185 / 320k while riding BIG LUG further along. BIG LUG is 1 to 2 of those draws and 20k triangles. The biggest shares: city blocks 30 draws / 48k, the road 16 / 41k. The street gate measures upright.
 - A ride for other players: docs/RIDE_RECORD.md.
 - The garage by gamepad; firing each carried gun; MOTHER MATCH with a pick; the two ends of the slow swing on the stage.
+
+## BUTTONS THAT STAND STILL, NO X-RAY, STRAIGHT ARROWS (Dec 24)
+- A button that hangs on something in the 3-D scene takes its place from `uiStill(S, x, y)` (`src/08_select.js`), never from a rounded projection: the title's camera breathes, and rounding made whole-pixel steps of it. It moves only when the spot is > 5 px away, then glides. CUSTOMIZE + GARAGE share one place (`CUST.at`); the ring's arrows and BACK use it or the resting place of the logo (`uiRest`).
+- Check: `node tools/menushot.mjs --nopad=1 --vp=390x844 --js=tools/titlesteady.mjs` (moves and turns per button; must be 0 for all but the logo's float and the arrows' slow pulse in size).
+- X-ray: `xrayGate` (`src/07_player.js`) on every twin; `xrayRoom()` says where there is none (title, hero page, car stage, wardrobe, the hub's swap stage).
+- The arrows are the flat drawings (`images/reference/select_title/flat`). CHOOSE YOUR BADDIE stays bent (`tools/bendart.py`).
