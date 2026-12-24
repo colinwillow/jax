@@ -12,7 +12,7 @@ Stand at the rim, throw robot balls into a pit, watch them fight. First generato
 | | draws | triangles | limit |
 |---|---|---|---|
 | start, upright | 57 to 72 | 114 to 118k | 160 / 220k |
-| **64 robots fighting, upright** | **61 to 77** | **147 to 169k** | 160 / 220k |
+| **64 robots fighting, upright** | **61 to 78** | **147 to 170k** | 160 / 220k |
 | 64 robots, sideways | 55 | 149k | 160 / 220k |
 | down in the pit among 50 to 60 | 59 to 77 | 144 to 170k | 160 / 220k |
 
