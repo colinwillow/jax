@@ -53,7 +53,16 @@ The design sheet: `images/reference/bigpush/cuberace/six_faces.webp`. Old / befo
 - `src/12zzzz_cbrworld.js`: the ground (the cube world's builders and shaders with this cube's bend and a face's own colours), the road's finish, piers' ground, light, what is drawn. **The land is cut away exactly where the road has no rail** (`CBR.WL`), so what looks like a drop is one.
 - `src/12zzzz_cbrplaces.js`: `CBW.P` a place's colours + ground, `CBW.place` its things, `CBW.dress` a road's piers, lamps, bend signs, gantries, boulders, `CBW.gate` the gate over an edge: it belongs to the place she is coming to.
 - `src/12zzzz_cbrsky.js`: the sky (its colours go by which way is up in the cube, so six skies melt into each other; low over a crest it has the next place's light), the shattered worlds, the heart in the middle, the fall through the nearest gap.
+- `src/12zzzz_cbrlife.js`: what is in the air (rain, leaves, sparks, dust: one draw, `CBWL` per place) and the shortcut's dare (three hand-painted boards, burning barrels).
+- `src/12zzzz_cbrhud.js`: the race's screen with the UI kit: place, clock, a map of the face she is on (her way up, shortcut dashed gold), the finish, the result card. A race = CUBE RACE LAPS (1). Hold A / Enter = race again. Trap: on lap 2 and later her position belongs to a shifted copy of the lap (`cbrCx(CBR.KK)`).
+- Rivals: tops 32.5 / 33.5 / 34.5 m/s, bends at 16 m/s2 sideways, and they wait less for her (.92, was .86). Against the plain 34 m/s autopilot all four finish within 5 s.
 - Switch: perf panel, VEHICLES/ROADS, CUBE RACE WORLD (reloads).
-- Tools, all on one open page (`node tools/live/page.mjs <repo> 9811 cuberace`): `tools/cuberace/hot.mjs` sends the three files in without a reload (2 s), `shots.sh` stills from the driver's eye, `tour.sh` a free camera on a face, `fall.sh` a fall in stills, `cost.sh` draws + triangles round the lap, `lap.sh` the autopilot's lap.
+- Tools, all on one open page (`node tools/live/page.mjs <repo> 9811 cuberace`): `tools/cuberace/hot.mjs` sends the three files in without a reload (2 s), `shots.sh` stills from the driver's eye, `tour.sh` a free camera on a face, `fall.sh` a fall in stills, `cost.sh` draws + triangles round the lap, `lap.sh` the autopilot's lap, `race.sh` a whole race from the grid + the card (45 s).
 - Trap: a shader that does not compile draws nothing and says nothing (error checks are off in the game). `hot.mjs` turns them on.
+- Trap: `hot.mjs` before build 2971 left the page's first world in under the new one, so every cost read double. Measure costs on a cold page.
 
+**Daylight**: each place has its own day sky (`CBWS`: `l` low, `h` high, `d` the clouds), the evening is made from the same two. **Marks** (`CBW.marks`): the builder looks for the free spot that is dead ahead of the most metres of high road and puts up a drill mast (quarry), a wreck's mast (sea) or a flare stack (sump).
+
+**Costs**, upright 390 x 844, LOW, cold page, 50 places round the lap: day mean 63 draws / 125k triangles, worst 88 / 196k (l 70); night mean 64 / 125k, worst 86 / 189k (l 70). Limits 160 / 220k.
+
+**Left to do**: never seen on a real phone or driven with a pad. A pickup hangs in front of the shortcut's first board for a moment. In a fall a chunk of the heart can still pass close to the lens. The pumpjack, the excavator and the water wheel are seen from few places on the road.

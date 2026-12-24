@@ -229,7 +229,7 @@ function bbxKit() { const t0 = performance.now(), wear = bbxLite() ? null : bbxW
   /* (1276, the iOS memory edge) the glass rides the BODY material now (it was its own program + draw + buffer); no shadow on the box (a skinned depth program) */
   L.body.push(...L.glass); L.glass = [];
   for (const k of ['body', 'glow', 'glass']) { if (!L[k].length) continue; const g = mergeGeometries(L[k], false); L[k].forEach(x => x.dispose()); g.computeBoundingSphere();
-    const m = new THREE.SkinnedMesh(g, mats[k]); m.name = 'bbx_' + k; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; holder.add(m); m.bind(skel, new THREE.Matrix4()); meshes[k] = m; tris += g.attributes.position.count / 3; }
+    const m = new THREE.SkinnedMesh(g, mats[k]); m.name = 'bbx_' + k; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; holder.add(m); m.bind(skel, new THREE.Matrix4()); meshes[k] = m; tris += g.attributes.position.count / 3; geoWeld(g); }
   root.add(holder); const rest = {}; for (const n of BBX_PIECES) rest[n] = [bones[n].position.clone(), bones[n].quaternion.clone()];
   const K = { root, holder, bones, rest, meshes, mats, skel, tris: Math.round(tris), draws: Object.keys(meshes).length, ms: Math.round(performance.now() - t0) };
   return K; }

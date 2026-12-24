@@ -3,6 +3,8 @@
 Colin, Dec 19 2026: *"the game keeps getting slow and hot because we add things and then chase the cost. Flip it."*
 The tool is the **BUDGET SANDBOX**, `?sb=budget` (DEV PLACES: BUDGET), `src/12t_budget.js`.
 
+**What was already cut, how it is measured (`tools/route.mjs`) and what is next: docs/SPEED.md.**
+
 ## How to use it (on the phone)
 
 1. Open DEV PLACES -> **BUDGET**. She stands on the bare base, 4 km out from the hub, so none of the hub's buildings can draw (they're past the 700 m far plane): the ground + its texture, the sky / HDR, 6 block buildings. No city chunks, enemies, hives, rain or sky life.

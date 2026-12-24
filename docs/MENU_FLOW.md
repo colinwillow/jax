@@ -187,7 +187,12 @@ The navigator used to know only the title, the PLAY pages and the two cards; the
 
 - One look for every page: the painted metal frame, brush-letter titles from the UI kit (`docs/UI_KIT.md`), the panel buttons. Pages unfold on a hinge in .32 s and take taps from the first frame. Sounds stay under 900 Hz.
 - `src/12zzzd_menus.js`: PLAY cards, SETUP, OPTIONS, pause, controls as key caps, the end card. `src/12zzze_room.js`: JOIN, looking for a match, the room. All of it sits behind `jax.menus` = NEW; anything else is the page as it was.
-- **PLAY cards move**: the focused one (on a phone, the ones in view take turns) plays a film of its mode, `images/modes/strip/<id>.webp`. Make them with `node tools/menustrip.mjs alley,roads --raw=dir`, then `python3 tools/menustrip.py dir`. A mode with no film keeps its picture.
+- **PLAY cards move**: the focused one (on a phone, the ones in view take turns) plays a film of its mode, `images/modes/strip/<id>.webp`. Make them with `node tools/menustrip.mjs alley,roads --raw=dir`, then `python3 tools/menustrip.py dir`. All 14 modes have one (Dec 24). The tool waits out READY..., starts the match where there is one, and puts her on the car or bike. A mode with no film keeps its picture.
 - **The room**: each phone films its own hero on the title stage (four small frames, everything the hero wears) and sends that, so nobody loads anybody else's model. A platform is blue when somebody is in, green when they are ready, red when they left, shut when it is open.
 - Joining a friend's code lands in the room; the host starts for everyone. If the game is already running, the button says DROP IN. If the host leaves, the next player owns the room.
 - Test with two players and a local relay: `node tools/roomtest.mjs outdir` (needs `pip install websockets`).
+
+### The heroes in the room (Dec 23)
+Each player films their own hero on the title stage, in the clothes and paint she wears there: eight steps of her dance (0-7), then READY (8-9: the moment in the dance where her hands are highest and she faces us). `roomLit` lends the stage's lights for the frame, `roomPose` puts a clip on her bones and takes it off again, and nothing is filmed while she is still materialising (that grid was what made them look grey). About 16 KB a frame, sent once to each friend. `#mnback` shows the place behind a page that leaves the top of the phone free.
+
+![the room](../images/feedback/bigpush/menus/room_heroes.webp)

@@ -43,7 +43,7 @@ Third pass (LOW): upper arm in breast 13 clips, worst -4.8; forearm in breast 2,
 Colin on the third pass: "It is a big improvement as far as shape. But it filled in her shoulders, her arms and her thighs; all that is supposed to be exposed to show the clothing underneath, and the butt as well."
 **The chest in the saved sheets (`images/reference/characters/cyan_ultra_suit/*.webp`) is a PLACEHOLDER DRAWING, not Colin's design: do not copy its flat blocks.** His: a smooth, rounded, fitted breastplate in two halves, a narrow dark seam between them, a few thin panel lines and small rivets, a dark collar piece coming down between them, small teal bits on the upper edge, a teal diamond at the breastbone below. Always plain solid armour, no anatomical detail.
 - **OPEN, no plate and no dark layer:** shoulders, upper arms (only the one `arm band`), the inner arm, the front and inside of the upper thighs up to the hip, the whole seat. Whatever she wears shows, or her skin.
-- **CLOSED, solid, one clean outline:** the corset (breastplate to belt), one `thigh base` each (a closed sleeve, slanted top: high outside, low inside), a dark band round each knee, the shins.
+- **CLOSED, solid, one clean outline:** the corset (breastplate to belt), one `thigh base` each (a closed sleeve; since Dec 24 its top is about half way down the thigh, nearly level, see THE BAND below), a dark band round each knee, the shins.
 - **Gone** (`GONE`): `shoulder`, `shoulder tier`, `shoulder strap`, `hip skirt`, `side shield`, the disc `sternum gem`. **New:** `breast seam`, `spine front`, `rib plate low`. Places: `shoulder` now sits on the arm band, `hip` on the hip shield.
 - **The corset is CLOTH** (`T.corset` in `tools/outfits/garments.mjs`, with the knee bands), so it bends with her where a plate would not. It is not in the wardrobe, the prizes or RANDOM (`ofPack` in 12zzs_ultraunder takes it out of the list). Its colour is the look's DARK zone. Colin's earlier rule was "no undersuit, no belly plate"; the sheet has this corset and he asked for it, but it can be turned off: perf panel, HERO, SUIT CORSET (`jax.uscorset`).
 - **What she wears under it (Colin, Dec 23, "it puts the jean shorts on her which is weird"):** exactly what she wears. The suit NEVER adds or swaps clothes; with nothing on, her own covers show. One exception: the skater dress, whose skirt folds away, gets the shorts. No leggings any more; they are only a garment.
@@ -51,6 +51,9 @@ Colin on the third pass: "It is a big improvement as far as shape. But it filled
 - **No bigger offsets, a measured limit:** `cloth.mjs` gives each point of a garment the room it has below the plate beside it (`uuRoom`). Trousers and hems lie 3.5 mm further out over her hip cover, the corset 4 mm (`UU.up`). A jacket's hem lies 12 mm out over trousers. What hangs (skirt, knot, tied sleeves) is left out whole; a dress is tucked into the added shorts.
 - **RUN ORDER:** after `armour/make.mjs` or `outfits/make.mjs` the list is made again by itself. After changing only one plate row by hand: `node tools/armour/cloth.mjs`. If a garment's point count does not match the list (the OLD feet's shoes), it is drawn whole.
 - **The breakaway target** wears tank, shorts and corset, whole (no triangle left out: its plates fall off).
+
+## THE BAND of bare thigh (Dec 24, Colin: "a little bit of a gap where you can see a bit of her thigh under the ends of the shorts and above the armor")
+The shorts (`shorts`, `bikers`) end 5 to 7 cm higher and set one's thigh pieces start lower: sleeve top at t .52 - .035 cos (was .335 - .205 cos), shield from .49, strap at .64, hip shield shortened so that it lies on the shorts. The bare band standing is 5.2 to 7.8 cm all round. Runner, bruiser and street stop at the knee: 10 to 22 cm. **After any change of a short or a thigh plate: `node tools/outfits/thighgap.mjs`** (2 s, exit 1 if the band is under 4.5 or over 9; `V=1` = plate by plate).
 
 ## Nothing on her seat (third pass, Dec 23)
 (What this section says about leggings, `hip skirt` and `side shield` is history: see the section above.)
@@ -187,6 +190,42 @@ Colin: "transform armor", then one more level: machinery that grows over her fro
 - **Off:** plates loosen first, then the same way back, feet first, into the unit. **Cloth** pulls tight under a plate just before it lands (`OFZ`, `uuLine`); the soles lift her with `usRise()`.
 - Pictures: `images/feedback/bigpush/armour/transform.webp`. The clips `SUITUP`, `USP.put`, `USP.off` = the clock.
 `US.hot` (0..1: transform, dash, boost, fast skating, riding) drives the core's turn and light.
+
+## The sets (Dec 23): runner, bruiser, street, and every mix
+
+A suit is put together by SLOT: `torso`, `arms`, `legs`, `feet`. Each slot takes its plates from one set; four ones = the fitted suit as it always was (nothing of the sets is loaded then).
+
+| set | idea | picture |
+|---|---|---|
+| `one` | the fitted suit | |
+| `runner` | shins, forearms, spine, fins that point back | `images/reference/bigpush/armour/runner.webp` |
+| `bruiser` | big shoulders, big fists | `bruiser.webp` |
+| `street` | road signs, hubcaps, a tyre, belts; left and right differ | `street.webp` |
+
+**THE HOOK** (the wardrobe, prizes, a level): all on `JAX` too.
+- `armourSets()` -> `{ slots: [..], sets: [{ id, name }] }`
+- `armourNow()` -> `{ torso, arms, legs, feet }`
+- `await armourPut('runner')` or `await armourPut({ arms: 'bruiser' })` (what is left out stays). She takes the old suit off and the new one on; `{ quick: true }` = at once, `{ keep: false }` = not saved. Saved in `jax.armourset`. Address: `?armour=runner`. Perf panel, HERO: ARMOUR SET.
+
+**In the wardrobe and the paint shop** (`src/12zzs_ultraward.js`): the wardrobe's tab ARMOUR has FOR: ALL / CHEST / ARMS / LEGS / BOOTS and then the sets; a tap takes the old suit away and the new one grows over her. Hooks in others' files, one line each: `uwTab` in `12zzs_dressup.js`, `uwOf` + `uwPlaces` in `12zzw_paintshop.js` (on a mix, each set answers for its own plates: what a tap picks, which sticker places there are).
+
+**A set is one table**, `tools/armour/sets/<set>.mjs` (rows as in `design.mjs`; extras are explained at the top of `runner.mjs`: `slot`, `grp` = leaves together with, `sides: [1]` = her left only, `mix` = shared between two bones, `mid`, `tint` = its own colour until she is painted, zones with `ink` = print that stays on a paint job, `ink` + `w` = a printed line w cm wide). Surfaces for things that do not hug her (`tools/armour/surf.mjs`): `shell` (a tube round a limb), `card` (a flat thing: a sign), `onLimb` (a card on a limb), `blade`.
+1. `node tools/armour/make.mjs cyanbase <set>`: the plates, the picture, and what lies under them slot by slot (`cloth.mjs cyanbase <set>` alone after clothes changed; `cloth.mjs cyanbase slots` = the same for set one).
+2. One word in `UFS.sets` (`src/12zzs_ultrasets.js`). The transform, the breaking, paint, stickers, the steps and the showroom row need nothing.
+
+Several sets share ONE picture and ONE mesh: `ufsLay` packs each used slot's plates into a 2048 sheet. Same draws and programs as set one; triangles a side LOW: runner 3,000, street 3,200, bruiser 4,300 (set one 4,600).
+
+Showroom (`?sb=showroom&piece=armour-runner`, `armour-bruiser`, `armour-street`, `armour-one`): SUIT UP, OFF, BREAK, STEP 1-3 on a copy of her (`src/12zzzz_armourshow.js`).
+
+Known weak: the bruiser's shoulders come up beside her face when both arms go straight up (the slam), and its fists touch in a tight tuck. In a tuck the street knees stand off her shins a little.
+
+## In steps (`src/12zzs_ultratier.js`, Dec 23)
+
+Step 1 = spine + boots, 2 = arms + legs, 3 = the chest: the whole suit. `armourTier(0..3, { quick })`, `armourTier()` = where she is. Each step is a piece of the transform with its own clock (`S.clk`, five groups: spine, boots, arms, legs, chest; `null` = no steps, the suit runs on `US.sec` exactly as before). A step waits for the one below it (off: above it). What is hidden under the plates follows the steps (`utLists`, the slots' lists).
+
+The suit button stays all or nothing. **GROWS WITH POWER-UPS** (perf panel, HERO; OFF by default, `?grow=1`): each timed power-up she uses = one step up, 8 s after the last one ran out she loses a step every 2.5 s. Only steps the power-ups gave are taken back.
+
+Known: the plates of set one pull all her clothes snug from step 1 on. The street set has nothing on her spine but the unit, so its first step is the boots.
 
 ## The plates
 Read them from `usParts`, or print the table from the running suit: `node docs/ultra_suit_tools/viewer.mjs docs/ultra_suit_tools/table.js`.
