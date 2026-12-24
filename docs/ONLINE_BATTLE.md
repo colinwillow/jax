@@ -130,11 +130,14 @@ LONGWAVE (code letter W) needs nothing else than the battleground's part and thi
 ## THE PIT (`src/16u_netpit.js`)
 Codes with T (`?sb=pit&match=TXXX`, the creator adds `&host=1`), two people. Not over 16n: the pit's whole match is one object without a picture (`BPT.S`), so one phone owns it and the other shows it.
 - **pw**, 8 times a second from the owner: both sides' row, the robots that moved (7 bytes each, 9 in the air), the ones whose state changed (`r`), shots (3 bytes), what happened (`v`), team moves with a cable. `f` = all of it, for whoever comes in.
-- **pq** from the guest: where she is, and wishes (throw, bomb, buy, reserve, shot, blast, again), checked by the owner's own `bptAct`. A throw shows a ghost cube at once; the owner's cube takes its place (`tid`).
+- **pq** from the guest: where she is, and wishes (throw, bomb, buy, reserve, shot, blast, again), checked by the owner's own `bptAct`. A throw shows a ghost cube at once; the owner's cube takes its place (`tid`). A throw that finds its side full waits up to 1.5 s at the owner's (`NPT.held`), and the ghost stays up until then.
 - The guest shows everything `NPT.lag` late (0.15 s, more on a bad line) and glides between two messages; `bptStep` does nothing there. States start at their true moment (`tl`), not at the message.
 - Sides are the same on both phones. The guest stands at side 1; `NPT.dress` swaps paint and turns the floor, so ours is pink on both.
 - Gone: a robot plays on; whoever comes in takes its place. The owner gone or silent for 6 s: `NPT.heir`.
 - New in the pit's sim? A new array in `S` that is drawn has to be sent (`NPT.flush`, `NPT.row`); a new event travels by itself unless it is in `quiet`.
+
+## THE CHANGING ONE WITH A FRIEND
+Nothing of its own: the parts follow the match clock (`MOV.clock`), and the guest's clock follows the owner's. Checked with `&chg=1` on both pages. It has no code letter yet, so the menu can not open it for friends: it needs a second row in `maps` of `mother` in 17a, with a letter (C is free).
 
 ## COLOURS
 Ours is pink on our own phone, always. A rival wears its HOME's colour on every phone (robots, bars, pads, drivers, end card): `NBG.dress` (16q) swaps the picture of the three rival paints when the seats turn; CITY as a rival is cyan, because pink is ours.
