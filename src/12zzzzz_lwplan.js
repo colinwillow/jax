@@ -1,6 +1,7 @@
 // ================================================================ LONGWAVE, ITS PLAN (docs/LONGWAVE.md): one big battle map, 640 x 640 m, four homes. ?sb=longwave = ?sb=roads&bat=1&lw=1&mom=1.
 //   Only numbers and heights, no picture: the game (12zzzzz_longwave) and the paper (tools/battle/layouts/longwave.py) read this same file. Metres, x east, z south, y 0 = the low ground, the water at -1.6.
 //   A ROAD is a list of corners: [x, z, R = the corner's round, y = the height there, flags]. Straight between, a true arc in every corner. R 0 = no corner, only a height on the way. flags: b = from here on a bridge (the land runs on below).
+function LWV_NOSWING() { try { return typeof location !== 'undefined' && (/[?&]lwswing=0/.test(location.search) || localStorage.getItem('jax.lwswing') === '0' && !/[?&]lwswing=1/.test(location.search)); } catch (e) { return false; } }
 const lwvMake = () => {
   const S = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, hsh = (x, z) => { const v = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return v - Math.floor(v); };
   const N = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, s = t => t * t * (3 - 2 * t), a = hsh(i, j), b = hsh(i + 1, j), c = hsh(i, j + 1), d = hsh(i + 1, j + 1); return (a + (b - a) * s(u) + (c - a) * s(v) + (a - b - c + d) * s(u) * s(v)) * 2 - 1; };
@@ -31,6 +32,8 @@ const lwvMake = () => {
     { n: 'lane', dirt: 1, w: 4, c: [[-138, 116, 0, 3.8], [-126.5, 98, 16, 3], [-126.5, 0, 0, 2.4], [-126.5, -98, 16, 3], [-138, -116, 0, 3.6]] },
     /* the back way up to HIGHROCK, from the north mouth of the cut to a wall you can drive through */
     { n: 'backA', dirt: 1, w: 4, c: [[-140, -120, 0, 3.6], [-172, -122, 12, 5.2], [-190, -146, 14, 8.6], [-190, -180, 0, 11]] },
+    /* THE TURNING BRIDGE's two quays (12zzzzzz_lwswing): from the ring to the east gap, from the gap over the isle to the race road. They stay last but one: what is laid out along the roads keeps its order */
+    ...(typeof LWV_NOSWING === 'function' && LWV_NOSWING() ? [] : [{ n: 'quayW', w: 6, quay: 1, c: [[50, 3, 0, 3, 'b'], [60, 3, 0, 3.05], [95.9, 3, 0, 8.42]] }, { n: 'quayE', w: 6, quay: 1, c: [[250, 20, 0, 11.3, 'b'], [184.1, 3, 0, 8.42]] }]),
     /* a worn track from THE SINK's front to the shore */
     { n: 'shore', dirt: 1, w: 4, c: [[228, 208, 0, 1], [228, 178, 0, .4], [230, 160, 0, -1]] }];
   // ---- THE MOUNTAIN, inside the loop's square: a foot, a top, a track that winds up it. THE CUT = the jump road's slot through it
@@ -66,5 +69,5 @@ const lwvMake = () => {
     /* the mountain: an oval cone; the track is a shelf that winds once and a half round it. th = the turn, k = 0 at the top, 1 at the foot */
     mount(x, z) { const M = MOUNT, dx = (x - M.x) / M.rx, dz = (z - M.z) / M.rz, k = Math.hypot(dx, dz); if (k > 1.02) return -99; const kk = Math.max(0, (k - M.flat / M.rx) / (1 - M.flat / M.rx)), n = 1.6 * N(x * .09, z * .09) * S(0, .2, kk); return M.top * (1 - Math.pow(kk, .85)) + n * .6; } };
   return P; };
-const LWV = { on: typeof location !== 'undefined' && /[?&]lw=1\b/.test(location.search) && /[?&]bat=1\b/.test(location.search) };
+const LWV = { on: typeof location !== 'undefined' && /[?&]lw=1\b/.test(location.search) && /[?&]bat=1\b/.test(location.search), swing: !LWV_NOSWING() };
 if (LWV.on) { for (const k in BGP) delete BGP[k]; Object.assign(BGP, lwvMake()); }
