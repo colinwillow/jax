@@ -42,3 +42,15 @@ Colin's art. Player: `src/12z_alleyads.js`. Art, table and the packed texture: `
 - 15 boards, one tower wrapped round its corner (MORE), one neon bowl on a roof, cloths + lanterns over the street; one mesh, one draw. `ADB.plan` is the list: `i` the road sample where the bend begins, `w` x `h` metres, `y` its foot over the road, `a` the shader's ad slot (`ADBA`: 4-7 playing, 9-10 one still frame, 8 the MORE close-ups, 11 MORE whole), `st` 1 half dead, 2 torn, 3 painted on bricks, 4 turning slats, 5 paper under lamps, 6 a good screen.
 - A board finds its own place: past the bend, clear of every road, and the plain blocks in front of it step aside (`adbZones`).
 - Same textures as the alley (atlas + `more.ktx2`), nothing uploaded while playing. Perf panel: VEHICLES/ROADS > DRIVE BILLBOARDS.
+
+## The city's painted ads (Colin, Dec 24: every generic board drawn by code gets a painting)
+
+**State: ready to paint, nothing painted yet.** The painting account ran out of credits (Dec 24, 00:35 UTC). Until there are paintings the game shows the old boards.
+
+- **What is drawn by code today:** `images/feedback/bigpush/ads/inventory_before.webp` (the nine open-air places, then the construct's posters, the first nap yard, the slackjaws' test screen). `node tools/ads/dump.mjs <outdir>` takes it again: every place's sheet with its cells numbered.
+- **The list:** `images/reference/ads_city/ads.json`, 33 ads. One entry: `px` its size in the game, `at` which cells it covers (`place:cell`), `words` (the first is the biggest), `colours`, `what` the scene, `who` the characters that go along as pictures (`jaw`, `jaws`, `robots`, `fuse`).
+- **Paint:** `python3 tools/ads/paint.py outside park nosoap swim` (four at a time; `N=2` two of each; `AGAIN="..."` what to fix). It always sends real pictures: the girl in the shop for the render style, a sheet of Colin's own ads for humour and layout, then the characters. Masters land beside `ads.json`, the tokens of every picture in `cost.csv`. **Read the lettering by eye** before using one.
+- **Into the game:** `python3 tools/ads/pack.py` cuts each master to its size (`images/ads/city/`) and writes the table in `src/12zzzz_cityads.js`. No master: the old board stays.
+- **Cost in the game:** none in texture memory, draws or programs. The painting is drawn into the place's own sheet, on the spot the old board had; only a small file is fetched when the place is built. No place's layout changes. Off: `localStorage jax.cityads = OFF`.
+- **To do:** 1. the four pilots (`outside park nosoap swim`), 2. the rest, 3. the plain signs (VALET, EXIT CLOSED, NAP YARD, MONEY LAUNDERING...) as hand-painted plates, 4. the construct's eight posters + `12zq_napyard`'s sheet from the same paintings, 5. four to six of the best animated: those need frames in the compressed atlas (`A.ad`, `A.plays` in the open-air kit already play it).
+- Left alone: Colin's ads, shop names, the carved prints on the shop fronts, the tram, the cube race.
