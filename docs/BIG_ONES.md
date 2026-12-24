@@ -34,10 +34,10 @@ The small ones stay as they were. The yard things of the battleground (3 m) are 
 
 | | BIG GUN | BIG HIVE | BIG LUG |
 |---|---|---|---|
-| chips | 30 | 28 | 36 |
+| chips | 24 | 22 | 28 |
 | health | 240 | 170, 230, 300 (three stages) | 340 |
 | height | 5.2 m | 3.1, 4.3, 6 m | 4.7 m |
-| does | one shell every 4 s, 40 m, throws and breaks everything within 3.5 m; what hides behind a wall gets a high shot over it (`BTU.lob`) | left alone it grows; from stage 2 on it lets out one BRUTE (1.7 m) every 36, then 25 s, two at most | walks to the Mother it is after: gun arm 15 m, stamps 3.4 m round its boot, jumps over what it cannot break |
+| does | one shell every 4.6 s, 40 m, throws and breaks everything within 3.5 m; what hides behind a wall gets a high shot over it (`BTU.lob`) | left alone it grows; from stage 2 on it lets out one BRUTE (1.7 m) every 36, then 25 s, two at most | walks (2.8 m/s) to the Mother it is after: gun arm 15 m, stamps 3.4 m round its boot, jumps over what it cannot break |
 | weak spot | the drum behind (x3), any shot from behind x2 | the pump behind (x3), the open gate (x2.5) | the pack behind (x2), its head (x1.6), from its shoulders (x2) |
 | breaks | shoulder plates, one leg buckles, slower; then leg by leg, then it bursts | plates fall off one by one, it shakes, the lid goes up like a cork | plates, claw arm, a leg (then it crawls), kneels, bursts |
 
@@ -45,7 +45,26 @@ A car into BIG LUG faster than 6 m/s: it is down on its knees for 3.4 s. Slow ca
 
 **Files:** `src/12zzzzz_big0.js` (what they share: `BIGO`, `bigKind`, the blow `bigBlast`, the end, who buys them, the switches), `12zzzzz_bigtower.js` (`BTU`), `12zzzzz_bighive.js` (`BHU`, the brute `BRU`), `12zzzzz_biglug.js` (`BLU`). Switches: debug panel, DEPLOY, `BIG GUN / BIG HIVE / BIG LUG (BIG): ON / OFF`.
 **A rival buys one** by saving: `BIGO.from` s into the match the first time, `BIGO.save` s after each one (mtgBrain in big0).
+**Who hurts them:** her shots count once, a rival hero's 2.2 times, a small robot's bolts 2.5 times (`BIGO.foes`); heroes see them from 27 m, small robots turn off their way from 34 m. Without this nobody attacked them (2 of 18 ever fell).
 **To look at one:** `node tools/battle/bigview.mjs` (model alone); in a match: paste `tools/battle/bigshow.js` with live.mjs, then `bzPlay('')`, `bzThrow(0, 'bigtower', 8, 10)`, `bzStep(5)`, `bzCam(__B.site, __B.yaw, .6, 12, 4, 2.4)`. `tools/battle/bighot.mjs` puts a changed file into the running game.
 
 **LOW phone, three big ones + 12 walkers in view:** 104 draws, 185k triangles (without the three: 114 draws, 167k; drawn whole only nearer than about 10 m).
 **Trap:** never freeze the game with `update(0)`: cars and walkers divide by the step, everything they touch turns NaN and the floor search never ends. bigshow.js uses 1e-4.
+
+## BUILD 4: 20 self-played matches (level medium, the settings of build 3331)
+
+| | battleground, 4 sides | arena, 2 sides |
+|---|---|---|
+| matches | 13 | 7 |
+| length, mean (shortest to longest) | 396 s (351 to 439) | 373 s (345 to 426) |
+| over 7 minutes | 3 | 1 |
+| big ones for each side | 2.2 | 1.6 |
+| first one of a match (median) | 101 s | 136 s |
+| shot down before the end | 42 of 113, after 120 s on average | 7 of 23, after 80 s |
+| robots killed by them, a match | 55 | 18 |
+| their share of the harm to the Mothers | 2 to 36 %, mean 20 % | 0 to 34 %, mean 14 % |
+| the winner had bought the most of them | alone 0 times, equal 5 times, of 13 | alone 5 times, equal 2 times, of 7 |
+
+No errors in any of them. The share is rough: it is counted before the match's own multipliers (ramp, open oven). In the arena the winner never had fewer than the other; in three of the five the extra one was bought in the last 25 s, when it no longer mattered. Seven matches are few: if the arena feels decided by them, raise the prices there first.
+**To turn it:** prices `c` in each bigKind(); how often rivals buy `BIGO.from / save / purse`; how tough against rivals `BIGO.foes`; the gun `BTU.cool, BTU.d`; brute `BRU.d.mom`; BIG LUG `BLU.walk, hp, stomp`.
+**Not checked:** a real phone and its frame time, two players over the network, the sounds by ear, a gate breaking under BIG LUG, throwing one from the wheel with a finger (the purchase itself was run in code: paid once, a second one refused).

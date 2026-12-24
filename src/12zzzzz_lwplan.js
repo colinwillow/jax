@@ -5,7 +5,7 @@ const lwvMake = () => {
   const S = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, hsh = (x, z) => { const v = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return v - Math.floor(v); };
   const N = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j, s = t => t * t * (3 - 2 * t), a = hsh(i, j), b = hsh(i + 1, j), c = hsh(i, j + 1), d = hsh(i + 1, j + 1); return (a + (b - a) * s(u) + (c - a) * s(v) + (a - b - c + d) * s(u) * s(v)) * 2 - 1; };
   // ---- THE HOMES. x, z = the Mother; y = the yard's height; half = half the home's area (a square with round corners)
-  const homes = [{ n: 'HIGHROCK', x: -228, z: -228, y: 11, half: 58, edge: 9 /* m its cliff takes to fall */, c: 0xff3f95 }, { n: 'HARBOUR', x: 228, z: -228, y: 1.6, half: 58, edge: 16, c: 0xffa31a }, { n: 'THE PIT', x: 228, z: 228, y: 1, half: 58, edge: 16, berm: 5.5 /* a wall of earth round it */, gap: [262, 170], c: 0x86d62a }, { n: 'THE BANK', x: -228, z: 228, y: 6, half: 58, edge: 13, c: 0x8f6bff }];
+  const homes = [{ n: 'HIGHROCK', x: -228, z: -228, y: 11, half: 58, edge: 9 /* m its cliff takes to fall */, c: 0xff3f95 }, { n: 'HARBOUR', x: 228, z: -228, y: 1.6, half: 58, edge: 16, c: 0xffa31a }, { n: 'THE SINK', x: 228, z: 228, y: 1, half: 58, edge: 16, berm: 5.5 /* a wall of earth round it */, gap: [262, 170], c: 0x86d62a }, { n: 'THE BANK', x: -228, z: 228, y: 6, half: 58, edge: 13, c: 0x8f6bff }];
   // ---- THE ROADS
   const roads = [
     { n: 'loop', closed: 1, w: 12, c: [[-300, -300, 60, 15.5, 'b'], [-140, -300, 0, 17], [20, -300, 0, 17.5], [140, -300, 45, 12], [140, -228, 0, 7.6, ''], [140, -185, 0, 4.6], [140, -140, 45, 4], [185, -140, 0, 4], [250, -140, 45, 6, 'b'], [250, 35, 70, 11], [300, 85, 70, 14], [300, 300, 60, 16.5], [140, 300, 0, 12.5], [-20, 300, 0, 12], [-140, 300, 45, 11], [-140, 228, 0, 7.6, ''], [-140, 185, 0, 4.8], [-140, 140, 45, 4.3], [-185, 140, 0, 4.2], [-250, 140, 45, 4], [-250, 85, 0, 4.2], [-250, 0, 0, 8], [-250, -85, 45, 13], [-140, -85, 0, 15, 'b'], [-90, -85, 45, 15.5, ''], [-90, 85, 45, 15, 'b'], [-250, 85, 0, 14.2], [-300, 85, 38, 14], [-300, -140, 0, 15, '']] },
@@ -18,18 +18,20 @@ const lwvMake = () => {
     { n: 'jumpW', w: 7, c: [[-140, 185, 0, 4.8], [-140, 116, 0, 4.2], [-140, 98, 0, 3.6, 'b'], [-140, 72, 0, 3.8], [-140, 44, 0, 8.5, 'g'], [-140, -44, 0, 8.5, 'b'], [-140, -72, 0, 3.8], [-140, -100, 0, 3.4, ''], [-140, -140, 0, 3.6]] },
     /* what is left of the square's two corners */
     { n: 'cornerA', w: 7, c: [[-140, -140, 0, 3.6], [-84, -140, 0, 3.6]] }, { n: 'cornerC', w: 7, c: [[140, 140, 0, 3.6], [84, 140, 0, 3.6]] },
+    /* out of the south field straight over the crossroads into THE SINK's gate (without it the road's bank threw cars over the yard's wall) */
+    { n: 'fieldC', dirt: 1, w: 4.5, c: [[56, 228, 0, 1], [118, 228, 0, 4.4], [140, 228, 0, 5]] },
     { n: 'gateA', w: 6, c: [[-140, -228, 0, 11], [-206, -228, 0, 11]] }, { n: 'gateB', w: 6, c: [[140, -228, 0, 7.6], [156, -228, 0, 6.4], [206, -228, 0, 1.6]] }, { n: 'gateC', w: 6, c: [[140, 228, 0, 5], [206, 228, 0, 1]] }, { n: 'gateD', w: 6, c: [[-140, 228, 0, 7.6], [-206, 228, 0, 6]] },
     { n: 'frontB', w: 6, c: [[185, -140, 0, 4], [185, -184, 14, 3], [228, -184, 14, 2], [228, -208, 0, 1.6]] }, { n: 'frontD', w: 6, c: [[-185, 140, 0, 4.2], [-185, 184, 14, 5], [-228, 184, 14, 6], [-228, 208, 0, 6]] },
     /* the ring in the middle, and four spokes to the corners of the square */
     { n: 'ring', closed: 1, w: 8, c: [[-50, -50, 49.9, 3], [50, -50, 49.9, 3], [50, 50, 49.9, 3], [-50, 50, 49.9, 3]] },
-    { n: 'spokeA', w: 6, c: [[-41, -41, 0, 3], [-135, -135, 0, 3.6]] }, { n: 'spokeB', w: 6, c: [[41, -41, 0, 3, 'b'], [106, -106, 0, 4, ''], [140, -140, 0, 4]] }, { n: 'spokeC', w: 6, c: [[41, 41, 0, 3, 'b'], [106, 106, 0, 3.6, ''], [135, 135, 0, 3.6]] }, { n: 'spokeD', w: 6, c: [[-41, 41, 0, 3], [-120, 120, 0, 4.2], [-140, 140, 0, 4.2]] },
+    { n: 'spokeA', w: 6, c: [[-41, -41, 0, 3], [-135, -135, 0, 3.6]] }, { n: 'spokeB', w: 6, c: [[41, -41, 0, 3, 'b'], [106, -106, 0, 4, ''], [140, -140, 0, 4]] }, { n: 'spokeC', w: 6, c: [[41, 41, 0, 3, 'b'], [106, 106, 0, 3.6, ''], [140, 140, 0, 3.6]] }, { n: 'spokeD', w: 6, c: [[-41, 41, 0, 3], [-120, 120, 0, 4.2], [-140, 140, 0, 4.2]] },
     /* THE PASS: over the mountain from one front gate to the other, on bridges over the race road; THE SUMMIT TRACK climbs from its middle; THE LANE = the floor of the cut, under the jump (a wall to drive through stands in it) */
     { n: 'pass', w: 5, c: [[-228, -208, 0, 11], [-228, -196, 10, 11], [-212, -176, 10, 12], [-212, -140, 0, 16.5, 'b'], [-212, -85, 0, 23.5], [-212, -66, 0, 25, ''], [-212, -48, 13, 26.5], [-176, -48, 13, 30], [-176, 0, 0, 32], [-176, 48, 13, 30], [-212, 48, 13, 26.5], [-212, 66, 0, 25, 'b'], [-212, 85, 0, 22.8], [-212, 140, 0, 12], [-212, 172, 0, 6], [-212, 184, 0, 5.8]] },
-    { n: 'summit', dirt: 1, w: 4, c: [[-212, 56, 0, 25.8], [-213, 34, 0, 28.5], [-215, -24, 13, 42.5], [-193, -28, 9, 47], [-193, -12, 0, 50]] },
+    { n: 'summit', dirt: 1, w: 4, c: [[-212, 66, 0, 25], [-212, 54, 0, 26], [-213, 34, 0, 28.7], [-215, -24, 13, 42.5], [-193, -28, 9, 47], [-193, -12, 0, 50]] },
     { n: 'lane', dirt: 1, w: 4, c: [[-138, 116, 0, 3.8], [-126.5, 98, 16, 3], [-126.5, 0, 0, 2.4], [-126.5, -98, 16, 3], [-138, -116, 0, 3.6]] },
     /* the back way up to HIGHROCK, from the north mouth of the cut to a wall you can drive through */
     { n: 'backA', dirt: 1, w: 4, c: [[-140, -120, 0, 3.6], [-172, -122, 12, 5.2], [-190, -146, 14, 8.6], [-190, -180, 0, 11]] },
-    /* a worn track from THE PIT's front to the shore */
+    /* a worn track from THE SINK's front to the shore */
     { n: 'shore', dirt: 1, w: 4, c: [[228, 208, 0, 1], [228, 178, 0, .4], [230, 160, 0, -1]] }];
   // ---- THE MOUNTAIN, inside the loop's square: a foot, a top, a track that winds up it. THE CUT = the jump road's slot through it
   const MOUNT = { x: -193, z: 0, top: 50, flat: 11 /* half the top */, rx: 47, rz: 70, track: 8 /* wide */, cut: { x0: -151, x1: -121, z: 74, y: 2.2 /* its floor */, top: 14 /* the rock beside it */, w: -176, e: -100 } };
