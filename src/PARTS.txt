@@ -545,3 +545,4 @@
 15g_ridepaint
 15h_skysecret
 15i_cityrides
+15j_racemode
