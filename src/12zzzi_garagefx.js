@@ -25,7 +25,7 @@ function grfPlay(s) { const P = player, d = grfFwd(); P.yaw = DRS.face; if (weap
   if (s === 'land') { P.jumpBuf = .15; input.jump = true; setTimeout(() => { input.jump = false; }, 260); GRF.air = .12; return 1.9; }
   if (s === 'blast') { meleeGo({ x: 0, y: 1 }, false); GRF.boom = .3; return 1.7; }
   return 9; }
-function grfBoom() { const S = fxsS('blast'), p = _gfa.copy(player.pos).addScaledVector(grfFwd(), 1.35).setY(DRS.O.y + .35).clone(), up = new THREE.Vector3(0, 1, 0); if (S) fxsBlast(FXS.main, S, p, 1.7, up); else { const m = STY.mine; STY.mine = true; try { styNade(p, null, 1.7); } finally { STY.mine = m; } } try { sfx('boom', .32, 1.1); } catch (e) {} }
+function grfBoom() { const S = fxsS('blast'), p = _gfa.copy(player.pos).addScaledVector(grfFwd(), 1.35).setY(DRS.O.y + .35).clone(), up = new THREE.Vector3(0, 1, 0); if (BLS.on && !FXS.drawnBlast && blsNade(p, up, 1.7, { h: .35 })) { /* 12zzzj: the layered balls */ } else if (S) fxsBlast(FXS.main, S, p, 1.7, up); else { const m = STY.mine; STY.mine = true; try { styNade(p, null, 1.7); } finally { STY.mine = m; } } try { sfx('boom', .32, 1.1); } catch (e) {} }
 /* what burns all the time: her boots, her pack, the car's pipes, its tyres */
 function grfHold(s, dt) { const Q = FXS.main; if (!Q) return; const S = fxsS(s), R = Math.random;
   if (s === 'jetfeet' || s === 'jetpack') { const B = GRF.bones || (GRF.bones = (() => { const o = {}; model.traverse(b => { if (b.isBone) { const n = b.name.replace(/^mixamorig[:_]?/i, ''); if (/^(LeftFoot|RightFoot|Spine2|Spine1)$/.test(n)) o[n] = b; } }); return o; })()); let i = 0; for (const k of [-1, 1]) { const d = new THREE.Vector3(0, -1, 0), p = _gfa;
