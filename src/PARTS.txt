@@ -572,6 +572,7 @@
 15p_racecube
 15q_racecity
 15r_cityjump
+15r_citycut
 15r_citysee
 12zzzzz_rgkit
 12zzzzz_racegarage
