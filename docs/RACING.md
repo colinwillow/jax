@@ -92,6 +92,8 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 - Six coloured worlds, lit arrow boards, the edges (big moment) and the boost-only short cut (choice) were there. New: 14 rubber ducks in sunglasses on the harbour side at 958 m, 70 m before an edge; the middle one is bigger than the car. They squeak, bounce on ahead and go over the edge with everybody. A small one costs 1 % of her speed, the big one 7 %.
 - Dec 24, whole races by the autopilot: easy won by 8 s, medium 6th by 3 s, hard 6th by 10 s, no falls; upright mean 70 to 74 draws, 133 to 154k, over budget only at the start line (246k).
 
+- The pillar of light beside the road was a tube in the hub's night sky (`night sky rings`, 00_core) that travels with the player; races leave it out (15j).
+
 ### POWER-UPS IN A RACE (`src/15u_raceitems.js`, numbers `RCIL`)
 Rivals take the same pick-ups as the player (taken = gone for everybody) and use three of the four: OVERDRIVE to catch up, one WASP at whoever is ahead (player, other people, each other), one BURR for whoever is behind. RIPPER is the player's only.
 | | thinks before using | aims at a person | leaves that person alone after |
@@ -115,6 +117,11 @@ Measured with two browsers, 150 ms and 3 % loss: rivals within 1 to 2 m of each 
 | CUBE RACE | 1st by 4.4 and 5.1 s | 3rd | 5th |
 | CITY LAP | 1st by 4.1 s | 3rd, 3rd | 6th, 0.8 s behind 5th |
 
+### MOVING PIECES (`src/15u_racemoves.js`, the shared kit of docs/MOVING_MAPS.md)
+**FUN TRACK: THE SWITCH**, 3,521 m, between the second and the third stomper. Two plates side by side, one always up as a 2.5 m ramp with a power-up over its end and chips coming down after it, the other flat. They swap every 8 s, 3 s of flashing arrows and lamps before. The arrow beside the road is green on the side that is up. First and last car meet it differently, and each race starts at another moment of it (one lap, so "from lap to lap" is "from race to race").
+Where they are = the race's clock and number, nothing is sent. Driven at 34 and 46 m/s: 0.75 s in the air, lands 60 m before the next stomper; the power-up is caught at 34 m/s, missed at 46. A plate that swaps under a car at 30 m/s does nothing bad. Three phones on a bad line: at most 2 % of the way (4 cm) apart. Cost: 5 draws, 6k triangles. Off: `jax.racemoves` = OFF. ![switch](../images/feedback/racing_switch.jpg)
+The other three tracks have none yet.
+
 ### Night and light, all hill tracks
 - The moon lies on FUN TRACK's tarmac and grass too (end of `12zzz_funart.js`); the road was nearly black between its lines. ![night](../images/feedback/racing_night.jpg)
 
@@ -123,7 +130,6 @@ Measured with two browsers, 150 ms and 3 % loss: rivals within 1 to 2 m of each 
 - Rivals do not use power-ups. They can be shot on all tracks now (city and cube: `src/15p_rivalhit.js`: a bullet takes 3.5 % of their speed, about 1.5 s of steady fire or one blast close by spins them round and they drop to walking pace; 4 s safe after that; never in the air).
 - Balance is set for an autopilot (THE LEVELS above). A person has to say whether it feels right.
 - Over budget (160 draws / 220k, LOW, upright): the city's shop street, 3,730 to 3,800 m (237k alone; five rivals placed close ahead: 253k at night, 276k in the evening; a whole medium race at night peaked at 230k, driven with the change named next still in). Tried and taken out: full detail for only one rival there, no gain, the cube's start line (246k), the intro films.
-- **A pale green-white PILLAR OF LIGHT, cause not found.** Seen on THE PEAK by day and night, left of the road near 990 m (`look.sh 330`, sideways), for some ten seconds, not every time; probably the one in the city's film. Ruled out: the sun shafts (switched off, it still stood there), gun beacons (none on the page), every ShaderMaterial mesh. Hiding all MeshBasicMaterial meshes took it away once.
 - Online each phone has its own snowmen, pins, boxes and ducks.
 - Colours: evening and dream looked at on FUN TRACK and THE PEAK; the city in all four ([evening](../images/feedback/racing_city_evening.jpg)); the cube has its own six lights.
 

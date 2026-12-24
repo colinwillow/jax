@@ -631,6 +631,7 @@
 15s_racefriends
 15t_racetwo
 15u_raceitems
+15u_racemoves
 16a_sideview
 16b_reveal
 15wa_things
