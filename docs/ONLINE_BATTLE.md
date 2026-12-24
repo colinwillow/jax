@@ -71,6 +71,37 @@ Checked with two browsers, the same car, the same camera, the same moment (`tool
 - [x] the driver: seat, outfit
 - [ ] armour change in mid game, tricks in the air (seen by position only), tyre marks + smoke + spray (built, not compared), engine sound of others (not built)
 
+## MOTHER MATCH ONLINE (`src/16n_netbattle.js`): what is sent, how often, how big
+
+One phone OWNS the match (the room's first phone; `NBT.own`): the clock, the chips, both Mothers, every robot's brain, every hit on a robot, pod or Mother. The other phones run the same models and the same
+animation, but no brains: they put things where the owner says. Each phone still owns its own hero: her moves, her health, her K.O. A robot's bolt hurts a hero only on that hero's own phone, where she could see it and dodge it.
+
+SEATS: a player has a fixed seat (0..3) for the whole match; that is what travels. On a screen its own seat is always side 0 (pink, "ours"): local side = (seat - my seat + N) % N. A guest's places are turned to match (`NBT.flip`).
+EVERY THING THE OWNER HAS (ball, hive, tower, robot, upgrade, big one) has a number `n` (u16) for the match.
+
+| message | who | when | what | size |
+|---|---|---|---|---|
+| `bw` world | owner to all | 7 a second | clock; per seat chips, Mother health, her state, press; then only what CHANGED: robots that moved (number, place, yaw, health, target), flyers that moved | 150 + 12 a robot or flyer (3 more when its target changed) bytes, x 1.33 (base64) |
+| `bx` things | owner to all | with the next `bw`, only when something happened | list of: thrown (kind, seat, place, speed), settled (place, yaw), gone (why, from where), upgrade, Mother at work / her child, chips dropped (number, place, speed), chip taken (by whom), hop, K.O., the power taken, the end (winner, all numbers of the end card) | 40 to 90 bytes each |
+| `bs` start / whole state | owner to one phone, or all | at the start, when somebody comes (back), after an owner change | everything that stands, every chip, all purses, seats | 3 to 8 kB, once |
+| `bq` wishes | guest to owner | when it happens | throw (kind, hand, speed), buy (thing, what), order (robots, order, place), hit (thing, how much, from where; those of one frame added up), chip touched, K.O. (by whom) | 40 to 120 bytes |
+| `state` pose, packed (`src/16m_netpose.js`, all modes) | everyone | 15 a second | the hero: a bone in 4 bytes, only bones that turned, only fields that changed; all of it once a second | 370 to 400 bytes on average (was 970 to 1,800) |
+
+WHAT IS NOT SENT: single bolts. The owner sends who a robot shoots at; each phone lets it shoot at its real pace. What a bolt does to a robot or a Mother comes from the owner as health, what it does to a hero is that hero's phone's.
+WHAT A GUEST DOES AT ONCE, before the answer: its throw leaves the hand, its chip flies to it, its hits spark. If the owner says no, the ball is put away and the chip lies there again.
+COMING AND GOING: a phone without a match says `hi` to all (match number + seat of the tab's last match, `jax.nbt`). An owner answers with `bs` when the seat fits, else the first phone starts a new match 3.5 s after somebody came. Somebody leaves: a machine hero takes that seat (`NBT.bots`).
+The owner leaves: the first person in the row of seats goes on with everything it has on its screen (`NBT.heir`); `ep` counts the owners, so one that slept and wakes up gives way to the later one.
+FRIENDS: the menu does it (17a_onemenu, docs/MENU_FLOW.md): the row has `on: 'f', key: 'M'`, a code that starts with M opens Mother Match. `src/16o_battlefriends.js` opens the room and shows the waiting card. The room runs as `vs`.
+TEST: `node tools/netplay.mjs <dir> 2 'sb=roads&two=1&mom=1'` (MODE=vs), then `tools/netbattle_match.js` as `x.js`: two test players throw, buy, fight; both sides' numbers are written next to each other every 18 s and at the end.
+HEALING: every value is sent whole, never as a difference, so a phone that missed something is right again with the next message; a full `bs` follows a reconnect.
+
+WHAT A NEW ROBOT HAS TO KEEP so that it works here: its place in `B.site`, its heading in `B.yaw`, its health in `B.hp`, its target in `B.swm.G`; its decisions in `swmWalk` / `swmPlan` / `K.post` (these do not run on a guest), its looks in `K.gait` / `K.live`
+(these run everywhere and may only read). Something it does once (jumps on another, is thrown, opens) = `nbtAct(B, 'name', {numbers})`, played on every phone by `NBT.act.name(B, o)`. Who carries it: `B.on` = the carrier (a B), nothing else.
+
+## ROBOT TEAM-UPS (`src/16p_netteams.js`)
+The owner decides. In `bw`: `ts` [id, row, seat, what the row's find() gave], `tp` [id, phase], `te` [id, broken], `tb` [place] = a bomb went off in somebody's hands. A guest runs the same row's tick for the looks (as `NBT.sim`: nothing there is a hit), its flyers held to the owner's places; behind on a phase, it hurries. A guest who shoots a bomb asks (`bq` `bm`).
+A NEW ROW works by itself when its find() gives robots, hives, targets or plain numbers, and it changes phase with `rtPh`.
+
 ## THE RACE (`src/15l_netrace.js`)
 - **The host runs the rivals and decides.** Everybody drives their own car and says how far they are; the host sends the order four times a second and the table. All times count on the host's clock (ping), so the countdown and GO fall together.
 - **Boxes:** person 1 to 4 get the two back rows; rivals fill to six cars. Two people = 4 rivals, four people = 2.

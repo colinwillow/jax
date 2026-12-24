@@ -13,7 +13,7 @@ const rtN = (k, w) => { const o = RTW.n[k] || (RTW.n[k] = { start: 0, act: 0, en
 /* how big a flyer is against the small ones (a battleground yard's hive is three times the size, its flyers too) */
 const rtSc = u => u.B.R.root.scale.x / HVU.S, rtFree = u => u.alive && !u.tm && !u.ret && (u.tmR || 0) < RTW.t && swmOn(u) && u.B.st === 'live' && (u.fly ? u.b.st === 'fly' : !(u.B.w && u.B.w.jet) && !u.B.tmF && !(u.B.stg > 0) && !(u.B.sq > 0));
 const rtFlyers = (s, k = .6) => swmOwnL(s).filter(u => u.fly && u.B.K.k === 'ball' && rtFree(u) && u.b.hp >= u.max * k), rtNear = (L, p) => L.sort((a, b) => a.p.distanceToSquared(p) - b.p.distanceToSquared(p));
-const rtSides = () => SWM.BY ? SWM.BY.length : 2, rtPlay = () => !(typeof NET !== 'undefined' && NET.on) && !(MGM.on && !mtgPlay());
+const rtSides = () => SWM.BY ? SWM.BY.length : 2, rtPlay = () => (typeof NBT !== 'undefined' && NBT.on ? !NBT.guest : !(typeof NET !== 'undefined' && NET.on)) /* (16p_netteams) with friends the match's owner decides */ && !(MGM.on && !mtgPlay());
 
 // ---- THE CLOCK
 function rtStart(k, s, o) { const T = Object.assign({ id: ++RTW.id, k, s, ph: 'call', t: 0, t0: RTW.t, c: [], a: null }, o); for (const u of rtAll(T)) { u.tm = T; u.T = u.G = null; u.m = 'team'; } RTW.L.push(T); RTW.cd[s + k] = RTW.t + 99; rtN(k, 'start'); rtEv('call', T); return T; }
