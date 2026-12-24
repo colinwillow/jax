@@ -271,6 +271,7 @@ function update(dt) {
   if ((jetOn || jetHov) && !P.jcWas && P.vel.y < -1) jcStart(P); P.jcWas = jetOn || jetHov; /* (869) the jetpack lighting / its hover while falling: the same eased catch */
   jcTick(P, vyIn, holdJ || jetOn || jetHov || !!P.hoverOn, dt);
   JET.on = jetOn; if (jetOn) CAMAUTO.jumped = true; jetSound(jetOn, dt); // (build 174) the jet roar
+  if (typeof supMove === 'function') supMove(P, dt);   /* (12zzz_supers) a super's machine moves her */
   // move, one axis at a time
   const wasGrounded = P.grounded; P.wasGnd = wasGrounded; /* (05z 1738: the skate evade's landing test) */ const snapY0 = P.pos.y, snapV0 = P.vel.y; // (build 285) the SNAP watch (below)
   P.grounded = false;
@@ -1641,9 +1642,14 @@ const SANDBOXES = [
   { q: 'sb=canal', name: 'THE CANAL ALLEY', d: 'city piece: a green canal under a fat leaking pipe. TURN THE RED VALVE and it runs empty (docs/CITY_PIECES.md)' },
   { q: 'sb=rooflaundry', name: 'THE ROOF LAUNDRY', d: 'city piece: a money laundering service on a wet roof. HIT THE RED BOX and the clothes carousel spins up (docs/CITY_PIECES.md)' },
   { q: 'sb=noodlelane', name: 'THE NOODLE LANE', d: 'city piece: a bent lane under dripping tarps with one long counter. RING THE BELL and the cook throws (docs/CITY_PIECES.md)' },
+  { q: 'sb=scrapyard', name: 'THE SCRAPYARD CORNER', d: 'city piece: a yellow crane asleep between walls of dead cars. SHOOT ITS EYE and it wakes up hungry (docs/CITY_PIECES.md)' },
+  { q: 'sb=playground', name: 'THE DEAD PLAYGROUND', d: 'city piece: a lost playground under a crooked billboard. PRESS THE ROCKET BUTTON: it really goes (docs/CITY_PIECES.md)' },
+  { q: 'sb=parkdeck', name: 'THE PARKING DECK', d: 'city piece: the ninth floor with one side missing. PUSH THE HANGING CAR (docs/CITY_PIECES.md)' },
   { q: 'sb=nightalley', name: 'NIGHT ALLEY', d: 'a dark, drizzly alley at night: street lamps you can SHOOT OUT, mist cones, rain only in the light, wet streak reflections, puddles, neon signs; perf MISC: RELIGHT LAMPS' },
   { q: 'sb=arcade', name: 'LAST LIFE, THE ARCADE', d: 'a building you can go inside: two floors of dying machines round a sleeping giant. One machine still works: PLAY it, catch 15 hearts' },
   { q: 'sb=laundry', name: 'LOST SOCK, THE LAUNDROMAT', d: 'a building you can go inside: rows of round doors. OPEN the giant machine and go through its drum. And someone on the bench is missing a head' },
+  { q: 'sb=tubes', name: 'HOTEL OF TUBES', d: 'a building you can go inside: a shaft of sleeping tubes. RING the bell and the beds slide out into a staircase to the roof' },
+  { q: 'sb=chop', name: 'CHOP CHOP', d: 'a building you can go inside: a workshop for stolen cars. PAINT sends the wreck through the booth, the old car to the crusher, and the next one comes down through the roof' },
   { q: 'sb=mart', name: 'THE MART', d: 'the shop behind the alley door: a walk-through blockout with its light in (fridge wall, counter, wet checker floor, the street behind the glass); perf MISC: MART BEHIND THE ALLEY DOOR' },
   { q: 'sb=neonwater', name: 'NEON WATER', d: 'the future ocean: a neon-grid sea (waves in the shader), rings where you land / skate / shoot, blasts push a big ring + a glitch; perf MISC: WATER STYLE neon grid / real / mix' },
   { q: 'sb=jet', name: 'JET', d: 'the hover craft parked right in front of her: hold to get on; left stick = fly + turn, right thumb held = up (let go = sink), its x = strafe, push it up = guns; EXIT button to get off' },
@@ -1656,6 +1662,7 @@ const SANDBOXES = [
   { q: 'sb=wreck', name: 'WRECK YARD', d: 'a line of mechs + little walkers (the spiders): shoot off a leg, an arm or the head, it staggers on for a few seconds, then finish it (shot, kick, run it over); plates: NEW LINE, LET THEM LOOSE; perf ENEMIES: WRECKS' },
   { q: 'sb=cubetrack', name: 'CUBE TRACK', d: 'a driving test: one road right round a see-through cube, over its big round edges; off the road = into the black hole in the middle, then back at the last checkpoint; perf VEHICLES/ROADS: CUBE TRACK' },
   { q: 'sb=cuberace', name: 'CUBE RACE', d: 'one lap over all six faces of a see-through cube, each face twice: a low road + a high one over it; every edge throws you into the air, faster = longer; off the road = the black hole, then the drone; perf VEHICLES/ROADS: CUBE RACE' },
+  { q: 'sb=roads&two=1', name: 'TWO SIDES', d: 'THE TWO-SIDED ARENA, piece by piece: a river, a dead freight machine for a bridge, a court on an island, a jump, a ford (also ?sb=twoside)' },
   { q: 'sb=roads&pc=1', name: 'TRACK PIECES', d: 'one showpiece after another on a short strip, water under each: a corkscrew, a half pipe, a tube, a hover pad; a drone brings you back (also ?sb=pieces, &p=cork puts one first)' },
   { q: 'sb=roads&fun=1', name: 'FUN TRACK', d: 'THE FUN TRACK: one long lap -- three big jumps, a real loop, stompers, a stretch over the lake, two risky shortcuts; a drone puts you back when you fall (also ?sb=funtrack)' },
   { q: 'sb=roads', name: 'ROAD KIT', d: 'THE ROAD KIT piece 1: a spline road high over the city at night -- lanes, painted lines, pink / white kerbs, banking (camber) + elevation, its edges blended into rolling ground; the truck + the bike at the start; perf VEHICLES/ROADS' },
@@ -1674,6 +1681,7 @@ const SANDBOXES = [
   { q: 'sb=puzzles', name: 'PUZZLES', d: 'the puzzle kit on the bare cube faces' },
   { q: 'zone=cube', name: 'CUBE ZONE', d: 'the cube planet prototype' },
   { q: 'sb=voxel', name: 'VOXEL MESHER', d: 'the voxel mesher test' },
+  { q: 'sb=supers', name: 'SUPER GROUND', d: 'every hero\'s SUPER: pick a HERO, slam the canister on her hip (the button; pad L3 + R3 together; keys U); STRAY = the flying machine that carries one, CRATE, ENDLESS, dummies that stand, move or fight back' },
   { q: 'sb=mother', name: 'MOTHER', d: 'two big machines that make little robots, one on each side: guard yours, break theirs; the same ground as the robot battleground' },
   { q: 'sb=swarm', name: 'ROBOT BATTLEGROUND', d: 'your little walkers, flyers and wasps against an enemy base 64 m away: watch them attack, retreat, get patched up and go back; buttons RESET, DUMMIES (stand / move / fight back), HOW MANY, AUTO RESET; every throwable is unlimited' },
   { q: 'sb=mech', name: 'BIG LUG, THE WALKER', d: 'a clean pad in the sky: a crate that unfolds into a 4.7 m walker she rides. Walls to go through, cars + robots to grab and throw, stairs, rubble (STYLE, FROM THE SKY, HURT IT, +ROBOT, TIME at the top)' },
@@ -1773,6 +1781,7 @@ const SBF = {
   'sb=breakaway': ['VEHICLES', 'a hero car to shoot, bomb + ram to pieces; RESET puts it back together'],
   'sb=cubetrack': ['VEHICLES', 'a road right round a see-through cube, over its edges; a black hole in the middle'],
   'sb=cuberace': ['VEHICLES', 'one lap over all six faces of a cube, on two layers; the edges throw you'],
+  'sb=roads&two=1': ['VEHICLES', 'THE TWO-SIDED ARENA: river, bridge, court, jump, ford'],
   'sb=roads&pc=1': ['VEHICLES', 'track showpieces, one after another: corkscrew, half pipe, tube, hover pad'],
   'sb=roads&fun=1': ['VEHICLES', 'THE FUN TRACK: jumps, a loop, stompers, the lake, shortcuts, a rescue drone'],
   'sb=roads': ['VEHICLES', 'the road kit: a banked spline loop to drive + skate'],
@@ -1780,6 +1789,8 @@ const SBF = {
   'sb=nature': ['NATURE & LOOK', 'BACK TO NATURE: plant seeds, green the storm city'],
   'sb=arcade': ['CITY', 'a building you can go inside: the arcade'],
   'sb=laundry': ['CITY', 'a building you can go inside: the laundromat'],
+  'sb=tubes': ['CITY', 'a building you can go inside: the hotel of tubes'],
+  'sb=chop': ['CITY', 'a building you can go inside: the chop shop'],
   'sb=mart': ['NATURE & LOOK', 'the shop behind the alley door (blockout)'],
   'sb=neonwater': ['NATURE & LOOK', 'the neon-grid future ocean'],
   'sb=napyard': ['CITY', 'city piece: stacked pods, a king asleep in a walking chair'],
@@ -1788,9 +1799,13 @@ const SBF = {
   'sb=canal': ['CITY', 'city piece: a green canal, a leaking pipe, somebody in it'],
   'sb=rooflaundry': ['CITY', 'city piece: a wet roof, washing machines, a clothes carousel'],
   'sb=noodlelane': ['CITY', 'city piece: tarps, lanterns, a noodle counter, a cook on a rail'],
+  'sb=scrapyard': ['CITY', 'city piece: walls of dead cars and a sleeping crane'],
+  'sb=playground': ['CITY', 'city piece: a dead playground whose rocket still flies'],
+  'sb=parkdeck': ['CITY', 'city piece: a parking deck with an open edge and a valet'],
   'sb=nightalley': ['NATURE & LOOK', 'a dark drizzly alley: shoot-out lamps, wet streaks'],
   'sb=chamber': ['NATURE & LOOK', 'the start-screen assembly chamber set'],
   'sb=sigilpad': ['MECHANICS', 'the turning sigil platform: land, it dips + expands'],
+  'sb=supers': ['MECHANICS', 'every hero\'s super attack, the stray that carries one, dummies'],
   'sb=mother': ['MODES', 'two Mothers, one a side: guard yours, break theirs'],
   'sb=swarm': ['MECHANICS', 'your thrown robots against an enemy base: attack, defend, follow'],
   'sb=mech': ['VEHICLES', 'the big walker: ride, smash, grab, throw'],
