@@ -121,7 +121,7 @@ How the weight went: the wall is cut into eight slices so what is behind the cam
 
 ## Finding it, and her gear (Dec 24)
 
-- **PLAY > JUST ADDED > THE NEW HUB** (`images/modes/hub2.webp`, a frame of the walk). Perf TITLE: **HUB: OLD / NEW** (`jax.hub`, OLD by default): NEW sends JACK IN, THE HUB card and every BACK TO HUB to `?sb=hub2&go=1` (`HUBSEL.url`, 05za). The ride step stays on the title; the ride picked there will come along through `cyrStand(p, yaw)` (the ride worker's; not on main when this was written, and nothing here calls it yet).
+- **PLAY > JUST ADDED > THE NEW HUB** (`images/modes/hub2.webp`, a frame of the walk). Perf TITLE: **HUB: OLD / NEW** (`jax.hub`, OLD by default): NEW sends JACK IN, THE HUB card and every BACK TO HUB to `?sb=hub2&go=1` (`HUBSEL.url`, 05za). The ride step stays on the title; the ride picked there will come along through `cyrStand(p, yaw)` (15g_ridepick, on main since 3190; nothing here calls it yet, and it was never tried in hub2. `p` = a Vector3 on the floor; call it at run time once the hall is built; it needs `VEH.on`, and a fleet car can wait up to about 15 s for the car-break part).
 - **Nothing pops onto her.** Walking off, the pack comes down out of the rig and lands on her back, the folded skates roll after her from the back of the stage, reach her heels and fold out (`h2GearTick`, `h2GearPose`, the `jbPose` wrap; clock `H2.gk`). Stepping back on runs it the other way.
 - The "reading '0'" error blamed on the old hub was **not in the game**: it came from a camera line in a private test script (`JAX.camHook` called before the page had a camera list).
 - `tools/hub2walk.mjs` no longer waits for the whole play kit; `ALL=1` does.
