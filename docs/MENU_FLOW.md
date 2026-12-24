@@ -1,5 +1,18 @@
 # Main menu flow
 
+## THE LINE NOW (Dec 24): hero, CUSTOMIZE over PLAY, the modes. The car is a side door (`src/15r_sidedoor.js`)
+
+Colin: "you choose your car and then you either choose your car again later if you do race mode, or you do a mode where you don't even necessarily have a car."
+
+- SELECT on the hero goes straight to the page with PLAY. SELECT still stands alone on the first page.
+- **GARAGE** beside CUSTOMIZE opens the car stage (`FLOW.step = 'ride'`, the code of 15g). SELECT and BACK both lead back to PLAY; PAINT + PARTS opens the workshop at the car, DONE there comes back to the stage.
+- **A mode that starts with a car and has no picker** stops at the stage first, with the last ride on it: `CYD.gate` (DRIVE LOT) and every race that does not start in the race garage (`rg=1` in its address). A new one: its id into `CYD.gate`. BACK opens PLAY again.
+- `jax.ride` is the one pick, everywhere. `CYR.on` = the pick counts in the modes; `FLOW.ride` = the car is a step of the main line again (perf TITLE: THE CAR STEP, `jax.rideline` = OLD).
+- `?menu=mode` and `?menu=ride` open the title on that page (the rooms' DONE uses them; `jax.cz.from` says where she came from).
+
+![before](../images/feedback/roomsflow/1_flow_before_upright.webp)
+![now](../images/feedback/roomsflow/1_flow_after_upright.webp)
+
 The title screen's menu flow. The code is in src/08_select.js: `FLOW`, `flowSelect`, `tgaToss`, and the ring menu (`RING` / `rmenu*`).
 
 ## Phase 1: STEPS (build 1116, default; perf LOOK: MENU FLOW STEPS / OLD)
@@ -201,8 +214,8 @@ Each player films their own hero on the title stage, in the clothes and paint sh
 
 Colin: "I've seen so many cool things we created, but I can't find any of them... any of the vehicles, any of the guns."
 
-- `FLOW.step` is now `fighter` -> `ride` -> `mode`. SELECT goes on, BACK goes one back. The ride's step keeps the hero step's layout (`body.flowfighter`), plus `body.flowride`.
-- `CYRN` = one row per ride: its plate's words and colours, its length, its kind (`set` a hero's car, `fleet`, `crate` = buggy / rambler / 4x4, `lug`, `none`). A new vehicle = one row.
+- (The main line until Dec 24, see THE LINE NOW at the top.) `FLOW.step` was `fighter` -> `ride` -> `mode`. SELECT goes on, BACK goes one back. The ride's step keeps the hero step's layout (`body.flowfighter`), plus `body.flowride`.
+- `CYRN` = one row per ride: its plate's words and colours, its length, its kind (`set` a hero's car, `fleet`, `crate` = buggy / rambler / 4x4, `lug`, `none`). A new vehicle = one row. And one row in `CBLT` (`docs/CAR_BALANCE.md`): how it drives, and the four bars beside it.
 - Hers comes first (`cyrOwn()`). The pick is saved in `jax.ride`: `own` (default: follows the hero), `none`, or an id.
 - ONE ride is loaded at a time. The arrows change the plate at once; the ride itself is built .16 s after the last press, and the one before is disposed first. Leaving the step or the title frees it.
 - She is moved inside `selRoot` (`cyrAside`), never `selRoot` itself: the chamber, the plinth and the plate follow `selRoot`.
@@ -226,7 +239,7 @@ Colin: "I've seen so many cool things we created, but I can't find any of them..
 
 ## WHERE A PLAYER FINDS EVERYTHING
 
-"Ride step" = title, SELECT a hero, CHOOSE YOUR RIDE. "Garage" = CUSTOMIZE above PLAY, or the card YOUR GARAGE. "Showroom" = PLAY, the card SHOWROOM. A new ride: a row in `CYRN` (`src/15g_ridepick.js`) and a line here.
+"Ride step" = title, SELECT a hero, GARAGE beside CUSTOMIZE. "Garage" = CUSTOMIZE above PLAY, or the card YOUR GARAGE. "Showroom" = PLAY, the card SHOWROOM. A new ride: a row in `CYRN` (`src/15g_ridepick.js`) and a line here.
 
 ### Vehicles
 | Vehicle | Ride step | Garage paint | Also stands in |

@@ -56,3 +56,10 @@ if [ "$1" = "--sys" ] || [ "$1" = "--full" ]; then node tools/sysbudget.mjs gate
 # `bash tools/check.sh --street`: the STREET GATE -- ?sb=street on LOW, 10 fixed views; FAILS at +3 MB of textures or +10 draws in a view against
 # tools/streetgate.json. For everyone who puts something into the street, before the push. ~3 min. Also in --full. An agreed rise: tools/streetgate.mjs --save "why".
 if [ "$1" = "--street" ] || [ "$1" = "--full" ]; then node tools/streetgate.mjs || { echo "check FAIL: ?sb=street got heavier (above)"; exit 1; }; fi
+# (docs/CAR_BALANCE.md) every ride of the picker has its row of four values in src/12zzzzzz_carbalance.js, and what makes it quick (3 x SPEED + PICK-UP + TURNING, about its lap time) adds up like the others'. A warning, not a stop
+node -e '
+const fs = require("fs"), T = fs.readFileSync("src/12zzzzzz_carbalance.js", "utf8"), R = fs.readFileSync("src/15g_ridepick.js", "utf8"), t = T.slice(T.indexOf("const CBLT = {"), T.indexOf("const CBL = {")), c = R.slice(R.indexOf("const CYRN = {"), R.indexOf("const CYR = {"));
+const row = Object.fromEntries([...t.matchAll(/(\w+): \[([\d., -]+)\]/g)].map(m => [m[1], m[2].split(",").map(Number)])), ids = [...c.matchAll(/(\w+): \[(?:\x27[^\x27]*\x27|"[^"]*"), /g)].map(m => m[1]).filter(k => k !== "lug" && k !== "none"), W = [], own = ["hovercraft", "egg"];
+if (ids.length < 15) W.push("could not read CYRN");
+for (const k of ids) { const v = row[k]; if (!v) { W.push(k + ": no row"); continue; } if (v.length !== 4 || v.some(x => !(x >= 0 && x <= 10))) W.push(k + ": four values, 0 to 10"); const s = 3 * v[0] + v[1] + v[2]; if (!own.includes(k) && (s < 26 || s > 32)) W.push(k + ": adds up to " + s + ", the others 26 to 32 (" + (s < 26 ? "nobody will pick it" : "everybody will pick it") + ")"); }
+if (W.length) console.log("CHECK WARNING: car balance (docs/CAR_BALANCE.md, src/12zzzzzz_carbalance.js): " + W.join(" | ")); else console.log("car balance ok (" + ids.length + " rides)");'
