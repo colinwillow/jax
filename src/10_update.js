@@ -602,7 +602,7 @@ function update(dt) {
   P.pos.y -= _stDy;
   selLights(selecting, dt);
   if (selecting) { // the select stage: a close, slightly low view; he stands turned 3/4 (SEL.yaw) so the shouldered RPG reads side-on
-    const portraitS = innerHeight >= innerWidth, back = (portraitS ? SELW.pBack : SELW.back) / (SELW.zoom || 1) * (typeof selWideBack === 'function' ? selWideBack() : 1) /* (1611) SELECT WIDE CENTRED: a step back, head-room under the logo */ /* (build 767) TITLE HERO SIZE */ / (!portraitS && typeof CHB !== 'undefined' && CHB.live && CHB.view === 'TITLE' ? CHB.wZoom : 1) /* (08e, his: 'the hero BIGGER in landscape, filling the tube') */, t = clock * .15;
+    const portraitS = innerHeight >= innerWidth, back = (portraitS ? SELW.pBack : SELW.back) / (SELW.zoom || 1) * (typeof selWideBack === 'function' ? selWideBack() : 1) * (FLOW.rdp ? cyrBack(portraitS) : 1) /* (15g) a step back for the ride */ /* (1611) SELECT WIDE CENTRED: a step back, head-room under the logo */ /* (build 767) TITLE HERO SIZE */ / (!portraitS && typeof CHB !== 'undefined' && CHB.live && CHB.view === 'TITLE' ? CHB.wZoom : 1) /* (08e, his: 'the hero BIGGER in landscape, filling the tube') */, t = clock * .15;
     const sy = selRoot.position.y, cx = .35 + Math.sin(t) * .25;
     // (build 411, his: "turn them to FACE THE CAMERA more ... they can face the camera straight for now"): every hero faces the camera, SEL.turn off it for shape
     P.yaw = taimYaw(Math.atan2(cx, back), dt); selRoot.rotation.y = P.yaw + (typeof LOCK !== 'undefined' && LOCK.open ? LOCK.spin : 0); /* (965) the LOCKER turntable (08b) */ selGround(); // (build 436) + her aim at the cursor
@@ -864,7 +864,7 @@ setTimeout(() => { if (window.JAX) window.JAX.PLACEW = PLACEW; if (typeof perfRo
 async function wuTextures() { const ex = placeDetach(); let pr; try { pr = wuTextures0(); } finally { placeAttach(ex); } return pr; }
 async function wuTextures0() { const T = new Set(); for (const root of [scene, stage]) root.traverse(o => { for (const m of o.material ? [].concat(o.material) : []) { for (const k in m) { const t = m[k]; if (t && t.isTexture) T.add(t); }
     if (m.uniforms) for (const u in m.uniforms) { const v = m.uniforms[u] && m.uniforms[u].value; if (v && v.isTexture) T.add(v); } } });
-  const P = renderer.properties, todo = [...T].filter(t => { try { return !P.get(t).__webglTexture && !t.isRenderTargetTexture && (t.image || t.isDataTexture); } catch (e) { return false; } });
+  const P = renderer.properties, todo = hpmLater([...T].filter(t => { try { return !P.get(t).__webglTexture && !t.isRenderTargetTexture && (t.image || t.isDataTexture); } catch (e) { return false; } }));
   WARMUP.tex = todo.length; if (!LDSTG.last) { await wuEach(todo, t => renderer.initTexture(t)); return; }
   let b = 0, t0 = performance.now(); for (const t of todo) { try { renderer.initTexture(t); } catch (e) {} const i = t.image; b += i && i.width ? i.width * i.height * 4 * (t.generateMipmaps ? 1.33 : 1) : 262144; if (b >= LDSTG.tMB * 1e6) { await stgYield(t0); b = 0; t0 = performance.now(); } } }
 /* every SFX / voice still raw, decoded a couple a frame (decodeAudioData is async, but each call copies + parses on the main thread first) */
@@ -1061,7 +1061,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       { const box = new THREE.BoxGeometry(.1, .1, .1); box.userData.zooOwn = 1; const _zb = box, seenM = new Set(); for (const c of [...zoo.children]) if (c.userData.zooEnemy) c.traverse(o => { if (o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m && !seenM.has(m)) { seenM.add(m); const p = new THREE.Mesh(box, m); zoo.add(p); enemyP.push(p); } }); }
       scene.add(zoo); PLOAD.zoo = zoo; { const zt = new Set(); zoo.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const k in m) { const t = m[k]; if (t && t.isTexture) zt.add(t); } });
         /* (1853, his 1852 loader death: +21 MB in one go here) STAGED: the enemy zoo's textures <= LDSTG.tMB a slice too (was one loop, every model's maps at once) */
-        if (STG) { let zb = 0, z0 = performance.now(); for (const t of zt) { try { renderer.initTexture(t); } catch (e) {} const i = t.image; zb += i && i.width ? i.width * i.height * 5.3 : 262144; if (zb >= LDSTG.tMB * 1e6) { await stgYield(z0); zb = 0; z0 = performance.now(); } } }
+        if (STG) { let zb = 0, z0 = performance.now(); for (const t of hpmLater([...zt])) { try { renderer.initTexture(t); } catch (e) {} const i = t.image; zb += i && i.width ? i.width * i.height * 5.3 : 262144; if (zb >= LDSTG.tMB * 1e6) { await stgYield(z0); zb = 0; z0 = performance.now(); } } }
         else for (const t of zt) try { renderer.initTexture(t); } catch (e) {} }
       newObjPatch(scene); try { kSweep(zoo); giSweep(zoo); for (const o of enemyP) o.traverse(q => { if (q.isMesh) for (const m of [].concat(q.material)) ehitPatch(m); }); } catch (e) { console.warn('[pload] ehit', e); }   /* enemies wear the hit flash too: same patch order as in play (look, gi, hit) */
       setP(.25); if (typeof sbIsoPlace === 'function') sbIsoPlace(); /* (12zz) a floating sandbox is built + she stands in it HERE, under the cover: its materials warm too, and the first picture is the sandbox */ bbStep('pools');
@@ -1700,6 +1700,7 @@ const SANDBOXES = [
   { q: 'sb=orbit', name: 'GRAVITY ORBIT', d: 'the flat world + floating cubes with their own gravity' },
   { q: 'sb=planet', name: 'PLANET CITY', d: 'Planet City step 1: OUR city (the seeded city grid: its streets, block buildings, breakables, look) drawn bent onto a 255 m ball -- streets curve over the horizon; the other faces are a painted stand-in; FLY OUT (perf MISC: PLANET) to see the whole ball' },
   { q: 'sb=w1cube', name: 'W1 GRAVITY CUBE', d: 'World 1 piece 2: the 48 m gravity cube world over a stand-in slab + tower; the stand-in pad flies her onto it; walk all 6 faces to the power node on the hidden face (05zo)' },
+  { q: 'sb=skyhive', name: 'THE SKY HIVE', d: 'a round machine in the sky with its own gravity. Get shot up to it, take its three machines apart, and it throws you home (docs/SKY_HIVE.md)' },
   { q: 'sb=w1sphere', name: 'W1 SPHERE', direct: true, d: 'World 1 piece 3: the little round block PLANET (6 m) over the city -- its COLOUR LOCK: 8 sections cycle colours; slam / land on / hit each one while it shows the same colour, all 8 before the clock runs out, and it opens to the core; perf DEBUG: W1 SPHERE rows (puzzle COLOUR / BANDS / NONE, put her on the landing / socket) (12s)' },
   { q: 'sb=w1tiers', name: 'W1 TIERS', direct: true, d: 'World 1 piece 3: the SPINNING TIERS -- a floating block of three turning tiers, a colour on each side; every hit stops the next tier; line the colours up (or match the socket) and it drops into its socket; perf DEBUG: W1 TIERS rows (MATCH / SOCKET, reset) (12s)' },
   { q: 'sb=beacon', name: 'SECTOR BEACON', d: 'clear the bases, take the crystal: the beacon lights up, READY to arm' },
@@ -1767,6 +1768,7 @@ const SBF = {
   'sb=world1': ['WORLD 1', 'the whole Sector 01 blockout: drop in, first street, first spider fight'],
   'sb=w1core': ['WORLD 1', 'piece 1: the 60 m core tower -- climb it, light its beams'],
   'sb=w1cube': ['WORLD 1', 'piece 2: the 48 m gravity cube -- walk all 6 faces to its node'],
+  'sb=skyhive': ['WORLD 1', 'a small round machine in the sky, its own gravity, three beats'],
   'sb=w1sphere': ['WORLD 1', 'piece 3: the little round block planet + its colour lock'], 'sb=w1tiers': ['WORLD 1', 'piece 3: the spinning tiers puzzle'],
   'sb=w1pads': ['WORLD 1', 'piece 4: start pad, launcher cannon, exit pad'],
   'sb=w1bld': ['WORLD 1', 'kit: every building part on a shelf'],

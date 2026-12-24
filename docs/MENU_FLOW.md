@@ -196,3 +196,16 @@ The navigator used to know only the title, the PLAY pages and the two cards; the
 Each player films their own hero on the title stage, in the clothes and paint she wears there: eight steps of her dance (0-7), then READY (8-9: the moment in the dance where her hands are highest and she faces us). `roomLit` lends the stage's lights for the frame, `roomPose` puts a clip on her bones and takes it off again, and nothing is filmed while she is still materialising (that grid was what made them look grey). About 16 KB a frame, sent once to each friend. `#mnback` shows the place behind a page that leaves the top of the phone free.
 
 ![the room](../images/feedback/bigpush/menus/room_heroes.webp)
+
+## CHOOSE YOUR RIDE (the step between the hero and PLAY; src/15g_ridepick.js)
+
+Colin: "I've seen so many cool things we created, but I can't find any of them... any of the vehicles, any of the guns."
+
+- `FLOW.step` is now `fighter` -> `ride` -> `mode`. SELECT goes on, BACK goes one back. The ride's step keeps the hero step's layout (`body.flowfighter`), plus `body.flowride`.
+- `CYRN` = one row per ride: its plate's words and colours, its length, its kind (`set` a hero's car, `fleet`, `crate` = buggy / rambler / 4x4, `lug`, `none`). A new vehicle = one row.
+- Hers comes first (`cyrOwn()`). The pick is saved in `jax.ride`: `own` (default: follows the hero), `none`, or an id.
+- ONE ride is loaded at a time. The arrows change the plate at once; the ride itself is built .16 s after the last press, and the one before is disposed first. Leaving the step or the title frees it.
+- She is moved inside `selRoot` (`cyrAside`), never `selRoot` itself: the chamber, the plinth and the plate follow `selRoot`.
+- The plate is drawn from the painted kit (`cyrPlate`): on the 3-D card in portrait, in `#selcard` in landscape.
+- IN PLAY: a hero's car = `HC.body` (not saved), so every mode that has the hero car has it. Any other kind: `hcSpawn` called by a mode's own parking (`cyrLend`) notes the place, and `cyrPark` puts the picked ride there. A new mode that parks the hero car: wrap its parking function with `cyrLend`.
+- Debug: `JAX.ride.stat()`, `JAX.ride.pick(id)`. Perf TITLE: CHOOSE YOUR RIDE ON / OFF.

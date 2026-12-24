@@ -55,11 +55,16 @@ With the arcade and the laundromat (Dec 24, one run each on the same code): wors
 
 **Textures, all places together (Dec 24, LOW, the same walk with CITY PLACES on and off, everything of mine loaded): +3.9 MB.** It was about +19. How: the shops' sheets, the surfaces, the noise, the far cards and the rabbit's sheet are compressed copies (`tools/inside_ktx.mjs`: run it after `inside_pack.py` or `placecards.py`); every open-air place shares one shadow map (384) and one sign sheet (320), `CPL.kits`; the shops' light grids are half as wide. Nothing of it is freed when she walks away, so nothing is made twice. The memory tool had counted 16-bit depth double.
 
-## Open (Dec 24)
-The start view holds about 5k triangles of the places (the rabbit, a sign); SHOES (street-cable) stands only in the showroom, not in the city. Left: the flyover beside the sleeper 236 to 273k (about 10k of it the alley), the canal seen from its back exit up to 269k, the wash exit's view to the west, the straight floor line at the wash door. After a change to the shared kit open the sandboxes too (`?sb=canal`, `stairalley`, `arcade`, `laundry`): the signs broke two of them for a while and the city did not show it.
+## Handover (Dec 24)
+Done: the wash, the arcade, the laundromat, the stair alley, the canal alley, the rabbit; three eye signs; the alley mouths; the canal's steps and its chest; the drains at the wash's doors.
+**Costs, phone upright, LOW, night (peak of a frame):** flyover beside the sleeper 189 to 203k triangles (was 245 to 273k: seen from there the stair alley is now its far version, `behind` in its row); arcade looking out 181 to 208k; the wash's exit to the west 201 to 223k; before the wash's doors 167 to 233k; canal from its back exit once 269k, a few metres back 183 to 199k; the top of the stair alley looking down 246k. The start view is 253 to 258k and about 5k of it is ours: the houses, the road ribbon and the shop fronts are the heaviest there.
+**A far version always stands whole** (`A.whole`): its parts are not left out one by one by the last camera, which left a hole in the street when the view jumped.
+**Measuring trap:** `cplTick` sets `A.root.visible` every frame, so hiding a place by hand for a test does nothing. Set `CPL.off = 1` first.
+After a change to the shared kit open the sandboxes too (`?sb=canal`, `stairalley`, `arcade`, `laundry`, `carwash`): the signs broke two of them for a while and the city did not show it.
+Next, if somebody goes on: the canal's back view and the stair alley's top under 220k; SHOES (street-cable) stands only in the showroom, so it does not pop in the city.
 
 ## Not checked
-A real phone; sound; a car driven at the bridge's gap (the wall's bit was read, not hit).
+A real phone; sound; how the places look from a car since the signs; memory ON against OFF with the signs; how many triangles the two mouth frames add; the car wash's sandbox after the last changes; a car driven at the bridge's gap (the wall's bit was read, not hit).
 
 ## Next (map: `images/feedback/cityplaces/map.png`, drawn by `tools/placeplan.py`)
 - Built and waiting, with a rough spot (not surveyed): the Nap Yard (-47, -64), the noodle lane (50, 9), the workshop (130, -14), the cinema (-150, -116).
