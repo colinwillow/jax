@@ -80,6 +80,10 @@ Without `race=1` the pages are what they were. The race's heart (grid, count, la
 - The laugh = ten bowling pins, 3.5 m tall, on the long straight (sample 1160). A car, a shot or a blast knocks them over and they take each other down. In the middle, or 1 m beside it = all ten = STRIKE and her boost is full; 2.5 m beside it six, 4 m seven. They stand again when she has gone. Not on the battle, derby and skate pages.
 - Dec 24, autopilot: easy (30 m/s) won by 25 s, with and without this; medium (32 m/s) by 2 s. Her car alone, upright: by day at most 102 draws / 164k, at night 119 / 190k.
 
+### CUBE RACE has its laugh (`src/15p_cubeducks.js`)
+- Six coloured worlds, lit arrow boards, the edges (big moment) and the boost-only short cut (choice) were there. New: 14 rubber ducks in sunglasses on the harbour side at 958 m, 70 m before an edge; the middle one is bigger than the car. They squeak, bounce on ahead and go over the edge with everybody. A small one costs 1 % of her speed, the big one 7 %.
+- Dec 24, whole races by the autopilot: easy won by 8 s, medium 6th by 3 s, hard 6th by 10 s, no falls; upright mean 70 to 74 draws, 133 to 154k, over budget only at the start line (246k).
+
 ### Still open
 Rivals do not use power-ups. The race may be too easy or too hard for a person: only an autopilot has driven it.
 
