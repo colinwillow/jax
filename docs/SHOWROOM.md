@@ -111,6 +111,10 @@ All rows were looked at, upright at phone size, in the game's own DREAM light, m
 | TURNTABLE, SHUTTLE DECK, GRIND RAILS, ZIPLINE, ROBOT HAND | GOOD | thin or low: small in this room, not a fault of the thing; the hand reads as rubble |
 | STREET: BIN, HYDRANT, POST BOX, METER, EGG, EYE CANDY, SLUDGE, NOODL, FRIES, DUCT, DISH, AC, CRATES, FISH, GRILL, SOCKS, JUNCTION BOX | GREAT | a face or a joke on each, painted wear, no two alike |
 | STREET: AWNING, SHOP WINDOW, SLIDING DOOR, PIPES, STALL, TANK, LANTERNS, STOOLS, LAMPS, WASHING LINE, AERIALS, NEON FACE | GOOD | same paint, calmer |
+| FUSE'S VAN, ROACH'S FLAT ONE, SEVEN'S NEEDLE (robot-car, roach-car, peaches-car) | GREAT | three outlines nobody mixes up, worn paint |
+| SPRING LEGS (super-bunny) | GREAT look, COST to check | 111,528 triangles for one piece, half the phone's budget; its size line says 60 m tall |
+| THE STONE (super-pink) | GREAT | a rolling ball with a heart; one draw |
+| THE ARENA'S PARTS (arena-river, -bridge, -jump, -pipe, -court, -woods, -house, -base) | NOT YET as rows | dark blocks of earth, 20 to 58 m long, tiny on the lift; only the red woods read. The arena itself not judged. A framed picture each would show them |
 | SHOES, cables across the street (street-cable) | FAULT | nothing is drawn at the room's 38 m; from 14 m it is. See the open notes |
 | ESCALATOR, KICKER, CUT PIPE (yard-...) | GOOD | the pipe looks flat and far off, 19 m long |
 | FX: CHROME, GLITCH, SAW TEETH, EMBERS, JUNK FOOD, TORN PAPER | not judged | they come and go; only SAW TEETH was caught in the frame: orange teeth, no glow ball, good |
@@ -121,6 +125,6 @@ All rows were looked at, upright at phone size, in the game's own DREAM light, m
 - The title's `compileAsync` never finishes at desktop quality in the headless browser. It does on Colin's desktop.
 
 ## What's left
-1. **Moves.** The last sweep (188 rows, no page error, at most 27 draws and 58k triangles a piece) saw each piece standing. Only the hero car, rambler, mech, spider, Kuro's car and two hives were watched move by move: `MV="FOLD,BREAK" FR=3 node tools/showroom.mjs <out> <ids> moves`.
+1. **Moves.** The last sweep (201 rows, no page error, at most 27 draws; 58k triangles a piece, but SPRING LEGS 111k) saw each piece standing. Only the hero car, rambler, mech, spider, Kuro's car and two hives were watched move by move: `MV="FOLD,BREAK" FR=3 node tools/showroom.mjs <out> <ids> moves`.
 2. **Never tested**: TURNTABLE, gamepad, mouse and pinch, the lift's sounds, a real phone, the room at desktop quality.
 3. **The room**: a roof or a taller wall behind the big pieces; the sky shows above it.
