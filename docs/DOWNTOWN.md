@@ -15,3 +15,13 @@ Sheets: `images/reference/bigpush/downtown/`: `buildings` (8 styles), `street` (
 1. Street things (pieces: showroom + city, replacing plain ones where they stand).
 2. Buildings: brick walk-up, cinema tower, flatiron first, on ONE downtown block of the real city.
 3. The rest of the styles, then more blocks.
+
+## BUILT: the block before the spire (Dec 24)
+`src/12zzzz_downtown.js` (`DTN`, `JAX.downtown`), `?sb=street`, plan metres x 5..131, z 81..152 (x - RD.O.x). Perf VEHICLES/ROADS: DOWNTOWN (`jax.downtown` OFF = the city as it was; reloads).
+- A STYLE is a function `(K, far, L, S, B)`; `DTN.list` places them. Build 1: `dtWalkup` (brick, fire escape, water tank, the CAT mural on its west wall), `dtCinema` (YAWN; open lobby; its 7 m opening in the middle of the front is where the walk-in cinema can dock), `dtFlat` (flatiron, the SLURP mural runs round its prow). Low row, seven fillers on the south side, footbridge, lot with a tin fence, cables, flags.
+- MURALS: `images/downtown/murals.ktx2` (one 2048 sheet, 5.6 MB on the card), packed by `tools/downtown/pack.py`; free cells are listed there. Paint one: `MURAL=1024x1536 bash tools/paint_sheet.sh ...`.
+- MATERIAL: the first stretch's own shader with one more branch (id 15, paint on brick). No new program.
+- LOOK AT IT: `node tools/placelive.mjs`, then `{"load":["12zzzz_downtown","../tools/downtown/redo"], "views":[...]}` builds the block again in 1 s. A changed shader branch needs a new boot. `tools/downtown/climb.js` climbs it with her real moves.
+- COST (phone, upright, LOW): the block adds 12 to 17 draws and 31k to 43k triangles; street views 94 to 126 draws, 156k to 190k. Built in 0.3 to 0.4 s in steps of at most 24 ms, under the loading cover.
+- CLIMB, tested: awning > fire escape > five flights > walk-up roof; noodle awning > low roof > steps > footbridge > other side; into the lobby.
+- NOT: these buildings do not break (no building of this street does; they are fixed collision). The bridge ends at a wall on the south side.
