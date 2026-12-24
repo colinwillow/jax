@@ -131,3 +131,17 @@ A strip behind the skate park's block (`?sb=skatepark`, the side away from the c
 - A trick score.
 - Other players online see a board rider on skates.
 - Grabs: on Kuro, Kilo and a few others the hand stops up to 6 cm short of the board in some grabs (it never bends a joint further to get there). The boots of the ultra suit are not measured on a board.
+
+## Sizes for whoever builds something to ride
+Measured in the test browser on flat ground with Cyan, unless it says code or guess.
+
+| | skateboard | hoverboard | blades |
+|---|---|---|---|
+| speed after 8 s of stick (code cap 42) | 19 m/s | 25.5 | 25.4 |
+| turn radius at 10 / 16 m/s, thumb 80 degrees off | 3.4 / 6.5 m | 1.7 / 6.3 m | .4 / 1 m |
+| JUMP at that speed: high / long / in the air | 3.9 m / 24 m / 1.2 s | 4.4 / 34 / 1.3 | 3.9 / 32 / 1.2 |
+
+- A trick's own pop at 9 m/s: 1.1 m high, 6 m long (skateboard). Tricks take .42 to .6 s, a grab about .5 s: 1 s in the air = a flip and a grab.
+- Pipes: tested on the yard's (radius 2 m, 2.6 m high, 9 m wide). A truly vertical wall only as a `qpSDF` wall (05z `QPV.list`). Flat between two walls: 8 m or more (guess). Flat after a landing: about 10 m (guess).
+- Rails: `grRail(points, loop)` (07c), needs `grOn()` (a sandbox sets `GRIND.park`). Caught by a trick or the right-side swipe within 3.2 m sideways, from 3 m below to 2.5 m above her feet; from the ground a trick hops onto one within 2.4 m. Riding by does not catch it. On it 7 to 26 m/s (code). Over 3.5 m between parallel rails (guess).
+- Ground: the step reads `skSDF`, its normal is `skGrad`; outside the arena that is `floorBelow` plus the `qpSDF` walls. The pump wants a smooth curve. `brdSlope` (05zw) turns the deck onto a slope only by such a wall, with `JK.ramps`, in the arena or once her body has tilted. CANAL STREET has not been ridden with the boards by this worker.
