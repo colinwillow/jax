@@ -86,6 +86,6 @@ Checked with two browsers, the same car, the same camera, the same moment (`tool
 **Build "Cars and the race online" (Dec 24).** 15i one message a frame + the sender's clock; 15j everybody's own ride; 15k its fine things; 15l the race.
 - All tests LOCAL: headless browsers against our real relay code on one machine (this machine may not reach the real service). Slow frames (4 to 8 a second when drawing).
 - Two people, 75 ms each way, 3 % of packets sent again 250 ms later: two laps, order, times and table the same on both; rematch; host leaves in mid race = the other goes on. Host 18 messages and 16 kB a second, guest 19 and 9 kB; the relay's limit is 60. Nothing dropped.
-- Four people + 2 rivals start one race. LOW, upright, on the grid: 114 to 142 draws, 158 to 223k triangles (measured before others' cars in a race were told to go coarse earlier; not measured again).
+- Four people + 2 rivals start one race. LOW, upright, on the grid: 114 to 142 draws, 158 to 223k triangles (measured before others' cars in a race were told to go coarse earlier; two people + 4 rivals after that: up to 120 draws, 184k).
 - Not checked: real phones, the real service, a third or fourth person's finish, bikes in the race, co-op rooms, `?sb=mother` with the new parts, cities without breaking cars.
 - A trap: `netSend` wrappers under 15i are skipped by packets. Fields of a pose go in through `cntOut`.
