@@ -209,3 +209,47 @@ Colin: "I've seen so many cool things we created, but I can't find any of them..
 - The plate is drawn from the painted kit (`cyrPlate`): on the 3-D card in portrait, in `#selcard` in landscape.
 - IN PLAY: a hero's car = `HC.body` (not saved), so every mode that has the hero car has it. Any other kind: `hcSpawn` called by a mode's own parking (`cyrLend`) notes the place, and `cyrPark` puts the picked ride there. A new mode that parks the hero car: wrap its parking function with `cyrLend`.
 - Debug: `JAX.ride.stat()`, `JAX.ride.pick(id)`. Perf TITLE: CHOOSE YOUR RIDE ON / OFF.
+
+## THE PICK IN EVERY MODE, AND THE GUN (build 2 of the ride step)
+- The picked ride stands where a mode puts the hero car: city streets, fun track, the Peak, race track, drive lot, cube track, cube race, the story city (there hers is the nearest one now, near where she really lands). ON FOOT = none. BIG LUG stays out of the two cube modes (it walks, the road is for wheels). Not changed: CAR WRECKER, BIKE TRACK and the city pieces keep their own car.
+- THE GARAGE opens with the picked ride on the floor. Buggy, rambler, 4x4 and BIG LUG have no paint shop entry: another car stands there then.
+- One button under the name: on GUNS `CARRY THIS GUN` / `YOU CARRY THIS` (saved in `jax.carry`), on CAR `TAKE THIS RIDE` / `THIS IS YOUR RIDE` (the same `jax.ride` as the menu).
+- The carried gun takes her second slot, in the place of the super cannon everybody starts with, and is in her hand when the mode opens. Not in online matches, SHOOTOUT links with `match=`, or modes with their own guns (`CYG.skip` in `src/15g_ridepick.js`).
+- Picture: `images/feedback/menuflow/garage_carry.webp`.
+- The crate: every ride comes out of its box when it lands on the stage. Buggy, rambler and 4x4 use the cut and the moves of `src/12zzs_cratecars.js` (`crfCut`, `crfPose`), without its knocks. Picture: `images/feedback/menuflow/crate_rides.webp`.
+- Rambler + 4x4 have ONE model per page, and the story starts on the title's own page: `cyrGive` makes the stage let go of it before the game puts its own out. Keep that when a new vehicle loads its body from a file.
+- Test it: `tools/menushot.mjs` with a step file that calls `JAX.ride.pick('<id>')`, then `JAX.ride.stat()`; in a mode, `--ls='{"jax.ride":"egg","jax.carry":"shotgun"}'`.
+- How each ride stands (`CYFIT` in `src/15g_ridepick.js`): half width, height, tail, nose, best angle. Nose out to the right, away from the hero; as big as fits before the screen's right edge; it swings slowly round its best side instead of turning all the way. A new ride needs a row, measured unfolded.
+- Light (`CYL.on`): the vehicles' own self-light, stronger while the step is open. No light added, no new shader.
+- `cyrStand(p, yaw)` (also `JAX.ride.stand`) puts the picked ride at a place, any kind, for a room like the hub. Call it at run time: the part loads last.
+- Picture: `images/feedback/menuflow/rides_lit.webp`.
+
+## WHERE A PLAYER FINDS EVERYTHING
+
+"Ride step" = title, SELECT a hero, CHOOSE YOUR RIDE. "Garage" = CUSTOMIZE above PLAY, or the card YOUR GARAGE. "Showroom" = PLAY, the card SHOWROOM. A new ride: a row in `CYRN` (`src/15g_ridepick.js`) and a line here.
+
+### Vehicles
+| Vehicle | Ride step | Garage paint | Also stands in |
+|---|---|---|---|
+| Cyan's car, Kuro's car, Mammoth's car | yes (first for its hero) | yes, Cyan's + Kuro's with parts | wherever its hero has a car |
+| Rodeo's truck, Stretch's limousine, Fuse's van, Roach's flat one, Seven's needle, Peaches' scooter | yes (first for its hero) | yes | showroom |
+| The plain one | yes (first for a hero without a car) | yes | wherever such a hero has a car |
+| Chopper, Fat Wheels, Ring, Battering Gun, Rat | yes | yes | drive lot, showroom |
+| Gun buggy, Hovercraft, Egg | yes | yes | drive lot, showroom |
+| Buggy, Rambler, 4x4 | yes | no | story city; drive lot and tracks have some of them |
+| BIG LUG | yes | no | the card BIG LUG, showroom |
+| The old motorcycle | no | no | the card BIKE TRACK |
+| Boards, jet blades | no (they are worn, not driven) | no | showroom |
+
+### Guns
+All thirteen: Garage, GUNS, then CARRY THIS GUN; all are in the showroom under WEAPONS too.
+
+| Gun | Already on the hero without a pick |
+|---|---|
+| Pistol | yes, always the first slot |
+| Super cannon | yes, the second slot (not online, not in a shootout) |
+| Uzi, sniper, auto rifle, machine gun, shotgun, rocket launcher, heat-seekers, flamethrower, water jet, arc gun, ink gun | no: the garage, or found on the ground and in crates in some modes |
+| Rocket hammer (THE BRICK), EMP grenade | not in the garage; showroom |
+
+### Heroes
+All are on the first step, CHOOSE YOUR BADDIE: CYANIDE, HONEY, FUSE, ROACH, SEVEN, GRIM, PEACHES, MOUSSA, RELIC, R0-H4, STRETCH, BUNNY, RODEO, HAVOC, BUG, MAMMOTH, KILO, KURO. Other bodies of the same hero (CYANIDE, PEACHES, BUNNY) are her variants there. Each one's super attack: the card SUPER ATTACKS.

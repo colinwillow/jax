@@ -1150,7 +1150,7 @@ eqP.style.cssText = 'position:fixed;left:0;top:0;width:84px;height:84px;margin:-
    the HOLD RING: an SVG circle (r 64 px, well outside a thumb) stroked from 12 o'clock clockwise as the hold fills (stroke-dashoffset; no CSS filters) */
 eqP.innerHTML = '<svg class="hr" width="150" height="150" viewBox="0 0 150 150" style="position:absolute;left:-36px;top:-36px;overflow:visible"><circle cx="75" cy="75" r="64" fill="none" stroke="rgba(255,194,58,.28)" stroke-width="7"/><circle class="hf" cx="75" cy="75" r="64" fill="none" stroke="#ffd34a" stroke-width="9" stroke-linecap="round" transform="rotate(-90 75 75)" stroke-dasharray="402.1" stroke-dashoffset="402.1"/></svg><div class="ic" style="width:46px;height:24px;fill:#ffd770"></div><span class="pb" style="position:absolute;bottom:-8px;right:-6px;display:none;font:900 10px/16px system-ui;color:#201400;background:#ffc23a;border-radius:8px;padding:0 5px">X</span>';
 document.body.appendChild(eqP); let eqIcon = ''; const eqRing = eqP.querySelector('.hf'), eqIc = eqP.querySelector('.ic'), eqPb = eqP.querySelector('.pb');
-function eqPromptTick(best) { const show = !!best && !selecting; if (eqP.style.display !== (show ? 'flex' : 'none')) eqP.style.display = show ? 'flex' : 'none'; if (!show) return;
+function eqPromptTick(best) { const show = !!best && !selecting && !IXB.on; if (eqP.style.display !== (show ? 'flex' : 'none')) eqP.style.display = show ? 'flex' : 'none'; if (!show) return;
   const R = pads.R, L = innerWidth > innerHeight; let x = R.ox > 0 ? R.ox : innerWidth * .8, y = R.oy > 0 ? R.oy : innerHeight * .72;
   if (L) { x = clamp(innerWidth * (.8 + EQOFF.x), 50, innerWidth - 50); y = clamp(innerHeight * (.72 + EQOFF.y), 50, innerHeight - 50); }
   /* (808) landscape: a FIXED spot (the default thumb spot + PICKUP X / Y), not the last touch-down -- that sat up and right of where his thumb rests, and an
@@ -1179,12 +1179,14 @@ function loadTick(dt) { rackSync();
   if (two && !selecting) for (const D of drops) { if (D.type !== 'weapon') continue; if (D.cool > 0) { D.cool -= dt; continue; } let d = D.m.position.distanceTo(_pfA);
     if (sl2 > 1e-6) { const t = clamp(_lootA.copy(D.m.position).sub(pa).dot(sw) / sl2, 0, 1); d = Math.min(d, _lootA.copy(pa).addScaledVector(sw, t).distanceTo(D.m.position)); }
     if (d < LOAD.reach && d < bd) { bd = d; best = D; } }
+  /* two guns side by side: the one the button (15z) names stays until another is clearly nearer, and never changes under her finger */
+  { const N = LOAD.near; if (N && best && best !== N && IXB.on && drops.includes(N)) { const d = N.m.position.distanceTo(_pfA); if (d < LOAD.reach && (IXB.dn || d - IXB.keep < bd)) best = N; } }
   if (best && best !== LOAD.near) LOAD.nearT = performance.now(); /* when THIS gun came into reach */
   LOAD.near = best;
   eqPromptTick(best);
   /* (build 401) EQUIP = PRESS AND HOLD: the right thumb down and still (no swipe, no travel), G, or gamepad Y (build 864; was LB) -- the ring fills over LOAD.holdT; full = equip;
      let go early and it drains back fast. A tap is a plain right-pad tap (the jump) again; a swipe cancels and does its own verb */
-  const R = pads.R, thumb = R.id !== null && !R.pend && R.trav < .35 && R.t0 > (LOAD.armT || 0), held = !!best && !selecting && (thumb || keys.KeyG || LOAD.padHold);
+  const R = pads.R, thumb = ixThumb(R) && R.t0 > (LOAD.armT || 0), held = !!best && !selecting && (thumb || keys.KeyG || LOAD.padHold);
   /* RUN-THROUGH PICKUP: a still right thumb that was ALREADY down before the gun came into reach (R.t0 < LOAD.nearT) = the hold is complete -- take it at
      once, no ring. A thumb that's swiping / aiming (travel past .35, or a pending gesture) doesn't count, so a fight's aim never swaps her gun */
   if (held && LOAD.runOn && thumb && R.t0 < (LOAD.nearT || 0) - 30) { LOAD.hold = 0; LOAD.armT = R.t0; LOAD.runN = (LOAD.runN || 0) + 1; sfxSet('clang', .35, 1.5, 1.7); loadTake(best); return; }

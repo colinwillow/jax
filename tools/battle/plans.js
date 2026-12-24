@@ -1,0 +1,33 @@
+// THREE LAYOUTS for the battleground (docs/BATTLEGROUND.md). Same four homes, same terrain by corner; what differs is how they are tied together.
+// road point: [x, z, y, { br: a deck, gap: a jump (1 = one way) }]
+const PLANS = {};
+const terr = o => (x, z) => { let h = .25 + .5 * N2(x * .035, z * .035) + .16 * N2(x * .12, z * .12); const k = o;
+  /* quarry NE: benches cut in a half ring behind the home, a deep floor in front */ { const [cx, cz] = k.ne, dx = x - cx, dz = z - cz, r = Math.hypot(dx, dz), out = S(-.5, .35, (dx * .66 - dz * .75) / Math.max(r, 1)); let q = 4 * S(46, 30, r); q += out * (4.5 * S(21, 23.5, r) + 4.5 * S(30, 32.5, r) + 4 * S(39, 42, r)); h += q; }
+  /* woods SE: hills */ { const [cx, cz] = k.se; h += 3.4 * S(50, 26, Math.hypot(x - cx, z - cz)); for (const [a, b, r, m] of [[-34, -6, 16, 4.2], [-8, -36, 17, 4.6], [28, -26, 18, 5], [-26, 26, 17, 4.4], [26, 18, 22, 6.5], [2, 30, 18, 5.5]]) h += hill(x, z, cx + a, cz + b, r, m); }
+  /* city NW: flat */ { const [cx, cz] = k.nw, f = S(52, 38, Math.max(Math.abs(x - cx), Math.abs(z - cz))); h += (1 - h) * f; }
+  /* swamp SW: hardly above the water, pools everywhere */ { const [cx, cz] = k.sw, f = S(54, 36, Math.hypot(x - cx, z - cz)); h += (-1.55 + .75 * N2(x * .085 + 9, z * .085) + .25 * N2(x * .2, z * .2) - h) * f; }
+  if (k.mid) h = k.mid(x, z, h); const w = k.water(x, z) + 1.1 * N2(x * .1, z * .1); if (w > -6) { const d = w > 0 ? -1.6 - Math.min(3.2, w * .55) : -1.6 + Math.max(0, h + 1.6) * S(0, 6, -w); h = Math.min(h, d); }
+  if (k.top) h = k.top(x, z, h);
+  /* level ground for each home */ for (const q of k.homes) { const f = S(21, 15, Math.max(Math.abs(x - q.x) , Math.abs(z - q.z) * 1.15)); h += (q.y - h) * f; } const e = Math.max(Math.abs(x), Math.abs(z)); h += 9 * S(114, 128, e) * (1 + .5 * N2(x * .06, z * .06)); return h; };
+const near = (x, z, L, d) => { for (const [a, b] of L) if (Math.hypot(x - a, z - b) < d) return true; return false; };
+
+{ /* A: THE WHEEL. A round lake, an island in it, a ring road, four causeways, two of them on a deck */
+  const homes = [{ n: 'CITY', x: -88, z: -86, y: 1 }, { n: 'QUARRY', x: 90, z: -84, y: 4 }, { n: 'WOODS', x: 86, z: 88, y: 3.6 }, { n: 'SWAMP', x: -90, z: 86, y: -.4 }], isl = 17, water = (x, z) => Math.max(Math.min(ell(x, z, 0, 0, 42, 38), Math.hypot(x, z) - isl), chan(x, z, [[-30, 24, 8], [-52, 44, 7], [-84, 60, 9]]));
+  const ring = []; for (let i = 0; i < 20; i++) { const a = i / 20 * 6.2832, r = 62 + 6 * Math.abs(Math.sin(2 * a)) + (i % 5 === 2 ? 5 : 0), y = [2.6, 2.8, 2.6, 1.6, 1, .4, 0, 0, .4, .8, 1, 1, 1, 1, 1.4, 2.2, 3.4, 4, 3.8, 3][i]; ring.push([Math.cos(a) * r, Math.sin(a) * r, y]); }
+  const b = [[-90, -58, 16, 20, 12], [-58, -92, 18, 16, 14], [-112, -96, 14, 20, 11], [-88, -112, 22, 12, 13]];
+  PLANS.A = { id: 'A', name: 'THE WHEEL', say: 'a lake, an island, a ring road, four causeways', homes, mark: { x: 0, z: 0, y: 2, h: 30 }, H: terr({ ne: [90, -84], se: [86, 88], nw: [-88, -86], sw: [-90, 86], homes, water, top: (x, z, h) => h + (1 - h) * S(18, 14, Math.hypot(x, z)) }), blocks: b, wood: (x, z) => Math.hypot(x - 84, z - 84) < 44 && N2(x * .16, z * .16) > .25 && Math.max(Math.abs(x - 86), Math.abs(z - 88)) > 19 ? 1 : 0,
+    roads: [{ n: 'ring', closed: 1, pts: ring }, { n: 'NS', pts: [[0, -62, 1.4], [0, -44, 3, { br: 1 }], [0, -20, 7, { br: 1 }], [0, 0, 7, { br: 1 }], [0, 20, 7, { br: 1 }], [0, 44, 3.4, { br: 1 }], [0, 62, .8]] }, { n: 'EW', pts: [[-62, 0, .8], [-42, 0, .8, { br: 1 }], [-18, 0, 1], [0, 0, 1], [18, 0, 1.4, { br: 1 }], [42, 0, 2.2], [62, 0, 2.6]] },
+      ...homes.map((h, i) => ({ n: 'gate', pts: [[Math.sign(h.x) * 49, Math.sign(h.z) * 47, [1, 3.8, 2.9, 0][i]], [Math.sign(h.x) * 66, Math.sign(h.z) * 64, h.y], [h.x - Math.sign(h.x) * 14, h.z - Math.sign(h.z) * 14, h.y]] }))],
+    launch: homes.map(h => ({ a: [h.x - Math.sign(h.x) * 10, h.z - Math.sign(h.z) * 10], b: [Math.sign(h.x) * 10, Math.sign(h.z) * 10], T: 3.1 })), rails: [[-64, -58, 64, -54], [62, 58, -62, 58]].map(q => ({ pts: [[q[0], q[1], 6], [0, q[1] * 1.25, 7], [q[2], q[3], 4]] })), jumps: [[-44, 26, -30, 38]], water: [[-38, -6], [-26, -28], [0, -32], [27, -26], [36, 0]] }; }
+
+/* B: THE KNOT is the one that is built: its numbers are the game's own (src/12zzzzz_bgplan.js) */
+PLANS.B = { ...BGP, water: BGP.water2 };
+
+{ /* C: THE SNAIL. A hill in the middle; four roads meet it like a pinwheel, one road winds up it once and a half and crosses over itself */
+  const homes = [{ n: 'CITY', x: -92, z: -76, y: 1 }, { n: 'QUARRY', x: 82, z: -92, y: 4 }, { n: 'WOODS', x: 92, z: 78, y: 3.6 }, { n: 'SWAMP', x: -80, z: 92, y: -.4 }], water = (x, z) => { const r = Math.hypot(x, z); return Math.max(9 - Math.abs(r - 50) - (x > 0 && z < 0 ? 9 * S(20, 30, Math.min(x, -z)) : 0), chan(x, z, [[-40, 34, 8], [-60, 60, 10], [-96, 70, 10]])); };
+  const sp = []; for (let i = 0; i <= 18; i++) { const t = i / 18, a = -2.5 + t * 8.6, r = 38 - 26 * t; sp.push([Math.cos(a) * r, Math.sin(a) * r, 1.4 + 12.6 * S(0, 1, t)]); }
+  const arm = (a0, h, y0) => { const L = []; for (let i = 0; i <= 5; i++) { const t = i / 5, a = a0 + .9 * (1 - t), r = 41 + (Math.hypot(h.x, h.z) - 54) * (1 - t), k = Math.hypot(h.x, h.z); L.push([Math.cos(a) * r, Math.sin(a) * r, h.y + (y0 - h.y) * t, Math.abs(r - 50) < 11 ? { br: 1 } : {}]); void k; } return L; };
+  const ring = []; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.2832; ring.push([Math.cos(a) * 39, Math.sin(a) * 39, 1.4]); } const b = [[-60, -84, 14, 16, 13], [-100, -46, 14, 16, 12], [-116, -84, 10, 26, 10], [-80, -110, 22, 12, 14]];
+  PLANS.C = { id: 'C', name: 'THE SNAIL', say: 'a hill, a moat, one road winding up it, four arms like a pinwheel', homes, mark: { x: 0, z: 0, y: 14, h: 22 }, H: terr({ ne: [82, -92], se: [92, 78], nw: [-92, -76], sw: [-78, 86], homes, water, mid: (x, z, h) => h + 13.4 * S(36, 11, Math.hypot(x, z)) }), blocks: b, wood: (x, z) => Math.hypot(x - 84, z - 74) < 46 && N2(x * .16, z * .16) > .22 && Math.max(Math.abs(x - 92), Math.abs(z - 78)) > 19 ? 1 : 0,
+    roads: [{ n: 'foot ring', closed: 1, pts: ring }, { n: 'snail', pts: sp }, ...homes.map((h, i) => ({ n: 'arm', pts: [...(() => { const a = Math.atan2(h.z, h.x); return arm(a - .9 * .0 - .9, h, 1.4).slice().map((p, j) => p); })()] }))],
+    launch: homes.map(h => { const k = Math.hypot(h.x, h.z); return { a: [h.x * (1 - 14 / k), h.z * (1 - 14 / k)], b: [h.x / k * 9, h.z / k * 9], T: 3.4 }; }), rails: [{ pts: [[-70, -92, 9], [0, -84, 8], [64, -96, 5]] }, { pts: [[70, 92, 6], [0, 84, 7], [-64, 96, 3]] }], jumps: [[11, 4, 34, 14]], water: [[0, -50], [-36, -35], [-50, 0], [-36, 35], [0, 50], [36, 35], [50, 0]] }; }
