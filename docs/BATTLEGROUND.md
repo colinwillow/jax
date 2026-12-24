@@ -47,6 +47,8 @@ How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the
 - Weak: the banner pictures are pale by day; the high street beside the city is still plainer than the home; the landmarks cannot be climbed.
 - Pictures: `homes_upright.jpg` (day, night), `homes_inside_her_view.jpg`, `homes_wide.jpg`, `homes_from_the_middle.jpg` in `images/feedback/bigpush/battle/`.
 
+Floors: a yard's ground is lifted to its home's height (`yards` in bgland, after the road beds are dug), every slab, plinth, pod pad and the launcher's plate has a floor of its own shape. Check: `node tools/battle/floor.mjs battle` (docs/MOTHER_MODE.md, "Feet and floor").
+
 ## The middle and the pads (`src/12zzzzz_bgmid.js`)
 - **Four pads**: THE LAKE (on the footbridge), THE SHOULDER, THE JETTY, THE HOLLOW. Alone on one for 3.5 s and it is yours: 2 chips, then 1 every 7 s. Two sides on it: nothing moves. A side that is out loses its pads.
 - **It is read from the lamps**: ring, claws and head = whose it is, the mast fills from below in the colour of whoever is taking it. In the match bar: four small bars under the Mothers. Nobody's = grey.

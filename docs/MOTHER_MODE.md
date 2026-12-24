@@ -59,6 +59,12 @@ Everything about a match is in `MMG` (`JAX.mothergame.MMG`; in the file `MGM`), 
 - **More than two sides** (the BATTLEGROUND, docs/BATTLEGROUND.md): `MGM.N` = 2 or 4. A side is a number: `swmSide(B)` of a thrown thing, `u.sd` of a robot, `M.sd` of a Mother; `mtgVs(s)` = who it goes for now, `mtgFoes(s)` = all others, `swmOwnL(s)` / `swmVsL(s)` / `swmTgL(s)` = its robots, everybody else's, what it may shoot at. Never write `1 - s` or `[0, 1]` in this file again: use those.
 - **Online later**: all that changes a match goes through mtgThrow, mtgBuy, mtgTake, momHurt, momKid. Those five go to the owner of the match.
 
+### Feet and floor, the counters (Dec 24)
+- WHAT YOU SEE IS WHAT SHE STANDS ON. Round and many-sided plates are `C.round({x, z, n, ph, P: [[radius, height], ..rim inwards]})` (12zzzzz_twoside): give it the SAME list the drawn one gets. A yard of slabs is `C.tiles` with the drawn heights, NaN where no slab lies. Every platform's edge is a slope she walks up; no step over .55 m (`STEP`).
+- It used to be: drawn slabs with no floor at all (`?sb=battle`: the ground under the yards was dug 63 cm deep by the road beds beside them, so she stood waist deep, and the plinth's edge was 1.13 m over her feet), rectangles under round plates (two-sided arena: up to 34 cm at the rim), a square under an eight-sided deck (`?sb=mother`: 22 cm).
+- `node tools/battle/floor.mjs two | mother | battle` fails when feet and floor differ by more than 4 cm, or when a Mother's platform cannot be walked, skated or hovered onto. Run it after moving a plate, a road or a yard.
+- THE COUNTERS: one 132 px plate `#mtgbar` (chips, clock, one bar per Mother; the battleground adds a small mark per pad). `mtgPlace()` puts it at the first free edge: under the map and the frame rate, else beside her own health, else under it at the left; ids it keeps clear of: `MTGNB`. Messages (`mtgSay`) hang under it. Nothing of this mode goes in the middle of the picture, except the start and the end card.
+
 ### Fair packs (Dec 24)
 - Robots together take at most `MTGR.pack` = 3.8 health a second from a Mother (after a first 30): a pack that came in at once had one from 99 % to 0 in 20 s. A hero's hits are not limited.
 - Their robots go home only for attackers within 15 m of their Mother, one for one, the nearest first, and only from their own half (`mtgCall`). Before, half of them went home for every hit and stood there with nothing to shoot at (about 40 % of their time): the rival lost every match on every level. In a machine-only match our side does the same.
