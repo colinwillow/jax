@@ -305,3 +305,9 @@ Not done or not checked:
 - The city street sideways is over the LOW budget (160 / 220k) by itself: 182 draws / 291k triangles at the start with the hero's own car, 185 / 320k while riding BIG LUG further along. BIG LUG is 1 to 2 of those draws and 20k triangles. The biggest shares: city blocks 30 draws / 48k, the road 16 / 41k. The street gate measures upright.
 - A ride for other players: docs/RIDE_RECORD.md.
 - The garage by gamepad; firing each carried gun; MOTHER MATCH with a pick; the two ends of the slow swing on the stage.
+
+## BUTTONS THAT STAND STILL, NO X-RAY, STRAIGHT ARROWS (Dec 24)
+- A button that hangs on something in the 3-D scene takes its place from `uiStill(S, x, y)` (`src/08_select.js`), never from a rounded projection: the title's camera breathes, and rounding made whole-pixel steps of it. It moves only when the spot is > 5 px away, then glides. CUSTOMIZE + GARAGE share one place (`CUST.at`); the ring's arrows and BACK use it or the resting place of the logo (`uiRest`).
+- Check: `node tools/menushot.mjs --nopad=1 --vp=390x844 --js=tools/titlesteady.mjs` (moves and turns per button; must be 0 for all but the logo's float and the arrows' slow pulse in size).
+- X-ray: `xrayGate` (`src/07_player.js`) on every twin; `xrayRoom()` says where there is none (title, hero page, car stage, wardrobe, the hub's swap stage).
+- The arrows are the flat drawings (`images/reference/select_title/flat`). CHOOSE YOUR BADDIE stays bent (`tools/bendart.py`).
