@@ -3,8 +3,8 @@
 // (tools/pit/play.mjs, a match in a blink) and can go online later: one phone owns S, the others send acts.
 // The pit's own metres: x across, z along (the long way up an upright screen). Side 0 stands at -z, side 1 at +z. y 0 = the floor.
 const BPS = { A: 13, C: 16, R: 9 /* half width, half length, corner */, W: 4.4 /* half width of a ramp */, r0: 12.5, r1: 16.5, H: 1.6 /* the ramp: from, to, how high */, zE: 21.2, gz: 19.2, gr: 1.7 /* the generator */, rim: 4.6, N: 160, cap: 32, step: 1 / 30,
-  gen: 1500, gun: 4, guncd: .42, late: 190 /* from here on the generators' own guns die down and they crack faster */, load: 2.3, hold: 5, reach: 25, shots: 96, idle: .55,
-  /* the generator strikes back at every tenth it loses */ pulse: 155, pr: 11.5, back: 1.8, bload: 4.5 /* balls faster when behind */, aimZ: 2 /* how far up the pit a ball can land */, gdmg: 1.5 /* what robots do to a generator */,
+  gen: 1500, gun: 4, guncd: .42, late: 175 /* from here on the generators' own guns die down and they crack faster */, load: 2.3, hold: 5, reach: 25, shots: 96, idle: .55,
+  /* the generator strikes back at every tenth it loses */ pulse: 155, pr: 14, back: 1.8, bload: 2 /* balls faster when behind */, aimZ: 2 /* how far up the pit a ball can land */, resT: 8, wallN: 12, raidN: 16, scrap: 300 /* the last reserve */, gdmg: 1.5 /* what robots do to a generator */,
   tiH: [1, 2.55, 6.2], tiD: [1, 2.5, 6.1] /* what three in one are worth */,
   /* three of a kind */ fr: 3.4, fA: .8, fB: .6, fmin: 6, fcd: 5.5,
   /* the pit changes: the middle lifts, the gates open, a big one comes down on the crane (then again every bigE seconds) */ lift: 55, liftH: 1.1, liftR: 5.2, liftW: 1.5, gates: 100, gateE: 60, big: 130, bigE: 75, bigT: 9 };
@@ -15,6 +15,8 @@ const BPKD = [
   { k: 'shielder', n: 'SHIELD', hp: 130, r: .7, rng: 3.2, dmg: 5, cd: 1.2, spd: 2.1, val: 3.4, T: 2.3, front: .35 },
   { k: 'minedog', n: 'MINE DOG', hp: 40, r: .6, rng: 1.5, dmg: 26, cd: 9, spd: 4.6, val: 2.6, T: 2.1, boom: 2.6 },
   { k: 'flyer', n: 'FLYER', hp: 26, r: .5, rng: 6, dmg: 2, cd: 1.1, spd: 4, val: 2.6, T: 2, fly: 1 /* in the air (S.y, 12zzzzz_bpt4_team); never fuses */ }];
+/* THE LAST RESERVE: a generator that has lost a third gives its side one of three, free: seen by both, the same rule for both. Nobody picks in time: the wall comes */
+const BPR = [{ k: 'wall', n: 'WALL', d: 'SHIELDS AT HOME' }, { k: 'raid', n: 'RAID', d: 'BEHIND THEM' }, { k: 'scrap', n: 'SCRAP', d: 'CHIPS AND BALLS' }];
 const BPF = { none: 0, fly: 1, build: 2, live: 3, fuse: 4, dead: 5 };
 /* THE UPGRADES: one tap each, three on offer at a time */
 const BPU = [
@@ -26,7 +28,7 @@ function bpsR(S) { let t = S.seed = (S.seed + 0x6D2B79F5) | 0; t = Math.imul(t ^
 function bptNew(seed = 1, o = {}) { const N = BPS.N, f = () => new Float32Array(N), S = { seed: seed | 0, t: 0, k: 0, ph: 'play', win: -1, o, n: 0, sides: [], ev: [], sh: [], bombs: [] };
   for (const a of ['x', 'z', 'vx', 'vz', 'yaw', 'hp', 'hm', 'tm', 'cd', 'wp', 'x0', 'y0', 'z0', 'x1', 'z1', 'T', 'tT', 'hit', 'aim', 'px', 'pz', 'back', 'kx', 'kz', 'fire', 'y']) S[a] = f();
   for (const a of ['al', 'sd', 'ki', 'ti', 'st', 'bn', 'sl']) S[a] = new Uint8Array(N); S.tg = new Int16Array(N).fill(-1); S.id = new Uint32Array(N); S.fl = new Int16Array(N).fill(-1); S.fs = new Uint8Array(N); S.lift = 0; S.gate = 0; S.crate = null; S.nG = BPS.gates; S.nB = BPS.big; S.cl = new Uint8Array(N); S.hN = new Int16Array(N); S.hH = new Int16Array(32 * 32); S.ids = 0;
-  for (let i = 0; i < (o.sides || 2); i++) S.sides.push({ i, chips: 0, all: 0, balls: 3, bT: 0, hp: BPS.gen, last: 3, lp: 10, fz: 0, fused: 0, up: {}, off: [], bag: [], next: 0, n: 0, kills: 0, lost: 0, thrown: 0, bomb: 6, gc: 0, hero: { x: 0, z: bptDir(i) * -24, in: 0, hp: 100, ko: 0, cd: 0 }, bot: null, dmg: 0 });
+  for (let i = 0; i < (o.sides || 2); i++) S.sides.push({ i, chips: 0, all: 0, balls: 3, bT: 0, hp: BPS.gen, last: 3, lp: 10, fz: 0, fused: 0, up: {}, res: 0, off: [], bag: [], next: 0, n: 0, kills: 0, lost: 0, thrown: 0, bomb: 6, gc: 0, hero: { x: 0, z: bptDir(i) * -24, in: 0, hp: 100, ko: 0, cd: 0 }, bot: null, dmg: 0 });
   for (const s of S.sides) { bpsOffer(S, s); s.next = bpsBag(S, s); } return S; }
 /* which way a side fights: 0 up the screen, 1 down it */
 const bptDir = i => i ? -1 : 1;
@@ -45,6 +47,7 @@ function bptAct(S, i, a) { const s = S.sides[i]; if (!s || S.ph !== 'play') retu
   if (a.k === 'throw') { if (s.balls < 1 || bptRoom(S, s) <= 0) return false; const [x, z] = bptAim(i, a.x, a.z, s.hero.x), n = Math.min(1 + (s.up.more || 0), bptRoom(S, s)), ki = s.next; s.balls--; s.thrown++; s.next = bpsBag(S, s);
     for (let q = 0; q < n; q++) { const an = q / n * 6.283 + bpsR(S) * .8, d = n > 1 ? .9 + .22 * n : 0; bpsPut(S, i, ki, 0, x + Math.sin(an) * d, z + Math.cos(an) * d, q * .06, a.from); } S.ev.push({ k: 'throw', i, ki, n, x, z }); return true; }
   if (a.k === 'buy') { const u = s.off[a.n]; if (!u) return false; const c = bptCost(s, u); if (s.chips < c) return false; s.chips -= c; s.up[u.k] = (s.up[u.k] || 0) + 1; if (u.k[0] === 'k') s.next = +u.k[1]; bpsOffer(S, s); S.ev.push({ k: 'buy', i, u: u.k }); return true; }
+  if (a.k === 'rescue') return bpsRescue(S, s, a.n);
   if (a.k === 'bomb') { if (s.bomb > 0) return false; const [x, z] = bptAim(i, a.x, a.z, s.hero.x); s.bomb = 13; S.bombs.push({ i, x, z, x0: a.from ? a.from[0] : s.hero.x, y0: a.from ? a.from[1] : BPS.rim + 1.4, z0: a.from ? a.from[2] : s.hero.z, t: 0, T: .85 }); S.ev.push({ k: 'bomb', i, x, z }); return true; }
   if (a.k === 'hero') { Object.assign(s.hero, a.v); return true; }
   if (a.k === 'shot') { /* her own gun, the phone says whom it hit */ const j = a.j; if (j >= 0 && S.al[j] && S.st[j] !== BPF.dead && S.st[j] !== BPF.fly && S.sd[j] !== i) bpsHurt(S, j, a.d || 3, i, -1, s.hero.x, s.hero.z); return true; }
@@ -64,7 +67,7 @@ const BPHOP = .42; function bptFly(S, i, t, o) { const T = S.T[i], x1 = S.x1[i],
 
 // ---- ONE STEP
 function bptStep(S, dt) { if (S.ph !== 'play') { S.t += dt; bpsMoveDead(S, dt); return; } S.t += dt; S.k++; const N = BPS.N; bpsPit(S, dt); if (S.k % 12 === 0) bpsFuse(S);
-  for (const s of S.sides) { s.bT += dt; const L = BPS.load / (1 + .28 * (s.up.load || 0)) / (1 + BPS.bload * bptBehind(S, s)); bpsGun(S, s, dt); if (s.balls >= BPS.hold) s.bT = 0; else if (s.bT >= L) { s.bT -= L; s.balls++; S.ev.push({ k: 'ball', i: s.i }); } s.bomb = Math.max(0, s.bomb - dt); bpsPay(S, s, BPS.idle * dt); const h = s.hero; if (h.ko > 0 && (h.ko -= dt) <= 0) { h.ko = 0; h.hp = 100; h.in = 0; S.ev.push({ k: 'back', i: s.i }); } else if (!h.in) { h.hp = Math.min(100, h.hp + 12 * dt); if (h.ko <= 0) bpsGun2(S, s, dt); } if (s.bot) bptBot(S, s, dt); }
+  /* the sides take turns at being first, or the second one wins 53 of 100 */ for (let q = 0; q < S.sides.length; q++) { const s = S.sides[(q + S.k) % S.sides.length]; if (s.res > 0 && (s.res -= dt) <= 0) bpsRescue(S, s, 0); s.bT += dt; const L = BPS.load / (1 + .28 * (s.up.load || 0)) / (1 + BPS.bload * bptBehind(S, s)); bpsGun(S, s, dt); if (s.balls >= BPS.hold) s.bT = 0; else if (s.bT >= L) { s.bT -= L; s.balls++; S.ev.push({ k: 'ball', i: s.i }); } s.bomb = Math.max(0, s.bomb - dt); bpsPay(S, s, BPS.idle * dt); const h = s.hero; if (h.ko > 0 && (h.ko -= dt) <= 0) { h.ko = 0; h.hp = 100; h.in = 0; S.ev.push({ k: 'back', i: s.i }); } else if (!h.in) { h.hp = Math.min(100, h.hp + 12 * dt); if (h.ko <= 0) bpsGun2(S, s, dt); } if (s.bot) bptBot(S, s, dt); }
   /* late in the match both generators crack by themselves, faster the more of the middle the other side holds: so it always ends */ const lt = bpsLate(S); if (lt > 0) { const m = bptHold(S); for (const s of S.sides) { s.hp -= lt * (3 + 15 * (s.i ? m : 1 - m)) * dt; if (s.hp <= 0) { s.hp = .01; bpsGen(S, s.i, 1, s.i ? 0 : 1); return; } } }
   /* the grid (2 m), and how many are already on each target */ S.hH.fill(-1); S.cl.fill(0); for (let i = 0; i < N; i++) if (S.al[i] && S.st[i] === BPF.live && S.y[i] < .6) { const c = bpsCell(S.x[i], S.z[i]); S.hN[i] = S.hH[c]; S.hH[c] = i; } for (let i = 0; i < N; i++) if (S.al[i] && S.st[i] === BPF.live && S.tg[i] >= 0) S.cl[S.tg[i]]++;
   for (let i = 0; i < N; i++) { if (!S.al[i]) continue; S.px[i] = S.x[i]; S.pz[i] = S.z[i]; S.tm[i] += dt; S.hit[i] += dt; S.fire[i] += dt; const st = S.st[i];
@@ -130,12 +133,20 @@ const bpsLate = S => bpsC((S.t - BPS.late) / 90, 0, 1);
 function bpsGun(S, s, dt) { if ((s.gc -= dt) > 0 || s.hp <= 0) return; s.gc = BPS.guncd * (1 + 3 * bpsLate(S)); const gz = bptDir(s.i) * -BPS.gz; let b = 11.5, w = -1; for (let j = 0; j < BPS.N; j++) if (S.al[j] && S.sd[j] !== s.i && S.st[j] === BPF.live) { const d = Math.hypot(S.x[j], S.z[j] - gz); if (d < b) { b = d; w = j; } } if (w < 0) return; S.sh.push({ i: -1, id: S.id[w], j: w, g: -1, h: -1, s: s.i, d: BPS.gun, x: 0, z: gz, t: 0, T: .16 }); S.ev.push({ k: 'gun', i: s.i, j: w }); }
 /* the generator. At two thirds and at one third it throws out its last reserve: that is the comeback */
 function bpsGen(S, i, d, by) { const s = S.sides[i]; if (s.hp <= 0) return; d *= 1 + 1.6 * bpsLate(S); s.hp = Math.max(0, s.hp - d); bpsPay(S, S.sides[by], d * .012); S.ev.push({ k: 'gen', i, d }); /* every tenth: it strikes back at whoever stands round it: getting there costs robots */ const tn = Math.ceil(s.hp / BPS.gen * 10); if (tn < s.lp && s.hp > 0) { s.lp = tn; const D = bptDir(i); S.ev.push({ k: 'pulse', i }); for (let j = 0; j < BPS.N; j++) if (S.al[j] && S.sd[j] !== i && S.st[j] === BPF.live && Math.hypot(S.x[j], S.z[j] + D * BPS.gz) < BPS.pr) { S.kz[j] += D * 9; bpsHurt(S, j, BPS.pulse, i, -1, 0, -D * BPS.gz); } }
-  const g = Math.ceil(s.hp / BPS.gen * 3); if (g < s.last && s.hp > 0) { s.last = g; s.bomb = 0; s.balls = BPS.hold; const n = Math.min(6, bptRoom(S, s)), D = bptDir(i); for (let q = 0; q < n; q++) bpsPut(S, i, q % 2 && s.up.k1 ? 1 : 0, 0, (q - (n - 1) / 2) * 2.2, -D * (10.5 + (q % 2) * 1.6), q * .1, [0, BPS.H + 2.4, -D * BPS.gz]); S.ev.push({ k: 'reserve', i, n }); for (let j = 0; j < BPS.N; j++) if (S.al[j] && S.sd[j] !== i && S.st[j] === BPF.live && Math.hypot(S.x[j], S.z[j] + D * BPS.gz) < 7) { S.kz[j] += D * 11; } }
+  const g = Math.ceil(s.hp / BPS.gen * 3); if (g < s.last && s.hp > 0) { if (s.res > 0) bpsRescue(S, s, 0); s.last = g; s.bomb = 0; s.res = BPS.resT; const D = bptDir(i); S.ev.push({ k: 'reserve', i }); for (let j = 0; j < BPS.N; j++) if (S.al[j] && S.sd[j] !== i && S.st[j] === BPF.live && Math.hypot(S.x[j], S.z[j] + D * BPS.gz) < 7) { S.kz[j] += D * 11; } }
   if (s.hp <= 0) { const L = S.sides.filter(o => o.hp > 0); if (L.length === 1) { S.ph = 'end'; S.win = L[0].i; S.end = S.t; S.ev.push({ k: 'end', win: S.win }); } } }
+
+/* one of the last reserve's three. Off a full floor: what there is room for */
+function bpsRescue(S, s, w) { if (!(s.res > 0) || !BPR[w]) return false; s.res = 0; const i = s.i, D = bptDir(i), k = BPR[w].k, G = [0, BPS.H + 2.4, -D * BPS.gz];
+  if (k === 'wall') { const n = Math.min(BPS.wallN, bptRoom(S, s)); for (let q = 0; q < n; q++) bpsPut(S, i, q % 2 ? 0 : 2, 0, (q - (n - 1) / 2) * 2, -D * (10.5 + (q % 2) * 1.6), q * .1, G); }
+  if (k === 'raid') { const n = Math.min(BPS.raidN, bptRoom(S, s)); for (let q = 0; q < n; q++) { const X = q % 2 ? 1 : -1; bpsPut(S, i, q < 2 ? 3 : 0, 0, X * (1 + (q >> 1) * 1.5), D * (12 - (q >> 1)), .3 + q * .13, [X * (BPS.A + 1), BPS.rim + 3, D * 9]); } }
+  if (k === 'scrap') { s.balls = BPS.hold; bpsPay(S, s, BPS.scrap); }
+  S.ev.push({ k: 'rescue', i, u: k }); return true; }
 
 // ---- THE BOT: a rival that throws, buys and bombs. Same rules, same acts. b.q = how good (0..1): how fast it acts and how well it aims
 function bptBot(S, s, dt) { const b = s.bot, d = bptDir(s.i); if ((b.t = (b.t ?? 1) - dt) > 0) return; b.t = .5 + (1 - b.q) * 1.3 + bpsR(S) * .8; let fz = -99, near = 99, nx = 0, ex = 0, ez = 0, en = 0; /* its own front, the enemy who has come furthest, the thickest of them */
   for (let j = 0; j < BPS.N; j++) { if (!S.al[j] || S.st[j] === BPF.dead) continue; const a = S.z[j] * d; if (S.sd[j] === s.i) { if (a > fz) fz = a; } else if (S.st[j] !== BPF.fly) { if (a < near) { near = a; nx = S.x[j]; } let c = 0; if (S.st[j] === BPF.live) for (let q = 0; q < BPS.N; q += 1) if (S.al[q] && S.sd[q] !== s.i && Math.hypot(S.x[q] - S.x[j], S.z[q] - S.z[j]) < 3) c++; if (c > en) { en = c; ex = S.x[j]; ez = S.z[j]; } } }
+  if (s.res > 0 && s.res < BPS.resT - 1) { bptAct(S, s.i, { k: 'rescue', n: Math.floor(bpsR(S) * 3) }); return; }
   if (s.bomb <= 0 && en >= 4 && ez * d < 8 && bpsR(S) < .4 + b.q * .5) { bptAct(S, s.i, { k: 'bomb', x: ex + (bpsR(S) - .5) * 2, z: ez + (bpsR(S) - .5) * 2 }); return; }
   /* saves up, or takes what it can have */ let w = -1; s.off.forEach((u, i) => { if (s.chips >= bptCost(s, u) && (w < 0 || bpsR(S) < .5)) w = i; }); if (w >= 0 && bpsR(S) < .35 + b.q * .5) { bptAct(S, s.i, { k: 'buy', n: w }); return; }
   if (s.balls >= 1) { const m = near < -4; const z = m ? near - 3 : Math.min(2, Math.max(-8, (fz > -90 ? fz : -6) - 2)), x = m ? nx * .7 : (bpsR(S) - .5) * 16; bptAct(S, s.i, { k: 'throw', x: x + (bpsR(S) - .5) * 4 * (1 - b.q), z: z * d }); } }
