@@ -618,7 +618,9 @@
 12zzzzzz_cityweld
 12zzzzzz_carshadows
 12zzzzzz_moving
+12zzzzzz_moving2
 12zzzzzz_movingtest
+12zzzzzz_changing
 15r_sidedoor
 15s_racefriends
 15t_racetwo
