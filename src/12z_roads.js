@@ -112,7 +112,7 @@ function rdRoadAt(x, z, y, out = _rdHit) { if (!RD.hash) return null; const L = 
     const px = x - r.X[i], pz = z - r.Z[i], dtx = r.TX[b] - r.TX[i], dtz = r.TZ[b] - r.TZ[i], qa = -(sx * dtx + sz * dtz), qb = px * dtx + pz * dtz - (sx * r.TX[i] + sz * r.TZ[i]), qc = px * r.TX[i] + pz * r.TZ[i];
     let t; if (Math.abs(qa) < 1e-9) t = -qc / qb; else { const D = qb * qb - 4 * qa * qc; if (D < 0) continue; const sq = Math.sqrt(D), t1 = (-qb + sq) / (2 * qa), t2 = (-qb - sq) / (2 * qa); t = t1 >= -1e-3 && t1 <= 1.001 ? t1 : t2; }
     if (!(t >= -1e-3 && t <= 1.001)) continue; void l2;
-    const nx = -(r.TZ[i] + dtz * t), nz = r.TX[i] + dtx * t, nl = Math.hypot(nx, nz) || 1, cx = r.X[i] + sx * t, cz = r.Z[i] + sz * t, u = ((x - cx) * nx + (z - cz) * nz) / nl;
+    const nx = -(r.TZ[i] + dtz * t), nz = r.TX[i] + dtx * t, nl = hyp2(nx, nz) || 1, cx = r.X[i] + sx * t, cz = r.Z[i] + sz * t, u = ((x - cx) * nx + (z - cz) * nz) / nl;
     const w = r.W[i] + (r.W[b] - r.W[i]) * t, au = Math.abs(u); if (au > w + RDK.kw + RDK.apron) continue;
     const h = r.Y[i] + (r.Y[b] - r.Y[i]) * t + u * (r.G[i] + (r.G[b] - r.G[i]) * t) + rdProf(au, w, rdNK(r, i, u)); let bank = false; if (h > lim) { if ((got && !bk) || !RD.meet || h > lim + 3.8 || (r.BR[i] && r.BR[b]) || rdTerrAt(x, z) < h - 4) continue; bank = true; }   /* under a road that lies on its bank there is no way through: the road itself is the ground, unless a real one is found below (a deck's underside stays open) */ else if (bk) { bk = false; best = -1e9; } if (h <= best) continue; bk = bank;
     best = h; got = true; out.h = h; out.u = u; out.w = w; out.ri = L[q]; out.i = i; out.t = t; }

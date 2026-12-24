@@ -274,6 +274,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 document.body.prepend(renderer.domElement);
 
+/* the length of (a, b) / (a, b, c): Math.hypot makes garbage at every call (a fight asked it 14,000 times a frame); docs/SPEED.md 30 */ const hyp2 = (a, b) => Math.sqrt(a * a + b * b), hyp3 = (a, b, c) => Math.sqrt(a * a + b * b + c * c);
 const scene = new THREE.Scene();
 // WHO MADE IT (12f 'draws max' labels): every object added straight to the scene is stamped with the function that added it (its caller, from the stack)
 /* (docs/SPEED.md 12) a call stack is dear (0.05 to 0.3 ms): things that come and go (sparks, debris, shots) share a geometry, so the label is remembered by it (WHOBY), and V8 writes only the 6 lines read here */

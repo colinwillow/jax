@@ -96,7 +96,7 @@ const GSL = { on: true, far: 70, every: 4 }; try { if (localStorage.getItem('jax
 const DORM = { on: (() => { try { return localStorage.getItem('jax.dorm') !== '0'; } catch (e) { return true; } })(), r: 125, far: 190, ms: 500, frozen: 0, gone: 0 };
 setInterval(() => { try { if (selecting || typeof player === 'undefined' || !player) return; const P = player.pos; let fz = 0; const drop = [];
   for (const G of golems) { if (!G.alive || !G.pos || G.centi) { G.dorm = false; continue; }
-    const d = Math.hypot(P.x - G.pos.x, P.z - G.pos.z); G.dorm = DORM.on && d > DORM.r; if (G.dorm) fz++;
+    const d = hyp2(P.x - G.pos.x, P.z - G.pos.z); G.dorm = DORM.on && d > DORM.r; if (G.dorm) fz++;
     if (G.robot || G.kasa || G.wasp || G.flyer) continue; /* (1399) wasps / flyers / Kasa / robot bosses: frozen past DORM.r too (their own loops, 04 / 04b), NEVER let go */
     if (DORM.on && d > DORM.far && G.hiveHome !== undefined && G.hiveHome !== null) drop.push(G); }
   for (const G of drop) { try { removeGolem(G); DORM.gone++; } catch (e) {} } DORM.frozen = fz - drop.length; } catch (e) { console.warn('[dorm]', e); } }, DORM.ms);
@@ -108,7 +108,7 @@ function updateGolems(dtAll) { let dt = dtAll;
   for (const G of _gsList) {
     if (!G.alive || G.robot || G.kasa || G.wasp || G.flyer || G.centi) continue;
     if (G.empT > 0 && emnStopped(G, dtAll)) continue; /* the EMP grenade holds it (12zzx_empnade) */ if (G.dorm && DORM.on) continue; /* (1397) DORMANT: left far behind -- frozen as it is (below) */
-    dt = dtAll; if (GSL.on && !(G.drop > 0) && !G.spider) { G.slAcc = (G.slAcc || 0) + dtAll; G.slK = (G.slK || 0) + 1; if (Math.hypot(P.pos.x - G.pos.x, P.pos.z - G.pos.z) > GSL.far && G.slK % GSL.every && G.slAcc < .3) continue; dt = G.slAcc; G.slAcc = 0; }
+    dt = dtAll; if (GSL.on && !(G.drop > 0) && !G.spider) { G.slAcc = (G.slAcc || 0) + dtAll; G.slK = (G.slK || 0) + 1; if (hyp2(P.pos.x - G.pos.x, P.pos.z - G.pos.z) > GSL.far && G.slK % GSL.every && G.slAcc < .3) continue; dt = G.slAcc; G.slAcc = 0; }
     try { enemyStride(G, G.spider ? 'spider' : G.mech ? 'mech' : 'golem'); } catch (e) {} /* (build 812) its footsteps, by distance covered */
     if (G.spider) { spiderUpdate(G, dt); continue; } // (the spider walker crawls on any surface: its own AI + movement, 05j)
     G.t += dt;
@@ -118,11 +118,11 @@ function updateGolems(dtAll) { let dt = dtAll;
       if (G.pos.y <= floor + .01 && G.drop > 0) { G.drop = 0; shk('land', .08); puff(G.pos.clone(), new THREE.Vector3(0, .5, 0), .7, .4, 1.4, facH(0xcfc4b0), facH(0x9a907f), false, .5, 2); }
       continue;
     }
-    const dx = P.pos.x - G.pos.x, dz = P.pos.z - G.pos.z, d = Math.hypot(dx, dz);
+    const dx = P.pos.x - G.pos.x, dz = P.pos.z - G.pos.z, d = hyp2(dx, dz);
     G.state = d < GOLEM.see && !selecting && G.eng !== false ? 'chase' : 'wander'; /* (build 581) the leash (05d engTick) */
     let want = 0, wyaw = G.yaw;
     if (G.state === 'chase') { wyaw = Math.atan2(dx, dz); want = d > GOLEM.reach * .8 ? GOLEM.speed : 0; }
-    else { G.wander -= dt; if (G.wander <= 0) { G.wander = rand(1.5, 4); G.wdir = rand(0, 6.28); G.idle = Math.random() < .4; const h = engHome(G); if (Math.hypot(h[0] - G.pos.x, h[1] - G.pos.z) > 7) { G.wdir = Math.atan2(h[0] - G.pos.x, h[1] - G.pos.z); G.idle = false; } } wyaw = G.wdir; want = G.idle ? 0 : GOLEM.speed * .4; } /* (build 581) far from home: walk back */
+    else { G.wander -= dt; if (G.wander <= 0) { G.wander = rand(1.5, 4); G.wdir = rand(0, 6.28); G.idle = Math.random() < .4; const h = engHome(G); if (hyp2(h[0] - G.pos.x, h[1] - G.pos.z) > 7) { G.wdir = Math.atan2(h[0] - G.pos.x, h[1] - G.pos.z); G.idle = false; } } wyaw = G.wdir; want = G.idle ? 0 : GOLEM.speed * .4; } /* (build 581) far from home: walk back */
     if (G.mech) { const q = mechQuirk(G, dt); want *= q.k * (G.gait || 1); wyaw += q.yaw; if (G.side) { G.side.t -= dt; wyaw += G.side.a; if (G.side.t <= 0) G.side = null; } } /* (04 MLIFE) quirks, its own pace, the side step */
     let dy = wyaw - G.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); G.yaw += G.mech ? clamp(dy * (1 - Math.exp(-4 * dt)), -2.6 * dt, 2.6 * dt) : dy * (1 - Math.exp(-6 * dt)); /* a mech turns smoothly, capped: no snap flips */
     if (G.grounded) { const vk = G.mech ? 5 : 8; G.vel.x = damp(G.vel.x, Math.sin(G.yaw) * want, vk, dt); G.vel.z = damp(G.vel.z, Math.cos(G.yaw) * want, vk, dt); }
@@ -147,7 +147,7 @@ function updateGolems(dtAll) { let dt = dtAll;
       if (G.mech) { const hp = P.pos.clone().setY(P.pos.y + .9); for (let q = 0; q < 16; q++) spark(hp, new THREE.Vector3(rand(-4, 4), rand(0, 4), rand(-4, 4)), rand(.3, .5), rand(.3, .6), q < 4 ? q : 12 + (q % 4), facH([1.6, .6, 2]), { drag: 3 }); sfxMelHit('metal', true); } // the PLASMA PUNCH (a fist: a metal thud, not a zap)
     }
     // the waddle: a rock side to side and a bob in step with its speed, a lean into a lunge, a white flash when hit
-    const sp = Math.hypot(G.vel.x, G.vel.z), ph = G.t * (4 + sp * 2.2);
+    const sp = hyp2(G.vel.x, G.vel.z), ph = G.t * (4 + sp * 2.2);
     G.lunge = Math.max(0, (G.lunge || 0) - dt);
     // THE FLINCH (his, build 54: "no hit animations"): a hit rocks it back AWAY from the shot and it springs upright again
     G.flinch = Math.max(0, (G.flinch || 0) - dt * 3.2); const fl = Math.sin(G.flinch * Math.PI) * G.flinch * .55, fd = G.flinchDir || 0;
@@ -162,8 +162,8 @@ function updateGolems(dtAll) { let dt = dtAll;
   // per ~.15 s), never into a wall; a tiny nudge when they sit exactly on top of each other
   for (let a = 0; a < golems.length; a++) for (let c = a + 1; c < golems.length; c++) {
     const A = golems[a], C = golems[c]; if (!A.alive || !C.alive || A.drop > 0 || C.drop > 0 || Math.abs(A.pos.y - C.pos.y) > 1.2) continue;
-    let dx = C.pos.x - A.pos.x, dz = C.pos.z - A.pos.z, d = Math.hypot(dx, dz);
-    if (d >= GOLEM.space) continue; if (d < 1e-3) { dx = Math.random() - .5; dz = Math.random() - .5; d = Math.hypot(dx, dz); }
+    let dx = C.pos.x - A.pos.x, dz = C.pos.z - A.pos.z, d = hyp2(dx, dz);
+    if (d >= GOLEM.space) continue; if (d < 1e-3) { dx = Math.random() - .5; dz = Math.random() - .5; d = hyp2(dx, dz); }
     const push = Math.min(GOLEM.space - d, 6 * dt) / 2, ux = dx / d * push, uz = dz / d * push;
     if (!golemBlocked(A.pos.x - ux, A.pos.y, A.pos.z - uz)) { A.pos.x -= ux; A.pos.z -= uz; }
     if (!golemBlocked(C.pos.x + ux, C.pos.y, C.pos.z + uz)) { C.pos.x += ux; C.pos.z += uz; }
@@ -295,7 +295,7 @@ function fireRocket(from, dir, launch = 1, extra = false) { if (!extra) lootShot
 }
 function solidAt(p) {
   if (GF.local) { GF.local = false; const r = solidAt(gfW(p, new THREE.Vector3())); GF.local = true; return r || p.y <= 0; } // (build 238) a point in a gravity frame: asked in the world
-  for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .55) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.4)) return true;
+  for (const G of golems) if (G.alive && G.drop <= 0 && hyp2(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .55) && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.4)) return true;
   if (p.y <= 0 && !ugAir(p.x, p.y, p.z)) return true; /* (958) the street plane is solid -- but not inside a tunnel / a manhole column (01b) */
   if (GF.kind === 'cube' && !solidAt.noBox && gfInBody(p)) return true; /* the cube planet's BODY stops rockets / grenades (nadeFly tests the ROUNDED body itself) */
   if (cellAt(p.x, p.y, p.z)) return true;
@@ -306,7 +306,7 @@ function solidAt(p) {
   if (typeof FRX !== 'undefined' && FRX.on && frxAt(p)) return true; /* (12n) the fracture sandbox's standing chunks stop rockets / grenades */
   if (hiveSolid(p)) return true; /* (hive worker) the flyer base's hull stops grenades (its open top lets them in) */
   for (const b of stNear(p.x, p.z, 0)) if (p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z) return true;
-  for (const b of barrels) if (b.alive && Math.hypot(p.x - b.pos.x, p.z - b.pos.z) < .5 && Math.abs(p.y - b.pos.y) < .6) { b.fuse = .001; return true; }
+  for (const b of barrels) if (b.alive && hyp2(p.x - b.pos.x, p.z - b.pos.z) < .5 && Math.abs(p.y - b.pos.y) < .6) { b.fuse = .001; return true; }
   return false;
 }
 const _step = new THREE.Vector3();
@@ -453,7 +453,7 @@ function drawGuide(from, vel, T, dt) {
     const w = NG.w * (.45 + .9 * Math.sin(Math.PI * Math.min(1, u * 1.15))); // thin at the hand, fullest near the apex
     pr.setXYZ(i * 2, p.x - _rs.x * w, p.y - _rs.y * w, p.z - _rs.z * w); pr.setXYZ(i * 2 + 1, p.x + _rs.x * w, p.y + _rs.y * w, p.z + _rs.z * w);
     if (loc) { const S = _rpS[i], sw = .07 + .05 * u; ps.setXYZ(i * 2, S.x - _rs.x * sw, S.y - _rs.y * sw, S.z - _rs.z * sw); ps.setXYZ(i * 2 + 1, S.x + _rs.x * sw, S.y + _rs.y * sw, S.z + _rs.z * sw); continue; } /* (cube) the shadow on her face */
-    const gy = groundUnder(p.x, p.z, p.y) + .08, sx = -_rt.z, sz = _rt.x, sl = Math.hypot(sx, sz) || 1, sw = .07 + .05 * u;
+    const gy = groundUnder(p.x, p.z, p.y) + .08, sx = -_rt.z, sz = _rt.x, sl = hyp2(sx, sz) || 1, sw = .07 + .05 * u;
     ps.setXYZ(i * 2, p.x - sx / sl * sw, gy, p.z - sz / sl * sw); ps.setXYZ(i * 2 + 1, p.x + sx / sl * sw, gy, p.z + sz / sl * sw);
   }
   pr.needsUpdate = ps.needsUpdate = true; ribbonMat.uniforms.uLen.value = len; ribbonMat.uniforms.uT.value += dt; reticleMat.uniforms.uT.value += dt;
@@ -462,7 +462,7 @@ const nadeTarget = new THREE.Vector3();
 function nadeTopY(d) { return typeof RD !== 'undefined' && RD.built && RD.on ? player.pos.y + 12 : d; }   /* (12z_roads) the lap + its lot stand 120 m up: the target's ground is looked for from above HER, not from the city's 40 / 50 m */
 let nadeCd = 0;
 function throwVel(from, to, out) { // a lob that lands on `to`: the flight is longer the further it goes
-  const dx = to.x - from.x, dz = to.z - from.z, d = Math.hypot(dx, dz), T = (.45 + d * .055) * (typeof slLoft === 'function' ? slLoft() : 1); /* (12d) the sling's flatter loft: the apex scales by slLoft^2 */
+  const dx = to.x - from.x, dz = to.z - from.z, d = hyp2(dx, dz), T = (.45 + d * .055) * (typeof slLoft === 'function' ? slLoft() : 1); /* (12d) the sling's flatter loft: the apex scales by slLoft^2 */
   throwVel.T = T; return out.set(dx / T, (to.y - from.y + .5 * NADE_G * T * T) / T, dz / T);
 }
 const _hand = new THREE.Vector3(), _tv = new THREE.Vector3();
@@ -504,7 +504,7 @@ function nadeSolidW(w) { const loc = GF.local; GF.local = false; solidAt.noBox =
   const L = GF.orb ? GF.orb.bodies : GF.kind === 'cube' ? [GF.cube] : null; if (!L) return false;
   for (const B of L) { if (!B || !B.c) continue; const H = gfHv(B), r0 = Math.min(B.r || 0, H.x, H.y, H.z), d = _nfB.subVectors(w, B.c);
     const qx = Math.max(r0 - H.x, Math.min(H.x - r0, d.x)), qy = Math.max(r0 - H.y, Math.min(H.y - r0, d.y)), qz = Math.max(r0 - H.z, Math.min(H.z - r0, d.z));
-    if (r0 > 0 ? Math.hypot(d.x - qx, d.y - qy, d.z - qz) < r0 + .05 : Math.abs(d.x) < H.x && Math.abs(d.y) < H.y && Math.abs(d.z) < H.z) return true; } return false; }
+    if (r0 > 0 ? hyp3(d.x - qx, d.y - qy, d.z - qz) < r0 + .05 : Math.abs(d.x) < H.x && Math.abs(d.y) < H.y && Math.abs(d.z) < H.z) return true; } return false; }
 function nadeFly(p, v, Q, dt, bounce, nrm) { if (nadeTrueG()) { gravUp(p, CUBEG.up); CUBEG.q.setFromUnitVectors(CUBEG.Y, CUBEG.up); v.applyQuaternion(Q).applyQuaternion(_cgI.copy(CUBEG.q).invert()); Q.copy(CUBEG.q); }
   const vy0 = v.y; v.y -= NADE_G * dt; let hit = '';
   for (const ax of ['x', 'y', 'z']) { const d = (ax === 'y' && NADE_EXACT.on ? (vy0 + v.y) * .5 : v[ax]) * dt; if (!d) continue; _nfA.set(0, 0, 0)[ax] = d; _nfA.applyQuaternion(Q); p.add(_nfA);
@@ -520,10 +520,10 @@ function grenadeAim(dt, aimNow) {
   nadeCd -= dt;
   // (build 118, his: "back to equipping a bomb and throwing it with the right stick how it was -- I'm not feeling the down thing") the slingshot is gone:
   // the GRENADE slot in the weapon pill, then the right stick UP aims (orbit; any push in twin aim), its push = distance, letting go throws
-  const P = player, showPad = weapon() === 'grenade' && pads.R.id !== null && (CTRL.mode === 'orbit' && !nadeShown ? -pads.R.y > .3 : Math.hypot(pads.R.x, Math.min(pads.R.y, 0)) > .3); // (build 152) up starts it; once shown, any push up-or-sideways holds it
+  const P = player, showPad = weapon() === 'grenade' && pads.R.id !== null && (CTRL.mode === 'orbit' && !nadeShown ? -pads.R.y > .3 : hyp2(pads.R.x, Math.min(pads.R.y, 0)) > .3); // (build 152) up starts it; once shown, any push up-or-sideways holds it
   const showMouse = weapon() === 'grenade' && mouse.active && !TPS.lock && pads.R.id === null && pads.L.id === null && aimNow;
   if (showPad) { // stick push = distance, 3 .. 18 m, eased (fine control near), and the landing point DRAGS after the thumb
-    const push = CTRL.mode === 'orbit' ? Math.max(.31, -pads.R.y) : Math.hypot(pads.R.x, pads.R.y); // (build 173) the UP push = the distance; sideways only steers
+    const push = CTRL.mode === 'orbit' ? Math.max(.31, -pads.R.y) : hyp2(pads.R.x, pads.R.y); // (build 173) the UP push = the distance; sideways only steers
     const m = Math.pow(clamp((push - .3) / .7, 0, 1), 1.4), dist = 3 + m * 15;
     const rx = aimW.x * dist, rz = aimW.z * dist;
     if (!nadeShown) nadeOff.set(rx, rz); else { nadeOff.x = damp(nadeOff.x, rx, NADE_SMOOTH, dt); nadeOff.y = damp(nadeOff.y, rz, NADE_SMOOTH, dt); }
@@ -531,7 +531,7 @@ function grenadeAim(dt, aimNow) {
   } else if (showMouse) {
     raycaster.setFromCamera(new THREE.Vector2(mouse.x / innerWidth * 2 - 1, -(mouse.y / innerHeight) * 2 + 1), camera);
     plane.set(new THREE.Vector3(0, 1, 0), 0); raycaster.ray.intersectPlane(plane, nadeTarget);
-    const dx = nadeTarget.x - P.pos.x, dz = nadeTarget.z - P.pos.z, d = Math.hypot(dx, dz);
+    const dx = nadeTarget.x - P.pos.x, dz = nadeTarget.z - P.pos.z, d = hyp2(dx, dz);
     if (d > 20) { nadeTarget.x = P.pos.x + dx / d * 20; nadeTarget.z = P.pos.z + dz / d * 20; }
   }
   const showQ = !showPad && !showMouse && QN.held && !!qnTarget(_qt); /* RB held: the arc to the crosshair's point (where the release throws) */
@@ -557,13 +557,13 @@ function grenadeAim(dt, aimNow) {
       P.yaw = Math.atan2(nadeOff.x, nadeOff.y);
     } else if (ok && throwReq.z === 2) { // (build 147) the QUICK TOSS: along the swipe (screen direction), onto the nearest enemy within 30 deg + 22 m that way, else 11 m out
       const dir = _tv.copy(camR).multiplyScalar(throwReq.x).addScaledVector(camF, throwReq.y).setY(0).normalize(); let best = null, bs = 0;
-      for (const G of golems) { if (!G.alive || G.drop > 0) continue; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = Math.hypot(dx, dz); if (d < 2 || d > 22) continue;
+      for (const G of golems) { if (!G.alive || G.drop > 0) continue; const dx = G.pos.x - P.pos.x, dz = G.pos.z - P.pos.z, d = hyp2(dx, dz); if (d < 2 || d > 22) continue;
         const c = (dx * dir.x + dz * dir.z) / d; if (c > .866 && c / d > bs) { bs = c / d; best = G; } }
       if (best) nadeTarget.set(best.pos.x, groundUnder(best.pos.x, best.pos.z, best.pos.y + 1), best.pos.z);
       else { nadeTarget.set(P.pos.x + dir.x * 11, 0, P.pos.z + dir.z * 11); nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, nadeTopY(50)); }
       P.yaw = Math.atan2(nadeTarget.x - P.pos.x, nadeTarget.z - P.pos.z);
     } else if (ok && throwReq.z === 1) { // a quick release that never showed an arc: from the stick
-      const m = clamp((Math.hypot(throwReq.x, throwReq.y) - .3) / .7, 0, 1), dist = 3 + m * 15;
+      const m = clamp((hyp2(throwReq.x, throwReq.y) - .3) / .7, 0, 1), dist = 3 + m * 15;
       const dir = _tv.copy(camR).multiplyScalar(throwReq.x).addScaledVector(camF, throwReq.y).normalize();
       P.yaw = Math.atan2(dir.x, dir.z);
       nadeTarget.set(P.pos.x + dir.x * dist, 0, P.pos.z + dir.z * dist); nadeTarget.y = groundUnder(nadeTarget.x, nadeTarget.z, nadeTopY(50));
@@ -610,7 +610,7 @@ function surfAt(x, y, z) {
 // Only on the flat world near the ground, grounded. Perf PLAYER & MOVES: SURFACE LIFT (jax.slift).
 const SLIFT = { on: (() => { try { return localStorage.getItem('jax.slift') !== '0'; } catch (e) { return true; } })(), dt: .1, step: .1, max: .15, rate: 14, t: 0, tgt: 0, cur: 0, lx: 1e9, lz: 1e9, hits: 0 };
 function surfLift(P, dt) { if (!SLIFT.on || !SURFM.length || (typeof gravRound === 'function' && gravRound()) || P.pos.y > .6) { SLIFT.tgt = 0; }
-  else if (P.grounded) { SLIFT.t -= dt; if (SLIFT.t <= 0 || Math.hypot(P.pos.x - SLIFT.lx, P.pos.z - SLIFT.lz) > SLIFT.step) { SLIFT.t = SLIFT.dt; SLIFT.lx = P.pos.x; SLIFT.lz = P.pos.z;
+  else if (P.grounded) { SLIFT.t -= dt; if (SLIFT.t <= 0 || hyp2(P.pos.x - SLIFT.lx, P.pos.z - SLIFT.lz) > SLIFT.step) { SLIFT.t = SLIFT.dt; SLIFT.lx = P.pos.x; SLIFT.lz = P.pos.z;
     _sfO.set(P.pos.x, P.pos.y + .5, P.pos.z); _sfRay.set(_sfO, _sfD); _sfRay.far = .5 + SLIFT.max + .05; const live = SURFM.filter(m => m.parent); if (live.length !== SURFM.length) { SURFM.length = 0; SURFM.push(...live); }
     const h = _sfRay.intersectObjects(SURFM, false)[0]; SLIFT.tgt = h ? Math.max(0, Math.min(SLIFT.max, h.point.y - P.pos.y)) : 0; if (h) SLIFT.hits++; } }
   SLIFT.cur += (SLIFT.tgt - SLIFT.cur) * (1 - Math.exp(-SLIFT.rate * dt)); return SLIFT.cur; }
@@ -644,7 +644,7 @@ const ESTEP = { on: (() => { try { return localStorage.getItem('jax.estep') !== 
   vol: (() => { try { const v = parseFloat(localStorage.getItem('jax.estepvol')); return isFinite(v) ? v : 1; } catch (e) { return 1; } })(), far: 30, cap: 4, gap: .045, live: [], t: -9,
   kind: { golem: { stride: 1.0, size: 1.0 }, mech: { stride: 1.15, size: 1.35 }, spider: { stride: .55, size: .6 }, robot: { size: 2.6 } } };
 const _esAt = new THREE.Vector3();
-function enemyStep(x, y, z, size = 1) { if (typeof AC === 'undefined' || !AC || !ESTEP.on) return false; const P = player, d = Math.hypot(x - P.pos.x, y - P.pos.y, z - P.pos.z);
+function enemyStep(x, y, z, size = 1) { if (typeof AC === 'undefined' || !AC || !ESTEP.on) return false; const P = player, d = hyp3(x - P.pos.x, y - P.pos.y, z - P.pos.z);
   if (!(d < ESTEP.far)) return false; const now = AC.currentTime; if (now - ESTEP.t < ESTEP.gap) return false; for (let i = ESTEP.live.length - 1; i >= 0; i--) if (ESTEP.live[i] < now) ESTEP.live.splice(i, 1);
   if (ESTEP.live.length >= ESTEP.cap) return false; let k = 1 - d / ESTEP.far; k *= k;
   const why = SURFSND.why; let s = surfAt(x, y, z); if (SURFSND.why === 'ground' && puddleAt(x, z) > PUDDLE.at) s = 'water'; SURFSND.why = why;   /* (her readout untouched) */
@@ -652,12 +652,12 @@ function enemyStep(x, y, z, size = 1) { if (typeof AC === 'undefined' || !AC || 
   const W = SFXW.fall, at = W ? _esAt.set(x, y, z) : null, kk = W ? 1 / Math.max(k, 1e-3) : 1;   /* (2032) SFX FALLOFF: local hearing (06 sfxFall) instead of the step's own 35 m fade */
   sfxSet(set, v * kk, r * .95, r * 1.05, at); if (size >= 1.3) sfxSet('land', Math.min(.5, .1 * size) * k * kk * ESTEP.vol, .55 / Math.sqrt(size), .65 / Math.sqrt(size), at); /* the weight under a big one */
   ESTEP.t = now; ESTEP.live.push(now + .3 + .1 * size); return true; }
-function enemyStride(G, kind) { const K = ESTEP.kind[kind]; if (!K || !G.pos) return; const p = G.pos, o = G._sp || (G._sp = { x: p.x, z: p.z }), d = Math.hypot(p.x - o.x, p.z - o.z); o.x = p.x; o.z = p.z;
+function enemyStride(G, kind) { const K = ESTEP.kind[kind]; if (!K || !G.pos) return; const p = G.pos, o = G._sp || (G._sp = { x: p.x, z: p.z }), d = hyp2(p.x - o.x, p.z - o.z); o.x = p.x; o.z = p.z;
   if (d > 2 || (kind !== 'spider' && G.grounded === false)) return; G._sd = (G._sd || 0) + d; if (G._sd >= K.stride) { G._sd -= K.stride; enemyStep(p.x, p.y, p.z, K.size); } }
 function updateSteps(dt) {
   const P = player, rec = RECS[charId]; if (!rec || !model || selecting) return;
   if (!rec.toes) { rec.toes = []; rec.scene.traverse(o => { if (o.isBone && /(Left|Right)ToeBase$/.test(o.name)) rec.toes.push(o); }); if (rec.toes.length < 2) { rec.toes = []; rec.scene.traverse(o => { if (o.isBone && /(Left|Right)Foot$/.test(o.name)) rec.toes.push(o); }); } }
-  const sp = Math.hypot(P.vel.x, P.vel.z), on = P.grounded && !P.kd && !P.mel && P.slideT <= 0 && P.rollT <= 0 && sp > .6 && !P.sk;   /* (2116, Colin: a sound rapid-firing a second into a city boost) NO FOOTSTEPS ON SKATES: the skate stride's toes crossed the step line every few frames at boost speed (stride x1.9) -- step_stone / st_asphalt machine-gunned over the skates' own rolling voice */
+  const sp = hyp2(P.vel.x, P.vel.z), on = P.grounded && !P.kd && !P.mel && P.slideT <= 0 && P.rollT <= 0 && sp > .6 && !P.sk;   /* (2116, Colin: a sound rapid-firing a second into a city boost) NO FOOTSTEPS ON SKATES: the skate stride's toes crossed the step line every few frames at boost speed (stride x1.9) -- step_stone / st_asphalt machine-gunned over the skates' own rolling voice */
   rec.toes.forEach((b, i) => { STEPS.t[i] += dt; const y = b.getWorldPosition(_t).y - P.pos.y;
     if (y > STEPS.up) STEPS.st[i] = 1;
     else if (y < STEPS.down && STEPS.st[i] && on && STEPS.t[i] > STEPS.gap) { STEPS.st[i] = 0; STEPS.t[i] = 0; STEPS.n = (STEPS.n || 0) + 1;
@@ -703,7 +703,7 @@ function makeSticky() { const m = new THREE.Group();
     r.rotation.set(rand(0, 3.14), rand(0, 3.14), 0); r.userData.w = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(rand(2.5, 4.5)); r.scale.setScalar(1 + i * .12); rings.push(r); m.add(r); }
   m.add(shell, core); m.userData = { sticky: true, core, coreM, rings }; return m; } /* (605) sticky: the flag -- a power orb (fx_orbs makeOrb) has a userData.core too, and no rings: that froze the world on 600 */
 // the first thing a sticky grenade meets (world point): null, true (static), or the carrier { pos } it rides
-function stickHit(p) { if (solidAt(p)) { for (const G of golems) if (G.alive && G.drop <= 0 && Math.hypot(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .55) + .05 && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.4)) return { G }; return true; }
+function stickHit(p) { if (solidAt(p)) { for (const G of golems) if (G.alive && G.drop <= 0 && hyp2(p.x - G.pos.x, p.z - G.pos.z) < (G.r || .55) + .05 && p.y > G.pos.y && p.y < G.pos.y + (G.h || 1.4)) return { G }; return true; }
   if (GF.local) return false; if (hiveAt(p, .05) || propAt(p, .03) || padAt(p, .02)) return true;
   if (typeof botAt === 'function' && BOT.list.length) { const B = botAt(p, .05); if (B) return { B }; }
   return false; }

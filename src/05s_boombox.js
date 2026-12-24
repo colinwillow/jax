@@ -1322,7 +1322,7 @@ setTimeout(() => {
   if (typeof WSheet === 'function' && !WSheet.prototype._capW) { const st = WSheet.prototype.step; WSheet.prototype._capW = true;
     WSheet.prototype.step = function () { const r = st.apply(this, arguments); if (!WCAP.on || !r) return r; /* (perf) only a sheet that stepped: an at-rest one was clamped already */ const m = 16 * this.uk, Y = WCAP.y * m, X = WCAP.xz * m, V = WCAP.v * m;
       for (let i = 0; i < this.n; i++) { let dy = this.y[i] - this.ry[i]; if (dy > Y) { this.y[i] = this.ry[i] + Y; if (this.vy[i] > 0) this.vy[i] = 0; } else if (dy < -Y) { this.y[i] = this.ry[i] - Y; if (this.vy[i] < 0) this.vy[i] = 0; }
-        const du = this.u[i] - this.ru[i], dv = this.v[i] - this.rv[i], d = Math.hypot(du, dv); if (d > X) { const k = X / d; this.u[i] = this.ru[i] + du * k; this.v[i] = this.rv[i] + dv * k; this.vu[i] *= .5; this.vv[i] *= .5; }
+        const du = this.u[i] - this.ru[i], dv = this.v[i] - this.rv[i], d = hyp2(du, dv); if (d > X) { const k = X / d; this.u[i] = this.ru[i] + du * k; this.v[i] = this.rv[i] + dv * k; this.vu[i] *= .5; this.vv[i] *= .5; }
         if (this.vy[i] > V) this.vy[i] = V; else if (this.vy[i] < -V) this.vy[i] = -V; if (this.vu[i] > V) this.vu[i] = V; else if (this.vu[i] < -V) this.vu[i] = -V; if (this.vv[i] > V) this.vv[i] = V; else if (this.vv[i] < -V) this.vv[i] = -V; }
       return r; }; }
   if (typeof wsBlast === 'function') wsBlast = (wb => function (p, power) { if (WCAP.on) { const n = ++WCAP.n; if (n > WCAP.kicks * 3) { WCAP.drop++; return; } if (n > WCAP.kicks) { const a = [...arguments]; a[1] = power * WCAP.kicks / n; return wb.apply(this, a); } } return wb.apply(this, arguments); })(wsBlast);
