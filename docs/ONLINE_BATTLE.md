@@ -126,3 +126,7 @@ PLAY > RACE > WITH: **RIVALS** (alone), **ONLINE** (whoever is there), **FRIENDS
 
 ## THE RACE GARAGE IN FRONT OF IT
 FUN TRACK with FRIENDS or ONLINE starts in the race garage (`&rg=1`): the garage worker's `src/15o_rgonline.js`, described in docs/RACE_GARAGE.md "Online in the ring". THE PEAK, CUBE RACE and CITY LAP wait on the grid as before.
+
+**CUBE RACE + CITY LAP with more people (Dec 24), LOCAL, 150 ms + 3 % loss:** four people on the cube from the waiting card to the podium: the same table on all four, no jump of a rival, 0 errors. Three people in the city: the same, from the card to the podium. (The test cars drove by autopilot and were given their last lap; no whole lap was driven.)
+- Six cars, never seven (a surplus rival stood on the grid); on these tracks only the nearest person's car is drawn fine (`NCR.fine`), rivals are light copies while waiting and from 9 m with three or more people (`RCC.low`).
+- Triangles: city race with two 163k, with three 188k to 230k (after the 9 m rule); city waiting 249k to 283k; cube race with two 212k, with four 259k to 305k (measured before the 9 m rule, not again since). So waiting, and the cube with four, are still OVER 220k. What is left on the cube is its houses and trees (about 100k in one view), not the cars.
