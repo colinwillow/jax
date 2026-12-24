@@ -43,4 +43,26 @@ now lies on the slope of the ground (it was flat, and its far end was cut off by
 - `hshStones`: 124 heaved slabs and knocked kerb stones, 4 to 7 cm, drawn only close by, never a solid.
 - Pavement and yard now share one colour (the straight light line along every pavement is gone). Straight kerbs are drawn in long pieces too: fewer triangles than after A in every view.
 - Same switch. Not touched: the canal's own yard, the downtown block, the finished fronts, the alleys, the mart.
-NEXT: C flyover piers, parapets, walls, platforms.
+
+## BUILT C: THE FLYOVER (Dec 24) same file, picture images/feedback/bigpush/shapes/c_flyover.webp
+
+- `hshDeck`: the edge comes in lengths of 12 m with their own height, tilt, depth and tone; a post with a cap between them, a rib under it (on the ramps a buttress to the ground).
+  Lengths whose edge line is truly even are drawn as one 6 or 12 m piece; that pays for everything.
+- `hshPier`: foot, shaft, head in three kinds (hammer, two slanted legs, crooked shaft with a collar). Legs only where they stay clear of the road. Solids in slices. `hshLeg`: the twin
+  pillars beside the city places' lanes (hook in 12zzzz_cityplaces.js).
+- City triangles, old city / after A+B+C: (-4,-8) 43.5k / 41.6k; (164,-78) 17.8k / 17.1k; canal 11.9 / 11.4; rabbit 25.6 / 24.9; start 27.0 / 27.6; high view 27.5 / 27.6.
+STILL PLAIN: the stair towers up to the flyover, free walls between lots, the lamps' square plinths, the start straight (finished fronts, downtown).
+
+Small notes on the street things (Dec 24, picture d_small_notes.webp, top row before): less pink in the bike rack and the ladder, teal manhole hose, all hoses fatter and lighter, fan casing bone and pink,
+the generator's rails closed, the dumpster's eyes open wider. One pole in three (not the telephone poles, wires hang on them) leans 1.5 to 4 degrees (`o.lean`, core.js mat()).
+STILL OPEN there: thicker ink, darker undersides at night.
+
+## BUILT: A2, the bold houses + the flyover's surface
+- **Bold houses** (`src/12za_shapes.js`, `HSHB`): 14 houses by hand behind the canal mouth and round the rabbit (plan middle + what): lean 5.7-6.6 degrees, top floor shoved 1.15 m out + .7 m sideways, one or two smaller storeys stacked on top, a tilted cap, a tank or a two-storey shack. Matched to the nearest house within 3 m; `HSH.bold` must read 14 after a build. The rest stays quiet.
+- **Start straight** (`HSHT`, `hshTops`): the fronts are downtown's and untouched; on the roofs of three houses: a storey pushed out 1 m with one upper corner missing (x 12-24 and 81-92), a shack, two tanks. Only while downtown is on. From the very start spot (-46, 121) the flyover's deck hides most roofs: the change is seen from about x -15 on.
+- **Windows**: styles 2 and 3 have real walls between the floors, the rain and rust runs are fainter (swapped in the `stMat` wrapper; `HSH.err` names a part not found).
+- **Flyover, style 26** (`HSHC`): painted concrete by numbers in the city's own program: paint off in places, joints, stains from the joints, chipped edges with steel, hazard paint on the feet. No texture. Style 26 is not in the far or puddle rules of other files.
+- **Street art**: `HSH.art`, 16 of 50 piers, the decal kit's sheet, one draw for all, hung up when she first comes within 90 m.
+- **Rabbit's slab**: `_asSlab` in `src/13g_landmarks.js`: painted concrete in two courses, a broken lip.
+- Pictures: `images/feedback/bigpush/shapes/e_bold_day.webp`, `e_bold_night.webp` (before, after; the night one still shows the slab before its last paint).
+- Open: thicker ink and darker undersides at night; a real phone; cars against the new corners, rails and piers.

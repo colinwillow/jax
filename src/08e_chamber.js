@@ -808,26 +808,27 @@ CHB.stat = () => { const s = { draws: 0, tris: 0, layers: {} }; for (const R of 
 // ---- THE TITLE HOOK: built on demand while the title shows it, anchored on the hero (selRoot), faced to the camera, the deck top under her feet
 const _chbA = new THREE.Vector3(), _chbB = new THREE.Vector3();
 function chbStudioBack() { if (!CHB.studio || typeof TQ === 'undefined' || !TQ.studio) return; CHB.studio = 0; const L = TQ.studio.L; L[0][0].color.setHex(0xfff6ee); L[0][1] = 1.25; L[1][1] = .45; L[2][0].userData.moon = undefined; } /* the title's own rig again (08 re-applies its backdrop tint) */
-function chbLive() { return CHB.on && typeof selecting !== 'undefined' && selecting; }
+function chbLive() { return CHB.on && (!!CHB.keep || typeof selecting !== 'undefined' && selecting); }   /* CHB.keep: a group in the play world that owns the set (12zzzk, the new hub): it stands in there for good */
 function chbTick(dt) { const live = chbLive(); CHB.live = live; if (typeof TBAY !== 'undefined') TBAY.off = live ? (CHB.printer === 'HIDE' ? 2 : 1) : 0; /* the bay off; 2 = the printer's gantry folded too (08 twPrinterFit: it would stand inside the beam) */
   if (!live || CHB.heroLight !== 'WARM') chbStudioBack();
   if (!live || CHB.view !== 'TITLE') document.body.classList.remove('ncard3d');
   if (!live && typeof RARM !== 'undefined') { if (CHC.rc !== undefined) { RARM.cables = CHC.rc; CHC.rc = undefined; } if (RARM.feedOffOK) RARM.feedOff = false; } /* the arms' own hoses back off the title */ /* (the haze was STRETCH's own material, not the light: the title's rig stays as it was unless HERO LIGHT WARM) */
   if (!live) { for (const O of [CHB.g, CHB.kitG, CHB.pieceG]) if (O) O.visible = false; chbStudioBack(); return; }
   try { const kit = CHB.view === 'KIT', pc = CHB.view === 'PIECE'; if (pc) chbPieceBuild(); else if (kit) chbKitBuild(); else chbBuild(); const R = pc ? CHB.pieceG : kit ? CHB.kitG : CHB.ready ? CHB.g : null; if (!R) { if (CHB.g) CHB.g.visible = false; return; } /* still building (a slice a frame) */
-    for (const O of [CHB.g, CHB.kitG, CHB.pieceG]) if (O && O !== R) O.visible = false; if (!R.parent) stage.add(R); R.visible = true;
+    for (const O of [CHB.g, CHB.kitG, CHB.pieceG]) if (O && O !== R) O.visible = false; if (!R.parent) (CHB.keep || stage).add(R); R.visible = true;
     CHB.U.uT.value += dt;
     if (!kit && !pc) try { chbCardTick(dt); } catch (e) { if (!CHNC.err) { CHNC.err = 1; console.warn('name card', e); } }
     if (!kit && !pc && CHB.lay.cables) try { chbChainsTick(dt, R); } catch (e) { if (!CHC.err) { CHC.err = 1; console.warn('chamber chains', e); } }
     /* (the title worker, 1186: "the deck top sits a few cm ABOVE the hero's soles") the soles plant on whatever is at the deck centre: the iris pad (05r) if it is
        there, else the deck -- its top measured (re-checked every ~30 frames while the arms lane builds it) and the whole set lowered by it */
-    if (!kit && !pc && CHB.feetLock == null && CHAMBER.anchors && typeof model !== 'undefined' && model && (CHB.feetN = (CHB.feetN || 0) + 1) % 4 === 1) { /* (his: 'the whole stage looks like it changes orientation per character') measured ONCE (08 selGround plants every hero's soles on her root), then LOCKED: the set never moves on a hero swap */ const F = CHAMBER.anchors.floor, fy = F.getWorldPosition(_chbB).y, b = new THREE.Box3();
+    if (!kit && !pc && !CHB.keep && CHB.feetLock == null && CHAMBER.anchors && typeof model !== 'undefined' && model && (CHB.feetN = (CHB.feetN || 0) + 1) % 4 === 1) { /* (his: 'the whole stage looks like it changes orientation per character') measured ONCE (08 selGround plants every hero's soles on her root), then LOCKED: the set never moves on a hero swap */ const F = CHAMBER.anchors.floor, fy = F.getWorldPosition(_chbB).y, b = new THREE.Box3();
       let top = .003; F.traverse(o => { if (o.isMesh && o.visible && /blade/i.test(o.name)) b.expandByObject(o); }); if (!b.isEmpty()) top = b.max.y - fy; /* the closed iris blades (05r) she stands on, else the deck */
       const hb = new THREE.Box3().setFromObject(model), sole = hb.min.y - (selRoot.getWorldPosition(_chbA).y); /* this hero's soles vs her root (each hero differs) */
       const id = typeof charId !== 'undefined' ? charId : 0; if (CHB.soleId !== id) { CHB.soleId = id; CHB.soleMin = Infinity; } /* the LOWEST sole seen for this hero (her dance lifts the feet: the set must not bob) */
       if (isFinite(sole) && isFinite(top)) { CHB.soleMin = Math.min(CHB.soleMin, sole); CHB.feetY = THREE.MathUtils.clamp(CHB.soleMin - top, -.3, .15); if (!CHB.feetT0) CHB.feetT0 = performance.now(); if (performance.now() - CHB.feetT0 > 2500) CHB.feetLock = CHB.feetY; /* ~2.5 s of samples on the first hero, then fixed */ } }
     if (!kit && CHB.layers.holo && CHB.layers.holo.m.holo) { const port = innerWidth < innerHeight, C = CHB.layers.holo.m.holo.material.uniforms.uCard.value, L = port ? CHB.cardsP : CHB.cardsL;
       for (let i = 0; i < C.length; i++) { const v = L[i] || [0, 0, 0, 1]; C[i].set(v[0], v[1], v[2], v[3]); } } for (const k in CHB.lay) if (CHB.layers[k]) CHB.layers[k].g.visible = CHB.lay[k]; if (CHB.layers.deck) CHB.layers.deck.g.visible = CHB.lay.platform && CHB.deckOn !== false;
+    if (CHB.keep) { R.position.set(0, CHB.feetY - CHB.DECK, 0); R.rotation.set(0, 0, 0); return; }
     selRoot.getWorldPosition(_chbA); const back = camera.getWorldDirection(_chbB); back.y = 0; back.normalize(); R.position.set(_chbA.x, _chbA.y - CHB.DECK + (CHB.feetY || 0) - (pc ? 60 : 0), _chbA.z); /* a PIECE stands alone 60 m under the title stage */ R.rotation.set(0, Math.atan2(-back.x, -back.z), 0);
     if (stage.fog && typeof TBAY !== 'undefined') { if (!TBAY.fog) TBAY.fog = [stage.fog.color.getHex(), stage.fog.near, stage.fog.far]; stage.fog.color.setHex(0x08060d); stage.fog.near = 9; stage.fog.far = 30; }
     if (typeof TQ !== 'undefined' && TQ.bg !== 'BAY') TQ.bg = 'BAY';
@@ -846,7 +847,7 @@ function chbFree() { const T = new Set(), M = new Set(); for (const k of ['g', '
   for (const t of T) t.dispose(); for (const m of M) m.dispose();
   for (const c of [CHB.atlas && CHB.atlas.cv, CHB.atlas && CHB.atlas.ev, CHB.decCv, CHB.holoCv]) if (c) { c.width = c.height = 1; } /* release the canvas pixels now (Safari holds them) */
   CHB.atlas = CHB.decTex = CHB.holoTex = CHB.decCv = CHB.holoCv = CHB.mats = null; CHC.list = []; CHC.mesh = null; CHC.sp = null; CHC.armsOf = null; CHNC.m = null; if (CHNC.cv) CHNC.cv.width = CHNC.cv.height = 1; CHNC.cv = CHNC.tex = null; document.body.classList.remove('ncard3d'); CHB.gen = null; CHB.ready = false; CHB.layers = {}; CHAMBER.ready = false; CHAMBER.anchors = null; CHB.feetLock = null; CHB.feetT0 = 0; CHNC.fitKey = null; }
-setInterval(() => { if (typeof selecting !== 'undefined' && !selecting && (CHB.g || CHB.kitG || CHB.pieceG)) chbFree(); }, 1500);
+setInterval(() => { if (typeof selecting !== 'undefined' && !selecting && !CHB.keep && (CHB.g || CHB.kitG || CHB.pieceG)) chbFree(); }, 1500);
 // the sandbox views: TITLE = the game's title camera; WIDE = the whole chamber; KIT = the pieces in rows
 function chbCam(cam) { if (!chbLive() || CHB.view === 'TITLE') return; const R = CHB.view === 'KIT' ? CHB.kitG : CHB.view === 'PIECE' ? CHB.pieceG : CHB.g; if (!R) return; const port = innerWidth < innerHeight;
   if (CHB.view === 'PIECE') { const C = (CHPC[CHB.piece] || CHPC.platform).cam, k = port ? 1.6 : 1; cam.position.set(C[0][0] * k, C[0][1], C[0][2] * k); R.localToWorld(cam.position); _chbA.set(...C[1]); R.localToWorld(_chbA); cam.lookAt(_chbA); cam.updateMatrixWorld(true); return; }
