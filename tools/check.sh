@@ -50,3 +50,6 @@ if [ "$1" = "--progs" ] || [ "$1" = "--full" ]; then node tools/progfeat.mjs gat
 # (her, city, hub, props, enemies, fx, debris, landing, sky, post, ui) or the TOTAL is over its CAP in tools/sysbudget.json (draws, tris, programs, texture
 # MB, JS ms). Caps are the creep guard (measured + 15%, only ever lowered); the TARGETS (150 draws / 300k tris) are in the same file + docs/BUDGET.md. ~4 min.
 if [ "$1" = "--sys" ] || [ "$1" = "--full" ]; then node tools/sysbudget.mjs gate --gate || { echo "check FAIL: a system is over its line (above; tools/sysbudget_gate.json)"; exit 1; }; fi
+# `bash tools/check.sh --street`: the STREET GATE -- ?sb=street on LOW, 10 fixed views; FAILS at +3 MB of textures or +10 draws in a view against
+# tools/streetgate.json. For everyone who puts something into the street, before the push. ~3 min. Also in --full. An agreed rise: tools/streetgate.mjs --save "why".
+if [ "$1" = "--street" ] || [ "$1" = "--full" ]; then node tools/streetgate.mjs || { echo "check FAIL: ?sb=street got heavier (above)"; exit 1; }; fi

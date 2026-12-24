@@ -196,3 +196,23 @@ The navigator used to know only the title, the PLAY pages and the two cards; the
 Each player films their own hero on the title stage, in the clothes and paint she wears there: eight steps of her dance (0-7), then READY (8-9: the moment in the dance where her hands are highest and she faces us). `roomLit` lends the stage's lights for the frame, `roomPose` puts a clip on her bones and takes it off again, and nothing is filmed while she is still materialising (that grid was what made them look grey). About 16 KB a frame, sent once to each friend. `#mnback` shows the place behind a page that leaves the top of the phone free.
 
 ![the room](../images/feedback/bigpush/menus/room_heroes.webp)
+
+## CHOOSE YOUR RIDE (the step between the hero and PLAY; src/15g_ridepick.js)
+
+Colin: "I've seen so many cool things we created, but I can't find any of them... any of the vehicles, any of the guns."
+
+- `FLOW.step` is now `fighter` -> `ride` -> `mode`. SELECT goes on, BACK goes one back. The ride's step keeps the hero step's layout (`body.flowfighter`), plus `body.flowride`.
+- `CYRN` = one row per ride: its plate's words and colours, its length, its kind (`set` a hero's car, `fleet`, `crate` = buggy / rambler / 4x4, `lug`, `none`). A new vehicle = one row.
+- Hers comes first (`cyrOwn()`). The pick is saved in `jax.ride`: `own` (default: follows the hero), `none`, or an id.
+- ONE ride is loaded at a time. The arrows change the plate at once; the ride itself is built .16 s after the last press, and the one before is disposed first. Leaving the step or the title frees it.
+- She is moved inside `selRoot` (`cyrAside`), never `selRoot` itself: the chamber, the plinth and the plate follow `selRoot`.
+- The plate is drawn from the painted kit (`cyrPlate`): on the 3-D card in portrait, in `#selcard` in landscape.
+- IN PLAY: a hero's car = `HC.body` (not saved), so every mode that has the hero car has it. Any other kind: `hcSpawn` called by a mode's own parking (`cyrLend`) notes the place, and `cyrPark` puts the picked ride there. A new mode that parks the hero car: wrap its parking function with `cyrLend`.
+- Debug: `JAX.ride.stat()`, `JAX.ride.pick(id)`. Perf TITLE: CHOOSE YOUR RIDE ON / OFF.
+
+## THE PICK IN EVERY MODE, AND THE GUN (build 2 of the ride step)
+- The picked ride stands where a mode puts the hero car: city streets, fun track, the Peak, race track, drive lot, cube track, cube race, the story city (there hers is the nearest one now, near where she really lands). ON FOOT = none. BIG LUG stays out of the two cube modes (it walks, the road is for wheels). Not changed: CAR WRECKER, BIKE TRACK and the city pieces keep their own car.
+- THE GARAGE opens with the picked ride on the floor. Buggy, rambler, 4x4 and BIG LUG have no paint shop entry: another car stands there then.
+- One button under the name: on GUNS `CARRY THIS GUN` / `YOU CARRY THIS` (saved in `jax.carry`), on CAR `TAKE THIS RIDE` / `THIS IS YOUR RIDE` (the same `jax.ride` as the menu).
+- The carried gun takes her second slot, in the place of the super cannon everybody starts with, and is in her hand when the mode opens. Not in online matches, SHOOTOUT links with `match=`, or modes with their own guns (`CYG.skip` in `src/15g_ridepick.js`).
+- Picture: `images/feedback/menuflow/garage_carry.webp`.

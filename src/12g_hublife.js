@@ -233,11 +233,11 @@ function hubTalkStart(N) { if (N.st === 'hit') return; const ln = hubTalkLine(N)
   if (HUBTALK.vo) try { const a = new Audio('audio/' + ln.vo + '.mp3'); a.volume = .8; a.play().catch(() => {}); } catch (e) {}
   try { sfxSet('whoosh', .12, 1.8, 2.1); } catch (e) {} }
 function hubTalkTick(dt) { const P = player, R = pads.R, keyH = !!(keys.KeyG || (typeof LOAD !== 'undefined' && LOAD.padHold)); if (HUBTALK.keyLock && !keyH) HUBTALK.keyLock = false;
-  let best = null, bd = HUBTALK.near; if (P.grounded && !(typeof LOAD !== 'undefined' && LOAD.near) && !(typeof BIKE !== 'undefined' && (BIKE.near || BIKE.ride))) for (const N of HUBL.list) { if (N.st === 'talk') continue; const d = Math.hypot(CON.c.x + N.x - P.pos.x, CON.c.z + N.z - P.pos.z); if (d < bd) { bd = d; best = N; } }
+  let best = null, bd = HUBTALK.near; if (P.grounded && !(typeof LOAD !== 'undefined' && ixOne(LOAD.near)) && !(typeof BIKE !== 'undefined' && (ixOne(BIKE.near) || BIKE.ride))) for (const N of HUBL.list) { if (N.st === 'talk') continue; const d = Math.hypot(CON.c.x + N.x - P.pos.x, CON.c.z + N.z - P.pos.z); if (d < bd) { bd = d; best = N; } }
   if (HUBTALK.dbgOn) HUBTALK.dbg = { g: !!P.grounded, ln: !!(typeof LOAD !== 'undefined' && LOAD.near), bk: !!(typeof BIKE !== 'undefined' && (BIKE.near || BIKE.ride)), best: best && best.id, d: +bd.toFixed(2), keyH, hold: +HUBTALK.hold.toFixed(2) };
-  const thumb = R && R.id !== null && !R.pend && R.trav < .35 && R.t0 > HUBTALK.armT, held = best && (thumb || (keyH && !HUBTALK.keyLock));
+  const thumb = ixThumb(R) && R.t0 > HUBTALK.armT, held = best && (thumb || (keyH && !HUBTALK.keyLock));
   if (held) { HUBTALK.hold += dt; if (HUBTALK.hold >= HUBTALK.holdT) { HUBTALK.hold = 0; HUBTALK.armT = R && R.id !== null ? R.t0 : performance.now(); HUBTALK.keyLock = keyH; hubTalkStart(best); } } else HUBTALK.hold = Math.max(0, HUBTALK.hold - dt * 4);
-  const show = !!best; if (hubTalkP.style.display !== (show ? 'flex' : 'none')) hubTalkP.style.display = show ? 'flex' : 'none';
+  HUBTALK.best = best; const show = !!best && !IXB.on; if (hubTalkP.style.display !== (show ? 'flex' : 'none')) hubTalkP.style.display = show ? 'flex' : 'none';
   if (show) { hubTalkP.style.left = (R && R.ox > 0 ? R.ox : innerWidth * .8) + 'px'; hubTalkP.style.top = (R && R.oy > 0 ? R.oy : innerHeight * .72) + 'px'; const u = Math.min(1, HUBTALK.hold / HUBTALK.holdT); if (hubTalkP._u !== u) { hubTalkP._u = u; hubTalkF.setAttribute('stroke-dashoffset', (402.1 * (1 - u)).toFixed(1)); } }
   // the bubbles: over her head, in the world; fade in .15 s, out over the last .5 s; hidden off screen
   for (const N of HUBL.list) { if (!N.bub) continue; N.bubT = (N.bubT || 0) + dt; const a = N.bubT < .15 ? N.bubT / .15 : N.bubT > HUBTALK.show - .5 ? Math.max(0, (HUBTALK.show - N.bubT) / .5) : 1;

@@ -53,9 +53,51 @@ The originals are in `images/reference/bigpush/menus/`. `python3 tools/uikit_pac
 
 The first call loads the art, which takes a moment. If your card must be right the first time it opens, call `uiKit()` when your sandbox is built.
 
+## Test rooms: ONE test menu, never buttons over the game
+
+Colin has had to say this more than once. `src/15d_testmenu.js` puts one small plate beside the music and TV buttons; tapping it folds out the room's test buttons. It starts closed.
+Build your row of test buttons as a `div` with `data-testbar` (or the usual fixed bar) and add it to the body: it is moved into the menu by itself. Never place test buttons anywhere else.
+
 ## The buttons on the screen
 
 `src/12zzzg_hudbtn.js` skins the play buttons (camera, music, TV, EXIT, HOVER, GET IN, weapons, bomb, the bottom row). Places, sizes and jobs belong to their own files. What you press is a cut-corner plate, what you fire is round, the bottom row stands on the screen's edge. Violet rim = there, cyan = on or ready, pink = pressed.
 A new play button: add its id to `plates`, `rounds` or `tabs` in that file. Debug panel, TITLE: BUTTONS ON THE SCREEN (`jax.hudbtn`, OLD = the thin grey circles).
 
 ![the play buttons](../images/feedback/bigpush/menus/hud_buttons.webp)
+
+## The interact button
+
+One small plate in EXIT's column says what she can do here: OPEN, GET IN, TALK, PICK UP, SWAP, KICK, PULL, LIFT, PUT DOWN, TRY, ARM, USE (a longer cue goes on two lines). One tap does it, and so do the pad's Y and the key G. Code: `src/15z_onebutton.js`. (Colin, Dec 24 2026: the big ring by the thumb is gone; nothing happens because a thumb rests on the look side.)
+
+- **The list**: `ixList()` asks every owner what is in reach. The nearest wins (measured to its edge, a little less when it is behind her); the one shown stays until another is 0.4 m nearer, and 0.16 s after it is gone.
+- **A new thing to use**: one `ixAdd(thing, 'WORD', () => doIt(), x, y, z, height of the arrow, its half size)` in `ixList()`, or push a function to `IXB.more` (it gets `ixAdd`). A word gets its icon in `IXI`. Never a ring, never a thumb hold, and nothing in `gpIxFind` (that is the old ring's).
+- **`gioNear()`** still names the ride, entries `[thing, do, word]`. Beside a ride the still thumb gets her in too (12zzp); that is the only hold on the look side.
+- **A hold**: `{ hold: seconds }` fills the button. Used for PUT DOWN (.3 s), so the tap that lifted a thing never drops it again. `{ down: true }` = on touch down (the Mother's wheel, whose finger goes on to choose).
+- **A press counts only if it began on the button**, and the button had been there for 0.18 s.
+- **The mark**: a small pink arrow over the thing. A gun keeps its gold outline. What she carries, and the rooms you can go into, have none (a room gives no place).
+- **The place**: under the reload button's place, kept free of every other button (`ixRects`); taken = the nearest free spot. A new HUD button: add its id there.
+- Owners ask `ixThumb()` and `ixOne()`; both say no while the button is on.
+- Debug panel, HUD / BUTTONS: INTERACT BUTTON (`jax.ixring` = 1: the old ring). `JAX.ix.list()` = what is in reach now.
+- Test, real touches, upright and sideways: `node tools/onebutton.mjs out gun car crate` (`SIZE=430x932`, `SHOTS=1`).
+
+### Every place that has a prompt
+
+Tried on 375 x 667 with real touches: a thumb rests on the look side for a second (nothing may happen), then one tap on the button.
+
+| place | word | tried |
+|---|---|---|
+| a gun on the ground (`?sb=holster`) | PICK UP / SWAP | yes |
+| a loot crate (the city) | OPEN | yes, also with a gun beside it |
+| a car | GET IN | yes |
+| the walker's crate, the walker (`?sb=mech`) | OPEN, GET IN | yes |
+| a bin or skip, junk (`?sb=nightalley`) | KICK, PICK UP, PUT DOWN (hold) | yes |
+| a locked door (`?sb=nightalley`) | TRY | yes, also with junk in her hand |
+| the vault door (`?sb=door`), the shelf (`?sb=reach`) | OPEN, PICK UP | yes |
+| a slackjaw (`?sb=gawkers`) | LIFT | yes |
+| the hub's people (`?sb=construct`) | TALK | yes |
+| the Mother (`?sb=mother`) | USE: tap, or hold and slide to one | yes |
+| machines (`13b` to `13d`): 13 of 14 kinds | PULL, PUSH, TURN, RIDE ... | yes; not the rocket tank |
+| arcade, laundry, cinema, diner, club, clinic, workshop, noodles | PLAY, OPEN, ORDER ... | yes |
+| the beacon's ARM, the nap creature's SIT, the hotel of tubes' RING, bike, jet, truck, carrying the Mother | | not yet |
+
+![before and after](../images/feedback/bigpush/onebutton/before_after_up.jpg)

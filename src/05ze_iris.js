@@ -12,7 +12,7 @@ const IRH = { on: (() => { try { return localStorage.getItem('jax.iris') !== 'OF
   lines: ['Psst. Try the wall. Run up it.', 'Hold down on the right stick. Trust me.', 'Nice outfit. Very... tactical.', 'Jump. Then jump again. Physics is a suggestion.', 'The cubes like being kicked. Probably.', 'Grab the jet. The sky is the floor now.', 'Throw one. Lean into it. Like a pitcher.'] };
 const _irV = new THREE.Vector3(), _irM = new THREE.Matrix4(), _irC = new THREE.Color();
 /* a hatch at world p (o.wall: flush on a wall, its face along o.n), radius o.r: { g, ring, blades, H, e (open 0..1), k (rim light 0..1) } */
-function irisHatchMake(o) { const H = irisHatch({ r: o.r }), g = new THREE.Group(); g.name = 'iris hatch'; g.position.copy(o.p);
+function irisHatchMake(o) { const H = irisHatch({ r: o.r, lo: o.lo }), g = new THREE.Group(); g.name = 'iris hatch'; g.position.copy(o.p);
   if (o.wall) g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), o.n.clone().normalize()); else if (o.ry) g.rotation.y = o.ry;
   const ring = new THREE.Mesh(H.ring, CON.hall.material); ring.frustumCulled = true; H.ring.computeBoundingSphere(); g.add(ring);
   const blades = new THREE.InstancedMesh(H.blade, CONL.mesh ? CONL.mesh.material : CON.hall.material, 8); for (let k = 0; k < 8; k++) { blades.setMatrixAt(k, H.bladeAt(k, 0)); blades.setColorAt(k, _irC.setRGB(1, 1, 1)); } blades.frustumCulled = false; g.add(blades);
@@ -43,7 +43,7 @@ function ihBlip() { try { if (typeof conTone !== 'function') return; const n = 2
 function ihWhirr(open) { try { if (typeof conTone !== 'function') return; conTone('sawtooth', open ? 110 : 240, open ? 260 : 100, IRH.openT, .07, 900); setTimeout(() => conTone('square', 90, 48, .09, .16, 600), IRH.openT * 1000 - 40); } catch (e) {} }
 function ihBuild() { const c = CON.c, G = new THREE.Group(); G.name = 'iris hatches'; IRH.host = G;
   /* ONE in the hub floor: north-west of the centre (the lit half), between the west doorway and the portal path, off the pad ring (24 m) and the districts */
-  const a = -2.12, rr = 15.5, h = irisHatchMake({ p: new THREE.Vector3(c.x + Math.sin(a) * rr, 0, c.z + Math.cos(a) * rr), r: 1.25, ry: a + Math.PI }); h.kind = 'hint'; IRH.list.push(h); G.add(h.g);
+  const a = -2.12, rr = 15.5, h = irisHatchMake({ p: new THREE.Vector3(c.x + Math.sin(a) * rr, 0, c.z + Math.cos(a) * rr), r: 1.25, ry: a + Math.PI, lo: CON.h2 }); h.kind = 'hint'; IRH.list.push(h); G.add(h.g);
   G.visible = IRH.on; CON.g.add(G); IRH.built = true; ihHoloLoad(); }
 function ihTick(dt) { if (!IRH.built) { if (CON.built && CON.hall && typeof irisHatch === 'function') try { ihBuild(); } catch (e) { IRH.built = true; IRH.err = e; console.warn('iris', e); } return; }
   if (!IRH.on || !IRH.list.length) return; IRH.U.uT.value += dt; const P = player, sm = x => x * x * (3 - 2 * x);
