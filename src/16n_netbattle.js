@@ -111,7 +111,7 @@ NBT.ev = {
   mk([, seat]) { const M = MOM.L[nbtSide(seat)]; if (M.st === 'live' && !M.mkS) { M.mkS = 'work'; M.mT = 0; momServo(M, .55); } },
   ko([, seat, by]) { const s = nbtSide(seat), k = by < 0 ? -1 : nbtSide(by); if (!k && s) mtgSay('GO GO GO!'); },
   pw([, seat]) { const s = nbtSide(seat); MAR.hot = false; mtgSay(s ? MGM.N > 2 ? MGM.S[s].name + ' HAS THE POWER' : 'THEY HAVE THE POWER' : 'GO GO GO!'); mtgSnd(s ? 'goal_boom' : 'pad_rel', .5, .9); },
-  end([, win, S]) { S.forEach((a, i) => NBT.stIn(MGM.S[nbtSide(i)], a)); MGM.win = nbtSide(win); },
+  end([, win, S, t]) { if (t > 0) MGM.t = t; S.forEach((a, i) => NBT.stIn(MGM.S[nbtSide(i)], a)); MGM.win = nbtSide(win); },
   A([, n, name, o]) { const B = NBT.T.get(n); if (B && NBT.act[name]) NBT.act[name](B, o || {}); } };
 /* something one robot does once, on every phone: called by its brain (the owner's phone) */ const nbtAct = (B, name, o) => { if (nbtHost() && B.nid) NBT.x.push(['A', B.nid, name, o]); };
 NBT.guestTick = dt => { const now = NBT.now = performance.now(); NBT.rt = NBT.time(); NBT.crew(); NBT.home2(); while (NBT.Q.length && NBT.Q[0].t <= NBT.rt) { const m = NBT.Q.shift(); if (m.x) for (const e of m.x) try { NBT.ev[e[0]](e); } catch (x) { nbtErr('event ' + e[0], x); } if (m.h) NBT.headIn(m.h); }
@@ -174,7 +174,7 @@ if (MGM.on) { const wr = (f, g) => function () { return NBT.guest ? g(f, argumen
   swgAt2 = (f => function (x, z, y) { return f(x, NBT.flip ? -z || -1e-9 : z, y); })(swgAt2);
   mtgStart = (f => function (lvl) { if (nbtRoom() && NBT.tok !== 'start') { if (NBT.guest) { if (MGM.st === 'end') { NBT.ask({ q: 'again' }); mtgCard(null); mtgSay('ASKED FOR ANOTHER'); } return; } if (nbtHost()) return NBT.begin(lvl); if (!netIsHost() && netHumanIds().length) { mtgCard(null); mtgSay('JOINING'); return; } } return f.apply(this, arguments); })(mtgStart);
   botMatch = (f => function (n) { if (NBT.on && NBT.tok === 'start' && n > 0) return; /* (NBT.bots does it: only the empty seats) */ return f.apply(this, arguments); })(botMatch); NBT.free = () => { let n = 0; for (const id of NBT.seats) if (!id || !(id === String(NET.myId) || NET.peers[id])) n++; return n; };
-  MOM.dieFn = (f => function (M) { const r = f.apply(this, arguments); if (nbtHost() && MGM.st === 'over') { NBT.x.push(['end', nbtSeat(MGM.win), MGM.S.map((w, i) => NBT.stats(MGM.S[nbtSide(i)]))]); NBT.flush(); } return r; })(MOM.dieFn);
+  MOM.dieFn = (f => function (M) { const r = f.apply(this, arguments); if (nbtHost() && MGM.st === 'over') { NBT.x.push(['end', nbtSeat(MGM.win), MGM.S.map((w, i) => NBT.stats(MGM.S[nbtSide(i)])), nbt2(MGM.t)]); NBT.flush(); } return r; })(MOM.dieFn);
   netEvent3 = (f => function (P, m) { const e = m.e; if (e === 'bw' || e === 'bs' || e === 'bq') { try { const id = String(m.id); if (e === 'bq') NBT.wish(id, m); else if (nbtHost() && !(m.ep > NBT.ep || m.ep === NBT.ep && id < String(NET.myId))) ; /* two that both have a match (one of them slept): the later one counts */ else if (e === 'bs') { if (nbtRoom()) NBT.enter(id, m); } else if (nbtHost()) { NBT.leave(); } else if (NBT.guest && id === NBT.own) { if (m.b) NBT.units(m.b, m.t); NBT.lt = m.t; NBT.Q.push(m); } } catch (x) { nbtErr(e, x); } return; } return f.apply(this, arguments); })(netEvent3);
   update = (f => function (dt) { if (NBT.guest) try { NBT.tick(dt); } catch (e) { nbtErr('tick', e); } const r = f.apply(this, arguments); if (!NBT.guest) try { NBT.tick(dt); } catch (e) { nbtErr('tick', e); } return r; })(update); }
 setTimeout(() => { if (window.JAX) JAX.netbattle = NBT; }, 0);
