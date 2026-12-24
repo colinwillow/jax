@@ -19,6 +19,7 @@ if (LWV.on) {
   BG.hw = 12; BG.bots = /[?&]mom=1\b/.test(location.search) ? BG.bots : 0; BGL.far = 1.95; RD.margin = 54; RDK.slope = 1.05; RDK.blendMin = 3; RDK.blendMax = 18;
   rdSize = function () { RDK.hw = 12; RDK.gs = 4; RDK.bankR = 45; RDSZ.k = .7; RDSZ.w = 1.5; RD.ribD = 90; RDLAP.ponds = []; RDLAP.channels = []; };
   BGPAD.at.splice(0, 9, { n: 'THE NORTH FIELD', x: 0, z: -196 }, { n: 'THE ISLE', x: 205, z: 0 }, { n: 'THE SOUTH FIELD', x: 0, z: 196 }, { n: 'THE SUMMIT', x: BGP.MOUNT.x, z: BGP.MOUNT.z });
+  /* the battleground's groves, wrecks and masts stand at its own places: here they would stand on the roads (12zzzzz_bgwild; its dirt tracks and stakes stay) */ if (typeof BGW !== 'undefined') { BGW.groves.length = 0; BGW.wrecks.length = 0; BGW.line.length = 0; }
   for (const id of ['foot', 'blocks', 'jaw', 'swamp']) TS.P[id] = { name: id, dry: true, build() {} };
   /* ---- THE ROADS */
   const H = BGP.H, P = BGP.line, row = (q, L) => L.map(([x, z, y, f]) => { const deep = f !== 'b' && q.n !== 'shore' && BGP.water(x, z) > -2.5; return [x, z, y, q.n === 'loop' && !(Math.abs(x) > 94 && Math.abs(x) < 222 && Math.abs(z) > 94 && Math.abs(z) < 186 && x * z < 0) ? 6 : 0 /* flat where the jump roads run into it */, q.w, { nolamp: q.n === 'loop' ? 0 : 1, ...(q.dirt ? { dirt: 1, nk: 3 } : {}), ...(f === 'b' || deep ? { br: 1 } : {}) }]; });

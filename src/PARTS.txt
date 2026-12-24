@@ -170,6 +170,8 @@
 12qd_newguns
 12qe_gunshow
 12qf_hammer
+12qh_whip
+12qi_beamfeel
 12r_flame
 12r_water
 12r_court
@@ -438,7 +440,12 @@
 12zzzzz_bgtoys
 12zzzzz_bgdrive
 12zzzzz_bgyards
+12zzzzz_big0
+12zzzzz_bigtower
+12zzzzz_bighive
+12zzzzz_biglug
 12zzzzz_bgswitch
+12zzzzz_bgwild
 12zzzzz_longwave
 12zzz_supers
 12zzz_superorb
@@ -597,8 +604,10 @@
 12zzzzzz_carbalance
 12zzzzzz_roadweld
 12zzzzzz_herjumps
+12zzzzzz_hoverjets
 12zzzzzz_behind
 12zzzzzz_backs
+12zzzzzz_cityweld
 15r_sidedoor
 15s_racefriends
 15t_racetwo
@@ -606,7 +615,10 @@
 16b_reveal
 15wa_things
 15wb_backpack
+15zz_carrepair
+15wc_hudtidy
 15x_animemouth
 15w_world
 15x_worldplace
 15y_worldroad
+17a_onemenu

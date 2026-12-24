@@ -150,7 +150,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 3297; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 3317; // (build 179) the game is CYANIDE (his working title + her name)
 /* (2010, Colin for footage: "every page needs a new tap before audio plays ... if he does tap, the tap makes his hero JUMP") FIRST TAP UNLOCK ONLY: while
    this page's audio has never run, the FIRST gesture (touch / pointer / mouse / key) ONLY unlocks audio: it resumes the AudioContext inside the gesture and
    is swallowed whole (down, moves, up and the synthesised mouse / click, until 400 ms after the last finger lifts) before any game handler sees it -- no jump,
@@ -275,6 +275,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 document.body.prepend(renderer.domElement);
 
+/* the length of (a, b) / (a, b, c): Math.hypot makes garbage at every call (a fight asked it 14,000 times a frame); docs/SPEED.md 30 */ const hyp2 = (a, b) => Math.sqrt(a * a + b * b), hyp3 = (a, b, c) => Math.sqrt(a * a + b * b + c * c);
 const scene = new THREE.Scene();
 // WHO MADE IT (12f 'draws max' labels): every object added straight to the scene is stamped with the function that added it (its caller, from the stack)
 /* (docs/SPEED.md 12) a call stack is dear (0.05 to 0.3 ms): things that come and go (sparks, debris, shots) share a geometry, so the label is remembered by it (WHOBY), and V8 writes only the 6 lines read here */

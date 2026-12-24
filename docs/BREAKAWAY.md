@@ -102,7 +102,7 @@ DAMAGE STEP + / -, RESET, BLOW IT UP, BREAKAWAY DAMAGE on/off, LOOSE PANELS PULL
 `node tools/breakaway.mjs <outprefix> steps|look|hits|drive|throw|reset|suit|suithits|suitreset|suitrest [CYAN|KURO] [DAY|NIGHT|EVENING|DREAM]` (1-3 min each).
 
 ## Open
-The armour is only on the target, not on the player's own suit; no tier 2 plates made. Not in races, city, fighting game or battle mode; no rebuilding by hand; not sent online; MAMMOTH and the plain body have no shield plates of their own yet.
+The armour is only on the target, not on the player's own suit; no tier 2 plates made. Not in races, city, fighting game or battle mode; not sent online; MAMMOTH and the plain body have no shield plates of their own yet.
 
 ## CARS BREAK HERE: every car, in any sandbox (`src/12zzv_carbreak.js`)
 On now: `?sb=cubetrack`, `?sb=funtrack` (end of the file: standing cars + two RIVALS that set off when she drives, keep near her up to the flight, and come back on the road ahead of her; `FUNF`). **The one line that turns it on:** `carsBreakHere();` (once, at the top level of a part that comes after `12zzv_carbreak`, under the sandbox's own `if`). That alone makes her hero car and the buggy breakable (tried in `?sb=drive` with her car). Options, all optional:
@@ -111,7 +111,6 @@ On now: `?sb=cubetrack`, `?sb=funtrack` (end of the file: standing cars + two RI
 |---|---|
 | `cars: [{ kind, at: () => ({ p, yaw }), speed, lane, not }]` | empty cars; `kind` = `kuro cyan mammoth plain truck bike buggy`; `p` on the ground; with `speed` it drives; `not()` true = leave it out |
 | `pilot(V, speed, lane)` -> `[x, y]` | the sandbox's autopilot as a stick; needed for cars with `speed` |
-| `cannon: true` | she starts with the SUPER CANNON (it refills by itself as in her loadout) |
 | `ready()` | the ground is there |
 | `beside()` -> `{ p, yaw }` or null | where her own car comes back; default 3.6 m to her side |
 | `home(p, yaw)`, `period()`, `side(p)`, `mine(V)` | the buggy's place now; a road that repeats every so many m of z; metres left of the middle (she is thrown the other way); told when her car is back |
@@ -124,6 +123,16 @@ On now: `?sb=cubetrack`, `?sb=funtrack` (end of the file: standing cars + two RI
 - **Caps**: a piece exists once per car, 150 lying about in all; asleep they cost nothing; a parked car nobody touches runs no springs.
 - **Perf panel, VEHICLES**: CARS BREAK HERE ON / OFF, SECONDS UNDER THE BEAM, BACK AFTER, PIECES STAY. Debug: `JAX.fry` (`list() blow(i) hurt(i, 0..1) back(i)`). Check: `node tools/carbreak.mjs <outdir> beam:_kuro|mine:hero|touch|cost [DAY|NIGHT]`.
 - **Limits**: the empty cars cannot be driven (the buggy can). The cannon does not fire from a seat: the cars' gun layout has the pistol only.
+
+## REPAIR (Dec 24, `src/15zz_carrepair.js`)
+Colin: "You go up to it, hold down the button, and maybe a robot comes out and repairs it while you're standing there. Or you set a robot off on repairing it, and if somebody comes over and blows up your robot, it stops."
+- **Where**: beside (2.3 m) a bent or wrecked car that is hers to use: hero cars, buggy, fleet, 4x4, rambler. Not a car somebody drives, a rival's, or in a race. A wreck: the interact button says REPAIR. A car she can still get into: a second small button beside GET IN (`#rpbtn`). Gamepad Y / key G: tapped = GET IN, held .4 s = REPAIR.
+- **Held** (within 4.5 m) = a wreck takes 6 s; let go or only tapped = it goes on alone, twice as slow. Less damage = less time, 1.6 s at least. The plate fills.
+- **The job reads the car as it is** (`mndPlan`), nothing is stored: frame lumps + wheels (they fly home and stay put as loose bodies, `B.rp`), then `mndSwap` = the car itself stands there without panels, then panels, then armour (`brkHome`). So it can stop at any point and go on later. A piece that is no longer lying about comes out of the robot's hands.
+- **The robot** = a second helper robot (`hrHelper`), at most three in the pool. Enemies stop it: `RPR.hp` 6 (bots' and drones' shots, enemy blasts, golems beside it; the bots pick it as a target). Then 3 s before the next one. Her own shots don't hurt it.
+- **A wreck waits** `RPR.wait` 30 s while she is within 30 m (it was 4 s); she leaves, or calls her car = the new one comes as before.
+- **Online**: 'rp' { k 1 at work / 0 off / 2 shot, p how far, a alone, g still a wreck, q x y z yaw } from the owner, once a second and at every change; 'rh' { to, d } = somebody's shot at it. Pieces: the owner's list (15j `ncrTake`), 3 -> 0 now flies home.
+- Perf VEHICLES: CAR REPAIR ROBOT ON / OFF, seconds, alone x, wreck waits, hits. Debug `JAX.repair` (`go(i) hit(d) stat()`).
 
 ## EVERY CAR (Dec 23, src/12zzzzz_carsall.js)
 Colin: "The vehicles I can't shoot them or blow them up. I'm on the race track." The race track (`sb=roads`), the drive lot (`sb=drive`) and the city street (`sb=street`) now call `carsBreakHere` for the hero car + the buggy; the race track also parks one more hero car to shoot.

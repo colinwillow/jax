@@ -42,7 +42,7 @@ class WarpField {
   _each(p, R, H, fn) { const L = this._L || (this._L = {}), N = this.N;
     for (let f = 0; f < this.S.length; f++) { const S = this.S[f]; this._loc(S, p, L); if (L.h >= H || L.h <= -H * .5) continue; const fh = 1 - Math.abs(L.h) / H, rr = R / S.s;
       const i0 = Math.max(0, Math.ceil(L.u - rr)), i1 = Math.min(N - 1, Math.floor(L.u + rr)), j0 = Math.max(0, Math.ceil(L.v - rr)), j1 = Math.min(N - 1, Math.floor(L.v + rr)); if (i0 > i1 || j0 > j1) continue;
-      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const du = (i - L.u) * S.s, dv = (j - L.v) * S.s, d = Math.hypot(du, dv); if (d >= R) continue;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const du = (i - L.u) * S.s, dv = (j - L.v) * S.s, d = hyp2(du, dv); if (d >= R) continue;
         fn(f * N * N + j * N + i, d, d > 1e-4 ? du / d : 0, d > 1e-4 ? dv / d : 0, fh, i + (S.ci || 0), j + (S.cj || 0)); } } }
   // THE COLOUR INFLUENCE (his: "the bullets weren't only deforming the grid, they were changing the colours of the grid... a gradient of influence"):
   // a node takes a share w of a colour (premultiplied blend, so washes mix), fading back over ~1.2 s and bleeding to its neighbours
@@ -65,7 +65,7 @@ class WarpField {
       const r = R / S.s, i0 = Math.max(0, Math.ceil(Math.min(A.u, B.u) - r)), i1 = Math.min(N - 1, Math.floor(Math.max(A.u, B.u) + r)), j0 = Math.max(0, Math.ceil(Math.min(A.v, B.v) - r)), j1 = Math.min(N - 1, Math.floor(Math.max(A.v, B.v) + r));
       if (i0 > i1 || j0 > j1) continue; const eu = B.u - A.u, ev = B.v - A.v, ee = eu * eu + ev * ev;
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const t = ee > 1e-6 ? Math.min(1, Math.max(0, ((i - A.u) * eu + (j - A.v) * ev) / ee)) : 0;
-        const du = (i - A.u - eu * t) * S.s, dv = (j - A.v - ev * t) * S.s, h = A.h + (B.h - A.h) * t, d = Math.hypot(du, dv); if (d >= R || h >= H || h <= -H * .5) continue;
+        const du = (i - A.u - eu * t) * S.s, dv = (j - A.v - ev * t) * S.s, h = A.h + (B.h - A.h) * t, d = hyp2(du, dv); if (d >= R || h >= H || h <= -H * .5) continue;
         const q = f * N * N + j * N + i, w = (1 - d / R) * (1 - Math.abs(h) / H) * c; if (d > 1e-4) { this.vx[q] += du / d * w * k; this.vy[q] += dv / d * w * k; } this.vh[q] -= w * w * ky; this._tint(q, w * .55, col); } } }
   // shift the sheet by whole nodes (it follows her; the warp stays locked to the world, ROBITS _scrollGrid)
   scroll(di, dj) { const N = this.N; for (const k of ['dx', 'dy', 'h', 'vx', 'vy', 'vh', 'pr', 'pg', 'pb', 'pa']) { const a = this[k], o = a.slice(); a.fill(0);
@@ -89,12 +89,12 @@ class WarpField {
         for (const a of [pr, pg, pb, pa]) a[q] += ((a[q - 1] + a[q + 1] + a[q - N] + a[q + N]) * .25 - a[q]) * bl; } }
       for (let q = 0; q < this.n; q++) { pr[q] *= fd; pg[q] *= fd; pb[q] *= fd; pa[q] *= fd; if (pa[q] > cm) cm = pa[q]; } this.cmax = cm; }
     const A = WARP.amp, HA = WARP.hamp;
-    for (let q = 0; q < this.n; q++) { let x = dx[q] + vx[q] * dt, y = dy[q] + vy[q] * dt; const m = Math.hypot(x, y); if (m > A) { x *= A / m; y *= A / m; } dx[q] = x; dy[q] = y; h[q] = Math.max(-HA, Math.min(HA, h[q] + vh[q] * dt)); }
+    for (let q = 0; q < this.n; q++) { let x = dx[q] + vx[q] * dt, y = dy[q] + vy[q] * dt; const m = hyp2(x, y); if (m > A) { x *= A / m; y *= A / m; } dx[q] = x; dy[q] = y; h[q] = Math.max(-HA, Math.min(HA, h[q] + vh[q] * dt)); }
     // pack: the sheets sit side by side, row j of sheet f at texel (f * N + i, j)
     const px = this.px, W = N * this.S.length;
     for (let f = 0; f < this.S.length; f++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = f * NN + j * N + i, o = (j * W + f * N + i) * 4, x = dx[q], y = dy[q];
       px[o] = 128 + x / A * 127 | 0; px[o + 1] = 128 + y / A * 127 | 0; px[o + 3] = 128 + h[q] / HA * 127 | 0;
-      px[o + 2] = Math.min(255, (Math.hypot(x, y) / .55 + Math.abs(h[q]) / .6 + Math.hypot(vx[q], vy[q], vh[q]) * .03) * 255) | 0;
+      px[o + 2] = Math.min(255, (hyp2(x, y) / .55 + Math.abs(h[q]) / .6 + hyp3(vx[q], vy[q], vh[q]) * .03) * 255) | 0;
       const cp = this.cpx; cp[o] = Math.min(255, this.pr[q] * 255) | 0; cp[o + 1] = Math.min(255, this.pg[q] * 255) | 0; cp[o + 2] = Math.min(255, this.pb[q] * 255) | 0; cp[o + 3] = Math.min(255, this.pa[q] * 255) | 0; }
     this.tex.needsUpdate = true; this.ctex.needsUpdate = true;
     if (mv < this.n * .003 && !this.shocks.length && this.cmax < .01) { if (++this.idle > 3) { this.awake = false; this.clear(); } } else this.idle = 0;
@@ -326,7 +326,7 @@ class WSheet {
   // path -- the lines bow OUT from the line of flight and UP under it, and relax behind it (a wake). dir (du, dv) in the sheet's plane; R, k, ky in its units
   swell(lu, lv, du, dv, R, k, ky) { this._atRest = false; R *= this.uk; k *= this.uk; ky *= this.uk; if (this.far) R = Math.max(R, 24); const nl = Math.hypot(du, dv) || 1, fx = du / nl, fz = dv / nl;
     const c0 = Math.max(1, Math.ceil((lu - R + this.hw) / this.cell)), c1 = Math.min(this.nx - 2, Math.floor((lu + R + this.hw) / this.cell)), r0 = Math.max(1, Math.ceil((lv - R + this.hd) / this.cell)), r1 = Math.min(this.nz - 2, Math.floor((lv + R + this.hd) / this.cell));
-    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const i = r * this.nx + c, dx = this.ru[i] - lu, dz = this.rv[i] - lv, d = Math.hypot(dx, dz); if (d >= R) continue;
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const i = r * this.nx + c, dx = this.ru[i] - lu, dz = this.rv[i] - lv, d = hyp2(dx, dz); if (d >= R) continue;
       const fall = 1 - d / R, f2 = fall * fall, side = dx * -fz + dz * fx, sg = side >= 0 ? 1 : -1;   /* perpendicular to the flight: pushed to its own side */
       this.vu[i] += -fz * sg * k * f2; this.vv[i] += fx * sg * k * f2; this.vy[i] += ky * f2; } }
   _cr(a, b, c, d, t) { const t2 = t * t, t3 = t2 * t; return .5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3); }
@@ -336,7 +336,7 @@ class WSheet {
     for (let ei = 0; ei < this._edges.length; ei++) { const e = this._edges[ei], row = e.row, r = e.r, c = e.c, i0 = r * nx + c, i1 = row ? i0 + 1 : i0 + nx;
       if (P) { let d; if (row) d = act[r * nx + Math.max(0, c - 1)] | act[i0] | act[i1] | act[r * nx + Math.min(nx - 1, c + 2)]; else d = act[Math.max(0, r - 1) * nx + c] | act[i0] | act[i1] | act[Math.min(nz - 1, r + 2) * nx + c];
         if (!d && this._tintOn && (this.tintA[i0] > .01 || this.tintA[i1] > .01)) d = 1; if (!d) { vi += SD * 2; continue; } }
-      const d0 = Math.hypot(U[i0] - this.ru[i0], V[i0] - this.rv[i0], Y[i0] * 1.5), d1 = Math.hypot(U[i1] - this.ru[i1], V[i1] - this.rv[i1], Y[i1] * 1.5), d = (d0 + d1) * .5;
+      const d0 = hyp3(U[i0] - this.ru[i0], V[i0] - this.rv[i0], Y[i0] * 1.5), d1 = hyp3(U[i1] - this.ru[i1], V[i1] - this.rv[i1], Y[i1] * 1.5), d = (d0 + d1) * .5;
       const cl = this._col(d, _wsCl), dm = d / this.uk, glow = dm > 8 ? Math.min(dm / 16, 1) : 0; let a = cl[3] * (1 + glow * 1.2); if (this._rv) a *= Math.min(1.6, (this.rev[i0] + this.rev[i1]) * 1.1);   /* REVEAL: the shown lines read brighter than the resting lattice */ if (this._radMul) a *= (this._radMul[i0] + this._radMul[i1]) * .5;
       let R = cl[0] / 255, G = cl[1] / 255, Bc = cl[2] / 255;
       if (this._tintOn) { const ta = (this.tintA[i0] + this.tintA[i1]) * .5; if (ta > .01) { const w = Math.min(1, ta * 2.8), T = this.tint; R = R * (1 - w) + (T[i0 * 3] + T[i1 * 3]) * .5 * w; G = G * (1 - w) + (T[i0 * 3 + 1] + T[i1 * 3 + 1]) * .5 * w; Bc = Bc * (1 - w) + (T[i0 * 3 + 2] + T[i1 * 3 + 2]) * .5 * w; } }
@@ -365,7 +365,7 @@ function wsFar(on) { if (!on) { if (WSH.far) { WSH.far.dispose(); WSH.list.splic
     S.ftex = new THREE.DataTexture(S.fpx = new Uint8Array(S.n * 4), S.nx, S.nz, THREE.RGBAFormat, THREE.UnsignedByteType); S.ftex.magFilter = S.ftex.minFilter = THREE.LinearFilter; WSH.list.push(S); } return WSH.far; }
 // pack the far tier: R, G = in-plane displacement (+-2 m), B = reveal, A = stress (the colour ramp)
 function wsFarPack(S) { const px = S.fpx, m = 4 / 16; for (let i = 0; i < S.n; i++) { const dx = (S.u[i] - S.ru[i]) * m, dz = (S.v[i] - S.rv[i]) * m, o = i * 4;
-  px[o] = 128 + Math.max(-127, Math.min(127, dx / 2 * 127)) | 0; px[o + 1] = 128 + Math.max(-127, Math.min(127, dz / 2 * 127)) | 0; px[o + 2] = Math.min(255, S.rev[i] * 1.3 * 255) | 0; px[o + 3] = Math.min(255, Math.hypot(dx, dz) / 1.2 * 255) | 0; } S.ftex.needsUpdate = true; }
+  px[o] = 128 + Math.max(-127, Math.min(127, dx / 2 * 127)) | 0; px[o + 1] = 128 + Math.max(-127, Math.min(127, dz / 2 * 127)) | 0; px[o + 2] = Math.min(255, S.rev[i] * 1.3 * 255) | 0; px[o + 3] = Math.min(255, hyp2(dx, dz) / 1.2 * 255) | 0; } S.ftex.needsUpdate = true; }
 function wsOff() { for (const S of WSH.list) S.dispose(); WSH.list.length = 0; WSH.ground = null; WSH.cube = null; WSH.far = null; warpU().uWxO.value.w = 0; warpU().uWsD.value = 0; warpU().uWsF.value.w = 0; warpU().uWsRO.value.w = 0; }
 function herW(o = new THREE.Vector3()) { return GF.local ? gfW(player.pos, o) : o.copy(player.pos); }
 // the feeders: every sheet within reach (ROBITS gridSheetsBlast / gridSheetWake / gridSheetsTint / the swirl), world points in, ROBITS units inside
