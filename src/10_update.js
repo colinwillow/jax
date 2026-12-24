@@ -1043,13 +1043,13 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       /* the street pieces' LAYING variant (02 layMat: every new chunk's streets lay themselves in) compiled once per street material the first time a
          chunk laid it -- in play, right after entering and as new areas streamed in. Each street material's lay variant gets a tiny proxy here. */
       { const U = { value: new THREE.Vector4(0, 0, 1e5, 1e5) }, seen = new Set();
-        scene.traverse(o => { if (!o.isMesh || !o.userData.street) return; const m0 = o.userData.mat0 || o.material; if (!m0 || Array.isArray(m0) || seen.has(m0)) return; seen.add(m0);
+        scene.traverse(o => { if (!(o.isMesh || o.userData.rweld) || !o.userData.street) return; const m0 = o.userData.mat0 || o.material; if (!m0 || Array.isArray(m0) || seen.has(m0)) return; seen.add(m0);
           try { const lm = layMat(m0, U); lm.userData.zooOwn = 1; const p = new THREE.Mesh(o.geometry, lm); p.scale.setScalar(.02); zoo.add(p); } catch (e) {} }); PLOAD.lay = seen.size;
         /* ...and the EARLY lay variant: the first chunks lay before the shared street materials are patched, so their lay clone is built from the RAW
            material (key raw|lay|look|gi, not raw|look|gi|lay): fresh raw street materials per road width (the cache put back after), each with its lay
            variant, patched below like any new object */
         if (typeof STREETM !== 'undefined') for (const w of Object.keys(STREETM)) { const keep = STREETM[w]; delete STREETM[w]; let fresh = null; try { fresh = streetMats(+w); } catch (e) {} STREETM[w] = keep;
-          if (fresh) for (const k in fresh) { const m = fresh[k]; if (!m || !m.isMaterial) continue; let geo = null; scene.traverse(o => { if (!geo && o.isMesh && o.userData.street && (o.userData.mat0 || o.material) === keep[k]) geo = o.geometry; });
+          if (fresh) for (const k in fresh) { const m = fresh[k]; if (!m || !m.isMaterial) continue; let geo = null; scene.traverse(o => { if (!geo && (o.isMesh || o.userData.rweld) && o.userData.street && (o.userData.mat0 || o.material) === keep[k]) geo = o.geometry; });
             try { m.userData.zooOwn = 1; const lm = layMat(m, U); lm.userData.zooOwn = 1; const bg = geo || new THREE.BoxGeometry(1, 1, 1); if (!geo) bg.userData.zooOwn = 1; const p = new THREE.Mesh(bg, lm); p.scale.setScalar(.02); zoo.add(p); PLOAD.lay++; } catch (e) {} } } }
       /* the GOLEM's shared stone + glow (every golem / robot-kind body wears them) and every shared HIVE / BASE material (bunker, generator line,
          drum, pipes, the flyer base, the field) -- compiled the first time one came into view in play */
@@ -1692,6 +1692,7 @@ const SANDBOXES = [
   { q: 'sb=wreck', name: 'WRECK YARD', d: 'a line of mechs + little walkers (the spiders): shoot off a leg, an arm or the head, it staggers on for a few seconds, then finish it (shot, kick, run it over); plates: NEW LINE, LET THEM LOOSE; perf ENEMIES: WRECKS' },
   { q: 'sb=cubetrack', name: 'CUBE TRACK', d: 'a driving test: one road right round a see-through cube, over its big round edges; off the road = into the black hole in the middle, then back at the last checkpoint; perf VEHICLES/ROADS: CUBE TRACK' },
   { q: 'sb=cuberace', name: 'CUBE RACE', d: 'one lap over all six faces of a see-through cube, each face twice: a low road + a high one over it; every edge throws you into the air, faster = longer; off the road = the black hole, then the drone; perf VEHICLES/ROADS: CUBE RACE' },
+  { q: 'sb=longwave', name: 'LONGWAVE', d: 'THE BIG BATTLE MAP, GREY: 640 m across, a race road 2.8 km round, four homes as big as a block, a mountain to drive up, four long jumps, open fields, walls to drive through; no match yet' },
   { q: 'sb=roads&bat=1&mom=1', name: 'BATTLEGROUND MATCH', d: 'FOUR MOTHERS, you + three machine heroes on the battleground: the last Mother standing wins (also ?sb=battle)' },
   { q: 'sb=roads&bat=1', name: 'BATTLEGROUND, EMPTY', d: 'THE FOUR-PLAYER MAP, GREY: city, quarry, woods, swamp; one road that crosses itself under the Old Mother; throwers, lifts, rails, the jump, no match' },
   { q: 'sb=roads&two=1', name: 'TWO SIDES', d: 'THE TWO-SIDED ARENA, piece by piece: a river, a dead freight machine for a bridge, a court on an island, a jump, a ford (also ?sb=twoside)' },
@@ -1825,6 +1826,7 @@ const SBF = {
   'sb=breakaway': ['VEHICLES', 'a hero car to shoot, bomb + ram to pieces; RESET puts it back together'],
   'sb=cubetrack': ['VEHICLES', 'a road right round a see-through cube, over its edges; a black hole in the middle'],
   'sb=cuberace': ['VEHICLES', 'one lap over all six faces of a cube, on two layers; the edges throw you'],
+  'sb=longwave': ['MODES', 'LONGWAVE, grey: the big battle map; race road, mountain, four big jumps'],
   'sb=roads&bat=1&mom=1': ['MODES', 'BATTLEGROUND MATCH: four Mothers, three bots, last one standing wins'],
   'sb=roads&bat=1': ['MODES', 'BATTLEGROUND: four homes, one crossing, the Old Mother; drive, ride, fly, swim to the middle'],
   'sb=roads&two=1': ['VEHICLES', 'THE TWO-SIDED ARENA: river, bridge, court, jump, ford'],

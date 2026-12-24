@@ -1,3 +1,19 @@
+# FOCUS UNTIL THE WEEKLY RESET: MULTIPLAYER (Colin, Dec 24)
+Colin: the rest of the allowance goes into multiplayer: maps that look, feel and play super cool; rock solid; levels that change, bend, break or move; interesting modes; building and robots that work really well; menus and online sync; racing, combat and the special modes and maps.
+
+| area | who | first |
+|---|---|---|
+| online battles | ONLINE BATTLES | Mother Match with a friend |
+| racing with people | RACING | same places, items and result on every phone; one moving piece per track |
+| moving maps | MAPS THAT MOVE | shared kit, docs/MOVING_MAPS.md |
+| big map | LONGWAVE | grey and drivable |
+| battleground | BATTLEGROUND | fights inside budget, fair, the car worth it |
+| robots | ROBOT TEAMWORK, BIG ONES, THE PIT | carry, drop, ride; the pit |
+| menus | ONE MENU | alone / online / friends for every mode |
+| speed | PERFORMANCE | the fullest match, no first-time hitches |
+
+Paused until later: THE WORLD, the old city, new single-player places.
+
 # Colin's notes, Dec 23 2026 (evening): NOT STARTED, he said "we don't need to do them right now"
 Take them up after the weekly reset (Dec 23, 15:00 UTC). Tick with the build number.
 

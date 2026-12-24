@@ -431,6 +431,7 @@
 12zzzzz_tslean
 12zzzzz_tsmatch
 12zzzzz_bgplan
+12zzzzz_lwplan
 12zzzzz_battle
 12zzzzz_bgland
 12zzzzz_bghomes
@@ -443,8 +444,10 @@
 12zzzzz_bigtower
 12zzzzz_bighive
 12zzzzz_biglug
+12zzzzzz_teamwork
 12zzzzz_bgswitch
 12zzzzz_bgwild
+12zzzzz_longwave
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
@@ -473,6 +476,7 @@
 12zzz_peakline
 12zzz_peak
 12zzz_peakart
+12zzz_peakroad
 12zzz_funart
 12zzz_derbyline
 12zzz_derby
@@ -609,6 +613,8 @@
 12zzzzzz_hoverjets
 12zzzzzz_behind
 12zzzzzz_backs
+12zzzzzz_cityweld
+12zzzzzz_carshadows
 15r_sidedoor
 15s_racefriends
 15t_racetwo
@@ -616,8 +622,11 @@
 16b_reveal
 15wa_things
 15wb_backpack
+15zz_carrepair
 15wc_hudtidy
 15x_animemouth
+17a_onemenu
 15w_world
 15x_worldplace
 15y_worldroad
+15z_worldscenes
