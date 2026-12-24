@@ -709,7 +709,9 @@ async function warmPaced(root) { const L = []; root.traverse(o => { if ((o.isMes
     if (n >= TWARM.step || performance.now() - t > 10) { TWARM.peak = Math.max(TWARM.peak, n); await nextFrame(); TWARM.frames++; p0 = renderer.info.programs.length; t = performance.now(); } }
   TWARM.peak = Math.max(TWARM.peak, renderer.info.programs.length - p0); }
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
-async function warmTitleAsync() { bbStep('title warm'); setTimeout(() => { if (BBSTEP.s === 'title warm' || BBSTEP.s === 'title first frames') bbStep(''); }, 30000); const t0 = performance.now(), ph = TWARM.ph = [['start', Math.round(t0)]]; warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene); ph.push(['sweeps', Math.round(performance.now())]); await nextFrame();
+/* the new hub started by its address never shows the old title: warming its stage was a third of the wait (docs/HUB2.md) */
+const NOTITLE = /[?&]sb=hub2(&|$)/.test(location.search) && /[?&]go=1(&|$)/.test(location.search);
+async function warmTitleAsync() { if (NOTITLE) return; bbStep('title warm'); setTimeout(() => { if (BBSTEP.s === 'title warm' || BBSTEP.s === 'title first frames') bbStep(''); }, 30000); const t0 = performance.now(), ph = TWARM.ph = [['start', Math.round(t0)]]; warpSweep(); kSweep(scene); kSweep(stage); try { ehitSweep(); accentSweep(true); } catch (e) {} giSweep(scene); ph.push(['sweeps', Math.round(performance.now())]); await nextFrame();
   const culled = []; stage.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
   ph.push(['compile0', Math.round(performance.now())]); try { if (TWARM.paced && (SAFEBOOT.on || MEMSAFE.low)) await warmPaced(stage); else if (renderer.compileAsync) await renderer.compileAsync(stage, camera); } catch (e) { console.warn('warm title async', e); } ph.push(['compiled', Math.round(performance.now())]); await nextFrame();
   /* (1530, the stress run: a 1.4 s frame right after STORY, +10 programs: the stage's chamber pieces, her, the pistol and her arm drawn through the LOOK's
@@ -1089,7 +1091,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
          ONE real wasp + ONE real flyer spawn 7 m ahead, a small real blast goes off above them, a warm render, then both die (death pieces, power burst,
          drops) and another warm render. */
       bbStep('room heroes'); if (WU) { try { await wuRoomHeroes(); } catch (e) { console.warn('[warmup] room heroes', e); } } /* (1077) online: every hero in the room, loaded + warmed for play */
-      { const M = (typeof AC !== 'undefined' && AC) ? OUT() : null; PLOAD.mute = M ? [M, M.gain.value] : null; if (M) M.gain.value = 0;
+      if (!NOTITLE) /* no fight in the hub: the places behind its gate are pages of their own and rehearse it themselves */ { const M = (typeof AC !== 'undefined' && AC) ? OUT() : null; PLOAD.mute = M ? [M, M.gain.value] : null; if (M) M.gain.value = 0;
         /* (his, 737: "the wasp always explodes in the very beginning... and then the arch also explodes") the warm-up must leave NO trace: it runs 600 m
            away, outside the loaded chunks (no blocks / props / arch there to carve -- warmAll draws it un-culled, so the compiles still happen); the kills'
            power motes are dropped and the COMBO restored */
@@ -1148,6 +1150,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
     try { patchPrune(); } catch (e) { console.warn('[pprune]', e); }   /* (2447) */
     try { if (typeof stMerge === 'function' && !STM.hub) { STM.hub = true; const inCh = new Set(); for (const ch of chunks.values()) for (const b of ch.statics) inCh.add(b); stMerge(STATIC.filter(b => !inCh.has(b))); } } catch (e) { console.warn('[stmerge hub]', e); }   /* (2490) the hub's static boxes (no chunk) merged once */
     try { stageRelease(); } catch (e) { console.warn('[stgrel]', e); }   /* (2444) before PROGRAM KEEP starts holding (from the fade) */
+    try { await lastCall(); } catch (e) {}   /* (12zzzz_lastcall) what stands round her and came after the compile */
     const p1 = renderer.info.programs.length; console.log('[pload] programs', p0, '->', p1, Math.round(performance.now() - t0) + ' ms'); PLOAD.fade = p1; PLOAD.ms = Math.round(performance.now() - t0);
     setTimeout(() => { PLOAD.after20 = renderer.info.programs.length; console.log('[pload] programs 20 s after the fade', PLOAD.after20, '(+' + (PLOAD.after20 - p1) + ')'); }, 20000);
     WARMUP.ms = Math.round(performance.now() - t0);
@@ -1156,7 +1159,7 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
     el.classList.add('out'); try { ldlog('PLAY LOADER #' + PLOAD.n + ' out ' + Math.round(performance.now() - t0) + ' ms'); } catch (e) {} setTimeout(() => { el.remove(); PLOAD.on = false; }, SKY ? 1500 : 500);
     WARMUP.hold = false; if (LDSTG.last) WARMUP.noDraw = false; clearInterval(wuIv); wuWatch(); bbStep(''); if (LOWWARM.act()) try { rstbStart(); } catch (e) { console.warn('[lowwarm]', e); } /* (1609) the black box's step: the loader is over (the chip said '[room heroes]' in play) */
     /* READY... GO! as the cover lifts (her sticks held until GO, 12b), the music back */
-    if (WU && !selecting && !/[?&]sb=(dressup|paintshop|showroom|sounds)(&|$)/.test(location.search) /* a menu room, not a fight (Colin: "it said ready, fight, which was hilarious") */) { try { if (typeof pfbRespawn === 'function') pfbRespawn(player); else { player.readyT = HURTSND.goAt; sfxReadyGo(); } } catch (e) {} /* 12b: the sting, READY... -> GO! on its hit, the sticks held till then */
+    if (WU && !selecting && !/[?&]sb=(dressup|paintshop|showroom|sounds|hub2)(&|$)/.test(location.search) /* a menu room, not a fight (Colin: "it said ready, fight, which was hilarious") */) { try { if (typeof pfbRespawn === 'function') pfbRespawn(player); else { player.readyT = HURTSND.goAt; sfxReadyGo(); } } catch (e) {} /* 12b: the sting, READY... -> GO! on its hit, the sticks held till then */
       setTimeout(() => wuMusic(true), HURTSND.goAt * 1000 + 250); } /* (1060: her catchphrase is said at the hero pick, not here) */
     else wuMusic(true);
   })(); }

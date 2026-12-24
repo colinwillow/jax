@@ -39,12 +39,11 @@ Code: the place is `src/inside/hub2.js` (on the inside kit, docs/INSIDE.md). Cho
 The camera ends on the game's own numbers, so there is no blend at the hand-over.
 
 ## Loading and memory
-First picture in the same slow test machine: title 41 s, old hub 97 s (on top of the title), new hub 73 s. **So it is later than the title, which the brief does not allow.** The time goes to the play loader, which rehearses the whole game (enemies, weapons, vehicles) before it lifts the cover.
+First picture, same slow test machine, two runs each on LOW: **new hub 30 to 34 s, title 42 to 45 s.** It was 63 to 73 s. `?sb=hub2&go=1` now skips what the hub never shows (`NOTITLE` in 10_update): warming the old title's stage, the title robot, and the fight rehearsal in the play loader. Each place behind the gate is a page of its own and still rehearses itself. Price: the first shot fired inside the hub may hitch.
 - First seconds need: her, the stage, the hall's shell (one mesh, one 2048 x 1024 sheet), about 60 draws.
 - Already waking while she is chosen: the garage piece by piece, her car, the arms.
-- **To do before it can replace the title:** move the play loader's rehearsals behind the choosing screen too.
 - Cost seen, upright LOW: 47 to 71 draws, 67k to 145k triangles.
 
 ## Not done
-- Loading as above; the switch HUB: OLD / NEW; title logo, modes, story, online and options on this stage; skins; the HOME PORTAL.
+- Three shaders are still built during the walk: her see-through ghost (two) and one glow. The switch HUB: OLD / NEW; title logo, modes, story, online and options on this stage; skins; the HOME PORTAL.
 - Not checked: real phone, real gamepad, sound, daylight, texture memory in MB.

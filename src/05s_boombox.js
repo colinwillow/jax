@@ -1900,7 +1900,17 @@ function hlayObst() { const out = [], add = (e, tag) => { if (!hlayVis(e)) retur
   if (typeof WPAIR !== 'undefined' && WPAIR.svg && WPAIR.svg.style.display !== 'none') for (const sel of ['.main', '.sub']) { const g = WPAIR.svg.querySelector(sel); if (g && g.style.display !== 'none') { const q = g.getBoundingClientRect(); if (q.width > 2) out.push([q.left, q.top, q.right, q.bottom, 'wpair' + sel]); } }
   if (typeof HUDL !== 'undefined' && HUDL.rect && document.body.classList.contains('corebar')) { const h = HUDL.rect; out.push([h.x, h.y, h.x + h.w, h.y + h.h, 'corebar']); }
   return out; }
-function hlaySolve(w, h, anchor, region, obst) { const P = HLAY.pad, hit = (x, y) => { let a = 0; for (const q of obst) { const ix = Math.min(x + w, q[2] + P) - Math.max(x, q[0] - P), iy = Math.min(y + h, q[3] + P) - Math.max(y, q[1] - P); if (ix > 0 && iy > 0) a += ix * iy; } return a; };
+/* (docs/SPEED.md 12) the search walks up to ~25,000 spots x every button: ~5 ms in one frame, 3 times a second, for a HUD that stands still. The answer hangs on the numbers below alone, so the
+   last answers are kept (jax.hlaymemo = 0: worked out every time; = test: both, HLM.bad counts a difference). Perf PERFORMANCE: HUD PLACES REMEMBERED, live. */
+var HLM = { on: true, test: false, m: new Map(), n: 0, hit: 0, bad: 0 }; try { const v = localStorage.getItem('jax.hlaymemo'); HLM.on = v !== '0'; HLM.test = v === 'test'; } catch (e) {}
+function hlaySolve(w, h, anchor, region, obst) { if (!HLM.on) return hlaySolve0(w, h, anchor, region, obst);
+  let k = w + ',' + h + ',' + anchor[0] + ',' + anchor[1] + ',' + region.join() + ',' + HLAY.pad + ',' + HLAY.step + ',' + HLAY.wy; for (const q of obst) k += '|' + q[0] + ',' + q[1] + ',' + q[2] + ',' + q[3];
+  let r = HLM.m.get(k); HLM.n++; if (r) { HLM.hit++; if (HLM.test) { const t = hlaySolve0(w, h, anchor, region, obst); if (t.ok !== r.ok || t.xy[0] !== r.xy[0] || t.xy[1] !== r.xy[1]) HLM.bad++; } }
+  else { r = hlaySolve0(w, h, anchor, region, obst); if (HLM.m.size >= 24) HLM.m.delete(HLM.m.keys().next().value); HLM.m.set(k, r); }
+  return { xy: r.xy.slice(), ok: r.ok }; }
+setTimeout(() => { if (window.JAX) window.JAX.hlm = HLM; if (typeof perfRow !== 'function') return; const b = document.createElement('button'), l = () => b.textContent = 'HUD PLACES REMEMBERED: ' + (HLM.on ? 'ON (' + HLM.hit + ' of ' + HLM.n + ' not worked out again)' : 'OFF'); l(); setInterval(() => { if (b.isConnected && b.offsetParent) l(); }, 2000);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); HLM.on = !HLM.on; try { localStorage.setItem('jax.hlaymemo', HLM.on ? '1' : '0'); } catch (er) {} l(); }); perfRow('PERFORMANCE', b); }, 0);
+function hlaySolve0(w, h, anchor, region, obst) { const P = HLAY.pad, hit = (x, y) => { let a = 0; for (const q of obst) { const ix = Math.min(x + w, q[2] + P) - Math.max(x, q[0] - P), iy = Math.min(y + h, q[3] + P) - Math.max(y, q[1] - P); if (ix > 0 && iy > 0) a += ix * iy; } return a; };
   let best = null, bd = 1e18, low = null, la = 1e18; const st = HLAY.step, al = (v0, a) => v0 + (((Math.round(a) - v0) % st) + st) % st, [rx0, ry0, x1, y1] = region, x0 = al(rx0, anchor[0]), y0 = al(ry0, anchor[1]);   /* the grid runs THROUGH the anchor: a panel that fits there lands exactly there */
   const XS = [], YS = []; for (let x = x0; x <= x1 - w; x += st) XS.push(x); for (let y = y0; y <= y1 - h; y += st) YS.push(y);
   for (const q of obst) { for (const x of [q[2] + P, q[0] - P - w]) if (x >= rx0 && x <= x1 - w) XS.push(Math.round(x)); for (const y of [q[3] + P, q[1] - P - h]) if (y >= ry0 && y <= y1 - h) YS.push(Math.round(y)); }   /* + flush against every edge: exact fits */
