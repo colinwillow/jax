@@ -544,7 +544,7 @@ body.flowsteps:not(.flowfighter) #select .row { display: none; }
     for (var q = 0; q < HO.length; q++) x.clearRect(Math.floor(HO[q][0] * d), Math.floor(HO[q][1] * d), Math.ceil(HO[q][2] * d), Math.ceil(HO[q][3] * d)); }
   var O = W.CRTOV = { el: c, band: b, on: false, want: null, holes: [], curve: null, /* curve: the game sets it from KL.flt.curve (CRT CURVE); null = the saved jax.fltcurve */
     crt: function () { var m = g('', 'OFF'); return m === 'CRT' || m === 'TOON+CRT'; },
-    set: function (on, k, scan, roll) { if (on) draw(k, scan); c.style.display = on ? 'block' : 'none'; b.style.display = on && roll ? 'block' : 'none'; O.on = on; } };
+    set: function (on, k, scan, roll) { if (on) draw(k, scan); if (on) { if (O.rel) { clearTimeout(O.rel); O.rel = 0; } } else if (c.width > 1 && !O.rel) O.rel = setTimeout(function () { O.rel = 0; if (!O.on) { c.width = c.height = 1; sig = ''; } }, 4000); /* hidden: its pixels go (11 MB at a phone's full resolution, held all through play; docs/SPEED.md 23), drawn again when it shows */ c.style.display = on ? 'block' : 'none'; b.style.display = on && roll ? 'block' : 'none'; O.on = on; } };
   function boot() { document.body.appendChild(c); document.body.appendChild(b);
     (function tick() { if (O.want) return; /* the game drives it from here on */
       var ld = !!document.getElementById('load'); O.set(ld && O.crt() && g('loader', '1') === '1', +g('k', .5), +g('scan', 3), true); if (ld || !O.want) requestAnimationFrame(tick); })(); }
