@@ -58,6 +58,21 @@ A scrap bike on long legs with all she owns behind her and a plough on the fork 
 - Hover: the plough tips up, the front wheel comes down under it and lies flat (`ratAt`).
 - Paint: `paint_rat.py`. Cost: 14.5k triangles near, 8.4k far.
 
+## Ridden (Dec 24, headless, by autopilot; `images/feedback/bigpush/vehicles/bikes_ridden.jpg`)
+- **The fun track** (`tools/live/fun_lap.js`, WHO = a bike's id after `fleetAdd(id, { p, yaw })`): 207 to 231 s a lap, the buggy 215 s. Before the steering fix: chopper 293 s, battering gun 289 s with 4 rescues.
+- **Steering**: `moto.quick` is how fast the stick gets through to the bars. Too low = it leans first, turns late and runs wide. Keep it at 6 or more. The lean itself is only drawn from the turn.
+- **Robots** were walls outside the story city (they still are for the buggy there): the bikes use the city cars' `ctcRam` everywhere, and `carInside` lets them through (`MBKL.soft`).
+- **THE RAT's throw**: `RATS.ram` = 1, so an ordinary robot (3 hp) lives to fly; `RATS.fall` breaks it when it lands (`RATS.air`). The boss and the floaters are not thrown.
+- **Block walls**: a bike clears a hole wider than its feelers (`ctcSmash` wrap).
+- **`FLTD.<id>.ram = [part, times]`**: a hit from ahead hurts that many times less while the part is on.
+- `tools/live/page.mjs`: a bike unfolds in `truckPost`, not in `update`: a script that steps `update` alone sits her on a closed crate.
+
+## THE STUB: paused, a draft
+Not in the game: it comes after Colin has ridden the others. `docs/drafts/stub/stub.patch` holds its shape, fold, paint, life and docs.
+- Take it up: `git apply --3way docs/drafts/stub/stub.patch`; add `'12zzr_stub'` after `'12zzr_rat'` in `index.html`'s PARTS; copy THE RING's `herocar_ring.webp` + `_ink.webp` to `herocar_stub.webp` + `_ink.webp` (the painters open them), then `python3 -B tools/vehicles/paint_stub.py; python3 tools/herocar_crate.py stub; python3 -B tools/vehicles/ink.py stub`. Then delete the draft.
+- Seen so far (drive lot, Cyan): it folds clean into its crate, she sits with her hands on the bar and her feet on the pegs, the wheelie comes up and holds with the gas, letting off puts it down. 13.7k triangles near, 7.5k far.
+- Still to check: Kuro, Rodeo, Peaches; riding, breaking, coming back, cost, the lake; a feedback picture.
+
 ## Another one
 A row in `FLTD` with `at`, `spin`, `bar`, `moto`, `drive`, `box3`; a `FLEET.park` place + `FLEET.q.push`; `HVFOLD`, `FPSHOP`, `SHOWPIECES` rows. Wheels of other sizes or places: `moto.sk`, `.wz` (the line it lifts about), `.jl`, `.scp` (where metal scrapes). All at the foot of the two files.
 
