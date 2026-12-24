@@ -8,7 +8,7 @@ const BGFAV = { on: 1, mix: 1 /* 1 = dealt anew every match (with three rivals o
     walkers: { n: 'WALKERS', L: ['walkergarage', 'hive', 'walkergarage', 'hive', 'shieldwall', 'walkergarage', 'heavyturret'] },
     towers: { n: 'TOWERS AND WALLS', L: ['hive', 'heavyturret', 'shieldwall', 'wasptower', 'heavyturret', 'walkergarage', 'heavyturret'] },
     cars: { n: 'CARS', L: ['hive', 'wasptower', 'heavyturret', 'walkergarage', 'shieldwall', 'hive', 'heavyturret'] } },
-  /* where they stand: across, in from the middle of the yard (the back corner first, then towards the gate) */ spots: [[-11.5, -9], [-11.5, -4.5], [-7.5, -9.5], [-7.5, -4.5], [-9, 1.5], [-13.5, 4]], guns: [[-9.5, 14], [-14, 14], [-9, 5.5]],
+  /* where they stand: across, in from the middle of the yard (the back corner first, then towards the gate) */ spots: [[-11.5, -9], [-11.5, -4.5], [-7.5, -9.5], [-7.5, -4.5], [-9, 1.5], [-13.5, 4]], guns: [[8.4, 14.4], [-14, 14], [-9, 5.5]],
   size: 3 /* hives, towers, garages and turrets stand so many times bigger here than elsewhere: a yard is 34 m wide. 1 = as elsewhere */, n: { built: 0, walls: 0 } };
 const BGSH = { on: 1, hp: 45 /* damage it takes (a robot's bolt 1 to 2, a pistol 1, a heavy turret 4) */, wait: 5 /* s without a hit until it mends */, heal: 3 /* a second */, back: 14 /* s until a fallen one comes back */, cost: 8 /* chips, for a rival's */, big: 1.5 /* a rival's pylons are so much taller */, n: { stop: 0, fall: 0, back: 0 } };
 const _bgyA = new THREE.Vector3(), _bgyB = new THREE.Vector3();

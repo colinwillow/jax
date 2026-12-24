@@ -448,6 +448,7 @@
 12zzzzzz_teamspecial
 12zzzzz_bgswitch
 12zzzzz_bgwild
+12zzzzz_bgram
 12zzzzz_longwave
 12zzz_supers
 12zzz_superorb
@@ -618,8 +619,11 @@
 12zzzzzz_backs
 12zzzzzz_cityweld
 12zzzzzz_carshadows
+12zzzzzz_rigweld
 12zzzzzz_moving
+12zzzzzz_moving2
 12zzzzzz_movingtest
+12zzzzzz_changing
 15r_sidedoor
 15s_racefriends
 15t_racetwo
