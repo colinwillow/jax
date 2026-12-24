@@ -443,6 +443,7 @@
 12zzzzz_bigtower
 12zzzzz_bighive
 12zzzzz_biglug
+12zzzzzz_teamwork
 12zzzzz_bgswitch
 12zzzzz_bgwild
 12zzz_supers
