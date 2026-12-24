@@ -248,6 +248,7 @@
 12zzm_hs_van
 12zzm_hs_flat
 12zzm_hs_needle
+12zzm_hs_scooter
 12zzn_carwater
 12zzo_hills
 12zzp_getinout
@@ -343,7 +344,6 @@
 12zzx_hivewalker
 12zzx_hivebuilder
 12zzx_mother
-12zzx_motherkit
 12zzx_hiveball
 12zzx_lugkit
 12zzx_lugwalk
@@ -397,6 +397,7 @@
 12zzzzz_tsland
 12zzzzz_tsfar
 12zzzzz_tslean
+12zzzzz_tsmatch
 12zzz_supers
 12zzz_superorb
 12zzz_suphavoc
@@ -407,6 +408,9 @@
 12zzz_suppeach
 12zzz_supgrim
 12zzz_supfuse
+12zzz_supcyan
+12zzz_supkuro
+12zzz_suprodeo
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
@@ -433,6 +437,7 @@
 12zzzi_garagefx
 12zzzi_garagepieces
 12zzzi_garagerail
+12zzzj_carnet
 12zzzz_cityads
 12zzzz_opkit
 12zzzz_opshapes
@@ -469,3 +474,5 @@
 14a_goalkit
 14b_goalshow
 14c_arenalook
+14d_goalmore
+14e_goalpick
