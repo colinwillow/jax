@@ -269,6 +269,7 @@ One bridge, 88 m long, on a drum in the lake at (140, 3). Two roads cross there,
 * Its place follows from the match clock alone, so every phone has it in the same place. Nothing is sent.
 * The launch pads of the road that is open sleep (`P.off`). The lever by the Old Mother raises the other three bridges and leaves this one alone.
 * Robots and cars have it in their nets only while a crossing can still be finished: 16 s before a turn nobody plans a way over it any more (`last`).
+* The lever's bridges were tried with it: they come up, the nets know them, they sink again; the turning one stays as it lies.
 * On the deck robots go along its middle to the end nearer to their goal; who can't make it before a turn waits, is carried round and walks off at the other road (`lwsWalk`, `lwsOnto`).
 * Whoever stands on it is carried round. A car half on the deck, half on the road is rolled to the nearer side in the last 1.8 s (`lwsSeam`).
 * New roads: `quayW` and `quayE` in `lwplan`. The two leaning cranes of the east jump are gone, the bridge needs their room.
@@ -309,6 +310,6 @@ In those matches robots crossed it 14 times (all north to south or back) and mac
 
 ### Not checked
 
-A real phone; online with friends; how the horn sounds; the lever's other three bridges after this change; hovering under it; a siege held sideways.
+A real phone; online with friends; how the horn sounds; hovering under it; a siege held sideways.
 
 Tools: `tools/battle/longwave_bridge.js` (`lwbAt`, `lwbDrive`, `lwbRide`, `lwbJump`, `lwbCome`, `lwbWatch`), views `b1` to `b6` in `longwave_eyes.js`.
