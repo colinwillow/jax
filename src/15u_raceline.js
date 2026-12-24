@@ -17,6 +17,7 @@ if (RCO.on && RLN.on) {
   nrcHost = (f => function () { const S = NRC.S, L = RLN.left; if (S) { for (const [id, q] of L) if (q.r !== S.r) L.delete(id); else if (S.racers.includes(id)) L.delete(id); else if (nrcRuns(S) && (id === nrcMe() || NET.peers[id])) { S.racers.push(id); if (S.seat[id] === undefined && !Object.values(S.seat).includes(q.k)) S.seat[id] = q.k; NRC.tS = 0; L.delete(id); RLN.n.put++; } } const a = S && nrcRuns(S) ? S.racers.slice() : [], k = S ? { ...S.seat } : {}, r = S && S.r, x = f.apply(this, arguments); if (NRC.S === S && S && S.r === r) for (const id of a) if (!S.racers.includes(id)) L.set(id, { r, k: k[id] | 0 }); return x; })(nrcHost);
   nrcFrame = (f => function () { try { rlnTick(); } catch (e) { rlnErr('tick', e); } return f.apply(this, arguments); })(nrcFrame);
 }
+/* who runs the race is nobody's business on the road (the waiting card shows START to whoever may) */ if (RCO.on) hiveToast = (f => function (a) { return /^(YOU ARE THE HOST|NEW HOST)$/.test(a) ? undefined : f.apply(this, arguments); })(hiveToast);
 /* back in the room: listen first who runs the race now */
 function rlnBack() { const p = performance.now(); RLN.gone = false; RLN.tB = p; RLN.n.back++; NRC.boss = null; NRC.tE = p; NRC.tM = 0; rlnSign(false); }
 function rlnTick() { const p = performance.now();
