@@ -293,9 +293,10 @@ function pzSolve(S) { S.solved = true; S.solvedAt = S.t;
   const T = S.by[S.D.cut]; if (T && T.g) { const P = player, at = T.g.getWorldPosition(new THREE.Vector3()), up = gravUp(at, new THREE.Vector3());
     const her = _pzA.copy(P.pos).sub(at); her.addScaledVector(up, -her.dot(up)); if (her.lengthSq() < .01) her.set(1, 0, 0).addScaledVector(up, -up.x); her.normalize();
     const side = new THREE.Vector3().crossVectors(up, her);
-    PZ.cut = { t: -.35, dur: 2.1, look: at.clone().addScaledVector(up, 1), pos: at.clone().addScaledVector(up, 4.6).addScaledVector(her, 7).addScaledVector(side, 3.5), up }; } }
+    PZ.cut = { t: -.35, dur: 2.1, look: at.clone().addScaledVector(up, 1), pos: at.clone().addScaledVector(up, 4.6).addScaledVector(her, 7).addScaledVector(side, 3.5), up };
+    if (RVC.on) { /* (16b) the shared reveal camera: a side it can see it from */ const C = PZ.cut; for (const [a, b, h] of [[7, 3.5, 4.6], [7, -3.5, 4.6], [3.5, 7, 4.6], [3.5, -7, 4.6], [5, 0, 7.5]]) { C.pos.copy(at).addScaledVector(up, h).addScaledVector(her, a).addScaledVector(side, b); if (rvFree(C.pos, C.look.clone().lerp(C.pos, .3))) break; } C.rv = rvMake([{ p: C.pos, l: C.look, hold: 1.5, drift: .6 }], { up }); } } }
 // THE CUT-AWAY: after gravOut, the camera looks at what opened for a beat (the next frame's gravTick restores her camera from GF.camP / camQ)
-function pzCutTick(dt) { const C = PZ.cut; if (!C) return; C.t += dt; if (C.t >= C.dur) { PZ.cut = null; return; } if (C.t < 0) return;
+function pzCutTick(dt) { const C = PZ.cut; if (!C) return; C.t += dt; if (C.rv) { if (C.t < 0) return; rvTick(C.rv, dt); if (C.rv.done) PZ.cut = null; else rvPose(C.rv, camera); return; } if (C.t >= C.dur) { PZ.cut = null; return; } if (C.t < 0) return;
   camera.position.copy(C.pos).addScaledVector(_pzA.subVectors(C.pos, C.look).normalize(), -.6 * Math.min(1, C.t / C.dur)); camera.up.copy(C.up); camera.lookAt(C.look); camera.updateMatrixWorld(); }
 // ---- shots: a switch lights; a box takes PZ.boxHits shots and pops back home (the way out of a stuck box)
 function puzzleShot(p, dir, dmg = 1) { if (!PZ.built) return false;
