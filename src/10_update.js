@@ -1684,6 +1684,7 @@ const SANDBOXES = [
   { q: 'sb=jet', name: 'JET', d: 'the hover craft parked right in front of her: hold to get on; left stick = fly + turn, right thumb held = up (let go = sink), its x = strafe, push it up = guns; EXIT button to get off' },
   { q: 'sb=drive', name: 'DRIVE LOT', d: 'FUN DRIVING step 1: a walled lot over the city -- the truck + the bike, a cone slalom, a hairpin post, kerbed islands, a dirt patch with mud puddles, tarmac puddles, a cone drift circle; SHIFT / pad LB / the DRIFT hex = handbrake; perf VEHICLES: DRIVE' },
   { q: 'sb=drive&car=hero', name: 'TRANSFORMING CAR', d: 'the bare chassis right in front of her in the drive lot: get in and it unfolds into that hero\'s own car (MAMMOTH has his; the others a plain body for now); get out and it folds back; perf VEHICLES: HERO CAR' },
+  { q: 'sb=world', name: 'THE WORLD', d: 'the city with a road out of it: a tunnel in the north-east, hills, the fun track, and back, with no loading screen; perf VEHICLES/ROADS: WORLD ROAD' },
   { q: 'sb=street', name: 'CITY STREETS', d: 'Colin\'s OVERDRIVE layout as the city: two-lane streets, the elevated freeway, six ramps + bends, blocks, the tower; every car at the start line' },
   { q: 'sb=chipfight', name: 'CHIP FIGHT', d: 'you and four bots in a yard of dead slot machines: blow somebody up and half their chips burst out, grab them, get to the bank while it is open; most banked in 3 minutes wins; perf CHIP FIGHT' },
   { q: 'sb=breakaway', name: 'BREAKAWAY', d: 'a hero car to shoot, bomb, hit and ram until it falls apart: shield plates off, panels crooked, then it blows up; step on RESET and it goes back together; perf VEHICLES: BREAKAWAY' },
@@ -1817,6 +1818,7 @@ const SBF = {
   'sb=jet': ['VEHICLES', 'the hover jet, parked in front of her'],
   'sb=drive&car=hero': ['VEHICLES', 'get in: a bare chassis unfolds into that hero\'s own car'],
   'sb=drive': ['VEHICLES', 'the drive lot: drift feel, puddles, dirt, cones'],
+  'sb=world': ['MODES', 'drive from the city through a tunnel and over the hills to the fun track, with no loading screen'],
   'sb=street': ['VEHICLES', 'the city streets: his OVERDRIVE layout, a lit freeway over them, the tower'],
   'sb=chipfight': ['MODES', 'shoot them, grab their chips, bank them; you + 4 bots, 3 min'],
   'sb=breakaway': ['VEHICLES', 'a hero car to shoot, bomb + ram to pieces; RESET puts it back together'],
@@ -2660,7 +2662,8 @@ function camPitch(P, dt, portrait) { if (selecting || GF.local) { CAMLK.a = CAML
   const pitch = -CAMRIG.pitch * Math.PI / 180 * (1 - TPS.k) + L.a; if (Math.abs(pitch) < 1e-5) return; camera.rotateX(pitch); camera.updateMatrixWorld(); }
 function lkUndo(v) { const a = CAMLK.a; if (!a || !isFinite(v.y)) return; const tH = Math.tan(camera.fov * Math.PI / 360); v.y = Math.tan(Math.atan(v.y * tH) + a) / tH; } /* her NDC as if the view had not looked up */
 function camFloor() { if (selecting || GF.local) return; let f = floorBelow(camPos.x, camPos.z, camPos.y + .5); if (typeof arrGround === 'function') f = Math.max(f, arrGround(camPos.x, camPos.z, camPos.y));
-  if (camPos.y < f + 1) camPos.y = f + 1; }
+  const c = SKV.on ? 1 - .55 * clamp(f - player.pos.y - .8, 0, 1) : 1;   /* (Dec 24, the blades twitch) a thing that stands up (a parked car: its top 1.8 m+ over her feet) needs .45 m, not the ground's 1 m: skating past one, the long boom was popped up .35 - .5 m and the look tipped 2 deg down, car after car */
+  if (camPos.y < f + c) camPos.y = f + c; }
 setTimeout(() => { const sec = 'CAMERA'; const b = document.createElement('button'), l = () => b.textContent = 'CAM LOWER: ' + (CAMRIG.lower ? 'ON (down 5.5 m, aimed up 4 deg)' : 'OFF (the old camera)'); l();
   const steps = [];
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); CAMRIG.lower = !CAMRIG.lower; [CAMRIG.dh, CAMRIG.pitch] = CAMRIG.pre[CAMRIG.lower ? 'on' : 'off']; camRigSave(); l(); for (const r of steps) if (r) r(); }); perfRow(sec, b);
