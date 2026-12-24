@@ -65,6 +65,7 @@
 05zu_airstand
 05zv_boardkit
 05zw_boards
+05zx_jetblades
 05za_construct
 05zc_clam
 05zk_deploy
