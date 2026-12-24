@@ -19,6 +19,7 @@ if (/[?&]sb=derby\b/.test(location.search)) try { history.replaceState(history.s
 if (/[?&]sb=skatetown\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=skatetown', 'sb=roads&skatetown=1') + location.hash); } catch (e) {}   /* (12zzz_skatetown) THE SKATE DISTRICT: the road kit's page */
 if (/[?&]sb=peak\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=peak', 'sb=roads&fun=1&peak=1') + location.hash); } catch (e) {}   /* (12zzz_peak) THE PEAK is the fun track's page with another line */
 if (/[?&]sb=funtrack\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=funtrack', 'sb=roads&fun=1') + location.hash); } catch (e) {}   /* (12zzt) the FUN TRACK is the road kit's page with its own data */
+if (/[?&]sb=battle\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=battle', 'sb=roads&bat=1') + location.hash); } catch (e) {}   /* (12zzzzz_battle) THE BATTLEGROUND: the road kit's page with its own plan */
 if (/[?&]sb=twoside\b/.test(location.search)) try { history.replaceState(history.state, '', location.pathname + location.search.replace('sb=twoside', 'sb=roads&two=1') + location.hash); } catch (e) {}   /* (12zzzzz) the TWO-SIDED ARENA too */
 /* CLONES TRAVEL LIGHT (docs/SPEED.md 11). three copies userData through JSON: a mesh, geometry, material or texture kept there was written out WHOLE, its pictures as PNGs in letters. One copy of the
    hero = 53 MB of text and ~0.7 s, for every bot and online player as it appears, every warm-up, every mirrored clip; and the copy kept it. What comes back out of JSON was never a mesh or a texture
@@ -145,7 +146,7 @@ const NET = { url: 'wss://robits-server.onrender.com', prefix: 'CY-', hz: 15, de
 /* BOT PLAYERS (12_bots.js): declared here, early, because the shot / blade / blast / KO hooks (03 / 04 / 09) read it -- a const read before its declaration = a blank page */
 const SLOW = { t: 0, k: .3 }; /* (12b) the death's slow-motion beat: real seconds left + the time scale -- read by 10's loop */
 const BOT = { n: 0, match: null, list: [], bul: [], diff: 'medium', youTeam: 0, youK: 0, youD: 0, shooter: null, lastBy: null, lastByT: 0, err: '' };
-const BUILD = 3181; // (build 179) the game is CYANIDE (his working title + her name)
+const BUILD = 3195; // (build 179) the game is CYANIDE (his working title + her name)
 /* (2010, Colin for footage: "every page needs a new tap before audio plays ... if he does tap, the tap makes his hero JUMP") FIRST TAP UNLOCK ONLY: while
    this page's audio has never run, the FIRST gesture (touch / pointer / mouse / key) ONLY unlocks audio: it resumes the AudioContext inside the gesture and
    is swallowed whole (down, moves, up and the synthesised mouse / click, until 400 ms after the last finger lifts) before any game handler sees it -- no jump,
