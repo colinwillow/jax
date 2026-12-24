@@ -9,7 +9,7 @@ CC, CK, CT, SF = M + 'carved_critters.webp', M + 'carved_icons.webp', M + 'carve
 SHEETS = { 'kilo': (lambda K, C: [(K, 4, 0, 'big'), None, (K, 4, 2, 'big'), None, (K, 4, 1, 'big'), None, (K, 4, 3, 0, 0, .56, .56), (K, 4, 7),
   None, None, None, None, None, None, (K, 4, 11), (K, 4, 12),
   (K, 4, 6, 'big'), None, (K, 4, 4, 'big'), None, (K, 4, 8), (K, 4, 9), (K, 4, 10), (K, 4, 13),
-  None, None, None, None, (K, 4, 5), (K, 4, 14), (K, 4, 15), (C, 4, 6)])(B + 'kilo_sheet.webp', B + 'chop_sheet.webp'),
+  None, None, None, None, (K, 4, 5), ('in', (K, 4, 14), CC, 4, 8, .25, .81, .34), (K, 4, 15), (C, 4, 6)])(B + 'kilo_sheet.webp', B + 'chop_sheet.webp'),
   'arcade': [
   ('on', CC, 4, 0, (60, 104, 112)), ('on', CK, 4, 4, (92, 52, 104)), ('on', CC, 4, 14, (110, 44, 84)), ('on', CK, 4, 5, (54, 48, 96)), (AP, 4, 4, .12, .12, .88, .84), (AP, 4, 5, .12, .12, .88, .84), 'sprites', (AP, 4, 7, .12, .12, .88, .84),
   *[(A2, 4, i) for i in range(4, 8)], (AP, 4, 8), (AP, 4, 9), (ST, 4, 11), (AP, 4, 12, .02, .14, .98, .74),
