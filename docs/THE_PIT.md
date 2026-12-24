@@ -25,6 +25,8 @@ The robots are the real ones, but their movements are baked into a small picture
 |---|---|
 | `src/12zzzzz_bpt0_sim.js` | the match: all rules and numbers, no picture. State in one object `S`, every action through `bptAct` (ready to go online), sides are a list (room for four) |
 | `src/12zzzzz_bpt1_crowd.js` | the many robots |
+| `src/12zzzzz_bpt1b_flyer.js` | the flyer's body |
+| `src/12zzzzz_bpt4_team.js` | robots that help each other: docs/TEAMWORK.md |
 | `src/12zzzzz_bpt2_place.js` | the pit, stands, what she stands on |
 | `src/12zzzzz_bpt3_play.js` | touch, camera, HUD, sounds, her jump |
 | `src/12zzzzz_bpt4_look.js` | paint, crowd, screens, scrap, lamps (the floodlight itself is `bpcLamp` in the crowd's file) |
