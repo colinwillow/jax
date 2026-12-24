@@ -119,6 +119,10 @@ Here is what the MAP does. The owner decides and says it once, in `bw`:
 THE RIDES: with friends every phone has only its own truck, in its own yard; the others see it there (15j). What a guest buys that is planted or worn (pylon, armour, ship) is paid with `bq` `pay`.
 Somebody who comes in the middle gets all of it in `bs`.`g` (`NBT.snap`, `NBT.putSnap`). ANOTHER MAP: `NBT.x.push([name, ...])` on the owner, `NBT.ev[name]` on the others, `NBT.wishes[name]` for what a guest asks, a row in snap and putSnap.
 
+## THINGS OF A MAP (`src/16r_netthings.js`), every battle map
+Works by itself for a new map: parts that give way (`C.breaks`, 12zzzzz_twoside: `kb` [part, from where] fell, `km` [part] stands again, decided by the owner), moving parts (`mvAdd`, docs/MOVING_MAPS.md: `mv` [event], a guest's shots on one `bq` `md`).
+LONGWAVE's chips over the jumps: `la` [which, seat]. A car counts on the phone that drives it, so any phone may say `kb` first.
+
 ## THE RACE (`src/15l_netrace.js`)
 - **The host runs the rivals and decides.** Everybody drives their own car and says how far they are; the host sends the order four times a second and the table. All times count on the host's clock (ping), so the countdown and GO fall together.
 - **Boxes:** person 1 to 4 get the two back rows; rivals fill to six cars. Two people = 4 rivals, four people = 2.
