@@ -10,7 +10,7 @@ import { writeFileSync, mkdtempSync, unlinkSync } from 'fs';
 import { gzipSync } from 'zlib';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { leanJS, isCode as codeFile, stampList, stampPage } from './leancode.mjs';
+import { leanJS, isCode as codeFile, stampList, stampPage, codePage } from './leancode.mjs';
 const ACCT = '4e7cb4e14c712eaf3083f8de4bb671cc', BUCKET = 'cyanide-site';
 const API = `https://api.cloudflare.com/client/v4/accounts/${ACCT}/r2/buckets/${BUCKET}/objects/`;
 // CF_PREFIX=old/ (+ CF_SHA=<commit>): publish that commit UNDER a sub-path (https://cyanide-game.pages.dev/old/) with its own manifest, never touching the live
@@ -68,6 +68,7 @@ const changed = tree.filter(f => old.files[f.path] !== sig(f)), gone = Object.ke
 const tmp = mkdtempSync(join(tmpdir(), 'cfd-'));
 const send = async f => { const ext = (f.path.split('.').pop() || '').toLowerCase(), raw = execSync(`git cat-file blob ${f.sha}`, { maxBuffer: 1 << 28 }), L = isCode(f.path) ? leanJS(raw.toString('utf8')) : null; if (L && L.why) console.log('  not leaned: ' + f.path + ' (' + L.why + ')');
   let body = L ? Buffer.from(L.code) : raw; if (f.path === 'index.html' && Object.keys(stamps).length) { const t = body.toString('utf8'), u = stampPage(t, head.slice(0, 12)); if (u === t) console.log('  index.html: no STAMPS line, assets go by build number'); body = Buffer.from(u); }
+  if (f.path === 'index.html' && process.env.CF_CODEST !== '0') { const by = new Map(tree.map(q => [q.path, q])), t = body.toString('utf8'), u = codePage(t, p => { const s = sh(`git cat-file blob ${by.get(p).sha}`); return isCode(p) ? leanJS(s).code : s; }); if (u === t) console.log('  index.html: no code stamps, every part is asked for again'); body = Buffer.from(u); }
   const hd = { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': FRESH.test(f.path) ? 'no-cache' : 'public, max-age=31536000' };
   let data = body; if (GZ.test(f.path)) { data = gzipSync(body, { level: 9 }); hd['Content-Encoding'] = 'gzip'; }
   const file = join(tmp, f.sha); writeFileSync(file, data); await put(PREFIX + f.path, file, hd); };

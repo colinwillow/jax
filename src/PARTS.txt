@@ -344,7 +344,6 @@
 12zzx_hivewalker
 12zzx_hivebuilder
 12zzx_mother
-12zzx_motherkit
 12zzx_hiveball
 12zzx_lugkit
 12zzx_lugwalk
@@ -409,6 +408,8 @@
 12zzz_suppeach
 12zzz_supgrim
 12zzz_supfuse
+12zzz_supcyan
+12zzz_supkuro
 12zzz_supbots
 12zzz_supshow
 12zzz_supersbox
@@ -435,6 +436,7 @@
 12zzzi_garagefx
 12zzzi_garagepieces
 12zzzi_garagerail
+12zzzj_carnet
 12zzzz_cityads
 12zzzz_opkit
 12zzzz_opshapes
