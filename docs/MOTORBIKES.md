@@ -1,12 +1,12 @@
 # THE MOTORCYCLES
 
-Design sheet: `images/reference/bigpush/vehicles/bikes.webp` (six of them). Built: **THE CHOPPER**. The old motorcycle (05m) is a different thing, untouched, on its own switch.
+Design sheet: `images/reference/bigpush/vehicles/bikes.webp` (six of them). Built: **THE CHOPPER**, **FAT WHEELS**. The old motorcycle (05m) is a different thing, untouched, on its own switch.
 
-They belong to nobody, so they are fleet vehicles (`docs/VEHICLES.md`): in the drive lot (`?sb=drive`, in front of the row of cars), in the showroom (`?sb=showroom&piece=chopper`), in the paint shop.
+They belong to nobody, so they are fleet vehicles (`docs/VEHICLES.md`): in the drive lot (`?sb=drive`, in front of the row of cars), in the showroom (`?sb=showroom&piece=chopper`, `&piece=fatwheels`), in the paint shop.
 
 | what | where |
 |---|---|
-| shape, folding, the kit both share (`mbk..`) | `src/12zzr_chopper.js` |
+| shape, folding, the kit both share (`mbk..`) | `src/12zzr_chopper.js`; `src/12zzr_fatwheels.js` |
 | life: lean, wheelie, slide, stand, hands, hover, paint shop + showroom rows | `src/12zzzzz_motorbikes.js` |
 | paint | `tools/vehicles/paint_chopper.py`, then `tools/herocar_crate.py chopper`, then `tools/vehicles/ink.py chopper` |
 
@@ -22,6 +22,14 @@ Numbers: `FLTD.<id>.moto` + `FLTD.<id>.drive`. Debug: `JAX.motorbikes`.
 
 ## Folding
 Crate of 1.16 m (`box`, `boxZ`; the walls + lids fall flat and sink into the ground). Every part only turns or slides, nothing is scaled: the back wheel's arm swings from beside the engine to behind it, the fork swings out from the other side and its lower legs slide out, pipes telescope, bar + backrest stand up. `at(state)` places the moving parts while riding: `{turn, f, r, sp:[front, back], stand, flat}`.
+
+## FAT WHEELS
+Two hollow tyres (.62 + .5 m wide), nothing in them, held by the rim. In the crate the barrel engine stands inside both; they slide off its ends, roll out by themselves, step in; the body comes down its blade between them, four beams slide out and take the rims.
+- Heavier than the chopper: falls into a turn slower, leans less (`lean2` .5), and goes over on the tyre's edge (`hw`), not its middle. She lies on it (`drive.prone`, one hook in 12zv `vehPose`).
+- **Nose guns** (`NOSG`): her fire button. The nose turns to what the crosshair is on, with the cars' own up / down help (`carAim`), both hands stay on the bar. Further round than `yaw` * 1.25, or with the guns shot off, it is her pistol in one hand. One gun after the other, `cd` seconds apart.
+- Hover: the flat wheels also move `FATG.out` off the beams so that they don't cut into them.
+- Paint: `paint_fatwheels.py`; `dazzle()` = slanted fields of pink, bone, near-black.
+- Cost: 14.9k triangles near, 7.9k far.
 
 ## Another one
 A row in `FLTD` with `at`, `spin`, `bar`, `moto`, `drive`, `box3`; a `FLEET.park` place + `FLEET.q.push`; `HVFOLD`, `FPSHOP`, `SHOWPIECES` rows. All at the foot of the two files.
