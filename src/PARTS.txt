@@ -541,5 +541,6 @@
 15f_skythings4
 15g_squidfar
 15g_ridepick
+15g_ridepaint
 15h_skysecret
 15i_cityrides
