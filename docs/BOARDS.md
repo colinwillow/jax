@@ -127,6 +127,14 @@ A strip behind the skate park's block (`?sb=skatepark`, the side away from the c
 ## Check
 `node tools/boards.mjs [--kind=skate|hover] [--char=<id>|all] [--only=push,carve,...] [--shots --out=dir] [--day=NIGHT]`, and `--sb=skatepark --only=park`, `curve` (the skates) or `yard` for a quarter pipe and the yard's line: sole to deck, wheels to ground, lean, off-the-shot angle, rails, the chooser. Boot about 80 s, then a few seconds a scene. All 18 heroes: soles within .4 cm, wheels within .2 cm. On a quarter pipe at 11 m/s: soles 0, wheels within 5 cm for a few frames where the curve starts (mostly 1 to 2); on the yard's pipe, aslant, 7 cm for two frames right under the lip. Run `yard` on its own: after `park` in the same boot she drifts off the line (left over from that scene).
 
+## Where it stands (Dec 24)
+Carve = build 3080, tricks = 3098, legs + forms + hover blades = 3134, gun low in a carve + hoverboard keeps its speed + the pad's first flick = 3148. Work stopped here until Colin has tried it.
+- Never tried: a real phone or pad, frame time on one, the sounds by ear, a finger on the HOVER button, key V. Looked at in pictures: mostly Cyan, Kuro, Kilo; the gun arm in a carve only with Cyan's pistol at night.
+- `tools/boards.mjs` failures that are known: `grabs` on Kuro and Kilo (hand up to 6 cm outside the .17 m limit; Cyan's tail grab sits on it), `legs` on Bunny's nose grab (thigh just over 36 degrees). Anything else is new.
+- `water` needs `--sb=roads` and is not in the default set.
+- Pictures: `images/feedback/bigpush/boards/` (`legs_fixed_*`, `grabs_fixed`, `forms_*`, `carve_gun_low`).
+- Only if Colin asks: a deeper tuck in the flips (`TRXB` is the body's curve, `TRXF` how far the feet come up).
+
 ## Not done
 - A trick score.
 - Other players online see a board rider on skates.
