@@ -1506,7 +1506,7 @@ renderer.setAnimationLoop(() => {
   if (!PAUSE.on) try { tubesTick(RECS[charId], dt); } catch (e) { if (!TUBES.err) { TUBES.err = 1; console.warn('tubes', e); } } /* (07, build 686) ROACH's live tubes, after the pose */
   if (!selecting) try { bodyCull(); } catch (e) { if (!BCULL.err) { BCULL.err = 1; console.warn('body cull', e); } } /* (12) bots / puppets off-screen: not drawn */
   if (!selecting) try { hlbTick(dt); } catch (e) { if (!HLB.err) { HLB.err = 1; console.warn('hidden bodies', e); } } /* (1086) the failsafe: a live body hidden > 1 s is shown (12) */
-  titleRes(); /* (629) the title at the device's own ratio (TITLE RES), the game at AUTO's (08 TQ) */ lightLean(); if (typeof SPL3 !== 'undefined' && SPL3.on) { try { spl3Frame(dt); } catch (e) { if (!SPL3.err++) console.warn('[splash3]', e); } } /* (2029) ?splashscene=1: the MAJIA sting's source scene */ else if (selecting) titleRender(dt); else if (WARMUP.noDraw) { /* (1059) the staggered warm-up slices: the loader covers the screen, so no scene draw between them (each slice = one cheap frame) */ } else { titleLeave(); shardFaces(camera); im0Tick(); lookRender(scene, dt); } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
+  titleRes(); /* (629) the title at the device's own ratio (TITLE RES), the game at AUTO's (08 TQ) */ lightLean(); if (typeof SPL3 !== 'undefined' && SPL3.on) { try { spl3Frame(dt); } catch (e) { if (!SPL3.err++) console.warn('[splash3]', e); } } /* (2029) ?splashscene=1: the MAJIA sting's source scene */ else if (selecting) { XRAY.off = true; try { titleRender(dt); } finally { XRAY.off = false; } } else if (WARMUP.noDraw) { /* (1059) the staggered warm-up slices: the loader covers the screen, so no scene draw between them (each slice = one cheap frame) */ } else { titleLeave(); shardFaces(camera); im0Tick(); XRAY.off = xrayRoom(); try { lookRender(scene, dt); } finally { XRAY.off = false; } } PERF.tr += performance.now() - tr0; /* the cube's far face (01) */
   PERF.lastCpu = performance.now() - now; try { sysFrameEnd(PERF.lastCpu); } catch (e) {} lateTick(dt, PERF.lastCpu); /* this frame's CPU time: a compile stalls here */
 });
 // a handle for the headless pose checks (tools/posecheck_game.mjs): orbit the camera, drive the sticks, read state
@@ -1684,6 +1684,7 @@ const SANDBOXES = [
   { q: 'sb=jet', name: 'JET', d: 'the hover craft parked right in front of her: hold to get on; left stick = fly + turn, right thumb held = up (let go = sink), its x = strafe, push it up = guns; EXIT button to get off' },
   { q: 'sb=drive', name: 'DRIVE LOT', d: 'FUN DRIVING step 1: a walled lot over the city -- the truck + the bike, a cone slalom, a hairpin post, kerbed islands, a dirt patch with mud puddles, tarmac puddles, a cone drift circle; SHIFT / pad LB / the DRIFT hex = handbrake; perf VEHICLES: DRIVE' },
   { q: 'sb=drive&car=hero', name: 'TRANSFORMING CAR', d: 'the bare chassis right in front of her in the drive lot: get in and it unfolds into that hero\'s own car (MAMMOTH has his; the others a plain body for now); get out and it folds back; perf VEHICLES: HERO CAR' },
+  { q: 'sb=world', name: 'THE WORLD', d: 'the city with a road out of it: a tunnel in the north-east, hills, the fun track, and back, with no loading screen; perf VEHICLES/ROADS: WORLD ROAD' },
   { q: 'sb=street', name: 'CITY STREETS', d: 'Colin\'s OVERDRIVE layout as the city: two-lane streets, the elevated freeway, six ramps + bends, blocks, the tower; every car at the start line' },
   { q: 'sb=chipfight', name: 'CHIP FIGHT', d: 'you and four bots in a yard of dead slot machines: blow somebody up and half their chips burst out, grab them, get to the bank while it is open; most banked in 3 minutes wins; perf CHIP FIGHT' },
   { q: 'sb=breakaway', name: 'BREAKAWAY', d: 'a hero car to shoot, bomb, hit and ram until it falls apart: shield plates off, panels crooked, then it blows up; step on RESET and it goes back together; perf VEHICLES: BREAKAWAY' },
@@ -1817,6 +1818,7 @@ const SBF = {
   'sb=jet': ['VEHICLES', 'the hover jet, parked in front of her'],
   'sb=drive&car=hero': ['VEHICLES', 'get in: a bare chassis unfolds into that hero\'s own car'],
   'sb=drive': ['VEHICLES', 'the drive lot: drift feel, puddles, dirt, cones'],
+  'sb=world': ['MODES', 'drive from the city through a tunnel and over the hills to the fun track, with no loading screen'],
   'sb=street': ['VEHICLES', 'the city streets: his OVERDRIVE layout, a lit freeway over them, the tower'],
   'sb=chipfight': ['MODES', 'shoot them, grab their chips, bank them; you + 4 bots, 3 min'],
   'sb=breakaway': ['VEHICLES', 'a hero car to shoot, bomb + ram to pieces; RESET puts it back together'],

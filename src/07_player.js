@@ -1458,6 +1458,10 @@ const XRAY = { col: new THREE.Color(.35, 1.4, 2.2), op: .55, pull: { value: (() 
 // longer light her up. Perf LOOK: X-RAY SLACK 20 CM / OFF (jax.xslack). A uniform: the switch never recompiles.
 setTimeout(() => { if (typeof perfRow !== 'function') return; const b = document.createElement('button'), lb = () => b.textContent = 'X-RAY SLACK ' + (XRAY.pull.value ? Math.round(XRAY.pull.value * 100) + ' CM (shallow cover ignored)' : 'OFF (any cover shows her)'); lb();
   b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); XRAY.pull.value = XRAY.pull.value ? 0 : .2; try { localStorage.setItem('jax.xslack', XRAY.pull.value ? '1' : '0'); } catch (er) {} lb(); }); try { perfRow('LOOK', b); } catch (e) {} }, 0);
+/* WHERE SHE IS ONLY SHOWN there is no x-ray at all (Colin, Dec 24: "the x-ray vision is showing her shoes through the back of the name card, which is stupid"): the title, the hero page, the car stage, the wardrobe and
+   paint rooms, the hub's swap stage. 10's half-second sweep hid the twins only after up to .5 s of every new hero and every new outfit, and not at all in the rooms. One gate on the twins themselves, asked at each draw */
+const xrayRoom = () => selecting || document.body.classList.contains('czroom') || !!(typeof CONSW !== 'undefined' && CONSW.ph);
+function xrayGate(t) { let v = t.visible; Object.defineProperty(t, 'visible', { configurable: true, enumerable: true, get: () => v && !XRAY.off, set: x => { v = x; } }); return t; }
 function xrayChar(rec) {
   const mat = new THREE.MeshBasicMaterial({ color: XRAY.col, transparent: true, opacity: XRAY.op, depthWrite: false, depthFunc: THREE.GreaterDepth, toneMapped: false,
     stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilFail: THREE.KeepStencilOp, stencilZFail: THREE.KeepStencilOp, stencilZPass: THREE.KeepStencilOp });
@@ -1468,7 +1472,7 @@ function xrayChar(rec) {
     for (const m of [].concat(o.material)) { m.stencilWrite = true; m.stencilRef = 1; m.stencilFunc = THREE.AlwaysStencilFunc; m.stencilZPass = THREE.ReplaceStencilOp; }
     const t = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, mat) : new THREE.Mesh(o.geometry, mat);
     if (o.isSkinnedMesh) t.bind(o.skeleton, o.bindMatrix); t.userData.xray = 1; t.renderOrder = 20; t.frustumCulled = false; t.castShadow = false; twins.push([o, t]); });
-  for (const [o, t] of twins) { o.parent.add(t); t.position.copy(o.position); t.quaternion.copy(o.quaternion); t.scale.copy(o.scale); }
+  for (const [o, t] of twins) { xrayGate(t); o.parent.add(t); t.position.copy(o.position); t.quaternion.copy(o.quaternion); t.scale.copy(o.scale); }
   rec.xray = mat;
 }
 // what she CARRIES counts as her too (the gun in her hand / holster, the launcher, the sword): it writes the same stencil, so it never shows her x-ray
@@ -1806,6 +1810,7 @@ function loadChar1(def, srcRec) {
     if (HERO_PAINT[def.id]) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroPaintPatch(m, HERO_PAINT[def.id]); }); // HERO PAINT: YELLOW's painted patches
     if (HERO_GLOW[def.id] && HERO_GLOW[def.id].some(k => k.hair)) hairHeadAttr(rec.scene); /* (HAIR GLOW) the head weights the hair key needs */
     if (HERO_GLOW[def.id]) rec.scene.traverse(o => { if (o.isMesh && !o.userData.xray) for (const m of [].concat(o.material)) heroGlowPatch(m, HERO_GLOW[def.id]); }); // HERO GLOW: her accent keys, on top
+    if (typeof amPatch === 'function') rec.scene.traverse(o => { if (o.isSkinnedMesh && !o.userData.xray) for (const m of [].concat(o.material)) amPatch(m, def.id); });   /* (15x) THE ANIME MOUTH */
     rec.scene.traverse(o => { if (o.isMesh) for (const m of [].concat(o.material)) { hitPatch(m); if (!o.userData.xray && typeof wetPatch === 'function') wetPatch(m); } });   /* (12p) WET SHEEN on every hero */
     /* (Colin: STRETCH "looks faded and blue-washed, like a haze over him" on the title) his GLB exported its one body material as alphaMode BLEND: three drew
        the whole hero in the TRANSPARENT pass (no depth write, blended over the stage) -- washed out against the backdrop. Every hero body is opaque: a material
