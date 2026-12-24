@@ -35,7 +35,7 @@ One world, no loading screen: she turns off the lap, the place is there. The cit
 - The place's air, fog and sun are the city's own, at all four times.
 
 ### More fields (alleys, indoor buildings, landmarks)
-`lv: [x, z]` whose ground level it takes, `up` metres over it; `floor: 1` the place's own floor answers inside its rect (steps, canal bed); `sink` how far the ground is dug under it; `top` over this height she is not in it; `set: {}` laid over the def (`through: true` = the stair alley's top wall is thin and has a doorway); `ramps: [[x0, z0, x1, z1, h0, h1]]` floors outside the rect (the bridge); `backs: 1` its houses get backs, for whoever walks behind them; `gap: [sample, side]` the flyover's parapet left out there: open to her feet while the bridge is there, always a wall to a car.
+`lv: [x, z]` whose ground level it takes, `up` metres over it; `floor: 1` the place's own floor answers inside its rect (steps, canal bed); `sink` how far the ground is dug under it; `top` over this height she is not in it; `set: {}` laid over the def (`through: true` = the stair alley's own doorway at the top; here it also opens for her from the front); `ramps: [[x0, z0, x1, z1, h0, h1]]` floors outside the rect (the bridge); `backs: 1` its houses get backs, for whoever walks behind them; `gap: [sample, side]` the flyover's parapet left out there: open to her feet while the bridge is there, always a wall to a car.
 Indoor (`inside: 1, size, card`): `INS.open` / `INS.kit.drop`, one at a time; from far a box with a picture of its front (`textures/inside/cards.webp`, four times of day, baked by `python3 tools/placecards.py` with the live tool up).
 Landmarks: `CPL.lands = [[id, x, z, turn, size]]`, ids from `docs/ASSETS.md` section 6.
 
