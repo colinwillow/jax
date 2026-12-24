@@ -263,10 +263,11 @@ One bridge, 88 m long, on a drum in the lake at (140, 3). Two roads cross there,
 | west to east (first) | from the middle's ring over THE ISLE to the race road | the north to south jump, as before |
 | north to south | HARBOUR to THE SINK, straight over the gap | a jump from quay to quay |
 
-* It turns every 60 s of the match clock and takes 12 s. Lamps and a horn warn for 5 s; a sign at each of the four roads shows a green arrow (road) or orange peaks (jump).
+* It turns first at 0:45, then lies north to south for 100 s and west to east for 50 s (`LWSW.first`, `stay`); a turn takes 12 s of that. Lamps and a horn warn for 5 s; a sign at each of the four roads shows a green arrow (road) or orange peaks (jump).
 * Its place follows from the match clock alone, so every phone has it in the same place. Nothing is sent.
 * The launch pads of the road that is open sleep (`P.off`). The lever by the Old Mother raises the other three bridges and leaves this one alone.
 * Robots and cars have it in their nets only while a crossing can still be finished: 16 s before a turn nobody plans a way over it any more (`last`).
+* On the deck robots go along its middle to the end nearer to their goal; who can't make it before a turn waits, is carried round and walks off at the other road (`lwsWalk`, `lwsOnto`).
 * Whoever stands on it is carried round. A car half on the deck, half on the road is rolled to the nearer side in the last 1.8 s (`lwsSeam`).
 * New roads: `quayW` and `quayE` in `lwplan`. The two leaning cranes of the east jump are gone, the bridge needs their room.
 
@@ -277,6 +278,10 @@ One bridge, 88 m long, on a drum in the lake at (140, 3). Two roads cross there,
 | standing on it while it turns: her, truck, buggy | carried round, or left on firm road when they stood at the very tip. None in the water |
 | HARBOUR to THE SINK for robots | 690 m, 593 m while it lies north to south. No other way changes |
 | upright, LOW, DREAM | at most 97 draws, 108k triangles (view `b6`); the bridge is 2 draws and about 5.8k triangles |
+
+**Robots, a test with five of HARBOUR's set down at the north lip, sent to THE SINK (build 3412 + bridge):** with time left all five went over and on to THE SINK's gate; 24 s before a turn two or three waited on the deck, rode it and walked off on the ring's side, the others took the road. None in the lake.
+
+What was wrong before that: with 60 s each way nobody ever crossed in five matches (from a home to the bridge a robot walks 40 s); on the deck they steered straight for the far Mother, along the rail; one walked off the side during a turn and stayed in the lake for 85 s.
 
 @@MATCHES@@
 
