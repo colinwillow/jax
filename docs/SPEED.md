@@ -132,6 +132,9 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    Cost: 1.65 MB of geometry, 18 ms once at the first far look. It goes up to about 14k triangles over when only a corner of DOWNTOWN is in view. Next to do the same way: street furniture (52 meshes), plants, tram track: same material.
    Perf PERFORMANCE: ONE FAR DOWNTOWN (`jax.farweld`). Pair: `images/feedback/bigpush/speed/r13_farweld.jpg`.
 
+18. **The squids in held views** (`00d_skylife`): whenever a tool held the camera (`JAX.camHook`: the route's stations, the street gate, placelive) all six sky squids were drawn, in view or not: every still view read up to 28k triangles
+   (+ 14k in the puddle mirror) too high. In play they were always tested properly. They are now tested against the held view. Still-view triangles from before build 3180 are too high by that much.
+
 ## Tried and left out
 
 - **Skipping the matrices of things that stand still.** Exact (0 of 4200 matrices differed) and 4200 > 1362 were worked out, but a walk over the scene only went
