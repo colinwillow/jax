@@ -59,6 +59,8 @@ To scale. Made by `node tools/citymap/map.mjs out.png` (tables at its top; `city
 - **Trouble** (built, section 4): wasp tower 272, -95; guarded corners 222, -50 and 53, -72; robots -36, 37 and -208, 90 (104, -187 was inside a house).
 - **Growing:** fill today's city first, then Trinity, the Lowline, the Highline.
 
+Already there, above the start straight: **THE LAST SHOP** at (5, 147), 56 m up (docs/SKY_SECRETS.md). Ways up: the hero cannon on the street at (-12, 104), section 5; the jetpack on the noodle house's roof.
+
 ## 3. HEROES AT THEIR SPOTS (`src/15j_cityheroes.js`)
 
 Five small open places, each with its hero in it, doing what they do. She turns up within 9 m: the hero looks at her.
@@ -111,6 +113,16 @@ The hero cannon we already had (`cannon`, src/13d_toys.js) stands beside the sta
 - Not checked: a real iPhone, a real press of USE, sound, online, what a second player sees of the flight.
 - Pictures: `images/feedback/city_alive/cannon_*.jpg`.
 
+## 6. THE CITY DURING A RACE (`src/15n_cityrace.js`)
+**`cityRace(true)`** before the grid, **`cityRace(false)`** after the podium (also `JAX.cityRace`; `?race=1` on the street's page starts with it on; Perf, VEHICLES/ROADS has a button).
+- Gone: the robots, the wasp tower, the crates, the hero cannon. Light: every open place is its far picture (1 draw), the heroes stand still in their 1800-triangle version.
+- The corners' steel shields stay as scenery: they are solid and off the racing line. The parked rides stay their far copies anyway while she is faster than 11 m/s.
+- Tested by script at three spots, twice each: all gone in 2.5 s, all back in 5 s, nothing left behind. NOT called by any race yet: CITY LAP has no race today.
+
+**Seen from how far (LOW)**: a row of `CPL.table` may say `see: metres`; the open places here 140, the corners and the pylon 120, parked rides 130 (they were 420 and 200).
+
+**HONEY's evening view, sideways** (the 167 draws / 299k in the first report was one peak reading, not seen again): 89 to 97 draws / 122 to 145k with everything of this file, 88 to 94 / 111 to 134k without. From the same spot TOWARDS THE ROAD the city is over budget by itself: 175 to 178 / 298 to 311k without anything of this file, 177 / 296 to 300k with it. Biggest there: city blocks 30 draws / 65k, the road ribbon 17 / 46k, downtown's far picture 31k.
+
 ## HANDOVER
 All five steps are in. One file per step, one table per file, so a place moves or goes by one row:
 | what | file | table | switch / debug |
@@ -118,6 +130,7 @@ All five steps are in. One file per step, one table per file, so a place moves o
 | rides | `src/15i_cityrides.js` | see 1 | see 1 |
 | heroes | `src/15j_cityheroes.js` | `CTYH` | see 3 |
 | trouble | `src/15k_citytrouble.js` | `CTRB.table` | Perf: CITY ENEMIES · `JAX.cityTrouble.stat()` |
+| during a race | `src/15n_cityrace.js` | the rows of the others | `cityRace(true / false)` |
 | the cannon | `src/15m_citycannon.js` | `SKYC` | `JAX.cityCannon.use()` |
 
 Open:
