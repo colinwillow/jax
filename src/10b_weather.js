@@ -22,6 +22,7 @@ const _wxF = new THREE.Vector3(), _wxP = new THREE.Vector3(), _wxX = new THREE.V
 function wxTop(x, z, yTop) { let top = 0, hit = null; wxTop.hit = null;
   for (const b of stNear(x, z, 0)) if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z) { if (b.max.y <= yTop) { if (b.max.y > top) { top = b.max.y; hit = b; } } else if (b.min.y < yTop) return NaN; }
   if (typeof arrGround === 'function') { const a = arrGround(x, z, yTop); if (a > top) { top = a; hit = 'arr'; } }
+  if (stxBare(x, z)) { wxTop.hit = hit; return top; }   /* no block in this column's square: nothing to walk down */
   const j0 = Math.floor(yTop / CELL); if (cellAt(x, (j0 + .5) * CELL, z)) return NaN;
   for (let j = j0 - 1; j >= 0 && (j + 1) * CELL > top; j--) if (cellAt(x, (j + .5) * CELL, z)) return (j + 1) * CELL;
   wxTop.hit = hit; return top; }   /* the splashes' ring buffer */

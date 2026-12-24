@@ -190,6 +190,24 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
    - A small win: sixteen views in the city + the fight, 3 - 13 % fewer triangles (399k > 349k at best; two of the fight views moved the other way because the crowd did). Pictures equal: `r20_backs.jpg`.
    - What is left there: of 58,000 faces sent only 25,000 lay in the view (48,000 are sent now). Smaller squares would cost draws.
 
+29. **The street's upkeep** (the watch against build 2898: script in the street 16.3 > 23.6 ms, garbage 1.2 > 2.5 MB a frame, both measured side by side).
+   - `src/street/core.js`: the table with the poses of all street things' parts (96 x 512 texels, 786 KB) went to the graphics chip whole, every frame, because some fan always turns. A thing that moved now marks itself and only its row goes, while it
+     is drawn: 3.7 rows a frame (6 KB). Read back from the chip: 725 rows of drawn things, some being smashed, all equal. The lamps' list no longer makes new arrays.
+   - The rain looked ~60 cells down 64 columns a frame: `stxBare` (12zzzz_boxgrid) counts blocks per square and skips empty ones. The camera's rays (`smcCast`) sort out far boxes by a list of plain numbers: 0.56 > 0.07 ms. `pad` (12zzzz_cityplaces) leaves
+     early. New against old, 60,000 random rays, points and columns in the street and the fight: no difference. `NEAR BOXES ONLY` off = all of it the old way.
+   - Garbage 2,480 > 1,796 KB a frame in the street, none saved in the fight. Script time all in all: no change to be measured (26.2 / 26.1 ms with two browsers at once). `r21_streetwork.jpg`.
+   - Beware: with `--shots` the route shows ~8 MB more textures (the pictures' own targets) and leaves out the moving part.
+
+30. **`Math.hypot` in the hot loops** makes garbage at every call: 14,268 calls a frame in a city fight, 3,997 in the street. The hot ones (warp sheets, golems, the scarf on her car, road search, poles) now ask `hyp2(a, b)` / `hyp3(a, b, c)` (00_core):
+   491 / 643 calls. Garbage 1,360 > 1,330 KB (fight), 1,700 > 1,594 KB (street); script time the same. Small; use `hyp2` in new code that runs many times a frame.
+
+31. **The city's streets, one draw a material** (NEW `src/12zzzzzz_cityweld.js`, `CWE`; LOW; switch PERFORMANCE > CITY STREET DRAWS, `jax.cityweld`, live). Every 32 m square lays its street as ~9 meshes of nine shared materials; a fight drew 24 of them. A piece
+   that lies still is copied into one long mesh a material (written into in place, it only grows) and stops being a mesh (`isMesh` false, `userData.rweld`). Another material, a move, its square taken away: back on its own at once. A shot lamp's `aDead`
+   is copied over.
+   - Moving, two browsers side by side: fight 188 > 178 draws (worst 218 > 211; an earlier pair 186 > 171), city 135 > 127 (179 > 166). Triangles the same. +1.4 MB of geometry (measured twice).
+   - Fourteen jumps of 60 m through the city: no piece lost, doubled or in the wrong place. `r23_cityweld.jpg` (off / on, three views).
+   - Code that looks for street meshes tests `m.isMesh || m.userData.rweld`.
+
 ## Tried and left out
 
 - **Leaving objects alone that stand still** (a fight calls `updateMatrix` 11,700 times a frame, 95 % for things that did not move; the heroine's 195 bones are worked out ~14 times over). A version of `Object3D.updateMatrixWorld` that remembers

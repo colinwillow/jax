@@ -416,7 +416,7 @@ function update(dt) {
     P.leanF = damp(P.leanF || 0, on * (clamp((ax * fxl + az * fzl) * LEAN.acc + spd * LEAN.run, -LEAN.max, LEAN.max) + (typeof FSPR !== 'undefined' && FSPR.feel.LEAN ? FSPR.lean * fsprK() : 0)), LEAN.rate, dt); /* (07b SPRINT LEAN) */
     P.bank = damp(P.bank || 0, on * clamp(-yr * spd * LEAN.bank, -LEAN.max, LEAN.max), LEAN.rate, dt);
     P.dip = damp(P.dip || 0, 0, 9, dt); P.dipS = damp(P.dipS || 0, P.dip, 28, dt); /* (614) the landing dip EASES in (it used to drop the body in one frame) */
-    model.rotation.set(P.leanF, 0, P.bank); model.position.set(0, (P.danceY || 0) - P.dipS, 0); /* danceY: 14e, an upside-down dance */   /* (05zt LAND ROLL) the rise out of the roll's tuck */
+    model.rotation.set(P.leanF + (MGC.lean || 0) * on /* 12qi: leaning against the super beam */, 0, P.bank); model.position.set(0, (P.danceY || 0) - P.dipS, 0); /* danceY: 14e, an upside-down dance */   /* (05zt LAND ROLL) the rise out of the roll's tuck */
     if (P.kd && P.kd.ph === 'fly') { // tipped about his HIPS so the arc is traced head-first (forward on his stomach, backward on his back)
       const th = (P.kd.back ? -1 : 1) * Math.min(P.kd.tilt, KD.tiltMax), h = KD.hip;
       model.rotation.set(th, 0, 0); model.position.set(0, h - h * Math.cos(th), -h * Math.sin(th));
@@ -1043,13 +1043,13 @@ function playLoad() { if (PLOAD.on) { try { ldlog('PLAY LOADER asked again while
       /* the street pieces' LAYING variant (02 layMat: every new chunk's streets lay themselves in) compiled once per street material the first time a
          chunk laid it -- in play, right after entering and as new areas streamed in. Each street material's lay variant gets a tiny proxy here. */
       { const U = { value: new THREE.Vector4(0, 0, 1e5, 1e5) }, seen = new Set();
-        scene.traverse(o => { if (!o.isMesh || !o.userData.street) return; const m0 = o.userData.mat0 || o.material; if (!m0 || Array.isArray(m0) || seen.has(m0)) return; seen.add(m0);
+        scene.traverse(o => { if (!(o.isMesh || o.userData.rweld) || !o.userData.street) return; const m0 = o.userData.mat0 || o.material; if (!m0 || Array.isArray(m0) || seen.has(m0)) return; seen.add(m0);
           try { const lm = layMat(m0, U); lm.userData.zooOwn = 1; const p = new THREE.Mesh(o.geometry, lm); p.scale.setScalar(.02); zoo.add(p); } catch (e) {} }); PLOAD.lay = seen.size;
         /* ...and the EARLY lay variant: the first chunks lay before the shared street materials are patched, so their lay clone is built from the RAW
            material (key raw|lay|look|gi, not raw|look|gi|lay): fresh raw street materials per road width (the cache put back after), each with its lay
            variant, patched below like any new object */
         if (typeof STREETM !== 'undefined') for (const w of Object.keys(STREETM)) { const keep = STREETM[w]; delete STREETM[w]; let fresh = null; try { fresh = streetMats(+w); } catch (e) {} STREETM[w] = keep;
-          if (fresh) for (const k in fresh) { const m = fresh[k]; if (!m || !m.isMaterial) continue; let geo = null; scene.traverse(o => { if (!geo && o.isMesh && o.userData.street && (o.userData.mat0 || o.material) === keep[k]) geo = o.geometry; });
+          if (fresh) for (const k in fresh) { const m = fresh[k]; if (!m || !m.isMaterial) continue; let geo = null; scene.traverse(o => { if (!geo && (o.isMesh || o.userData.rweld) && o.userData.street && (o.userData.mat0 || o.material) === keep[k]) geo = o.geometry; });
             try { m.userData.zooOwn = 1; const lm = layMat(m, U); lm.userData.zooOwn = 1; const bg = geo || new THREE.BoxGeometry(1, 1, 1); if (!geo) bg.userData.zooOwn = 1; const p = new THREE.Mesh(bg, lm); p.scale.setScalar(.02); zoo.add(p); PLOAD.lay++; } catch (e) {} } } }
       /* the GOLEM's shared stone + glow (every golem / robot-kind body wears them) and every shared HIVE / BASE material (bunker, generator line,
          drum, pipes, the flyer base, the field) -- compiled the first time one came into view in play */
@@ -2388,14 +2388,15 @@ setTimeout(() => { const b = document.createElement('button'); SMC.btn = b; cons
 // a destruction move is on (the camera must not come in for the wall she is breaking)
 const smcBreaking = P => P.slideT > 0 || !!P.slam || (P.slamAfter || 0) > 0 || !!P.mel || P.rollT > 0 || !!P.bd || !!P.jd;
 // is this point inside a solid (a wide STATIC box or a block cell)?
-function smcSolid(x, y, z) { for (const b of STATIC) { const mn = b.min, mx = b.max; if (!mn || b.nc || (mx.x - mn.x < SMC.thin && mx.z - mn.z < SMC.thin)) continue; /* nc: the camera may pass it (12zm: a room's outer walls, drawn from inside only) */ if (x > mn.x && x < mx.x && y > mn.y && y < mx.y && z > mn.z && z < mx.z) return true; }
+function smcSolid(x, y, z) { for (const b of stNear(x, z, 0)) { const mn = b.min, mx = b.max; if (!mn || b.nc || (mx.x - mn.x < SMC.thin && mx.z - mn.z < SMC.thin)) continue; /* nc: the camera may pass it (12zm: a room's outer walls, drawn from inside only) */ if (x > mn.x && x < mx.x && y > mn.y && y < mx.y && z > mn.z && z < mx.z) return true; }
   return cells.size > 0 && cells.has(key(Math.floor(x / CELL), Math.floor(y / CELL), Math.floor(z / CELL))); }
 // genuinely INSIDE: a ceiling within 4 m over her head and >= 3 of 4 sides closed within 5 m
 function smcEnclosed(px, py, pz) { if (smcSolid(px, py, pz) || !(smcCast(px, py, pz, 0, 1, 0, .2, 4, 0) < 4)) return false; /* inside the wall itself (smashing through it) is not 'inside a room' */ let n = 0;
   if (smcCast(px, py, pz, 1, 0, 0, .3, 5, 0) < 5) n++; if (smcCast(px, py, pz, -1, 0, 0, .3, 5, 0) < 5) n++; if (smcCast(px, py, pz, 0, 0, 1, .3, 5, 0) < 5) n++; if (smcCast(px, py, pz, 0, 0, -1, .3, 5, 0) < 5) n++; return n >= 3; }
 // the first hit along pivot + dir * t (t in [t0, t1]) against the block grid (a .2 m march) and the wide STATIC boxes (slab test, grown by r); Infinity if none
 function smcCast(px, py, pz, dx, dy, dz, t0, t1, r) { let best = Infinity;
-  for (let n = 0; n < STATIC.length; n++) { const b = STATIC[n], mn = b.min, mx = b.max; if (!mn || b.nc || (mx.x - mn.x < SMC.thin && mx.z - mn.z < SMC.thin)) continue; /* thin: faded, not a pull-in */
+  const A = stxWhere(), t9 = t1 < 1e4 ? t1 : 1e4, g = r + 1.5, x0 = Math.min(px, px + dx * t9) - g, x1 = Math.max(px, px + dx * t9) + g, z0 = Math.min(pz, pz + dz * t9) - g, z1 = Math.max(pz, pz + dz * t9) + g;   /* (docs/SPEED.md 29) the boxes nowhere near the ray go by a list of plain numbers */
+  for (let n = 0, q = 0; n < STATIC.length; n++, q += 6) { if (A !== null && (A[q] > x1 || A[q + 3] < x0 || A[q + 2] > z1 || A[q + 5] < z0)) continue; const b = STATIC[n], mn = b.min, mx = b.max; if (!mn || b.nc || (mx.x - mn.x < SMC.thin && mx.z - mn.z < SMC.thin)) continue; /* thin: faded, not a pull-in */
     let lo = t0, hi = best < t1 ? best : t1, ta, tb; /* (perf audit item 7) the three axes written out: five little arrays a box a ray, ~330 KB a frame, gone */
     if (dx < 1e-6 && dx > -1e-6) { if (px < mn.x - r || px > mx.x + r) continue; } else { if (dx > 0) { ta = (mn.x - r - px) / dx; tb = (mx.x + r - px) / dx; } else { ta = (mx.x + r - px) / dx; tb = (mn.x - r - px) / dx; } if (ta > lo) lo = ta; if (tb < hi) hi = tb; if (lo > hi) continue; }
     if (dy < 1e-6 && dy > -1e-6) { if (py < mn.y - r || py > mx.y + r) continue; } else { if (dy > 0) { ta = (mn.y - r - py) / dy; tb = (mx.y + r - py) / dy; } else { ta = (mx.y + r - py) / dy; tb = (mn.y - r - py) / dy; } if (ta > lo) lo = ta; if (tb < hi) hi = tb; if (lo > hi) continue; }
