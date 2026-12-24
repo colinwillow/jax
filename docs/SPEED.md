@@ -251,6 +251,19 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 40. **Held sideways** (`RCWD.px` in `12zzzzzz_crowdfar.js`; same switch as 37). The picture is 390 px high sideways and 844 upright, so a thing at the same distance is half as big, but the distances where the plainer shapes begin were set for upright. They now follow the size on the glass (zoom counted too): robots, pods, the BIG ones.
    One sideways fight, off > on every 20 frames: **261 / 321 / 410k > 238 / 291 / 387k** (median / 90th / worst). Draws the same. Pictures `sideways_*.jpg`. Worth copying for trees, cars and heroes.
 41. **The BIG LUG was not drawn when another pod was nearer** (`hvLod`, 12zzx_hivekit): the crowd rule asked it for a middle shape it hasn't got, so its triangle count was undefined. An older bug, found because the route's triangle count came out as "NaN". Rule: NaN in the route = something is asked to draw nothing.
+42. **The water mirror looks only at what it shows** (`rdMirDraw`, 12z_roads; everywhere with road water: the match, every track; switch PERFORMANCE > MIRROR, `jax.mirfew`). Every second frame the reflection was a second render of the whole scene: 374 roots, 3,076 things walked, every matrix worked out again, for 9 draws. It now gets the 6 roots that have something on its layers (list made anew every 20 pictures).
+   Two phones in one match, sideways, the switch turned every 3 s, about 265 frames each way: **36.3 > 33.4 ms and 36.9 > 35.0 ms of game code a frame** (this server, two browsers side by side). The same picture: `mirror_river.jpg`.
+43. **An online Mother Match, measured** (`tools/onlinecost.js` in `tools/netplay.mjs`, new there: `RAPIER=` physics, `NODRAW=1`). Two people, both with a car on the court, the fullest fight, LOW (median / 90th / worst), before 42:
+
+| | draws | triangles | game code, ms | shaders built in 40 s |
+|---|---|---|---|---|
+| guest upright | 115 / 129 / 144 | 177 / 210 / 246k | 46.6 / 60.7 / 90.5 (profiler on) | 0 |
+| host upright | 116 / 129 / 143 | 181 / 207 / 231k | 49.3 / 64.4 / 204 | 0 |
+| guest sideways | 141 / 159 / 180 | 229 / 270 / 311k | 38.1 / 48.3 / 86.9 | 1 |
+| host sideways | 141 / 157 / 173 | 233 / 279 / 310k | 40.8 / 51.0 / 74.2 | 1 |
+
+   The ms are this server's with two browsers at once: good for comparing, not a phone's. The guest costs no more than the host. The game code is spread thin: robots 7 ms, matrices 9, drawing 17, nothing else over 2.
+44. LIVE SHELL's blast stopped at the first robot that was already being pushed (`B.kb` is a plain {x, z}, 12zzzzzz_teamideas): an error in the console and only part of the crowd thrown. Fixed.
 
 ## Tried and left out
 - **The city's arrival animation out of view** (blocks dropping in behind or beside her need no pose until seen). Built and measured: only 28 % of the steps were out of view, because she runs towards where the city is being built; the frame gained nothing. Taken out.
