@@ -21,3 +21,6 @@
 
 ## Open
 - Which places come first, and the drawing of the square itself.
+
+## The drawings
+`docs/CITY_HEART_PLAN.md`: two layouts, what she sees from the doors, costs and a building order. Waiting for Colin.
