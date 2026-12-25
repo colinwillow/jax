@@ -539,6 +539,7 @@
 12zzzz_sevenin
 12zzzz_downtown
 12zzzz_sidestreet
+12zzzz_neoncity
 12zzzz_farweld
 12zzzz_farthin
 12zzzzz_showpieces

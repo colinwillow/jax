@@ -35,3 +35,23 @@ One family of the street kit (`src/street/neon.js`, family `neon`, on its own me
 - `node tools/street/partcost.mjs neon` : triangles a part; `FAR=1` the far version. Limits: near 9000 for SLURP and FIXED-ISH, 5000 for the others, far 300. Now: slurp 9250 / 305, dummy 5256 / 301, openp 5082 / 264, fixed 9354 / 422, bytes 5609 / 330, pull 4212 / 129, kicks 4704 / 193, flat 3458 / 290.
 - `node tools/showroom.mjs <out> street-slurp,street-dummy up,night` : in the game.
 - IN THE LIVE CITY: `node tools/placelive.mjs`, then `STREET.put('slurp', x, y, z, turn, {})`. With a fixed camera turn HER the same way too: what is drawn is chosen by her own camera, a sign seems to vanish otherwise.
+
+## In the city (build 3, `src/12zzzz_neoncity.js`)
+Eight signs, one great one to a view. Where the lap bends, a wall stands straight before her; there one hangs. Switch: debug panel, CITY/LOOK > NEON SIGNS. `JAX.neonc` shows the list and any error.
+
+| Sign | Where (plan metres, z south) | Size |
+|---|---|---|
+| SLURP | the brick house beside the noodle-eater painting, mouth of the side street, 17.4, 102 | 1 |
+| THIS WAY DUMMY | the house at the first bend after downtown, over LOST KEYS, 131.6, 17 | 1.75 |
+| PULL IT | over the shop TEETH TODAY, 79, -130 | 1.85 |
+| FIXED-ISH | the corner house right beside Kilo's shop, 35.6, -122 | 1.12 |
+| BYTES | the bend behind Kilo's, 56.5, -185 | 1.85 |
+| FLAT | the wall at the bend before Seven's tower, -159, -1 | 2.0 |
+| KICKS | the bend at -203, 34, over THREADS | 1.8 |
+| OPEN PROBABLY | the far bend, -256, -143, over LOST KEYS | 1.7 |
+
+- **A new place:** one line in `NSCT.at`: kind, a point in front of the wall, the way to the wall (N, S, E, W), height, size. The sign finds the wall itself and stops where its whole width would touch.
+- **The wet ground:** one mesh, one draw, only for the nearest sign within 95 m. Each of its 11 longest tubes gives four thin torn streaks in its own colour, mirrored from where the camera is. A burst tube loses its streaks. 22 % by day. It takes about 0.2 ms a frame on the build machine; not measured on a phone.
+- **Broken signs** hang there again after 45 s, once she is 48 m away.
+- **The street gate** (`tools/streetgate.mjs`): the signs cost 2 MB of textures and at most 2 draws in a view. The gate as a whole FAILS on textures, and it did so before them: main without the signs in the city +4.9 / +5.6 MB over build 3259, with them +6.9 / +7.7, allowed 3. The baseline was not changed.
+- Found on the way: `STREET.put(...).remove()` did nothing for things with no solid body. Fixed in `12zzz_street.js`.
