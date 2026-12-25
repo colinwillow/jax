@@ -371,3 +371,16 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 
     Two whole runs each, off / on: the 8 standing views' heaviest 245k > 218k, moving heaviest 332 to 335k > 303 to 305k. Script on the street 24.9 and 22.2 ms off, 19.7 and 22.8 on (no dearer; the spread is too wide to say faster); a Mother Match 35.6, 36.7 / 36.7, 36.2 and the race 13.2, 13.5 / 14.1, 13.2 (it does not run there). Pictures `behind_fronts.jpg`, 19 views looked at: only the turning pickups differ. Straight down the street stays over 220k.
     Counting lesson: the ink and the mirror are drawn every 2nd or 3rd frame, so the middle of 6 frames can say a cut made things DEARER (it did: 91 > 111 draws). Take the mean of 24.
+54. **Four shaders in one frame when a new square lays its streets (open world, LOW): my own item 31 had broken the pre-compile** (`src/12zzzzzz_cityweld.js`, the wrapper round `layStreets`; `jax.cwelay` = '0' from the next load, no button of its own). `node tools/links.mjs city`: frame of 268 ms, 4 shaders of `streetGrid`. `layPump` (02_mega) is there to make those shaders while the new streets are hidden, but a piece that lies in the long street mesh (item 31) has `isMesh = false`, and three's `compile` walks past anything that is no mesh, without a word. So for most pieces it did nothing. Now a piece that is about to lay is a mesh again at once.
+    Second half: the first squares, laid under the loader, copied their materials before the ground's patches were on them, so the shaders made there were versions nobody asks for again. Patches first now, and the right ones are ready before she plays.
+
+    | open world, LOW | before | after |
+    |---|---|---|
+    | pieces that left the pre-compile without a shader | 6 to 12 of 12 a square | 0 |
+    | street shaders built at their first draw | 4 (2 of 3 watched runs) | 0 (2 of 2) |
+    | shaders built while she runs, `route.mjs city`, two runs each | 8, 8 | 4, 3 |
+    | script, ms | 37.8, 40.0 | 41.8, 39.0 (no change that can be told from the spread) |
+
+    Pictures `streetlay.jpg` (8 views, the same). Shaders held do not change (260 to 265 after 1,500 frames, line 250).
+    How it was found: `--spy=file` in `tools/links.mjs` runs a file in the game's own module before she plays and prints what it noted; each late shader now also says where she stood. **Trap for every weld: whatever has `isMesh = false` is invisible to `renderer.compile` too, not only to the draw.**
+    Still built in play: the shadow shaders of a grenade and of dropped loot, the octopus (58 to 140 ms each here).
