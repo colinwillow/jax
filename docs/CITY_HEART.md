@@ -11,9 +11,16 @@
 - So HOMES ARE CLOSE, MISSIONS ARE FAR: long drives, country, underground, underwater, over the lake, space, another city.
 - The game modes are close together too: races, online, the body shop for the car, an outfit market.
 
+## Colin's go for the drawings (Dec 24)
+- Not a full redesign: KEEP THE ROAD DESIGN and how it is organised. The heart is built round those roads; they may be altered where needed.
+- The look is `docs/PASSES.md`: sleek, dark, few accents.
+
 ## What it changes
 - `docs/CITY_ALIVE.md` part 2 (heroes spread round the lap) and the unlock order there: superseded in direction, places that stand stay until he decides.
 - `docs/PLAZA.md` is the same idea seen from the ground: the plaza is the courtyard in the middle of this.
 
 ## Open
 - Which places come first, and the drawing of the square itself.
+
+## The drawings
+`docs/CITY_HEART_PLAN.md`: two layouts, what she sees from the doors, costs and a building order. Waiting for Colin.

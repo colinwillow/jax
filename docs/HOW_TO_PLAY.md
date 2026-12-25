@@ -66,6 +66,9 @@ Not built. Each needs its own gesture row in `LESG` first, with the real control
 - Her hands stay empty here (`HOL.on`), and `body.howto` hides the buttons that have not been taught.
 - Guns and grenades (rooms 3 and 4) must stay separable: in the story she gets them much later.
 
+- RELOAD IN THE MIDDLE: `lesPlay(ids, { save: 'key' })` writes each finished lesson to `localStorage[key]` (here `jax.howto`). Coming back, the finished ones are skipped silently, their gates stand open and she starts at the z of the next one (`HTAT`, or `at: { id: z }` on a room). When the row is finished the note is deleted, so the next visit starts at the front. The debug button that forgets lessons clears it too.
+- LIGHT: `time: 'DREAM'` in the place's definition (12zzzz_opkit; every other place still opens at NIGHT). Day and evening work through the usual time buttons.
+- CAMERA: a lintel needs a THICK body (over .6 m), or the camera sits inside it. The round door, its ring and the gong step out of the picture when she is past them and the camera is not. The wall that sinks takes its body with it. With the slackjaw over her head the camera eases up and back.
 - MORE ROOMS: each its own part (`12zzzz_ophowto2` hands), pushed on `HTMR`. A room borrows lights while she is in it (only 12 exist). Take the part out of PARTS and the rest still joins.
 - Nothing can be lost: a key thrown over the wall and a slackjaw thrown out of the room go back to their spot. SKIP always leaves the way open.
 - A row may change half-way: give it getters (`get g()`, `get t()`) and a `gid` that changes with them.

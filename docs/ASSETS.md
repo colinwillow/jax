@@ -241,6 +241,7 @@ The shelter's solid leaves its floor open: she can stand in it. The jet leaves t
 |---|---|---|---|---|---|
 | jbox | junction box, too many cables | 1.9 wide, from .4 to 2.5 m up | sparks now and then, its door swings | the door flies open, sparks | 5.7k / .7k |
 | wink | neon face, ten tubes | 2.3 wide, from 1.4 to 3.9 m up | changes its face, winks at her | one tube bursts for good; it goes on with the rest | 6.0k / .6k |
+(the bent-tube signs SLURP, THIS WAY DUMMY, OPEN PROBABLY: family `neon`, `docs/NEON_SIGNS.md`)
 | pipes | pipes, a gauge, a wheel | 3.2 x 3.3 x .7 | drips | steam from the hole you made, the wheel spins | 5.1k / .7k |
 | lamp | tired street lamp | 2.0 x 5.2 x 1.5 | turns after her, bends down to look; its light comes along | wags its neck, stutters | 3.5k / 1.0k |
 | cable | cables across a street, shoes on them | 8.4 x 4.8 x .9 | all of it sways | swings, a shoe comes down | 3.6k / .9k |
