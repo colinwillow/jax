@@ -28,6 +28,10 @@
 | `key` | hands | the button, PICK UP; then the stick, BRING IT | she is at the lock with the key | the key flies in and turns, the grille goes up |
 | `lift` | hands | the button, LIFT; then hold it, PUT DOWN | the slackjaw lies on the plate | the plate sinks, the needle swings, the shutter goes up |
 | `out2` | hands | arrow, GO | she is at the next door | chips and bells |
+| `gun` | loud | the small button, OPEN, then PICK UP | she holds the gun | the first phone wakes and stands up |
+| `shoot` | loud | right thumb up and held, SHOOT (pad RT, mouse) | the first phone falls | glass, a slam, chips |
+| `shoot3` | loud | the same; TURN when it is beside her; UP / DOWN on pad and mouse only (a thumb's shot lifts itself) | three more fall: one low, one high, one rolling | each slams down on its back; the door goes up |
+| `out3` | loud | arrow, GO | she is at the next door | bells |
 
 ## Add a lesson
 One row, anywhere after `18a_lessons` has loaded:
