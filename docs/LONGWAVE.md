@@ -374,10 +374,21 @@ A real phone; a siege held sideways; cars or wasps of the machines hitting the t
 
 * Over the lever's bridges they walk along the middle now, like on the turning one (`lwsLever`).
 * Who is on its way, shoots at nobody and gets nowhere for 5 s (11 s near its own Mother) jumps with its own jets to a point nearer to its goal, over what lies between (`lwhWatch`, `LWH`; off: `&lwhop=0`).
-* One point of the net is taken out (`LWH.skip`): (-126, -71), behind the wall of the west jump's ramp. Who had jumped away from there was sent back to it.
+* Two points of the net are taken out (`LWH.skip`): (-126, -71) and (-126, -62), behind the wall of the west jump's ramp. Who had jumped away from there was sent back to them.
 * Tried and thrown out: only points one can walk to straight; leaving out for the rest of the match what somebody could not reach. Both made whole waves run to and fro between two points.
 
-@@H@@
+**12 matches with this build** (sides turned 0, 1, 2; machines at medium; 327 to 451 s, no errors; before the point (-126, -62) was taken out):
+
+| home | place | wins | (build 5) |
+|---|---|---|---|
+| HIGHROCK | 2.67 | 2 | 2.67, 2 |
+| HARBOUR | 2.33 | 4 | 2.08, 5 |
+| THE SINK | 2.67 | 2 | 2.58, 2 |
+| THE BANK | 2.33 | 4 | 2.67, 3 |
+
+By side number 2.08, 2.67, 2.42, 2.83; by type walkers 2.08, towers 2.42, cars 2.67, wasps 2.83. Robots that stood 12 s or longer on their way: 2 in 12 matches (build 5: more than 14), none of them at the west jump; four stood 8 s or more, one of those at (-126, -62)'s wall. 221 jumps, 18 a match, most at HIGHROCK's rim (-150, -220) and out of the yards. One robot was 15 s in the lake.
+
+Weak: on the high south road (20 to 50, 288) two robots still stood up to 16 s; the walking grid ends before it, why they did not jump is not known.
 
 **Lighter.** A yard's dressing (14,600 triangles at HARBOUR), the big boards and the jumps' gates were each one piece that was drawn whole, also what lay behind her. On phones they are cut into squares of 24 m (`lwvSplit`, `LWVS.cell`; as before: `&lwsplit=0`). Still one draw. HARBOUR upright with 11 robots at it, three directions: 176, 138 and 187k triangles, 82 to 105 draws (before: up to 214k). Eight views of the yards with and without it: no difference to be seen.
 
