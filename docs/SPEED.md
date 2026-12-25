@@ -350,3 +350,24 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 
     The city is still over the line of 250. No pictures: nothing that is drawn changes, only shaders nothing asks for.
     **What FIRST USE (item 49) costs**, `node tools/links.mjs mother --mem`, three runs each, off / on in turn, same machine: loader 34.7, 37.2, 40.2 s off; 37.1, 37.2, 41.3 s on = 3 % longer (its own part 0.8 to 1.0 s). Graphics process 507, 507, 513 MB off; 515, 521, 519 MB on = +9 MB, for 5 more shaders held (18 made, 11 of another place left out). That is a software chip: a phone's megabytes differ and were not measured.
+52. **Four textures more with every trip through the title** (`src/08e_chamber.js` `chbFree`). Found with a new test, `node tools/links.mjs city,mother --rounds=5`: play > title > play, five times, after each step the shaders and textures held, what was built, the longest frame; `--leak` names each new texture's and shader's owner, `--shots=dir --scale=1` photographs the title after each return. The title's chamber let go of its geometry, materials and pictures but not of its four arms' skeletons, and each keeps a bone texture.
+
+    | textures held | title 1 | 2 | 3 | 4 | play 1 | 2 | 3 | 4 |
+    |---|---|---|---|---|---|---|---|---|
+    | before | 180 | 192 | 196 | 200 | 169 | 173 | 177 | 181 |
+    | after | 176 | 184 | 184 | 184 | 161 | 161 | 161 | 161 |
+
+    They are 8x8 dots each, about 1 KB per trip: tidy, not what ends a session on a phone. Pictures of the title after three returns: `images/feedback/bigpush/speed/title_rounds.jpg` (the arms stand and move).
+    The same rounds answer whether letting go of title-light shaders (item 51) makes the way back dearer. City, 5 rounds, one run each: held in play 275 to 289 with it, 287 to 301 without, no growth; built at the title from round 3 on 23 with, 22 without; longest frame at the title 334 to 602 ms with, 318 to 489 ms without (the ranges overlap; a software chip, no phone measured). A match is a page of its own and ends with it: 220 to 224 shaders in each of 5 matches. The graphics process' memory swings too much from match to match (489 to 843 MB) to say anything about it.
+    Open: those 22 shaders are built again on EVERY return from the city to the title, and were before.
+53. **The first stretch's own houses hide what stands behind them** (`src/12zzzzzz_behind.js` `bhdFronts`; LOW, city; the switch BEHIND THE HOUSES holds both, `jax.bhfront` = '0' leaves only this part out from the next load). BEHIND THE HOUSES knew the plain blocks only. Where the finished fronts stand the plain blocks step aside, so the 17 houses she plays between counted as open sky: at the route's corner half of all directions looked open to it, and rays sent there met a front's wall 4 to 108 m away. Each front now counts as a slab 1.5 m thick, half a metre behind its wall, smaller than the house on every side.
+    Flipped inside one run (off / on / on / off, mean of 24 frames each, phone held sideways, 14 directions round her):
+
+    | looking (rad) | .9 | 1.35 | 1.8 | 2.25 | 2.7 | 3.15 | 3.6 | the other 7 |
+    |---|---|---|---|---|---|---|---|---|
+    | k triangles before | 240 | 275 | 289 | 301 | 250 | 193 | 151 | 128 to 161 |
+    | after | 230 | 245 | 254 | 268 | 233 | 179 | 137 | 128 to 156 |
+    | draws | 147 > 141 | 151 > 142 | 154 > 145 | 151 > 143 | 126 > 123 | 114 > 112 | 100 > 97 | same |
+
+    Two whole runs each, off / on: the 8 standing views' heaviest 245k > 218k, moving heaviest 332 to 335k > 303 to 305k. Script on the street 24.9 and 22.2 ms off, 19.7 and 22.8 on (no dearer; the spread is too wide to say faster); a Mother Match 35.6, 36.7 / 36.7, 36.2 and the race 13.2, 13.5 / 14.1, 13.2 (it does not run there). Pictures `behind_fronts.jpg`, 19 views looked at: only the turning pickups differ. Straight down the street stays over 220k.
+    Counting lesson: the ink and the mirror are drawn every 2nd or 3rd frame, so the middle of 6 frames can say a cut made things DEARER (it did: 91 > 111 draws). Take the mean of 24.
