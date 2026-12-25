@@ -73,6 +73,10 @@ Times: `CHMAP.at`. The parts: `chgPlan`. The robots' two ways in each phase: `ch
 ## Budget
 Phone upright, LOW, six cameras in each of the four phases, up to 25 robots: at most 107 draws, 179k triangles (limit 160 / 220k).
 
+## HANDOVER (Dec 25)
+Done: the kit of moving parts, THE SHIFTYARD (192 matches 95 : 97), its place in the menu and online, floors that jolt loose. Next to it: the EMP stops robots (docs/GRENADES.md), ONLINE looks for the picked map first (docs/ONLINE_BATTLE.md), BATTLEGROUND's side number mended (docs/BATTLEGROUND.md).
+First thing to look at, on a real phone: how the horn, the thuds and the jolt sound and feel; two phones that pick different maps. After the jolts went in only 4 whole matches were played on it, not a new series; the drawing cost of the rim lamps was not counted.
+
 ## Known weak, not checked
 - A real phone; sound (groan, horn, landing are synth) by ear; cars and rockets on the walls that fold; hero bots on a moving part, watched.
 - Who stands in a pit when the end comes has to jump out.
