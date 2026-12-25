@@ -32,6 +32,35 @@ One family of the street kit (`src/street/neon.js`, family `neon`, on its own me
 
 ## Tests
 - `node tools/street/neonside.mjs <out> front,angle,far,times,life,hit,break` : each sign beside the sheet, same size (5 s for the first ones). `IDS=slurp,dummy`.
-- `node tools/street/partcost.mjs neon` : triangles a part; `FAR=1` the far version. Limits: near 9000 for SLURP and FIXED-ISH, 5000 for the others, far 300. Now: slurp 9250 / 305, dummy 5256 / 301, openp 5082 / 264, fixed 9354 / 422, bytes 5609 / 330, pull 4212 / 129, kicks 4704 / 193, flat 3458 / 290.
+- `node tools/street/partcost.mjs neon` : triangles a part; `FAR=1` the far version. Limits: near 9000 for SLURP and FIXED-ISH, 5000 for the others, far 300. Now: slurp 9250 / 305, dummy 5256 / 301, openp 5082 / 264, fixed 9354 / 422, bytes 5663 / 390, pull 4320 / 129, kicks 4704 / 193, flat 3852 / 324.
 - `node tools/showroom.mjs <out> street-slurp,street-dummy up,night` : in the game.
 - IN THE LIVE CITY: `node tools/placelive.mjs`, then `STREET.put('slurp', x, y, z, turn, {})`. With a fixed camera turn HER the same way too: what is drawn is chosen by her own camera, a sign seems to vanish otherwise.
+
+## In the city (build 3, `src/12zzzz_neoncity.js`)
+Eight signs, one great one to a view. Six hang flat on a wall that stands straight before her where the lap bends; two stand ACROSS the pavement on arms and face the traffic, closed behind. Switch: debug panel, CITY/LOOK > NEON SIGNS. `JAX.neonc` shows the list and any error.
+
+| Sign | Where (plan metres, z south) | Size |
+|---|---|---|
+| SLURP | a quiet dark wall of its own, over the shop SLURP, the bend after Kilo's, 56.5, -185 | 1.2 |
+| BYTES, on arms | the straight towards Kilo's, 0, -52 | 1.45 |
+| FLAT, on arms | the eastern straight, 167.5, -58 | 2.0 |
+| THIS WAY DUMMY | the first bend after downtown, over LOST KEYS, 131.6, 17 | 1.75 |
+| PULL IT | over the shop TEETH TODAY, 79, -130 | 1.85 |
+| FIXED-ISH | the corner house right beside Kilo's shop, 35.6, -122 | 1.0 |
+| KICKS | the bend at -203, 34, over THREADS | 1.8 |
+| OPEN PROBABLY | the far bend, -256, -143, over LOST KEYS | 1.7 |
+
+- **On arms** (`{ arm: metres }`, the part `rear` in neon.js): only BYTES and FLAT have a back and arms. The wall must be on the left of those who read it.
+- **A new place:** one line in `NSCT.at`: kind, a point in front of the wall, the way to the wall (N, S, E, W), height, size. The sign finds the wall itself and stops where its whole width would touch.
+- **The wet ground:** one mesh, one draw, only for the nearest sign within 95 m. Each of its 11 longest tubes gives four thin torn streaks in its own colour, mirrored from where the camera is. A burst tube loses its streaks. 22 % by day. It takes about 0.2 ms a frame on the build machine; not measured on a phone.
+- **Broken signs** hang there again after 45 s, once she is 48 m away.
+- **The street gate** (`tools/streetgate.mjs`): the signs cost 2 MB of textures and at most 2 draws in a view. The gate as a whole FAILS on textures, and it did so before them: main without the signs in the city +4.9 / +5.6 MB over build 3259, with them +6.9 / +7.7, allowed 3. The baseline was not changed.
+- Found on the way: `STREET.put(...).remove()` did nothing for things with no solid body. Fixed in `12zzz_street.js`.
+
+## Handover (Dec 25)
+All eight signs are made and hang in the city. Picture: `images/feedback/bigpush/neon/04_city_beside_the_alley.webp`. Open, most useful first:
+1. **Never seen on a real phone**, and nobody has listened to the sounds.
+2. **The city round the signs is brighter and flatter than the alley.** The signs hold up beside it; the lit windows and pale road take the calm away. That is the walls' and road's work, not the signs'.
+3. DUMMY: a lamp post crosses the lettering from straight ahead.
+4. Models: SLURP's fingers are looser than the drawing, FIXED-ISH's far flames are angular. A frame's plates come from `beam`: one painted plate a piece, very uneven lengths; never paint a joint into the sheet's strips.
+5. If Kilo's shop moves (`docs/CITY_HEART_PLAN.md`), FIXED-ISH should move with it: one line in `NSCT.at`.
