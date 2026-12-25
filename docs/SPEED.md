@@ -11,12 +11,16 @@ Budgets are in `docs/BUDGET.md`. This page is the log.
 |---|---|---|---|
 | Mother Match | 110 to 115 draws, 192 to 209k | 202, 223k (266, 294k) | 228 |
 | street | 105 draws, 126 to 128k | 119k (235, 236k) | |
-| city, open world | | | 256 |
+| city (item 62, one run) | 165 draws, 220k | 190k (247k) | 265 |
 
-Mother Match and street: items 59 and before, two runs each. **Nothing in items 1 to 61 was measured on a phone.** What only a phone can tell: the graphics chip's time, Safari's memory and heat.
+Mother Match and street: items 59 and before, two runs each. **Nothing in items 1 to 62 was measured on a phone.** What only a phone can tell: the graphics chip's time, Safari's memory and heat.
+
+The loop was ended on Dec 25 on Colin's word. Nothing is half done in the code; the list below waits for an order.
 
 **Open, in the order I would take it**
-1. Mother Match's heaviest moving frames (up to 294k): her body 12.3k and her gun 3.8k at 4 m, the big ones (`biglug` 6.7k each), the three nearest robots (4k each), the arena 6.6k.
+0. **Found, not fixed: a likely look fault on phones.** `spotDetect` (`src/12h_territory.js`) looks for key green in a hero's picture to give the spots the hero's colour. It draws the picture into a canvas, which throws for compressed ones and is caught: 11 times in one city or street run. So a hero with key-green spots may show them green, or plain, on LOW. Which heroes have them was not looked up. Cure: find it out offline and keep a list, or read the plain file. The same trap may sit in `07_player.js` (the cloth mask) and `08_select.js` `tswTexPix`; neither threw in the city or the street, title and menus were not looked at.
+1. Mother Match's heaviest moving frames (up to 294k): her body 12.3k and her gun 3.8k at 4 m, the big ones (`biglug` 6.7k each and a shadow; a thinner one lost its stripes), near robots 4 to 6.4k each (far ones 1.9k), the arena 6.6k, near wasps 1.8k each (far 480), the hero car's body 6k. Other heroes, guns and car bodies in a far shape: tried, about 1k a frame with one bot (see "Tried and left out"). THE PIT's crowd shape (about 1k faces) is the untried idea for far robots.
+1b. The city's building pieces (`shardOf`): about half of the triangles sent lie outside the picture, because a piece is drawn whole when a corner of it shows (sampled, not a full count).
 2. The street's heaviest moving frame, 236k.
 3. The guest's phone in an online match: 129 draws / 210k upright, 159 / 270k sideways (middle of three figures each, measured before the mirror fix of item 49). `tools/netplay.mjs` + `tools/onlinecost.js`; `docs/ONLINE_BATTLE.md`.
 4. Four-car races: the cube 259 to 305k, the city's waiting card 249 to 283k, THE PEAK sideways at night 235k. Agree with the RACING worker.
@@ -28,6 +32,7 @@ Mother Match and street: items 59 and before, two runs each. **Nothing in items 
 - One run a time for ms; two at once are fine for counts. Compare by turning a switch inside ONE run (off, on, on, off): fights differ by 10 to 20 % from run to run.
 - A test camera set by `camHook` is not the game's camera: rules that ask `camera.position` in `update` (`tsBehind`, near / far shapes) still answer for hers.
 - A mesh with `isMesh = false` is not seen by `renderer.compile` either: its shader is then built in play.
+- **A compressed picture can't be drawn into a canvas.** Code that reads a map's pixels throws on LOW, often inside a quiet `catch`. Check `map.isCompressedTexture`, and look for this whenever a picture joins `tools/lowsheets.mjs`.
 - Installing the packages in `tools/` makes `bump.sh` shrink other people's textures. Remove `tools/node_modules` before shipping.
 - "Thinner than half a dot" only works for slivers beside big faces. On a dense shape (a gun, a hero) every triangle is that thin at 40 m, and all of it would go: those need a far shape.
 - Checks: `bash tools/check.sh --boot` after every merge, `--street` for the street, `node tools/links.mjs mother,battle,longwave,pit,race` for shaders built in play.
@@ -481,3 +486,11 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 
     The mouth's sheet and the grenades' now have a compressed phone copy (`tools/lowsheets.mjs`, 1.3 > .3 MB each, the finer coder). Another player's turned grenade colours are painted from the plain file, so those stay plain. **Kept:** the jetpack's and the robots' paint are drawn in code in her own colours, so they can't come compressed; both are on something that can turn up at any moment, and making them then would be a hitch. The new line is saved with that reason. Picture `twosheets.jpg`: plain left, compressed right, her face from 1.2 and 3 m, the grenade sheet flat and on a grenade. The switch is the old one, SMALL SHEETS (`jax.smallsheets` = '0', next load).
 61. **The moving water around her** (`water patch`, 2,888 triangles, `src/12zk_water.js`): it was sent in every picture, also when all of it was behind her. Now it is skipped when the round of its square (4 m over, for the waves) is out of the picture: one draw and 2,888 triangles in each such picture. Over seven directions in a match the mean went from 177.5 to 175.5k, which is no more than the fight's own ups and downs. No switch.
+62. **The red barrels' light shape was missing on phones, and squids above the picture were drawn.** Every barrel in the city was drawn with all 4,047 triangles. "ALL LOW" (552, Colin's own far model, his choice of Dec 7) is the default, but the step that makes it first reads the barrel's picture into a canvas. Since the phone's pictures come compressed (the small sheets of Dec 24, this page's own change) that read threw, a warning in the console was all, and the light barrel never came. Now a compressed picture is not read (`src/05i_barrel.js`). The sky squids' visibility ball sat at their lowest tentacle; it now lies round the squid and its sway (`src/00d_skylife.js`).
+
+    | city, LOW, sideways, same route, both fixes together | draws still / moving (max) | k triangles still (max) / moving (max) |
+    |---|---|---|
+    | before | 171 / 169 (210) | 389 (518) / 267 (359) |
+    | after | 165 / 168 (215) | 220 (333) / 190 (247) |
+
+    One run each; script time shows no difference beyond noise (33.3 / 34.4 ms a frame). Picture `farbarrel.jpg`: full left, light right, from 3, 8 and 20 m. Not pictured: the squids (their new ball holds the whole shape and its largest sway by calculation). Upright not measured. No new switch; BARREL LOD in the panel is the old one.
