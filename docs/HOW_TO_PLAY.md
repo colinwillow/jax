@@ -112,6 +112,7 @@ Four small ones on tyres (`HT5.at`: x, z, how awake he starts), one geometry, ab
 
 **Rules that cost time to learn**
 - The player's own press ends her demonstration before anything is judged (`lesEvents`, `LES.bz`). Without that a child who copies her at once is ignored for 1.5 s, on every move lesson.
+- The stick of WALK and GO is pushed towards the arrow (`LES.dir`) and let go, on keys the matching key lights. It used to pull back as well, while the arrow pointed ahead.
 - What she does by herself (`LES.ghostly`, `LES.demo`) never counts.
 - A lesson of the finale counts only near its own thing: she lands from the block with a roll, and that ticked ROLL off.
 - After a skip or a reload the world must be as if the lesson had been done: `done(skipped)` has to make the key, open the gate, fell the phone. Test that, not only where she stands.
