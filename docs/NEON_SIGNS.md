@@ -55,3 +55,11 @@ Eight signs, one great one to a view. Where the lap bends, a wall stands straigh
 - **Broken signs** hang there again after 45 s, once she is 48 m away.
 - **The street gate** (`tools/streetgate.mjs`): the signs cost 2 MB of textures and at most 2 draws in a view. The gate as a whole FAILS on textures, and it did so before them: main without the signs in the city +4.9 / +5.6 MB over build 3259, with them +6.9 / +7.7, allowed 3. The baseline was not changed.
 - Found on the way: `STREET.put(...).remove()` did nothing for things with no solid body. Fixed in `12zzz_street.js`.
+
+## Handover (Dec 25)
+All eight signs are made and hang in the city. Picture: `images/feedback/bigpush/neon/04_city_beside_the_alley.webp`. Open, most useful first:
+1. **Never seen on a real phone**, and nobody has listened to the sounds.
+2. **The city round the signs is brighter and flatter than the alley.** The signs hold up beside it; the lit windows and pale road take the calm away. That is the walls' and road's work, not the signs'.
+3. FIXED-ISH: a pole stands before its lettering from the lane into Kilo's. DUMMY: a lamp post crosses the lettering from straight ahead.
+4. Models: SLURP's fingers are looser than the drawing, the dogs' heads are simple, the can is not crumpled enough, FIXED-ISH's far flames are angular.
+5. If Kilo's shop moves (`docs/CITY_HEART_PLAN.md`), FIXED-ISH should move with it: one line in `NSCT.at`.
