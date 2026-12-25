@@ -35,6 +35,9 @@
 | `toss` | far | THROW, thumb on her grenade button (pad LB, key G) | the pile of six old screens has fallen | they burst apart, the instructor is in full view |
 | `sling` | far | PULL BACK: the thumb drags the button down and lets go (pad, keys: HOLD) | the instructor has fallen (a quick tap only makes him wobble; the third brings him down) | he comes apart, his pieces roll off the path, the door is behind him |
 | `out4` | far | arrow, GO | she is at the door of room 5 | bells |
+| `f_jump` `f_djump` `f_roll` `f_slide` `f_hit` `f_shoot` | everything | the same hands, but only after 3.2 s of standing still (`LES.need`): she is in a run | the move, near its own thing; or she walked round it | a letter of the board turns: W A L K E D |
+| `f_nade` | everything | THROW | the dark phone has fallen | it goes over backwards and is the bridge out |
+| `f_out` | everything | arrow, GO | she is through the last door | bells, then 1.9 s later the game (`navGo`, `JAX.ht6.stay = 1` keeps a test in the room) |
 
 ## Add a lesson
 One row, anywhere after `18a_lessons` has loaded:
@@ -82,8 +85,43 @@ Not built. Each needs its own gesture row in `LESG` first, with the real control
 - Holding the button past .2 s without a pull is a CANCEL in the game; while THROW is up it is a throw. The fuse does not run in her hand.
 - The grenade button hangs on the weapon rail, which is hidden here, so this place puts it where it belongs itself, also after a turn of the phone.
 
+### The instructor (`12zzzz_ophowto5.js`)
+Four small ones on tyres (`HT5.at`: x, z, how awake he starts), one geometry, about 3 draws each, hidden beyond 24 m. Only the head moves. A success = one brow, a finished lesson = awake and a nod, for 1 to 2.4 s. The big one's head lands upright in room 4 and wakes up. No words, no sound.
+
+### Room 5, everything (`12zzzz_ophowto6.js`)
+- Every thing leaves a way round at the walls. Done but still standing before it (a jump on the spot, a slide too short): after 1.1 s the bar and the block sink, the beam lifts (`HT6.way`).
+- The block and the beam step out of the picture once she is past and the camera is not.
+- The finale does not use the crate, the key and the carrying: it is a run.
+
+### Found late, worth knowing
+- PICK UP is only offered for what she faces or within .45 m. A child stood in the open crate with the key at her heels: no button, no hint. The key is now offered at 1.1 m, all round (this place only).
+- Skipping OPEN, or a reload after it, left the KEY lesson without a key. The crate now bursts by itself.
+- Upright, the grenade button must stay well above the spot where the hand shows JUMP.
+
 ## The painted sheet
 `images/ui/lessons/sheet.webp`, made by `tools/lessons/sheet.py`: the fills are real paint cut from the carved icons, the outlines are laid by the script. The image service had no credit left, so no fully painted sheet could be made. Replace it with a painted one of the same 4 x 4 cells when that is possible.
 
 ## Tests
 `SHOTS=1 node tools/lessons/play.mjs <outdir> touch` (also `pad`, `keys`, `idle`, `wrong`, `ahead`, `turn`): real touch events, a pretend pad, real keys. `live` = boot once, then jobs on port 9556.
+
+## Handover (Dec 25)
+
+**What stands.** Five rooms, 27 lessons, from the first tile to the last door, which loads the normal game. `?sb=howto`, the HOW TO PLAY row in the PLAY menu, LESSONS in the debug panel forgets what was seen. It does not start by itself for new players.
+
+**Parts.** `18a_lessons.js` = the lesson system, nothing about the place in it. `12zzzz_ophowto.js` = room 1 and what the rooms share; `..2` crate, key, carrying; `..3` gun; `..4` grenades; `..5` the instructor; `..6` the finale, the street and the tree outside.
+
+**Rules that cost time to learn**
+- The player's own press ends her demonstration before anything is judged (`lesEvents`, `LES.bz`). Without that a child who copies her at once is ignored for 1.5 s, on every move lesson.
+- What she does by herself (`LES.ghostly`, `LES.demo`) never counts.
+- A lesson of the finale counts only near its own thing: she lands from the block with a roll, and that ticked ROLL off.
+- After a skip or a reload the world must be as if the lesson had been done: `done(skipped)` has to make the key, open the gate, fell the phone. Test that, not only where she stands.
+- Signs: one big word. Two lines on a 3.6 m sign cannot be read on a phone.
+
+**Testing** (`tools/lessons/play.mjs`, see its head). One browser, one job at a time: two jobs at once spoil each other. A fresh server has no pad: a probe must set `__padOn` and send `gamepadconnected`. The test browser draws 3 to 7 frames a second: hold a pad button 400 ms in a probe. SKIP works on pointerUP.
+
+**Open**
+- A real iPhone and a real pad; sound by ear; the menu card.
+- The finale's length for a real player (the brief says 30 to 60 s).
+- The look: rooms 4 and 5 have dressed walls now (`htoWalls` in part 1: piers, pipe, windows, machines). Room 2 is too full of things for that helper, room 3 has its targets on the walls; both still want a pass of their own. The dark towers behind the walls (`opSkyline`) are flat shapes, in every opkit place.
+- The first vehicle, blades and hover board lessons are not begun. `lesDef` with `when` is made for them.
+- In every other opkit place the floor does not stop grenades (read from the code, not tested); here `solidAt` is wrapped in `..4`.
