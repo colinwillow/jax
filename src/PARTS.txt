@@ -527,6 +527,7 @@
 12zzzz_opscrap
 12zzzz_opplay
 12zzzz_ophowto
+12zzzz_ophowto2
 12zzzz_oppark
 12zzzz_cityplaces
 12zzzz_bigshop

@@ -24,6 +24,10 @@
 | `slide` | gym | right swipe down, SLIDE | 2 slides | the shutter jolts up, pins fly |
 | `melee` | gym | right swipe up, HIT | 5 hits | the lowest TV flies out, the rest drop |
 | `out` | gym | arrow, GO | she is at the round door | the door rolls apart |
+| `open` | hands | the small button, OPEN | the crate is open (kicked, hit or shot) | a fat key hops out |
+| `key` | hands | the button, PICK UP; then the stick, BRING IT | she is at the lock with the key | the key flies in and turns, the grille goes up |
+| `lift` | hands | the button, LIFT; then hold it, PUT DOWN | the slackjaw lies on the plate | the plate sinks, the needle swings, the shutter goes up |
+| `out2` | hands | arrow, GO | she is at the next door | chips and bells |
 
 ## Add a lesson
 One row, anywhere after `18a_lessons` has loaded:
@@ -57,6 +61,10 @@ Not built. Each needs its own gesture row in `LESG` first, with the real control
 - Gates: `A.gate[i]` with `E.w[i]` = where it should go; `htoOpen(A, i)`.
 - Her hands stay empty here (`HOL.on`), and `body.howto` hides the buttons that have not been taught.
 - Guns and grenades (rooms 3 and 4) must stay separable: in the story she gets them much later.
+
+- MORE ROOMS: each its own part (`12zzzz_ophowto2` hands), pushed on `HTMR`. A room borrows lights while she is in it (only 12 exist). Take the part out of PARTS and the rest still joins.
+- Nothing can be lost: a key thrown over the wall and a slackjaw thrown out of the room go back to their spot. SKIP always leaves the way open.
+- A row may change half-way: give it getters (`get g()`, `get t()`) and a `gid` that changes with them.
 
 ## The painted sheet
 `images/ui/lessons/sheet.webp`, made by `tools/lessons/sheet.py`: the fills are real paint cut from the carved icons, the outlines are laid by the script. The image service had no credit left, so no fully painted sheet could be made. Replace it with a painted one of the same 4 x 4 cells when that is possible.
