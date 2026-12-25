@@ -1,5 +1,7 @@
 # THE BIG PUSH (Dec 23 evening to Dec 25 2026, 06:00 UTC): many workers, small finished pieces
 
+> **THE BIG PUSH IS OVER (Colin, Dec 25).** The weekly limit was used up and he pressed the reset. From now on usage is spent carefully: nobody has free rein any more, neither the orchestrator nor a worker. A worker finishes the job it was given, reports, and then WAITS for a message. No next item, no extra pass, no new job without Colin's go.
+
 Read `docs/WORKERS.md` first; this adds to it. Colin has a lot of allowance to use in a day and a half. His words: "When I've done this in the past it made levels and worlds and they were absolutely horrendous. So a much more refined, modular way: assets, localized pieces of levels, dynamics, armor, weapons, vehicles, transform effects, that we can piece together later." "Set it to go, set it to loop, do optimization passes."
 
 **EVERY SURFACE IS PAINTED (Colin, Dec 23: "the atlases are very, very generic"): read docs/PAINTED_STYLE.md before you texture anything.** No sheet drawn only by a script; use the shared painted surfaces, paint one art sheet per place with `tools/paint_sheet.sh`.

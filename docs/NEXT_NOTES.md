@@ -1,4 +1,7 @@
 # FOCUS UNTIL THE WEEKLY RESET: MULTIPLAYER (Colin, Dec 24)
+
+> **THE BIG PUSH IS OVER (Colin, Dec 25).** The weekly limit was used up and he pressed the reset. From now on usage is spent carefully: nobody has free rein any more, neither the orchestrator nor a worker. A worker finishes the job it was given, reports, and then WAITS for a message. No next item, no extra pass, no new job without Colin's go.
+
 Colin: the rest of the allowance goes into multiplayer: maps that look, feel and play super cool; rock solid; levels that change, bend, break or move; interesting modes; building and robots that work really well; menus and online sync; racing, combat and the special modes and maps.
 
 | area | who | first |
