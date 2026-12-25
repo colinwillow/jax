@@ -1903,6 +1903,9 @@ const stage = new THREE.Scene();
 const TFLASH = new THREE.PointLight(0xffb070, 0, 4, 2); stage.add(TFLASH); /* (1195) the title robot's blast flash: ALWAYS in the stage (intensity 0) -- a light ADDED at the blast changed the light count and recompiled every lit material on the spot (his 'it always freezes as he shoots the bot') */
 var stageSky = null;
 stage.environment = scene.environment; stage.environmentIntensity = .35;
+/* A FOG THAT DOES NOTHING (docs/SPEED.md 58): the title draws without fog, the world with it, and 'no fog' is another shader: everything that takes no light (glows, points, sprites, lines: ~20) was built and held twice. From 1000 km on is no fog either,
+   and the same shader as the world's. Its numbers can't be set (three places of the title's older rooms move the stage's fog). Next load: jax.stagefog = '0' */
+const STAGEFOG = { f: null }; try { if (localStorage.getItem('jax.stagefog') !== '0') { const f = STAGEFOG.f = new THREE.Fog(0, 1e6, 2e6); for (const [k, v] of [['near', 1e6], ['far', 2e6]]) Object.defineProperty(f, k, { get: () => v, set() {}, enumerable: true }); } } catch (e) { STAGEFOG.f = null; }
 stage.fog = new THREE.Fog(0x241032, 40, 160); // (build 169) NIGHT, like the loading art
 const selRoot = new THREE.Group(); stage.add(selRoot);
 const stageAnim = [];
@@ -2043,7 +2046,7 @@ let stageT = 0;
 // orbiting cubes and the motes stay. STAGEBG.on = false brings the old 3-D backdrop back.
 const STAGEBG = { on: true, tex: null, asp: 0, pedW: 3.4, pedY: 0, pedK: [.52, .58], pedBack: .35 }; // (build 411) pedK: the pad's size [tall, wide] (was 1 / .8)
 function stageBgTick() { if (!STAGEBG.on) return;
-  if (!STAGEBG.tex) { STAGEBG.tex = texL.load('./images/title_bg.webp?v=' + BUILD, t => { STAGEBG.asp = 0; }); STAGEBG.tex.colorSpace = THREE.SRGBColorSpace; stage.background = STAGEBG.tex; stage.fog = null;
+  if (!STAGEBG.tex) { STAGEBG.tex = texL.load('./images/title_bg.webp?v=' + BUILD, t => { STAGEBG.asp = 0; }); STAGEBG.tex.colorSpace = THREE.SRGBColorSpace; stage.background = STAGEBG.tex; stage.fog = STAGEFOG.f;
     stage.children.forEach((c, i) => { const keep = c === selRoot || c.isLight || c.isPoints || (c.isMesh && !c.isInstancedMesh && c.geometry && c.geometry.type === 'BoxGeometry'); if (!keep) c.visible = false; });
     // HIS PEDESTAL (images/title_pedestal.webp): a camera-facing card she stands on -- its deck oval (23.6 % down the image) at her feet, set a
     // little behind her so she draws in front of it; it replaces the old 3-D pedestal + floor rings

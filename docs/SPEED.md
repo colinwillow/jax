@@ -415,3 +415,13 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 
     Heaviest moving frame, two runs each: 289, 289 > 241, 250k (still over the goal). Its own work: .1 ms a frame, measured directly. Script as a whole 16.5, 18.5 > 16.8, 20.1 ms: too wide a spread to say more. The sorting: one mesh a frame in the first second, 9 ms for the largest here. Pictures `streetcells.jpg`; 20 views (street, roofs, 60 to 220 m from the things themselves): no difference found but what moves by itself.
     A place's far shape gives its pieces up to this list (`A.P.items` is emptied): `naaLod` filled its index anew at every turn of the head; that is gone too.
+58. **The title and the world share what takes no light: 9 to 12 shaders fewer to build on the way in** (`src/07_player.js` `STAGEFOG`, `src/00m_pshare.js` `bare`; next load: `jax.stagefog` = '0', `jax.psshadow` = '0'). Glows, points, sprites and lines came out as two shaders for two reasons that mean nothing: the title draws without fog, and it draws no shadows, which three.js writes at the top of every shader, also of those that never ask. The title now has a fog that starts 1000 km away, and the shadow lines don't count where nothing reads them. All else in the text must still be the same, letter for letter.
+
+    | LOW, held / built since the start | before | after |
+    |---|---|---|
+    | city, first play | 258, 257 / 384, 387 | 256, 256 / 375, 375 |
+    | city, as the title is left | 323 held | 306 held |
+    | title | 170, 171 held | 166 held (one run read) |
+    | Mother Match | 234, 234 held | 228 held (one run read) |
+
+    **A small win, not the one hoped for: the city still holds 256, over the line of 250.** Item 51's drop already threw most of the doubles out 8 s into play; what is saved is building them. After two trips to the title it held 278 without and 288 with this in one pair of runs, 279 and 274 in another: no change that can be told from the spread. Boot time: the same within the spread. Of the 116 held and not drawn in the city nearly all are real things that can come (loot, wrecks, the car's flames, her other guns, the summon puck); going lower means letting go and building again, which made crashes worse before. Picture `titlefog.jpg` (the arms and sparks move by themselves).
