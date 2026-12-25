@@ -374,8 +374,8 @@ A real phone; a siege held sideways; cars or wasps of the machines hitting the t
 
 * Over the lever's bridges they walk along the middle now, like on the turning one (`lwsLever`).
 * Who is on its way, shoots at nobody and gets nowhere for 5 s (11 s near its own Mother) jumps with its own jets to a point nearer to its goal, over what lies between (`lwhWatch`, `LWH`; off: `&lwhop=0`).
-* The point it could not reach is left out by everybody for the rest of the match, if another one is at most 45 m longer (`LWH.bad`).
-* Tried and thrown out: only points one can walk to straight. A whole wave ran to and fro between two of them at THE BANK.
+* One point of the net is taken out (`LWH.skip`): (-126, -71), behind the wall of the west jump's ramp. Who had jumped away from there was sent back to it.
+* Tried and thrown out: only points one can walk to straight; leaving out for the rest of the match what somebody could not reach. Both made whole waves run to and fro between two points.
 
 @@H@@
 
