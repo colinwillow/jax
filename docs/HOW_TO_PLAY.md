@@ -122,6 +122,6 @@ Four small ones on tyres (`HT5.at`: x, z, how awake he starts), one geometry, ab
 **Open**
 - A real iPhone and a real pad; sound by ear; the menu card.
 - The finale's length for a real player (the brief says 30 to 60 s).
-- The look of rooms 2 to 5 is not the alley's yet: the long side walls repeat, and the dark towers behind them are flat shapes.
+- The look: rooms 4 and 5 have dressed walls now (`htoWalls` in part 1: piers, pipe, windows, machines). Room 2 is too full of things for that helper, room 3 has its targets on the walls; both still want a pass of their own. The dark towers behind the walls (`opSkyline`) are flat shapes, in every opkit place.
 - The first vehicle, blades and hover board lessons are not begun. `lesDef` with `when` is made for them.
 - In every other opkit place the floor does not stop grenades (read from the code, not tested); here `solidAt` is wrapped in `..4`.
