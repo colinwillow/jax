@@ -530,6 +530,8 @@
 12zzzz_ophowto2
 12zzzz_ophowto3
 12zzzz_ophowto4
+12zzzz_ophowto5
+12zzzz_ophowto6
 12zzzz_oppark
 12zzzz_cityplaces
 12zzzz_bigshop

@@ -35,6 +35,9 @@
 | `toss` | far | THROW, thumb on her grenade button (pad LB, key G) | the pile of six old screens has fallen | they burst apart, the instructor is in full view |
 | `sling` | far | PULL BACK: the thumb drags the button down and lets go (pad, keys: HOLD) | the instructor has fallen (a quick tap only makes him wobble; the third brings him down) | he comes apart, his pieces roll off the path, the door is behind him |
 | `out4` | far | arrow, GO | she is at the door of room 5 | bells |
+| `f_jump` `f_djump` `f_roll` `f_slide` `f_hit` `f_shoot` | everything | the same hands, but only after 3.2 s of standing still (`LES.need`): she is in a run | the move, near its own thing; or she walked round it | a letter of the board turns: W A L K E D |
+| `f_nade` | everything | THROW | the dark phone has fallen | it goes over backwards and is the bridge out |
+| `f_out` | everything | arrow, GO | she is through the last door | bells, then 1.9 s later the game (`navGo`, `JAX.ht6.stay = 1` keeps a test in the room) |
 
 ## Add a lesson
 One row, anywhere after `18a_lessons` has loaded:
@@ -81,6 +84,19 @@ Not built. Each needs its own gesture row in `LESG` first, with the real control
 - opkit's floor is not in `solidAt`: grenades fell through it and went off 66 m below. Stopped for this place. **Every other opkit place still has this.**
 - Holding the button past .2 s without a pull is a CANCEL in the game; while THROW is up it is a throw. The fuse does not run in her hand.
 - The grenade button hangs on the weapon rail, which is hidden here, so this place puts it where it belongs itself, also after a turn of the phone.
+
+### The instructor (`12zzzz_ophowto5.js`)
+Four small ones on tyres (`HT5.at`: x, z, how awake he starts), one geometry, about 3 draws each, hidden beyond 24 m. Only the head moves. A success = one brow, a finished lesson = awake and a nod, for 1 to 2.4 s. The big one's head lands upright in room 4 and wakes up. No words, no sound.
+
+### Room 5, everything (`12zzzz_ophowto6.js`)
+- Every thing leaves a way round at the walls. Done but still standing before it (a jump on the spot, a slide too short): after 1.1 s the bar and the block sink, the beam lifts (`HT6.way`).
+- The block and the beam step out of the picture once she is past and the camera is not.
+- The finale does not use the crate, the key and the carrying: it is a run.
+
+### Found late, worth knowing
+- PICK UP is only offered for what she faces or within .45 m. A child stood in the open crate with the key at her heels: no button, no hint. The key is now offered at 1.1 m, all round (this place only).
+- Skipping OPEN, or a reload after it, left the KEY lesson without a key. The crate now bursts by itself.
+- Upright, the grenade button must stay well above the spot where the hand shows JUMP.
 
 ## The painted sheet
 `images/ui/lessons/sheet.webp`, made by `tools/lessons/sheet.py`: the fills are real paint cut from the carved icons, the outlines are laid by the script. The image service had no credit left, so no fully painted sheet could be made. Replace it with a painted one of the same 4 x 4 cells when that is possible.
