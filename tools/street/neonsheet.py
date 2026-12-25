@@ -65,8 +65,8 @@ K[4] = a
 # four beams, one over the other
 a = np.zeros((C, C, 3), np.float32); B = [iron(6, 1.05), chips(iron(7), SF(0), 31, .40, 60) * .9, chips(iron(8), SF(3), 37, .40, 60) * np.array([.95, .80, .8]), grade(SF(5), .52, .6, (1.05, .84, .92)) * (.55 + .45 * noise(9, 60)[..., None])]
 for i, b in enumerate(B):
-    y = i * 128; s = np.asarray(im_(b).resize((C, 256), Image.LANCZOS).crop((0, 60, C, 188)), np.float32) / 255; t = np.zeros((C, C, 3), np.float32); t[y:y + 128] = s; j = 170 + i * 47
-    t = rim(t, 0, y + 2, j, y + 125, 17); t = rim(t, j + 1, y + 2, C - 1, y + 125, 17); t = bolts(t, [(30, y + 64), (j - 28, y + 64), (j + 30, y + 64), (C - 30, y + 64)], 10); a[y:y + 128] = t[y:y + 128]
+    y = i * 128; s = np.asarray(im_(b).resize((C, 256), Image.LANCZOS).crop((0, 60, C, 188)), np.float32) / 255; t = np.zeros((C, C, 3), np.float32); t[y:y + 128] = s
+    t = rim(t, 0, y + 2, C - 1, y + 125, 17); t = bolts(t, [(30, y + 40), (30, y + 92), (C - 30, y + 40), (C - 30, y + 92)], 7); a[y:y + 128] = t[y:y + 128]   # ONE long plate a strip (a joint painted in here makes little bricks of every frame)
 K[5] = a
 K[6] = grade(PN(11), .85, .40, (1.12, .84, .92))
 # dark pipes side by side with collars (it also wraps round things)
