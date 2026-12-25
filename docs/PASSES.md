@@ -18,3 +18,10 @@ Working numbers (ours, not his; judge by eye beside the alley): about a tenth of
 6. DEBRIS: rubble, trash, puddle edges, things leaning in corners.
 7. STICKERS: dumb stickers, tags, notices, ads (carved style; none in the alley itself).
 A pass ships with a before / after pair and the alley beside it. Triangles and draws stay inside the budget.
+
+## What every room and outdoor place needs (Colin, Dec 24 2026)
+- Well designed geometric cyberpunk pieces in a balance: one BIG primary, a few secondary, many small tertiary ones. A composition, not an even spread.
+- Things that live: moving, floating, conveyor belts, things that open and close. One big mover leads, the small ones stay calm.
+- PHYSICAL NEON SIGNS, a lot more of them: real bent tubes on metal frames, brackets and cables, not pictures on a board. Very graphical, words that are drawn, never boring letters. The feeling of walking through New York or Tokyo at night, in our retro gothic cyberpunk style.
+- For the neon signs reference pictures come first (images/reference/neon/ when they are there), then the models are built close to them.
+- They count as the few bright accents of the rule above: dark wall, one great sign, its reflection on the wet ground.
