@@ -371,3 +371,57 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 
     Two whole runs each, off / on: the 8 standing views' heaviest 245k > 218k, moving heaviest 332 to 335k > 303 to 305k. Script on the street 24.9 and 22.2 ms off, 19.7 and 22.8 on (no dearer; the spread is too wide to say faster); a Mother Match 35.6, 36.7 / 36.7, 36.2 and the race 13.2, 13.5 / 14.1, 13.2 (it does not run there). Pictures `behind_fronts.jpg`, 19 views looked at: only the turning pickups differ. Straight down the street stays over 220k.
     Counting lesson: the ink and the mirror are drawn every 2nd or 3rd frame, so the middle of 6 frames can say a cut made things DEARER (it did: 91 > 111 draws). Take the mean of 24.
+54. **Four shaders in one frame when a new square lays its streets (open world, LOW): my own item 31 had broken the pre-compile** (`src/12zzzzzz_cityweld.js`, the wrapper round `layStreets`; `jax.cwelay` = '0' from the next load, no button of its own). `node tools/links.mjs city`: frame of 268 ms, 4 shaders of `streetGrid`. `layPump` (02_mega) is there to make those shaders while the new streets are hidden, but a piece that lies in the long street mesh (item 31) has `isMesh = false`, and three's `compile` walks past anything that is no mesh, without a word. So for most pieces it did nothing. Now a piece that is about to lay is a mesh again at once.
+    Second half: the first squares, laid under the loader, copied their materials before the ground's patches were on them, so the shaders made there were versions nobody asks for again. Patches first now, and the right ones are ready before she plays.
+
+    | open world, LOW | before | after |
+    |---|---|---|
+    | pieces that left the pre-compile without a shader | 6 to 12 of 12 a square | 0 |
+    | street shaders built at their first draw | 4 (2 of 3 watched runs) | 0 (2 of 2) |
+    | shaders built while she runs, `route.mjs city`, two runs each | 8, 8 | 4, 3 |
+    | script, ms | 37.8, 40.0 | 41.8, 39.0 (no change that can be told from the spread) |
+
+    Pictures `streetlay.jpg` (8 views, the same). Shaders held do not change (260 to 265 after 1,500 frames, line 250).
+    How it was found: `--spy=file` in `tools/links.mjs` runs a file in the game's own module before she plays and prints what it noted; each late shader now also says where she stood. **Trap for every weld: whatever has `isMesh = false` is invisible to `renderer.compile` too, not only to the draw.**
+    Still built in play: the shadow shaders of a grenade and of dropped loot, the octopus (58 to 140 ms each here).
+55. **The far downtown: only what is in the picture and thick enough to see, 24.5k > 9.4 to 11.2k triangles** (`src/12zzzz_farweld.js` `fwdPick`; LOW, city; the switch ONE FAR DOWNTOWN takes it all out, `jax.fwdpick` = '0' only this part, `JAX.farweld.pick` live). The one mesh went out whole at the slightest corner of it. Now each of its houses is cut in 10 m height bands, a band outside the picture or behind the houses is left out, and inside a band the triangles are sorted thick to thin, so the tail that would be thinner than .45 of a dot at that distance, on this screen, is not sent. Half of them were slivers under 20 cm, 3 % of the surface, 220 m away. Neon, signs, screens and lanterns always stay: they glow.
+    One run, off / on / on / off, mean of 24 frames each, sideways:
+
+    | looking (rad) | .9 | 1.35 | 1.8 | 2.25 | 2.7 | the other 9 |
+    |---|---|---|---|---|---|---|
+    | k triangles before | 230 | 245 | 254 | 268 | 232 | |
+    | after | 215 | 230 | 241 | 256 | 209 | the same |
+
+    Leaving bands out alone did little (one direction, 24k): along the street it really is in sight. The slivers are the win. Same draws. Two runs each: script 24.0, 23.1 > 23.0, 23.0 ms; its building (under the loader) 107, 140 > 154, 176 ms. Pictures `fardowntown.jpg`; 13 views from 45 to 340 m, one through a long lens: no difference found.
+    `triThin()` + `FWDT` can do the same for any far mesh: next the city's blocks (25k on that street), the far stairalley, the far tellies.
+56. **Nothing is drawn under the city's road, 5 to 9 draws and about 7k triangles less in EVERY frame** (`src/12zzzzzz_behind.js` `BHD.under`, `src/12z_pitjaws.js`; LOW, city; switch BEHIND THE HOUSES, `jax.bhunder` = '0' only this part, `JAX.BHD.under` live). The old ground world's mountain rings, haze and lights (00_core `farG`, 00c `cybL`) stand round the camera at the ground's height. The city's road is 200 m and more above them, so they went out in every frame and in the puddles' mirror, and nobody can see them there. They are hidden while the city's picture is drawn, and are there again right after it. Second find: the food pit's Slackjaws kept the one stand-in that the loader makes their shaders with, 400 m down, until she first came to the pit: 1.5k triangles a frame.
+    One run, off / on / on / off, mean of 24 frames each, the rings alone, k triangles / draws:
+
+    | looking (rad) | 0 | .9 | 1.8 | 2.7 | 3.6 | 4.5 | 5.4 |
+    |---|---|---|---|---|---|---|---|
+    | sideways before | 128/101 | 220/143 | 242/144 | 209/123 | 137/97 | 152/100 | 147/105 |
+    | after | 121/95 | 214/138 | 236/139 | 202/116 | 130/92 | 146/94 | 140/99 |
+    | upright before | 106/92 | 138/100 | 183/121 | 146/102 | 115/89 | 120/86 | 113/84 |
+    | after | 98/85 | 132/95 | 177/115 | 139/96 | 108/83 | 114/80 | 106/78 |
+
+    Heaviest moving frame, two runs each: 295, 289 > 282, 282k. Script 22.3, 21.4 > 22.2, 21.7 ms (the same). Pictures `underroad.jpg`; 13 views, from her corner, 60 and 150 m up and off all four corners of the city: the same. Pit walked to after the change: its five Slackjaws are there.
+57. **The street's standing things in cells: every direction of the sideways street is under 220k now** (`src/12zzzz_farthin.js`; LOW, city; switch STREET IN CELLS, `jax.farthin` = '0', live). The tram's line and stations, the boards over the road, the planting, and the places' far shapes and marks (62 meshes) went out whole at the slightest corner of them. Each index is now sorted once into cells (24 m, or the place's own pieces); a cell outside the picture or behind the houses is left out, and inside a cell the tail thinner than .45 of a dot is not sent (item 55's rule; what glows stays; an ink line counts as the 22 mm it is pushed out by).
+    One run, off / on / on / off, mean of 24 frames each, k triangles / draws, sideways:
+
+    | looking (rad) | 0 | .9 | 1.8 | 2.7 | 3.6 | 4.5 | 5.4 |
+    |---|---|---|---|---|---|---|---|
+    | before | 120/93 | 206/133 | 232/136 | 200/114 | 129/90 | 145/93 | 139/97 |
+    | after | 114/92 | 185/128 | 202/130 | 174/105 | 117/85 | 138/90 | 130/94 |
+
+    Heaviest moving frame, two runs each: 289, 289 > 241, 250k (still over the goal). Its own work: .1 ms a frame, measured directly. Script as a whole 16.5, 18.5 > 16.8, 20.1 ms: too wide a spread to say more. The sorting: one mesh a frame in the first second, 9 ms for the largest here. Pictures `streetcells.jpg`; 20 views (street, roofs, 60 to 220 m from the things themselves): no difference found but what moves by itself.
+    A place's far shape gives its pieces up to this list (`A.P.items` is emptied): `naaLod` filled its index anew at every turn of the head; that is gone too.
+58. **The title and the world share what takes no light: 9 to 12 shaders fewer to build on the way in** (`src/07_player.js` `STAGEFOG`, `src/00m_pshare.js` `bare`; next load: `jax.stagefog` = '0', `jax.psshadow` = '0'). Glows, points, sprites and lines came out as two shaders for two reasons that mean nothing: the title draws without fog, and it draws no shadows, which three.js writes at the top of every shader, also of those that never ask. The title now has a fog that starts 1000 km away, and the shadow lines don't count where nothing reads them. All else in the text must still be the same, letter for letter.
+
+    | LOW, held / built since the start | before | after |
+    |---|---|---|
+    | city, first play | 258, 257 / 384, 387 | 256, 256 / 375, 375 |
+    | city, as the title is left | 323 held | 306 held |
+    | title | 170, 171 held | 166 held (one run read) |
+    | Mother Match | 234, 234 held | 228 held (one run read) |
+
+    **A small win, not the one hoped for: the city still holds 256, over the line of 250.** Item 51's drop already threw most of the doubles out 8 s into play; what is saved is building them. After two trips to the title it held 278 without and 288 with this in one pair of runs, 279 and 274 in another: no change that can be told from the spread. Boot time: the same within the spread. Of the 116 held and not drawn in the city nearly all are real things that can come (loot, wrecks, the car's flames, her other guns, the summon puck); going lower means letting go and building again, which made crashes worse before. Picture `titlefog.jpg` (the arms and sparks move by themselves).

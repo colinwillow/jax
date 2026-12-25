@@ -307,14 +307,14 @@ In those matches robots crossed it 14 times (all north to south or back) and mac
 
 * Robots use it about once a match: only waves between HARBOUR and THE SINK gain by it, and those are chosen at random.
 * West to east nobody but a player has a use for it: no robot's way gets shorter.
-* A car that comes just as it leaves ends in the lake. In tests with the first version of the pads and signs three of 13 truck runs did; the signs and horn are the only warning.
+* (Corrected in build 7: a late car does not end in the lake.)
 * Not of the bridge: ten times in the 12 matches a robot stood 12 s or longer near the west jump (-140, -100), four times at (-140, -60). Not looked into.
 
 ### Not checked
 
 A real phone; online with friends; how the horn sounds; hovering under it; a siege held sideways.
 
-Tools: `tools/battle/longwave_bridge.js` (`lwbAt`, `lwbDrive`, `lwbRide`, `lwbJump`, `lwbCome`, `lwbWatch`), views `b1` to `b6` in `longwave_eyes.js`.
+Tools: `tools/battle/longwave_bridge.js` (`lwbAt`, `lwbDrive`, `lwbRide`, `lwbJump`, `lwbCome` (nobody at the wheel: the pads do not see it), `lwbLate`, `lwbWatch`), views `b1` to `b6` in `longwave_eyes.js`.
 
 ## BUILD 6: what the roads are made of
 
@@ -358,3 +358,38 @@ Turning roads change over in rough patches, not on a line. The lane paint is wor
 ### Not checked
 
 A real phone; a siege held sideways; cars or wasps of the machines hitting the trestles on purpose.
+
+## BUILD 7: late cars, robots at an edge, lighter yards, broken edges
+
+**A late car is thrown across.** 2.5 s before the bridge goes (`LWSW.fly`) the four launch pads wake and the signs change to the jump: road until then, jump from then on, nothing in between. No barrier is needed. Measured with `lwbLate` (the game's own frames, somebody at the wheel, truck at 30 m/s): four ways, eight moments each, from 4 s before the turn to 4 s after its start. 30 of 32 got over. The two others came from the east while the bridge still lay still: that road meets it at 14.5 degrees and the test does not steer. The three of 13 "in the lake" of build 5 were driven without anybody in the car, and the pads ignore an empty one.
+
+**Robots that stood at an edge.** The next point of the net is picked by distance; now and then a cliff, a ramp's wall or the end of the walking grid lies before it. Found by logging every robot that got nowhere for 8 s, with its last 17 s:
+
+| where | why |
+|---|---|
+| foot of the west jump (-132, -96) | the point lies behind the ramp's wall |
+| rim of the mountain (-76, -28), 15 m up | the next road point is at the foot of the cliff. One robot stood there for over three minutes |
+| lip of a bridge raised by the lever (-47, -138) | no walking grid over the gap: it ran to and fro |
+| a dip at (-106, -130), the middle (17, -3) | the same as the first |
+
+* Over the lever's bridges they walk along the middle now, like on the turning one (`lwsLever`).
+* Who is on its way, shoots at nobody and gets nowhere for 5 s (11 s near its own Mother) jumps with its own jets to a point nearer to its goal, over what lies between (`lwhWatch`, `LWH`; off: `&lwhop=0`).
+* Two points of the net are taken out (`LWH.skip`): (-126, -71) and (-126, -62), behind the wall of the west jump's ramp. Who had jumped away from there was sent back to them.
+* Tried and thrown out: only points one can walk to straight; leaving out for the rest of the match what somebody could not reach. Both made whole waves run to and fro between two points.
+
+**12 matches with this build** (sides turned 0, 1, 2; machines at medium; 327 to 451 s, no errors; before the point (-126, -62) was taken out):
+
+| home | place | wins | (build 5) |
+|---|---|---|---|
+| HIGHROCK | 2.67 | 2 | 2.67, 2 |
+| HARBOUR | 2.33 | 4 | 2.08, 5 |
+| THE SINK | 2.67 | 2 | 2.58, 2 |
+| THE BANK | 2.33 | 4 | 2.67, 3 |
+
+By side number 2.08, 2.67, 2.42, 2.83; by type walkers 2.08, towers 2.42, cars 2.67, wasps 2.83. Robots that stood 12 s or longer on their way: 2 in 12 matches (build 5: more than 14), none of them at the west jump; four stood 8 s or more, one of those at (-126, -62)'s wall. 221 jumps, 18 a match, most at HIGHROCK's rim (-150, -220) and out of the yards. One robot was 15 s in the lake.
+
+Weak: on the high south road (20 to 50, 288) two robots still stood up to 16 s; the walking grid ends before it, why they did not jump is not known.
+
+**Lighter.** A yard's dressing (14,600 triangles at HARBOUR), the big boards and the jumps' gates were each one piece that was drawn whole, also what lay behind her. On phones they are cut into squares of 24 m (`lwvSplit`, `LWVS.cell`; as before: `&lwsplit=0`). Still one draw. HARBOUR upright with 11 robots at it, three directions: 176, 138 and 187k triangles, 82 to 105 draws (before: up to 214k). Eight views of the yards with and without it: no difference to be seen.
+
+**Broken edges** (picture `b7_road_ends.jpg`; 12zzzzzz_edges, docs/ROAD_PIECES.md) are on here now (`EDG.lw`), together with the roads' surfaces: ten road ends are chewed, cracked and overgrown, 25 kerb stones are gone, the yards' floors crumble at their borders.
