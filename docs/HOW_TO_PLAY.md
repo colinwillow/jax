@@ -81,7 +81,7 @@ Not built. Each needs its own gesture row in `LESG` first, with the real control
 
 ### Room 4, the far room: what this place does differently (`12zzzz_ophowto4.js`, all of it only while she is in here)
 - The game's quick throw always flies its full 24 m. While THROW / PULL BACK is up, a throw roughly towards the target lands on it (`ht4Kind`) and goes off on touching it.
-- opkit's floor is not in `solidAt`: grenades fell through it and went off 66 m below. Stopped for this place. **Every other opkit place still has this.**
+- opkit's floor was not in `solidAt`: grenades fell through it and went off 66 m below. Now stopped in every opkit place (`12zzzz_opkit.js`).
 - Holding the button past .2 s without a pull is a CANCEL in the game; while THROW is up it is a throw. The fuse does not run in her hand.
 - The grenade button hangs on the weapon rail, which is hidden here, so this place puts it where it belongs itself, also after a turn of the phone.
 
@@ -106,6 +106,10 @@ Four small ones on tyres (`HT5.at`: x, z, how awake he starts), one geometry, ab
 
 ## Handover (Dec 25)
 
+**The light** (docs/PASSES.md). `times` in `opDef('howto')` = day, evening, night (the default), dream: about a quarter to a half of the kit's own light, so the hour only tints dark surfaces. One warm lamp glides to what the arrow means (room 1 spends light 11 on it, the others their 10; `HTO_W` is its colour). Floors are a third darker than before, the throwing lines too. Mean brightness upright in dream: 65 to 95, the night alley 56.
+
+**Grenades** land on the floor in every opkit place: `solidAt` in `12zzzz_opkit.js` asks the same floor as her feet (`def.floor`). Checked by throw in noodle lane, stair alley and canal; the night alley (not an opkit place) was right already. When testing: a blast at her feet throws her 8 m up, so measure from the floor, not from her.
+
 **What stands.** Five rooms, 27 lessons, from the first tile to the last door, which loads the normal game. `?sb=howto`, the HOW TO PLAY row in the PLAY menu, LESSONS in the debug panel forgets what was seen. It does not start by itself for new players.
 
 **Parts.** `18a_lessons.js` = the lesson system, nothing about the place in it. `12zzzz_ophowto.js` = room 1 and what the rooms share; `..2` crate, key, carrying; `..3` gun; `..4` grenades; `..5` the instructor; `..6` the finale, the street and the tree outside.
@@ -125,4 +129,4 @@ Four small ones on tyres (`HT5.at`: x, z, how awake he starts), one geometry, ab
 - The finale's length for a real player (the brief says 30 to 60 s).
 - The look: rooms 4 and 5 have dressed walls now (`htoWalls` in part 1: piers, pipe, windows, machines). Room 2 is too full of things for that helper, room 3 has its targets on the walls; both still want a pass of their own. The dark towers behind the walls (`opSkyline`) are flat shapes, in every opkit place.
 - The first vehicle, blades and hover board lessons are not begun. `lesDef` with `when` is made for them.
-- In every other opkit place the floor does not stop grenades (read from the code, not tested); here `solidAt` is wrapped in `..4`.
+- The bright bits left: the three tiles of room 1 (they are the target), the pink on her and on the floor of room 2. Room 2's gate fills the picture upright.
