@@ -384,3 +384,13 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
     Pictures `streetlay.jpg` (8 views, the same). Shaders held do not change (260 to 265 after 1,500 frames, line 250).
     How it was found: `--spy=file` in `tools/links.mjs` runs a file in the game's own module before she plays and prints what it noted; each late shader now also says where she stood. **Trap for every weld: whatever has `isMesh = false` is invisible to `renderer.compile` too, not only to the draw.**
     Still built in play: the shadow shaders of a grenade and of dropped loot, the octopus (58 to 140 ms each here).
+55. **The far downtown: only what is in the picture and thick enough to see, 24.5k > 9.4 to 11.2k triangles** (`src/12zzzz_farweld.js` `fwdPick`; LOW, city; the switch ONE FAR DOWNTOWN takes it all out, `jax.fwdpick` = '0' only this part, `JAX.farweld.pick` live). The one mesh went out whole at the slightest corner of it. Now each of its houses is cut in 10 m height bands, a band outside the picture or behind the houses is left out, and inside a band the triangles are sorted thick to thin, so the tail that would be thinner than .45 of a dot at that distance, on this screen, is not sent. Half of them were slivers under 20 cm, 3 % of the surface, 220 m away. Neon, signs, screens and lanterns always stay: they glow.
+    One run, off / on / on / off, mean of 24 frames each, sideways:
+
+    | looking (rad) | .9 | 1.35 | 1.8 | 2.25 | 2.7 | the other 9 |
+    |---|---|---|---|---|---|---|
+    | k triangles before | 230 | 245 | 254 | 268 | 232 | |
+    | after | 215 | 230 | 241 | 256 | 209 | the same |
+
+    Leaving bands out alone did little (one direction, 24k): along the street it really is in sight. The slivers are the win. Same draws. Two runs each: script 24.0, 23.1 > 23.0, 23.0 ms; its building (under the loader) 107, 140 > 154, 176 ms. Pictures `fardowntown.jpg`; 13 views from 45 to 340 m, one through a long lens: no difference found.
+    `triThin()` + `FWDT` can do the same for any far mesh: next the city's blocks (25k on that street), the far stairalley, the far tellies.
