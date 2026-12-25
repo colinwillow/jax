@@ -92,7 +92,7 @@ K[15] = drips(iron(17, .82) * np.array([.92, .90, 1.1]), 12, 14)
 # the ventilator: from the downtown sheet's own painting
 F = Image.open('images/street/downtown.webp').convert('RGB'); s = F.width / 2048 * 340; K[11] = grade(F.crop((round(2 * s) + 1, round(2 * s) + 1, round(3 * s) - 1, round(3 * s) - 1)).resize((C, C), Image.LANCZOS), .82, .45, (1.12, .86, .88))
 out = Image.new('RGB', (C * 4, C * 4))
-for i, a in enumerate(K): out.paste(im_(np.clip(a, 0, 1) ** 1.22 * 1.06), (i % 4 * C, i // 4 * C))
+for i, a in enumerate(K): out.paste(im_(np.clip(a, 0, 1) ** 1.22 * {2: 1.3, 3: 1.4, 5: 1.15, 8: 1.75, 9: 1.3, 10: 1.2}.get(i, 1.06)), (i % 4 * C, i // 4 * C))
 if len(sys.argv) > 1: out.resize((1400, 1400), Image.LANCZOS).save(sys.argv[1]); sys.exit()
 S = out.resize((1024, 1024), Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.2, 60, 2)); S.save('images/street/neonmetal.webp', quality=88, method=6); ImageOps.flip(S).save('/tmp/nm.png')
 subprocess.run(['node', os.environ.get('ENC', 'tools/decals/encode.mjs'), '/tmp/nm.png', 'images/street/neonmetal.ktx2'], check=True); os.remove('/tmp/nm.png')
