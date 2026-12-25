@@ -867,7 +867,7 @@ function chbTick(dt) { const live = chbLive(); CHB.live = live; if (typeof TBAY 
 stageAnim.push(() => chbTick(Math.min(.05, typeof DBG !== 'undefined' && DBG.dt ? DBG.dt : 1 / 60)));
 // leaving the title: the set disposed (it rebuilds when the title comes back)
 function chbFree() { const T = new Set(), M = new Set(); for (const k of ['g', 'kitG', 'pieceG']) { const R = CHB[k]; if (!R) continue; if (R.parent) R.parent.remove(R);
-    R.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const m of o.material ? [].concat(o.material) : []) { M.add(m); for (const q in m) if (m[q] && m[q].isTexture) T.add(m[q]); if (m.uniforms) for (const u in m.uniforms) { const v = m.uniforms[u].value; if (v && v.isTexture) T.add(v); } } }); CHB[k] = null; }
+    R.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.skeleton) o.skeleton.dispose(); /* the four arms' bone textures: they stayed, 4 more with every trip through the title */ for (const m of o.material ? [].concat(o.material) : []) { M.add(m); for (const q in m) if (m[q] && m[q].isTexture) T.add(m[q]); if (m.uniforms) for (const u in m.uniforms) { const v = m.uniforms[u].value; if (v && v.isTexture) T.add(v); } } }); CHB[k] = null; }
   /* (the memory pass) every painted canvas + texture + material goes too: nothing title-only stays alive in play (iOS memory kills); a title return repaints */
   for (const t of [CHB.atlas && CHB.atlas.map, CHB.atlas && CHB.atlas.emi, CHB.decTex, CHB.holoTex]) if (t) T.add(t);
   if (typeof RING !== 'undefined' && RING.capM) { RING.capM.map = RING.capM.emissiveMap = null; RING.capM.needsUpdate = true; } /* the ring menu's posts share the atlas (hidden in play): re-given it by the next build */
