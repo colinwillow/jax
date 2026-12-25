@@ -52,7 +52,8 @@ Eight signs, one great one to a view. Six hang flat on a wall that stands straig
 
 - **On arms** (`{ arm: metres }`, the part `rear` in neon.js): only BYTES and FLAT have a back and arms. The wall must be on the left of those who read it.
 - **A new place:** one line in `NSCT.at`: kind, a point in front of the wall, the way to the wall (N, S, E, W), height, size. The sign finds the wall itself and stops where its whole width would touch.
-- **The wet ground:** one mesh, one draw, only for the nearest sign within 95 m. Each of its 11 longest tubes gives four thin torn streaks in its own colour, mirrored from where the camera is. A burst tube loses its streaks. 22 % by day. It takes about 0.2 ms a frame on the build machine; not measured on a phone.
+- **The wet ground:** one mesh, one draw, only the nearest sign within 95 m. ONE long soft smear from the foot of the wall over the kerb to her feet: the sign's main colour with a little of its second to one side, a bright heart, soft skirts. Broken by the road's own wet patches (`nscCov` = `stCov` of 12z_street read on the CPU). SCREEN blend, so painted road letters stay clean. 8 % by day. Burst tubes take their share away. About 0.2 ms a frame on the build machine; not measured on a phone. (Many thin streaks were tried first: they stood in the road like grass.)
+- **Free words:** signs hang above lamp posts and masts; `{ out: metres }` takes one off the wall where the house has pipes (KICKS).
 - **Broken signs** hang there again after 45 s, once she is 48 m away.
 - **The street gate** (`tools/streetgate.mjs`): the signs cost 2 MB of textures and at most 2 draws in a view. The gate as a whole FAILS on textures, and it did so before them: main without the signs in the city +4.9 / +5.6 MB over build 3259, with them +6.9 / +7.7, allowed 3. The baseline was not changed.
 - Found on the way: `STREET.put(...).remove()` did nothing for things with no solid body. Fixed in `12zzz_street.js`.
@@ -61,6 +62,6 @@ Eight signs, one great one to a view. Six hang flat on a wall that stands straig
 All eight signs are made and hang in the city. Picture: `images/feedback/bigpush/neon/04_city_beside_the_alley.webp`. Open, most useful first:
 1. **Never seen on a real phone**, and nobody has listened to the sounds.
 2. **The city round the signs is brighter and flatter than the alley.** The signs hold up beside it; the lit windows and pale road take the calm away. That is the walls' and road's work, not the signs'.
-3. DUMMY: a lamp post crosses the lettering from straight ahead.
+3. SLURP, FLAT and FIXED-ISH hang high: upright, close by, their tops leave the picture.
 4. Models: SLURP's fingers are looser than the drawing, FIXED-ISH's far flames are angular. A frame's plates come from `beam`: one painted plate a piece, very uneven lengths; never paint a joint into the sheet's strips.
 5. If Kilo's shop moves (`docs/CITY_HEART_PLAN.md`), FIXED-ISH should move with it: one line in `NSCT.at`.
