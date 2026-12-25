@@ -421,7 +421,22 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
     |---|---|---|
     | city, first play | 258, 257 / 384, 387 | 256, 256 / 375, 375 |
     | city, as the title is left | 323 held | 306 held |
-    | title | 170, 171 held | 166 held (one run read) |
+    | title | 170, 171 held | 166, 168 held |
     | Mother Match | 234, 234 held | 228 held (one run read) |
 
     **A small win, not the one hoped for: the city still holds 256, over the line of 250.** Item 51's drop already threw most of the doubles out 8 s into play; what is saved is building them. After two trips to the title it held 278 without and 288 with this in one pair of runs, 279 and 274 in another: no change that can be told from the spread. Boot time: the same within the spread. Of the 116 held and not drawn in the city nearly all are real things that can come (loot, wrecks, the car's flames, her other guns, the summon puck); going lower means letting go and building again, which made crashes worse before. Picture `titlefog.jpg` (the arms and sparks move by themselves).
+59. **The horizon by the slice, and the repeated things behind her: about 14k triangles less in the match, 5 to 13k in the street** (new part `src/12zzzzzz_ringcut.js`, LOW; switch HORIZON BY THE SLICE, `jax.ringcut` = '0', live `JAX.ringcut.on`). The skylines, the sky's dome, the night rings and the sea floor stand all the way round her and went out whole, in every place. Each is now laid out once in 32 slices of the compass, twice over, so what the picture holds is always one stretch in one call (item 41's far mountains did this already). And the trees by the road, the car's springs and arms, the wasps, chips and debris each go out as one list: it now ends at the last one in the picture, and is not sent when all are behind her. Shadows and the mirror ask for themselves.
+
+    Same run, off / on / on / off, 24 frames each, sideways, in thousands of triangles / draws:
+
+    | direction | Mother Match off | on | street off | on |
+    |---|---|---|---|---|
+    | 0 | 239/124, 238/123 | 236/118, 235/118 | 113/91, 113/92 | 105/90, 105/91 |
+    | .9 | 234/111, 218/106 | 215/105, 208/103 | 190/130, 189/129 | 184/130, 183/130 |
+    | 1.8 | 196/97, 182/100 | 170/90, 169/92 | 213/130, 213/131 | 206/132, 206/132 |
+    | 2.7 | 206/117, 202/115 | 185/110, 186/109 | 191/110, 192/111 | 179/108, 179/108 |
+    | 3.6 | 171/104, 183/104 | 157/98, 167/100 | 132/89, 132/89 | 119/87, 119/87 |
+    | 4.5 | 157/94, 160/92 | 147/86, 149/86 | 139/92, 139/90 | 131/90, 130/88 |
+    | 5.4 | 173/108, 165/104 | 156/104, 156/103 | 134/96, 135/96 | 128/96, 128/97 |
+
+    The moving route, two runs each: match 230, 236k > 202, 223k (heaviest 277, 328k > 266, 294k); street 129, 129k > 119, 119k (heaviest 248, 244k > 235, 236k). Script time not dearer: match 30.7, 27.6 > 29.6, 27.1 ms, street 20.7, 19.5 > 17.6, 17.0 ms (software drawing; only good side by side). The fun track was measured too, but the race moved too much between the four parts to give a number. **The match's and the street's heaviest moving frames are still over 220k.** Pictures `ringcut.jpg`: 19 views in the match and 19 in the street; what differs is what moves by itself (leaves, flags, reeds). In two high test views a base's walls went missing: also with the switch never touched and, in the other order, with it off. That is `tsBehind`, which goes by the game's own camera; the test's camera floated 45 m above it.
