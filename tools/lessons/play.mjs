@@ -51,7 +51,7 @@ let TOK = 0; const W0 = W; /* the run itself is read again for every job, so a c
   if (await has('typeof HT4 !== "undefined"')) { const T4 = () => J(() => JSON.stringify([JAX.ht4.down, JAX.op.OPK.on.her.map(v => +v.toFixed(1)), JAX.les.LES.ghostly]));
     if (!past('toss')) await step('toss', async () => { await to(0, 87, .5); await J(() => JAX.les.yaw(0)); await see('THROW'); await nade(0); await W(2600); console.log('   toss', await T4()); }, 45000);
     if (!past('sling')) await step('sling', async () => { await to(0, 90, .5); await J(() => JAX.les.yaw(0)); await see('SLING'); await nade(110, 'pull'); await W(900); await pic('hit'); await W(2200); console.log('   sling', await T4()); }, 60000);
-    if (!past('out4')) await step('out4', async () => { await to(0, 101.6, .5); await J(() => JAX.les.yaw(0)); await drive(.6, 0, -1); }, 40000); 
+    if (!past('out4')) await step('out4', async () => { if ((await st()).her[2] < 101) await to(0, 101.6, .5); await J(() => JAX.les.yaw(0)); await drive(.6, 0, -1); }, 40000); 
     /* ROOM 5, the finale: one run. face = straight on, down the lane */ if (await has('typeof HT6 !== "undefined"')) { await J(() => { JAX.ht6.stay = 1; }); const face = () => J(() => JAX.les.yaw(0)), T6 = Date.now();
       await step('f_jump', async () => { await to(0, 109.6, .7); await face(); await see('F1'); await tap(1); await W(500); }, 30000);
       await step('f_djump', async () => { await J(() => JAX.op.stand(0, 0, 115.6, 0)); await see('F2'); await tap(2); await W(700); }, 30000);
