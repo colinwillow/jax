@@ -68,7 +68,27 @@ One draw a model, colour and distance: hers, the flying ones and the others' are
 
 A grenade already sent three spare zeros; they are now kind, style and fuse (0..9), each one digit, so not one byte more. Others see the same machine in the thrower's home colour (`netTeamCol`; the sheet's pink is turned to that colour once), her own side's stay pink. An older build ignores the numbers.
 
-The EMP flies on its own list (12zzx_empnade), so it has two small events a throw: `xg` { n, p, v } = thrown, the others fly their own copy from the same start; `xb` { n, p } = it burst here, the same burst on every phone (walkers stop, cameras sleep, missiles pop) minus the .5 damage, which only the thrower's phone deals. A copy never bursts by itself: without the word it is taken away after 9 s. (`eb` belongs to the end screen.) Hive robots in the battle modes do not react to an EMP, online or alone.
+The EMP flies on its own list (12zzx_empnade), so it has two small events a throw: `xg` { n, p, v } = thrown, the others fly their own copy from the same start; `xb` { n, p } = it burst here, the same burst on every phone (walkers stop, cameras sleep, missiles pop) minus the .5 damage, which only the thrower's phone deals. A copy never bursts by itself: without the word it is taken away after 9 s. (`eb` belongs to the end screen.) What it does to robots in the battles: the next section.
+
+## The EMP and robots (`src/16zz_empfreeze.js`, table `EMF`)
+
+In MOTHER MATCH (both maps), BATTLEGROUND, LONGWAVE and THE PIT the burst stops every enemy robot within 7 m (5 in the pit): it stands still, sags, its lamps go out, it crackles and spits sparks; in the last .4 s it shakes itself and goes on.
+
+| | held |
+|---|---|
+| walkers, all small robots, flyers (they sink .55 m, never to the ground) | 3 s |
+| BIG LUG, brutes; robots merged from three in the pit | 1.5 s |
+| turrets, BIG GUN | 3 s |
+| hives, the BIG HIVE, wasp towers themselves, walls, Mothers, what is built onto a hive, cars | not at all |
+
+- After it the same robot is safe for 6 s (`again`). The thrower's own robots never mind it.
+- A robot in the air comes down first. A team of robots lets go.
+- Held = its frame is 1/10000 s long (`tiny`), so walk, aim and gun wait where they were.
+- **Online:** every phone hears the burst (`xb`), only the match's owner decides, and tells the others robot by robot (`A` row, `emp`). In the pit the thrower's phone sends a wish, the owner answers with an event. The friend's phone shows it about half a second later. Tried with two browsers, both ways, in MOTHER MATCH and the pit.
+- The machine heroes never throw an EMP today. If one ever does: put `side` on the thrown thing (`EMN.L`), the rest works.
+- **Fair:** 24 matches of the Mother Match in which both sides burst one in the enemy's thickest crowd every 12 s: 13 : 11.
+- Not tried: BATTLEGROUND and LONGWAVE with it, by hand; BIG GUN held, watched. Picture: `images/feedback/emp/emp_stops_robots.jpg` (held, near, 3 s later).
+- Switch: EMP STOPS ROBOTS, debug panel, ENEMIES.
 
 ## Add one
 

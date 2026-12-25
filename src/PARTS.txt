@@ -527,6 +527,7 @@
 12zzzz_opscrap
 12zzzz_opplay
 12zzzz_ophowto
+12zzzz_ophowto2
 12zzzz_oppark
 12zzzz_cityplaces
 12zzzz_bigshop
@@ -677,5 +678,6 @@
 16z_nettower
 16z_nadebots
 16zz_bank
+16zz_empfreeze
 17b_endscreen
 18a_lessons

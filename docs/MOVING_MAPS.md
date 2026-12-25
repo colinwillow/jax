@@ -64,6 +64,7 @@ Times: `CHMAP.at`. The parts: `chgPlan`. The robots' two ways in each phase: `ch
 `CHMAP.at[2]` = 334 (the warning is 4 s of it). The walls: `MVK.yardwall` (`12zzzzzz_moving2`), ids `yard0`, `yard1`; the base is built without its front there (`TS.P.base.front`), THE YARD's is untouched. Button THE END NOW.
 - **Nobody jumps any more:** `MVO` = the most a part may move a body: 11 to 24 m/s to the side, 13 up; it keeps the speed it got. Under the falling tower at most .49 m a frame (was 1.8), and she ends free, never inside.
 - `mvBoxes`: a fall inside a box's edge does not lift her on top of it. `TS.still`: no river pull in the pits (it took her through the wall).
+- **Felt from up on it:** a floor going down breaks loose (`chgDrop`, table `CHGJ`): one hard jolt at 4:00, three at the end, each a thud with dust out of all edges; chips on it slide 1.3 m and robots are thrown off their step, towards the river on both banks. Low lamps let into the rims flash in turn (`rimlamps`). The drop is read from the clock alone. She goes down with it, never inside it, at most .05 m a frame. Picture: `build4_floor_jolt.jpg`.
 - `TS.bare`: bare earth where the walls land, or grass grows through the boards.
 
 ## Two phones
@@ -76,7 +77,6 @@ Phone upright, LOW, six cameras in each of the four phases, up to 25 robots: at 
 - A real phone; sound (groan, horn, landing are synth) by ear; cars and rockets on the walls that fold; hero bots on a moving part, watched.
 - Who stands in a pit when the end comes has to jump out.
 - The ground as it is walked on is not a perfect mirror: its grid (`RDK.gs` 2.5 m) starts at the roads' box, not on the river's middle, so heights differ by up to .3 m, .6 near the towers. No measurable effect. To mend: in `rdTerrainG` (12z_roads) shift `z0` so that `O.z` lies on a node, for this map only.
-- From the court itself, at eye level, the sinking floors are hard to see; the walls and the horn tell it.
 - **The truck** was not carried by any moving part and crept off it: its middle stands 1.43 m over its wheels, the kit counted up to 1.4 m as standing. Fixed in `mvTall` (LONGWAVE build 5).
 - `next` of the crane (its RUN button) turns on in one direction; the plan swings there and back.
 
