@@ -625,6 +625,7 @@
 12zzzzzz_carbalance
 12zzzzzz_edges
 12zzzzzz_roadweld
+12zzzzzz_ringcut
 12zzzzzz_herjumps
 12zzzzzz_hoverjets
 12zzzzzz_behind
