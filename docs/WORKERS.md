@@ -1,5 +1,7 @@
 # WORKERS: when to start a fresh one, and how to hand over
 
+> **THE BIG PUSH IS OVER (Colin, Dec 25).** The weekly limit was used up and he pressed the reset. From now on usage is spent carefully: nobody has free rein any more, neither the orchestrator nor a worker. A worker finishes the job it was given, reports, and then WAITS for a message. No next item, no extra pass, no new job without Colin's go.
+
 A worker re-reads its whole history on every step it takes, so a long history makes every small step cost more. (Colin, Dec 23 2026: workers get an "expiration date".)
 
 ## The rule (the orchestrator checks it BEFORE handing out a job)

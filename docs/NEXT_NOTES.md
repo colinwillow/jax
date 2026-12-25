@@ -1,4 +1,7 @@
 # FOCUS UNTIL THE WEEKLY RESET: MULTIPLAYER (Colin, Dec 24)
+
+> **THE BIG PUSH IS OVER (Colin, Dec 25).** The weekly limit was used up and he pressed the reset. From now on usage is spent carefully: nobody has free rein any more, neither the orchestrator nor a worker. A worker finishes the job it was given, reports, and then WAITS for a message. No next item, no extra pass, no new job without Colin's go.
+
 Colin: the rest of the allowance goes into multiplayer: maps that look, feel and play super cool; rock solid; levels that change, bend, break or move; interesting modes; building and robots that work really well; menus and online sync; racing, combat and the special modes and maps.
 
 | area | who | first |
@@ -47,3 +50,10 @@ Kept for later (his ideas, not started):
 - **THE EVIL SCREENS:** an AI has everybody glued to TVs; you shut the screens down. Could be the thread through the alley-size places.
 - The ball game keeps the name SMASHBALL (Colin, Dec 24).
 - Plain (undressed base) versions of the other heroes are coming from Colin, for outfits.
+
+## Left over on Dec 24, for after the reset
+- HOW TO PLAY: the looks pass is NOT done. Rooms still pale purple in DREAM; wanted: docs/PASSES.md, dark walls and floors, wet ground, one light on what she does next, beside the alley, all five rooms. A fresh worker.
+- Grenades fall through the floor in the other opkit places (read from the code; mended only in the how to play). His rule: whatever is thrown always lands. Mend for all, test in three places.
+- BATTLEGROUND: the player's side still wins a little too often (34 of 96, even is 24). docs/BATTLEGROUND.md says where to look.
+- CITY HEART: two layouts drawn (docs/CITY_HEART_PLAN.md). Proposed to Colin: plan A again, with the tall houses staying and the places built into them. Waits for his yes.
+- City streets darker and wetter, so the neon signs reflect like in the alley (an idea told to Colin, no yes yet).
