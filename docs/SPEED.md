@@ -405,3 +405,13 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
     | after | 98/85 | 132/95 | 177/115 | 139/96 | 108/83 | 114/80 | 106/78 |
 
     Heaviest moving frame, two runs each: 295, 289 > 282, 282k. Script 22.3, 21.4 > 22.2, 21.7 ms (the same). Pictures `underroad.jpg`; 13 views, from her corner, 60 and 150 m up and off all four corners of the city: the same. Pit walked to after the change: its five Slackjaws are there.
+57. **The street's standing things in cells: every direction of the sideways street is under 220k now** (`src/12zzzz_farthin.js`; LOW, city; switch STREET IN CELLS, `jax.farthin` = '0', live). The tram's line and stations, the boards over the road, the planting, and the places' far shapes and marks (62 meshes) went out whole at the slightest corner of them. Each index is now sorted once into cells (24 m, or the place's own pieces); a cell outside the picture or behind the houses is left out, and inside a cell the tail thinner than .45 of a dot is not sent (item 55's rule; what glows stays; an ink line counts as the 22 mm it is pushed out by).
+    One run, off / on / on / off, mean of 24 frames each, k triangles / draws, sideways:
+
+    | looking (rad) | 0 | .9 | 1.8 | 2.7 | 3.6 | 4.5 | 5.4 |
+    |---|---|---|---|---|---|---|---|
+    | before | 120/93 | 206/133 | 232/136 | 200/114 | 129/90 | 145/93 | 139/97 |
+    | after | 114/92 | 185/128 | 202/130 | 174/105 | 117/85 | 138/90 | 130/94 |
+
+    Heaviest moving frame, two runs each: 289, 289 > 241, 250k (still over the goal). Its own work: .1 ms a frame, measured directly. Script as a whole 16.5, 18.5 > 16.8, 20.1 ms: too wide a spread to say more. The sorting: one mesh a frame in the first second, 9 ms for the largest here. Pictures `streetcells.jpg`; 20 views (street, roofs, 60 to 220 m from the things themselves): no difference found but what moves by itself.
+    A place's far shape gives its pieces up to this list (`A.P.items` is emptied): `naaLod` filled its index anew at every turn of the head; that is gone too.
