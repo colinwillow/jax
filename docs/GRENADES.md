@@ -86,6 +86,8 @@ In MOTHER MATCH (both maps), BATTLEGROUND, LONGWAVE and THE PIT the burst stops 
 - Held = its frame is 1/10000 s long (`tiny`), so walk, aim and gun wait where they were.
 - **Online:** every phone hears the burst (`xb`), only the match's owner decides, and tells the others robot by robot (`A` row, `emp`). In the pit the thrower's phone sends a wish, the owner answers with an event. The friend's phone shows it about half a second later. Tried with two browsers, both ways, in MOTHER MATCH and the pit.
 - The machine heroes never throw an EMP today. If one ever does: put `side` on the thrown thing (`EMN.L`), the rest works.
+- **Fair:** 24 matches of the Mother Match in which both sides burst one in the enemy's thickest crowd every 12 s: 13 : 11.
+- Not tried: BATTLEGROUND and LONGWAVE with it, by hand; BIG GUN held, watched. Picture: `images/feedback/emp/emp_stops_robots.jpg` (held, near, 3 s later).
 - Switch: EMP STOPS ROBOTS, debug panel, ENEMIES.
 
 ## Add one
