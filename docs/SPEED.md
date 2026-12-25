@@ -440,3 +440,12 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
     | 5.4 | 173/108, 165/104 | 156/104, 156/103 | 134/96, 135/96 | 128/96, 128/97 |
 
     The moving route, two runs each: match 230, 236k > 202, 223k (heaviest 277, 328k > 266, 294k); street 129, 129k > 119, 119k (heaviest 248, 244k > 235, 236k). Script time not dearer: match 30.7, 27.6 > 29.6, 27.1 ms, street 20.7, 19.5 > 17.6, 17.0 ms (software drawing; only good side by side). The fun track was measured too, but the race moved too much between the four parts to give a number. **The match's and the street's heaviest moving frames are still over 220k.** Pictures `ringcut.jpg`: 19 views in the match and 19 in the street; what differs is what moves by itself (leaves, flags, reeds). In two high test views a base's walls went missing: also with the switch never touched and, in the other order, with it off. That is `tsBehind`, which goes by the game's own camera; the test's camera floated 45 m above it.
+60. **The street gate's 5 MB: where they came from** (`tools/check.sh --street`; line of build 3259, 92.3 MB at the start / 96.1 after every place). Build 3259 and today's were run side by side with `route.mjs --tex`. New since then, in MB: her anime mouth's sheet 1.3, the grenades' sheet 1.3 (never drawn on that walk), her jetpack's paint 1.3, the hive robots' own paint .8 (never drawn there either), a robot lamp picture .1, and the neon signs (theirs, agreed).
+
+    | LOW | at the start | after every place |
+    |---|---|---|
+    | the old line, 3259 | 92.3 | 96.1 |
+    | before | 99.2 | 103.8 |
+    | after | 97.2 | 101.8 |
+
+    The mouth's sheet and the grenades' now have a compressed phone copy (`tools/lowsheets.mjs`, 1.3 > .3 MB each, the finer coder). Another player's turned grenade colours are painted from the plain file, so those stay plain. **Kept:** the jetpack's and the robots' paint are drawn in code in her own colours, so they can't come compressed; both are on something that can turn up at any moment, and making them then would be a hitch. The new line is saved with that reason. Picture `twosheets.jpg`: plain left, compressed right, her face from 1.2 and 3 m, the grenade sheet flat and on a grenade. The switch is the old one, SMALL SHEETS (`jax.smallsheets` = '0', next load).
