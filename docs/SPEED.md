@@ -4,6 +4,34 @@ Measure a fixed route > pick the ONE biggest waste > fix it > prove it with the 
 Rules: a cut you can see is reverted; nothing changes how it plays; anything risky has a switch (perf panel, PERFORMANCE).
 Budgets are in `docs/BUDGET.md`. This page is the log.
 
+## Handover, Dec 25 2026
+
+**Where it stands** (LOW, held sideways, this server; counts are real, ms are not a phone's). The line is 160 draws / 220k triangles / 250 shaders.
+| | still | moving, mean (heaviest) | shaders held |
+|---|---|---|---|
+| Mother Match | 110 to 115 draws, 192 to 209k | 202, 223k (266, 294k) | 228 |
+| street | 105 draws, 126 to 128k | 119k (235, 236k) | |
+| city, open world | | | 256 |
+
+Mother Match and street: items 59 and before, two runs each. **Nothing in items 1 to 61 was measured on a phone.** What only a phone can tell: the graphics chip's time, Safari's memory and heat.
+
+**Open, in the order I would take it**
+1. Mother Match's heaviest moving frames (up to 294k): her body 12.3k and her gun 3.8k at 4 m, the big ones (`biglug` 6.7k each), the three nearest robots (4k each), the arena 6.6k.
+2. The street's heaviest moving frame, 236k.
+3. The guest's phone in an online match: 129 draws / 210k upright, 159 / 270k sideways (middle of three figures each, measured before the mirror fix of item 49). `tools/netplay.mjs` + `tools/onlinecost.js`; `docs/ONLINE_BATTLE.md`.
+4. Four-car races: the cube 259 to 305k, the city's waiting card 249 to 283k, THE PEAK sideways at night 235k. Agree with the RACING worker.
+5. Battleground's gate sideways, 161 draws / 226k on 3358 (`tools/battle/fight.js`); LONGWAVE sideways under siege, 182 / 290k. Agree with their workers.
+6. The open world: 313 to 381k triangles in some views, about 2.5 MB of garbage a frame (street 1, match 1.5), 256 shaders.
+7. Not done: the comparison with build 2898 again, the fun track's two 768 x 1024 light pictures, guns in half floats, the street's download.
+
+**What bites**
+- One run a time for ms; two at once are fine for counts. Compare by turning a switch inside ONE run (off, on, on, off): fights differ by 10 to 20 % from run to run.
+- A test camera set by `camHook` is not the game's camera: rules that ask `camera.position` in `update` (`tsBehind`, near / far shapes) still answer for hers.
+- A mesh with `isMesh = false` is not seen by `renderer.compile` either: its shader is then built in play.
+- Installing the packages in `tools/` makes `bump.sh` shrink other people's textures. Remove `tools/node_modules` before shipping.
+- "Thinner than half a dot" only works for slivers beside big faces. On a dense shape (a gun, a hero) every triangle is that thin at 40 m, and all of it would go: those need a far shape.
+- Checks: `bash tools/check.sh --boot` after every merge, `--street` for the street, `node tools/links.mjs mother,battle,longwave,pit,race` for shaders built in play.
+
 ## The route: `tools/route.mjs`
 
     node tools/route.mjs <label> [title city street alley mart track fun fight swarm] [--cmp=<label>] [--root=<checkout>] [--who]
@@ -279,6 +307,9 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 - **Skipping the matrices of things that stand still.** Exact (0 of 4200 matrices differed) and 4200 > 1362 were worked out, but a walk over the scene only went
   from 2.4 to 2.2 ms: visiting 4200 things is the cost, not the arithmetic. Not worth the risk. What would help is fewer things in the scene.
 
+- **Far shapes for other heroes, guns and car bodies** (Dec 25; the code is kept in `docs/drafts/12zzzzzz_farshapes.js`, not part of the game). The simplifier made them well in small steps (a hero 12.3 > 7.4 > 5.5k, guns 3 to 4.3k > 1.5 to 1.8k > .7 to 1.2k), used only where their error is under .35 dot. Counted exactly, a Mother Match with one bot saved about 1k a frame, up to 14k in the directions where the bot stood, for one step of 38 ms here. Not worth it for one bot; look again for online matches with four heroes. Pictures were not good enough to judge: something stood in front in nearly every view.
+- **Wasps in their far shape sooner on a phone held sideways** (about 3k a frame, one word in `lwPaint`): seen from 4 to 7 m they were visibly thinner and pinker. Taken back.
+
 ## A picture pair of the SAME moment
 
 `--shots=<dir> --ab="<js>"` stops the world and takes every view with a switch off, then on. Always LOOK at the pictures: two black ones also differ by 0.
@@ -449,3 +480,4 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
     | after | 97.2 | 101.8 |
 
     The mouth's sheet and the grenades' now have a compressed phone copy (`tools/lowsheets.mjs`, 1.3 > .3 MB each, the finer coder). Another player's turned grenade colours are painted from the plain file, so those stay plain. **Kept:** the jetpack's and the robots' paint are drawn in code in her own colours, so they can't come compressed; both are on something that can turn up at any moment, and making them then would be a hitch. The new line is saved with that reason. Picture `twosheets.jpg`: plain left, compressed right, her face from 1.2 and 3 m, the grenade sheet flat and on a grenade. The switch is the old one, SMALL SHEETS (`jax.smallsheets` = '0', next load).
+61. **The moving water around her** (`water patch`, 2,888 triangles, `src/12zk_water.js`): it was sent in every picture, also when all of it was behind her. Now it is skipped when the round of its square (4 m over, for the waves) is out of the picture: one draw and 2,888 triangles in each such picture. Over seven directions in a match the mean went from 177.5 to 175.5k, which is no more than the fight's own ups and downs. No switch.
