@@ -32,6 +32,9 @@
 | `shoot` | loud | right thumb up and held, SHOOT (pad RT, mouse) | the first phone falls | glass, a slam, chips |
 | `shoot3` | loud | the same; TURN when it is beside her; UP / DOWN on pad and mouse only (a thumb's shot lifts itself) | three more fall: one low, one high, one rolling | each slams down on its back; the door goes up |
 | `out3` | loud | arrow, GO | she is at the next door | bells |
+| `toss` | far | THROW, thumb on her grenade button (pad LB, key G) | the pile of six old screens has fallen | they burst apart, the instructor is in full view |
+| `sling` | far | PULL BACK: the thumb drags the button down and lets go (pad, keys: HOLD) | the instructor has fallen (a quick tap only makes him wobble; the third brings him down) | he comes apart, his pieces roll off the path, the door is behind him |
+| `out4` | far | arrow, GO | she is at the door of room 5 | bells |
 
 ## Add a lesson
 One row, anywhere after `18a_lessons` has loaded:
@@ -72,6 +75,12 @@ Not built. Each needs its own gesture row in `LESG` first, with the real control
 - MORE ROOMS: each its own part (`12zzzz_ophowto2` hands), pushed on `HTMR`. A room borrows lights while she is in it (only 12 exist). Take the part out of PARTS and the rest still joins.
 - Nothing can be lost: a key thrown over the wall and a slackjaw thrown out of the room go back to their spot. SKIP always leaves the way open.
 - A row may change half-way: give it getters (`get g()`, `get t()`) and a `gid` that changes with them.
+
+### Room 4, the far room: what this place does differently (`12zzzz_ophowto4.js`, all of it only while she is in here)
+- The game's quick throw always flies its full 24 m. While THROW / PULL BACK is up, a throw roughly towards the target lands on it (`ht4Kind`) and goes off on touching it.
+- opkit's floor is not in `solidAt`: grenades fell through it and went off 66 m below. Stopped for this place. **Every other opkit place still has this.**
+- Holding the button past .2 s without a pull is a CANCEL in the game; while THROW is up it is a throw. The fuse does not run in her hand.
+- The grenade button hangs on the weapon rail, which is hidden here, so this place puts it where it belongs itself, also after a turn of the phone.
 
 ## The painted sheet
 `images/ui/lessons/sheet.webp`, made by `tools/lessons/sheet.py`: the fills are real paint cut from the carved icons, the outlines are laid by the script. The image service had no credit left, so no fully painted sheet could be made. Replace it with a painted one of the same 4 x 4 cells when that is possible.
