@@ -394,3 +394,14 @@ quiet machine, nothing else; its counts, MB, garbage and download are real.
 
     Leaving bands out alone did little (one direction, 24k): along the street it really is in sight. The slivers are the win. Same draws. Two runs each: script 24.0, 23.1 > 23.0, 23.0 ms; its building (under the loader) 107, 140 > 154, 176 ms. Pictures `fardowntown.jpg`; 13 views from 45 to 340 m, one through a long lens: no difference found.
     `triThin()` + `FWDT` can do the same for any far mesh: next the city's blocks (25k on that street), the far stairalley, the far tellies.
+56. **Nothing is drawn under the city's road, 5 to 9 draws and about 7k triangles less in EVERY frame** (`src/12zzzzzz_behind.js` `BHD.under`, `src/12z_pitjaws.js`; LOW, city; switch BEHIND THE HOUSES, `jax.bhunder` = '0' only this part, `JAX.BHD.under` live). The old ground world's mountain rings, haze and lights (00_core `farG`, 00c `cybL`) stand round the camera at the ground's height. The city's road is 200 m and more above them, so they went out in every frame and in the puddles' mirror, and nobody can see them there. They are hidden while the city's picture is drawn, and are there again right after it. Second find: the food pit's Slackjaws kept the one stand-in that the loader makes their shaders with, 400 m down, until she first came to the pit: 1.5k triangles a frame.
+    One run, off / on / on / off, mean of 24 frames each, the rings alone, k triangles / draws:
+
+    | looking (rad) | 0 | .9 | 1.8 | 2.7 | 3.6 | 4.5 | 5.4 |
+    |---|---|---|---|---|---|---|---|
+    | sideways before | 128/101 | 220/143 | 242/144 | 209/123 | 137/97 | 152/100 | 147/105 |
+    | after | 121/95 | 214/138 | 236/139 | 202/116 | 130/92 | 146/94 | 140/99 |
+    | upright before | 106/92 | 138/100 | 183/121 | 146/102 | 115/89 | 120/86 | 113/84 |
+    | after | 98/85 | 132/95 | 177/115 | 139/96 | 108/83 | 114/80 | 106/78 |
+
+    Heaviest moving frame, two runs each: 295, 289 > 282, 282k. Script 22.3, 21.4 > 22.2, 21.7 ms (the same). Pictures `underroad.jpg`; 13 views, from her corner, 60 and 150 m up and off all four corners of the city: the same. Pit walked to after the change: its five Slackjaws are there.
