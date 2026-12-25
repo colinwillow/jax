@@ -45,7 +45,7 @@ function hvBeacon(E) { const D = hvBeaconGeo(), R = dpRig('beacon'), id = D.id, 
 // It shows on them (their lights flare) and on it: the frames turn faster the more robots it carries.
 const HVNB = { r: 14, fast: 1.4, far: 1.45 };
 /* the beacon that carries this place, for this side; looked up twice a second per robot (h = where the answer is kept) */
-function podBeacon(B, p, h = B) { if (h.bcT > 0 && h.bcB && h.bcB.st === 'live') return h.bcB; let r = null; for (const q of HBL.list) if (q.K === HBKIND.beacon && q.st === 'live' && q.own === B.own && q.by === B.by && q.site.distanceTo(p) < HVNB.r) { r = q; break; } h.bcB = r; h.bcT = 30; return r; }
+function podBeacon(B, p, h = B) { if (h.bcT > 0 && h.bcB && h.bcB.st === 'live') return h.bcB; let r = null; for (const q of HBL.list) if (q.K === HBKIND.beacon && q.st === 'live' && q.own === B.own && q.by === B.by && (!B.sand || swmSide(q) === swmSide(B)) && q.site.distanceTo(p) < HVNB.r) { r = q; break; } h.bcB = r; h.bcT = 30; return r; }
 /* a robot's (or a flyer's) clock: faster in a beacon's reach. far = how much farther it sees */
 function podFast(B, p, h, dt) { h.bcT = (h.bcT || 0) - 1; const q = p && B.K !== HBKIND.beacon ? podBeacon(B, p, h) : null; if (q) q.load = (q.load || 0) + 1; h.far = q ? HVNB.far : 1; return q ? dt * HVNB.fast : dt; }
 function hvnLive(B, dt, near) { const R = B.R, n = B.load || 0; B.load = 0; B.ln = (B.ln || 0) + (Math.min(8, n) - (B.ln || 0)) * Math.min(1, dt * 2); const hurt = R.over.some(e => !e.back) ? .4 : 1, v = (.35 + B.ln * .16) * hurt; B.rv = (B.rv || 0) + (v - (B.rv || 0)) * Math.min(1, dt * 1.5); R.ra += B.rv * dt; if (near && n && (B.hm = (B.hm || 0) - dt) <= 0) { B.hm = 2.6; hvbSnd('whoosh', .05, .4, .45, B); } return near; }
