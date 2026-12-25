@@ -30,18 +30,20 @@ How it looks (earth, rock, night light, how far a shadow is drawn): `BGL` at the
 
 **Where it stands (Dec 24):** the plan, the map, the match; THE LAND, THE FOUR HOMES, THE MIDDLE AND THE PADS, THE TOY BOX, RIVALS WHO DRIVE.
 
-## IS IT FAIR BY SIDE NUMBER (Dec 25)? It was not; mended
+## IS IT FAIR BY SIDE NUMBER (Dec 25)? Half mended
 `PAGES=4 CARS=1 node tools/battle/fair4.mjs out.json 48`: homes, favourites, cars and machine heroes all change sides, so each shows by itself. Average place, 2.5 = even, chance alone +- .16 for 48 matches:
 
 | | side 0 (the player's) | 1 | 2 | 3 | CITY / QUARRY / SWAMP / WOODS |
 |---|---|---|---|---|---|
 | before, last 48 of 112 | 1.94 | 2.79 | 2.79 | 2.48 | 2.60 / 2.58 / 2.27 / 2.54 |
-| mended, 48 | 2.27 | 2.31 | 2.67 | 2.75 | 2.71 / 2.54 / 2.35 / 2.40 |
+| mended, 96 (+- .11) | 2.24 | 2.42 | 2.58 | 2.76 | 2.53 / 2.75 / 2.30 / 2.42 |
 
 - **Why:** robots leave a target that is crowded. `swmCount` (12zzx_swarm) counted the three rival sides as one crowd, so they turned away from side 0's Mother early and piled up on the others' (robot fire on a Mother: 126 for side 0, 216 for side 1; now 136 to 176). Now each side counts, and keeps apart (`swmApart`), its own. Two sides: the same count as before.
 - Also mended: a rival's beacon sped up another rival's robots, a gate opened for them.
+- **Still open:** a slope from side 0 to side 3 is left (wins 34 / 28 / 18 / 16 of 96; chance does that about one time in 25). It follows the number, not home, car or hero, so look at what is done in the order 0, 1, 2, 3 each frame (`SWM.U` before `SWM.F`, `MOM.L`, `MGM.S`). For people in a match the owner's phone has its own side at 0.
+- Mended on the way: a rival got into its car even when there was no road to where it wanted to go; it sat there up to a minute, and the cars after it stood still too (`fry drive` errors).
 - **A rule for four sides:** `u.foe` means "not side 0". Never use it for "one side"; use `u.sd`, `swmOwnL(s)`, `SWM.BY`.
-- Weak: TOWERS as favourite come out last in every series (2.90 to 3.17). Not looked into.
+- Weak: TOWERS as favourite come out last in nearly every series (2.67 to 3.21). Not looked into.
 
 ## HANDOVER (Dec 24): is it fair, and what is left
 **24 whole matches played by themselves** (build 3369 with overheating from 4:30; medium; every favourite six times in every home; no errors):

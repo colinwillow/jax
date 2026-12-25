@@ -103,3 +103,25 @@ Four small ones on tyres (`HT5.at`: x, z, how awake he starts), one geometry, ab
 
 ## Tests
 `SHOTS=1 node tools/lessons/play.mjs <outdir> touch` (also `pad`, `keys`, `idle`, `wrong`, `ahead`, `turn`): real touch events, a pretend pad, real keys. `live` = boot once, then jobs on port 9556.
+
+## Handover (Dec 25)
+
+**What stands.** Five rooms, 27 lessons, from the first tile to the last door, which loads the normal game. `?sb=howto`, the HOW TO PLAY row in the PLAY menu, LESSONS in the debug panel forgets what was seen. It does not start by itself for new players.
+
+**Parts.** `18a_lessons.js` = the lesson system, nothing about the place in it. `12zzzz_ophowto.js` = room 1 and what the rooms share; `..2` crate, key, carrying; `..3` gun; `..4` grenades; `..5` the instructor; `..6` the finale, the street and the tree outside.
+
+**Rules that cost time to learn**
+- The player's own press ends her demonstration before anything is judged (`lesEvents`, `LES.bz`). Without that a child who copies her at once is ignored for 1.5 s, on every move lesson.
+- What she does by herself (`LES.ghostly`, `LES.demo`) never counts.
+- A lesson of the finale counts only near its own thing: she lands from the block with a roll, and that ticked ROLL off.
+- After a skip or a reload the world must be as if the lesson had been done: `done(skipped)` has to make the key, open the gate, fell the phone. Test that, not only where she stands.
+- Signs: one big word. Two lines on a 3.6 m sign cannot be read on a phone.
+
+**Testing** (`tools/lessons/play.mjs`, see its head). One browser, one job at a time: two jobs at once spoil each other. A fresh server has no pad: a probe must set `__padOn` and send `gamepadconnected`. The test browser draws 3 to 7 frames a second: hold a pad button 400 ms in a probe. SKIP works on pointerUP.
+
+**Open**
+- A real iPhone and a real pad; sound by ear; the menu card.
+- The finale's length for a real player (the brief says 30 to 60 s).
+- The look: rooms 4 and 5 have dressed walls now (`htoWalls` in part 1: piers, pipe, windows, machines). Room 2 is too full of things for that helper, room 3 has its targets on the walls; both still want a pass of their own. The dark towers behind the walls (`opSkyline`) are flat shapes, in every opkit place.
+- The first vehicle, blades and hover board lessons are not begun. `lesDef` with `when` is made for them.
+- In every other opkit place the floor does not stop grenades (read from the code, not tested); here `solidAt` is wrapped in `..4`.
